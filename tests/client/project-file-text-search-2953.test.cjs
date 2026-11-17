@@ -15,8 +15,10 @@ const api = read('api.ts');
 const search = read('sidebar-search.ts');
 
 test('the client asks the server for file-text matches through the app fetch, encoded', () => {
-  assert.match(api, /const projectFileText = createProjectFileTextSearch\(\(url\) => apiFetch\(url\)\);/);
-  assert.match(api, /export const searchProjectFileText = projectFileText\.search;/);
+  // One session for the page (it remembers a server without the route), made on first use.
+  assert.match(api, /const fileTextSearch = \(\) => \(projectFileText \?\?= createProjectFileTextSearch\(\(url\) => apiFetch\(url\)\)\);/);
+  assert.match(api, /export const searchProjectFileText = \(text: string\): Promise<ProjectFileTextSearch> => fileTextSearch\(\)\.search\(text\);/);
+  assert.match(api, /export const projectFileTextSearchOffered = \(\): boolean => fileTextSearch\(\)\.offered\(\);/);
   assert.match(search, /get\(`\/api\/workspace\/search\?q=\$\{encodeURIComponent\(text\)\}`\)/);
 });
 
