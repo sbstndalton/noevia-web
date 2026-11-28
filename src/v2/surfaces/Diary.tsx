@@ -56,6 +56,7 @@ export function DiarySurface() {
   return (
     <SurfaceLayout
       title="Diary"
+      preview="Sample entries and calendar; nothing here is read from or saved to your real Diary yet. Use the classic Diary for your own entries."
       actions={
         <Popover>
           <PopoverTrigger asChild>

@@ -27,6 +27,9 @@ import { useShell } from '../shell/shell-context';
 import { AGENT_MODES, type AgentMode } from '../shell/layout-model';
 import { Progress } from '../components/ui/progress';
 import { downloadText, slug } from '../lib/download';
+import { useActiveTasks } from '../data/active-tasks';
+import { cancelTask } from '../../components/code/api';
+import { shortAge } from '../data/workspace';
 import {
   ACCESS, AGENTS, AWAY, CHANNELS, FEED, RUN_FLOW, TOOL_LOG, WORKSPACE, HARNESSES, MODELS, NEEDS_YOU_COUNT, OUTPUTS, PROJECTS, PROVIDERS, ROUTINES, RUN_TREE, SUGGESTED_CONNECTORS, TASKS,
   type AccessGroup, type AgentOutput, type FlowStepState, type WorkspaceFile, type AgentTask, type FeedItem, type OutputKind, type RunNode, type TaskLink, type TaskState,
@@ -531,6 +534,41 @@ function Segmented<T extends string>({ label, options, value, onChange }: { labe
   );
 }
 
+const LIVE_STATUS: Record<string, string> = { queued: 'Queued', running: 'Running', waiting_approval: 'Waiting for your decision' };
+
+/** The real thing: code tasks the server is running now (GET /api/code/active). Decisions are made in the classic Code view, where the approval card lives. */
+function LiveCodeTasks() {
+  const { tasks, error, loaded, refresh } = useActiveTasks();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const cancel = async (t: { id: string; projectId: string }) => {
+    setBusy(t.id); setFailure(null);
+    try { await cancelTask(t.projectId, t.id); await refresh(); } catch (e) { setFailure(e instanceof Error ? e.message : 'Could not cancel the task.'); } finally { setBusy(null); }
+  };
+  return (
+    <section aria-label="Live code tasks" className="flex flex-col gap-2 rounded-lg border border-border p-3">
+      <h2 className="flex items-center gap-2 text-sm font-medium">Live code tasks <Badge variant="success">Live</Badge><span className="ml-auto text-xs font-normal text-fg-subtle">{tasks.length} active</span></h2>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
+      {loaded && !error && tasks.length === 0 && <p className="text-sm text-fg-subtle">No code tasks are running.</p>}
+      <ul className="flex flex-col">
+        {tasks.map((t) => (
+          <li key={t.id} className="flex items-center gap-3 border-t border-border py-2 first:border-t-0">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-sm">{t.title || 'Code task'}</span>
+              <span className={cn('text-xs text-fg-subtle', t.status === 'waiting_approval' && 'text-warning')}>
+                {LIVE_STATUS[t.status] ?? t.status}{t.approvalAction ? ` · ${t.approvalAction}` : ''} · {t.projectName}{t.stage ? ` · ${t.stage}` : ''} · {shortAge(t.updatedAt)}
+              </span>
+            </span>
+            {t.status === 'waiting_approval' && <a className="text-sm" href="/">Decide in Code</a>}
+            <Button size="sm" variant="ghost" disabled={busy === t.id} onClick={() => void cancel(t)}>Cancel</Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function TasksTab({ channels, focus, onOpenRun }: { channels: string[]; focus: string | null; onOpenRun: () => void }) {
   const [filter, setFilter] = useState<TaskFilter>('today');
   const [tasks, setTasks] = useState<AgentTask[]>(TASKS);
@@ -562,6 +600,8 @@ function TasksTab({ channels, focus, onOpenRun }: { channels: string[]; focus: s
 
   return (
     <div className="flex flex-col gap-4">
+      <LiveCodeTasks />
+      <h2 className="text-sm font-medium">Sample tasks <Badge variant="outline">Preview</Badge></h2>
       <div className="flex flex-wrap items-center gap-3">
         <Segmented label="Show tasks" options={TASK_FILTERS} value={filter} onChange={setFilter} />
         <span className="ml-auto flex items-center gap-3 text-xs text-fg-subtle">
@@ -1174,7 +1214,7 @@ export function AgentsSurface() {
 
   if (mode === 'stream') {
     return (
-      <SurfaceLayout title="Agents" actions={<><BackgroundDots onTask={onTask} />{pageLinks}<AgentModeMenu /></>} inspectorTitle="Run" inspector={inspector}>
+      <SurfaceLayout title="Agents" preview="Sample data. The server has no agent runner, scheduler, daily brief or notification service yet, so the feed, outputs, access rules, schedules and Approve/Deny buttons here do nothing real. Live code tasks are listed under Tasks." actions={<><BackgroundDots onTask={onTask} />{pageLinks}<AgentModeMenu /></>} inspectorTitle="Run" inspector={inspector}>
         {subPage || (
           <Column width="prose" className="flex flex-col gap-6 py-8">
             <StreamView onTask={onTask} onBrowser={() => openInspector('desktop')} />
@@ -1186,14 +1226,14 @@ export function AgentsSurface() {
 
   if (mode === 'console') {
     return (
-      <SurfaceLayout title="Agents · Operator Console" actions={<>{pageLinks}<AgentModeMenu /></>} bare={!subPage} inspectorTitle="Run" inspector={subPage ? inspector : undefined}>
+      <SurfaceLayout title="Agents · Operator Console" preview="Sample data. The server has no agent runner, scheduler, daily brief or notification service yet, so the feed, outputs, access rules, schedules and Approve/Deny buttons here do nothing real. Live code tasks are listed under Tasks." actions={<>{pageLinks}<AgentModeMenu /></>} bare={!subPage} inspectorTitle="Run" inspector={subPage ? inspector : undefined}>
         {subPage || <ConsoleView focus={focusTask} />}
       </SurfaceLayout>
     );
   }
 
   return (
-    <SurfaceLayout title="Agents" actions={<AgentModeMenu />} inspectorTitle="Run" inspector={inspector}>
+    <SurfaceLayout title="Agents" preview="Sample data. The server has no agent runner, scheduler, daily brief or notification service yet, so the feed, outputs, access rules, schedules and Approve/Deny buttons here do nothing real. Live code tasks are listed under Tasks." actions={<AgentModeMenu />} inspectorTitle="Run" inspector={inspector}>
       <Column width="composer" className="flex flex-col gap-6 py-8">
         {header}
         <Tabs value={tab} onValueChange={(v) => go('agents', v)}>
