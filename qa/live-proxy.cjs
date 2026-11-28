@@ -65,6 +65,14 @@ function signIn() {
   });
 }
 
+// Sign the QA session out again when the proxy stops, so it leaves no extra device behind.
+const signOut = () => new Promise((resolve) => {
+  const csrf = jar.get('cowork_csrf');
+  upstream('POST', '/api/auth/logout', { cookie: cookieHeader(), origin: ORIGIN.origin, 'content-type': 'application/json', 'content-length': 2, ...(csrf ? { 'x-csrf-token': csrf } : {}) }, '{}', (res) => { res.resume(); res.on('end', resolve); });
+  setTimeout(resolve, 5000);
+});
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { signOut().then(() => process.exit(0)); });
+
 (async () => {
   const user = await signIn();
   console.log(`signed in as ${user.username} (${user.role}); proxy on http://127.0.0.1:${PORT}/ui-v2.html`);

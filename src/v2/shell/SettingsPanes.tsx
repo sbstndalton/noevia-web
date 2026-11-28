@@ -21,6 +21,9 @@ import { notificationsEnabled, setNotificationsEnabled } from '../../components/
 // page does with a multi-step flow (passkey registration, storage sign-in, ChatGPT device login,
 // adding providers, user admin) links there instead of being rebuilt here.
 
+/** A long-lived account can hold hundreds of sign-ins; the list opens short. */
+const SESSIONS_SHOWN = 6;
+
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
@@ -120,6 +123,7 @@ export function AccountPane() {
   const [profile, , error] = useLoad(fetchProfile, [tick]);
   const [name, setName] = useState(user.displayName);
   const [status, setStatus] = useState('');
+  const [showAllSessions, setShowAllSessions] = useState(false);
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setStatus('');
     try { await fn(); setStatus(done); setTick((n) => n + 1); } catch (e) { setStatus(e instanceof Error ? e.message : 'That did not save.'); }
@@ -152,11 +156,16 @@ export function AccountPane() {
         <ClassicLink to="/settings/security">Add a passkey on the classic page</ClassicLink>
       </Section>
       <Section title="Signed-in devices">
-        {sessions.map((s) => (
+        {(showAllSessions ? sessions : sessions.slice(0, SESSIONS_SHOWN)).map((s) => (
           <Row key={s.id} label={s.current ? 'This device' : (s.userAgent || 'Another device').slice(0, 60)} hint={`Last seen ${when(s.lastSeenAt)}`}>
             {!s.current && <Button size="sm" variant="ghost" onClick={() => void act(() => revokeSession(s.id), 'Signed out that device.')}>Sign out</Button>}
           </Row>
         ))}
+        {sessions.length > SESSIONS_SHOWN && (
+          <Button size="sm" variant="ghost" className="self-start" onClick={() => setShowAllSessions((v) => !v)}>
+            {showAllSessions ? 'Show fewer devices' : `Show all ${sessions.length} devices`}
+          </Button>
+        )}
       </Section>
       {(status || error) && <p role="status" className="text-xs text-fg-muted">{status || error}</p>}
       <Button variant="secondary" className="self-start" onClick={() => void signOut()}><LogOut /> Sign out</Button>
