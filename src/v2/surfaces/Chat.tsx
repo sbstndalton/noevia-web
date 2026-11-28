@@ -19,7 +19,8 @@ import { uid, useChat } from '../data/use-chat';
 import { answerCount, branchCount } from '../../transcript-variants';
 import { t } from '../../i18n';
 import { MarkdownPreview } from '../../components/DiaryModal';
-import type { Message, ToolCallView } from '../../types';
+import { sourceChips } from '../../source-chips';
+import type { Message, Project, ToolCallView } from '../../types';
 
 const SUGGESTION_ICON: Record<(typeof SUGGESTIONS)[number]['icon'], LucideIcon> = { lab: Server, plan: UtensilsCrossed, fix: Wifi };
 
@@ -126,7 +127,7 @@ function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
   );
 }
 
-function AssistantMessage({ m, prev, last, chat }: { m: Message; prev?: Message; last: boolean; chat: ChatApi }) {
+function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?: Message; last: boolean; chat: ChatApi; project?: Project | null }) {
   const live = last && chat.streaming;
   const cutOff = !live && last && (m.interrupted || m.stopped);
   const answers = answerCount(prev);
@@ -152,6 +153,14 @@ function AssistantMessage({ m, prev, last, chat }: { m: Message; prev?: Message;
       )}
       {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || 'Waiting for the model…'}</p>}
       {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
+      {project && !m.error && m.sources && m.sources.length > 0 && (
+        <div role="group" aria-label="Sources" className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
+          <span aria-hidden>Sources</span>
+          {sourceChips(m.sources, project.files).map((c) => (
+            <span key={c.file} title={c.snippet ? `${c.path}\n${c.snippet}` : c.path} className={cn('rounded-full border border-border px-2 py-0.5 text-fg-muted', c.available ? '' : 'line-through')}>{c.label}</span>
+          ))}
+        </div>
+      )}
       {m.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-danger px-3 py-2 text-sm text-danger">
           <span className="flex-1">{m.failure || m.content || 'The reply could not be finished.'}</span>
@@ -300,7 +309,7 @@ export function ChatSurface() {
                 {messages.map((m, i) => m.role === 'user' ? (
                   <UserMessage key={m.id} m={m} chat={chat} />
                 ) : (
-                  <AssistantMessage key={m.id} m={m} prev={messages[i - 1]?.role === 'user' ? messages[i - 1] : undefined} last={i === messages.length - 1} chat={chat} />
+                  <AssistantMessage key={m.id} m={m} prev={messages[i - 1]?.role === 'user' ? messages[i - 1] : undefined} last={i === messages.length - 1} chat={chat} project={project} />
                 ))}
               </Column>
             </ScrollArea>
