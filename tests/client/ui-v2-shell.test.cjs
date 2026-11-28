@@ -364,7 +364,7 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   const read = (...p) => fs.readFileSync(path.join(V2, ...p), 'utf8');
   const chat = read('surfaces', 'Chat.tsx');
   assert.match(chat, /MarkdownPreview text=\{m\.content\} autolink/);
-  assert.match(chat, /function ThinkingPanel[\s\S]*useEffect\(\(\) => \{ if \(!touched\.current\) setOpen\(thinking\)/);
+  assert.match(chat, /function ThinkingPanel[\s\S]*useEffect\(\(\) => \{ if \(!touched\.current\) setOpen\(noAnswer\)/);
   // Pages that still show sample data carry the Preview note; the rail badge counts real code tasks only.
   for (const f of ['Agents.tsx', 'Diary.tsx', 'Engine.tsx', 'Projects.tsx']) assert.match(read('surfaces', f), /preview=/, `${f} must say it is a preview`);
   const rail = read('shell', 'Rail.tsx');
