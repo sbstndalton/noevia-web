@@ -34,6 +34,7 @@ const state = {
   routingDefault: 'auto',
   sampling: true,
   chatCalls: 0,
+  lastChat: null,
   codeTasks: [{ id: 'qa-t1', projectId: 'proj-qa1', projectName: 'QA HomeLab', title: 'QA synthetic code task', status: 'waiting_approval', stage: 'edit', updatedAt: now - 60000, approvalAction: 'write file' }, { id: 'qa-t2', projectId: 'proj-qa1', projectName: 'QA HomeLab', title: 'QA second task', status: 'running', stage: 'test', updatedAt: now - 30000, approvalAction: null }],
 };
 
@@ -156,6 +157,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/chats/search') return json({ chats: (url.searchParams.get('q') || '').includes('kv') ? ['qa-c1'] : [], truncated: false });
   if (p === '/api/chat') {
     state.chatCalls += 1;
+    state.lastChat = b;
     if (ENGINE) return streamEngine(res, b);
     const msg = String(b.message || '');
     if (msg.includes('markdown')) return streamReply(res, MD_REPLY, { md: true, slow: true });
@@ -163,6 +165,8 @@ http.createServer(async (req, res) => {
     if (msg.includes('slow')) return streamReply(res, 'A slow synthetic reply that keeps going so Stop can be pressed while it streams word by word for a while yet', { slow: true });
     return streamReply(res, `Synthetic reply ${state.chatCalls} to: ${msg.slice(0, 60)}`, { tool: msg.includes('tool'), title: b.history?.length ? undefined : 'QA V2 generated title' });
   }
+  if (p === '/api/toolboxes/permitted') return json({ mode: 'chat', boxes: [{ id: 'web-search', label: 'Web search', description: 'Search the web', source: 'builtin', inApp: true, state: 'available', reason: null, active: false, tools: [] }] });
+  if (p === '/api/qa-last-chat') return json(state.lastChat);
   if (p === '/api/stats') return json({ up: true, tokensPerSecond: 38.5, timeToFirstToken: 0.4, inputTokens: 120, outputTokens: 46, inputTokensTotal: 1200, outputTokensTotal: 460, requestCount: state.chatCalls, cpuPercent: 12, gpuPercent: 63, vramGb: 17.9, memoryGb: 21.4 });
   if (p === '/api/code/active') return json({ tasks: state.codeTasks, total: state.codeTasks.length });
   if (p === '/api/models/installed') return json([

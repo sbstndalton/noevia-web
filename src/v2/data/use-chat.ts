@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { decideRoute, decideToolApproval, fetchChatHistoryRevision, saveChatHistory, streamChat } from '../../api';
+import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, streamChat } from '../../api';
+import { turnBoxesFor } from '../../tool-catalogue';
+import { readPref } from '../lib/persist';
 import { declinedNames, editBase, modelHistory, rerunBase } from '../../applied-writes';
 import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../chat-title';
 import { STOPPED_SENDER } from '../../chat-labels';
@@ -124,8 +126,14 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       setMessages((prev) => prev.map((m) => (m.id === replyId ? settleReply({ ...m, processingStatus: undefined }) : m)));
       persist(chatId, ref.current);
     };
+    // The composer's Web chip adds the web-search toolbox for this turn, when the server offers it to this account.
+    let turnToolboxes: string[] = [];
+    if (readPref('webSearch', false)) {
+      try { turnToolboxes = turnBoxesFor(text, (await fetchPermittedTools(home, 'chat')).boxes, ['web-search']); } catch { /* the reply still goes out without it */ }
+    }
     try {
       for await (const ev of streamChat({ spaceId: home || 'free', message: text, history, projectId: home, chatId, mode: 'chat', turnImageIds: [],
+        ...(turnToolboxes.length ? { turnToolboxes } : {}),
         ...(turn.resend ? { resend: turn.resend } : {}) }, controller.signal)) {
         if (settled && ev.type !== 'title') continue;
         if (ev.type === 'status' && ev.text) patchReply(replyId, { processingStatus: ev.text });

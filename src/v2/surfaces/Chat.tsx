@@ -158,7 +158,7 @@ function AssistantMessage({ m, prev, last, chat }: { m: Message; prev?: Message;
         </div>
       )}
       {!live && (
-        <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+        <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
           {m.content && <CopyButton text={m.content} />}
           {last && !m.error && <Button variant="ghost" size="icon-sm" aria-label="Regenerate" onClick={() => chat.regenerate(m.id)}><RotateCcw /></Button>}
           {prev && <Stepper label="Answer" index={prev.answer ?? 0} count={answers} onPick={(n) => chat.chooseAnswer(prev.id, n)} disabled={chat.streaming} />}
@@ -188,7 +188,7 @@ function UserMessage({ m, chat }: { m: Message; chat: ChatApi }) {
   return (
     <div className="group ml-auto flex max-w-4/5 flex-col items-end gap-1" data-role="user">
       <div className="animate-message-in whitespace-pre-wrap break-words rounded-lg bg-elevated px-4 py-2 text-base">{m.content}</div>
-      <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+      <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
         <Stepper label="Version" index={m.branch ?? 0} count={versions} onPick={(n) => chat.chooseVersion(m.id, n)} disabled={chat.streaming} />
         <CopyButton text={m.content} />
         <Button variant="ghost" size="icon-sm" aria-label="Edit and re-run" disabled={chat.streaming} onClick={() => { setDraft(m.content); setEditing(true); }}><Pencil /></Button>

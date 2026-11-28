@@ -68,10 +68,11 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               <Button variant="ghost" size="icon-sm" aria-label="Add"><Plus strokeWidth={1.75} /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem><Paperclip /> Add files</DropdownMenuItem>
-              <DropdownMenuItem><FolderOpen /> Project context</DropdownMenuItem>
-              <DropdownMenuItem><FileText /> From the vault</DropdownMenuItem>
-              <DropdownMenuItem><Wrench /> Tools</DropdownMenuItem>
+              {/* Attachments are not wired in v2 yet: shown disabled so nothing here is a dead click. */}
+              <DropdownMenuItem disabled title="Attach files in the classic chat for now"><Paperclip /> Add files</DropdownMenuItem>
+              <DropdownMenuItem disabled title="Not available in v2 yet"><FolderOpen /> Project context</DropdownMenuItem>
+              <DropdownMenuItem disabled title="Not available in v2 yet"><FileText /> From the vault</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => go('agents', 'access')}><Wrench /> Tools</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => go('agents', 'access')}><Plug /> Connectors (MCP)…</DropdownMenuItem>
             </DropdownMenuContent>

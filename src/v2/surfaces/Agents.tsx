@@ -1214,7 +1214,7 @@ export function AgentsSurface() {
 
   if (mode === 'stream') {
     return (
-      <SurfaceLayout title="Agents" preview="Sample data. The server has no agent runner, scheduler, daily brief or notification service yet, so the feed, outputs, access rules, schedules and Approve/Deny buttons here do nothing real. Live code tasks are listed under Tasks." actions={<><BackgroundDots onTask={onTask} />{pageLinks}<AgentModeMenu /></>} inspectorTitle="Run" inspector={inspector}>
+      <SurfaceLayout title="Agents" preview="Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks." actions={<><BackgroundDots onTask={onTask} />{pageLinks}<AgentModeMenu /></>} inspectorTitle="Run" inspector={inspector}>
         {subPage || (
           <Column width="prose" className="flex flex-col gap-6 py-8">
             <StreamView onTask={onTask} onBrowser={() => openInspector('desktop')} />
@@ -1226,14 +1226,14 @@ export function AgentsSurface() {
 
   if (mode === 'console') {
     return (
-      <SurfaceLayout title="Agents · Operator Console" preview="Sample data. The server has no agent runner, scheduler, daily brief or notification service yet, so the feed, outputs, access rules, schedules and Approve/Deny buttons here do nothing real. Live code tasks are listed under Tasks." actions={<>{pageLinks}<AgentModeMenu /></>} bare={!subPage} inspectorTitle="Run" inspector={subPage ? inspector : undefined}>
+      <SurfaceLayout title="Agents · Operator Console" preview="Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks." actions={<>{pageLinks}<AgentModeMenu /></>} bare={!subPage} inspectorTitle="Run" inspector={subPage ? inspector : undefined}>
         {subPage || <ConsoleView focus={focusTask} />}
       </SurfaceLayout>
     );
   }
 
   return (
-    <SurfaceLayout title="Agents" preview="Sample data. The server has no agent runner, scheduler, daily brief or notification service yet, so the feed, outputs, access rules, schedules and Approve/Deny buttons here do nothing real. Live code tasks are listed under Tasks." actions={<AgentModeMenu />} inspectorTitle="Run" inspector={inspector}>
+    <SurfaceLayout title="Agents" preview="Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks." actions={<AgentModeMenu />} inspectorTitle="Run" inspector={inspector}>
       <Column width="composer" className="flex flex-col gap-6 py-8">
         {header}
         <Tabs value={tab} onValueChange={(v) => go('agents', v)}>
