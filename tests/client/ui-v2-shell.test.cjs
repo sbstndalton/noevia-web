@@ -381,4 +381,5 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   // The Web chip adds the web-search toolbox to the turn; the + menu has no inert items.
   assert.match(read('data', 'use-chat.ts'), /readPref\('webSearch'[\s\S]*turnBoxesFor\(text,[\s\S]*\['web-search'\]/);
   assert.match(read('components', 'Composer.tsx'), /disabled title="Attach files in the classic chat for now"/);
+  assert.match(chat, /The reply ended without any answer text/);
 });

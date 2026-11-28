@@ -87,7 +87,7 @@ async function streamEngine(res, b) {
   send({ type: 'meta', model: ENGINE_MODEL });
   try {
     const r = await fetch(`${ENGINE}/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
-      body: JSON.stringify({ model: ENGINE_MODEL, messages: msgs, stream: true, max_tokens: 400, stream_options: { include_usage: true } }) });
+      body: JSON.stringify({ model: ENGINE_MODEL, messages: msgs, stream: true, max_tokens: Number(process.env.QA_ENGINE_MAX_TOKENS || 400), stream_options: { include_usage: true } }) });
     if (!r.ok || !r.body) { send({ type: 'error', message: `engine HTTP ${r.status}` }); return res.end(); }
     const dec = new TextDecoder(); let buf = ''; let n = 0; const t0 = Date.now();
     for await (const chunk of r.body) {

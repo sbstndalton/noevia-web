@@ -109,10 +109,12 @@ type ChatApi = ReturnType<typeof useChat>;
 /** The model's reasoning: open while it thinks, folds itself away once the answer starts, and stays re-openable. */
 function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
   const thinking = live && !m.content;
-  const [open, setOpen] = useState(thinking);
+  // Open while thinking and whenever no answer text exists (a reply that ended mid-thought shows its thoughts);
+  // folded once the answer begins. The reader's own toggle wins from then on.
+  const noAnswer = !m.content;
+  const [open, setOpen] = useState(noAnswer);
   const touched = useRef(false);
-  // Follow the stream (open while thinking, closed once the answer begins) until the reader chooses.
-  useEffect(() => { if (!touched.current) setOpen(thinking); }, [thinking]);
+  useEffect(() => { if (!touched.current) setOpen(noAnswer); }, [noAnswer]);
   return (
     <Collapsible open={open} onOpenChange={(v) => { touched.current = true; setOpen(v); }}>
       <CollapsibleTrigger className="group/think flex items-center gap-1 text-sm text-fg-subtle hover:text-fg-muted">
@@ -140,6 +142,12 @@ function AssistantMessage({ m, prev, last, chat }: { m: Message; prev?: Message;
             <Button size="sm" variant="secondary" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'local')}>Keep local</Button>
             <Button size="sm" variant="ghost" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'cloud')}>Send to cloud</Button>
           </span>
+        </div>
+      )}
+      {!live && !m.content && !m.error && !cutOff && !(m.toolCalls && m.toolCalls.length > 0) && !m.routePending && !m.paused && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+          <span className="flex-1">The reply ended without any answer text{m.reasoning ? ' (it stopped while thinking)' : ''}.</span>
+          {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> Retry</Button>}
         </div>
       )}
       {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || 'Waiting for the model…'}</p>}
