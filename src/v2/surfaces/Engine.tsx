@@ -270,7 +270,7 @@ function TelemetryStrip() {
   if (!stats) return <p className="rounded-lg border border-border bg-surface p-3 text-sm text-fg-subtle">Reading engine status…</p>;
   const cell = (label: string, value: string, pct: number | null) => (
     <div className="flex flex-col justify-center gap-1.5">
-      <span className="flex justify-between text-xs tabular-nums"><span className="font-medium text-fg">{label}</span><span className="font-mono text-fg-muted">{value}</span></span>
+      <span className={cn('flex gap-x-3 text-xs tabular-nums', pct == null ? 'flex-col gap-y-1' : 'justify-between')}><span className="font-medium text-fg">{label}</span><span className="font-mono text-fg-muted">{value}</span></span>
       {pct != null && <Progress value={Math.min(100, Math.max(0, pct))} aria-label={label} />}
     </div>
   );
@@ -281,7 +281,7 @@ function TelemetryStrip() {
           <StatusDot state={stats.up ? 'running' : 'disconnected'} /> {stats.up ? 'Engine up' : 'Engine down'}
           <Badge variant="outline" className="ml-auto font-mono text-xs tabular-nums">{stats.tokensPerSecond != null ? `${stats.tokensPerSecond.toFixed(1)} tok/s` : 'idle'}</Badge>
         </span>
-        <span className="text-xs text-fg-subtle">{stats.requestCount != null ? `${stats.requestCount} requests` : 'live from the server'}{stats.timeToFirstToken != null ? ` · first token ${stats.timeToFirstToken.toFixed(1)} s` : ''}</span>
+        <span className="text-xs text-fg-subtle">{stats.requestCount != null ? `${stats.requestCount} ${stats.requestCount === 1 ? 'request' : 'requests'}` : 'live from the server'}{stats.timeToFirstToken != null ? ` · first token ${stats.timeToFirstToken.toFixed(1)} s` : ''}</span>
       </div>
       {cell('GPU', stats.gpuPercent != null ? `${Math.round(stats.gpuPercent)}%` : '—', stats.gpuPercent)}
       {cell('Memory', stats.vramGb != null || stats.memoryGb != null ? [stats.vramGb != null ? `VRAM ${stats.vramGb.toFixed(1)} GB` : null, stats.memoryGb != null ? `RAM ${stats.memoryGb.toFixed(1)} GB` : null].filter(Boolean).join(' · ') : '—', null)}
