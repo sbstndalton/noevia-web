@@ -3,7 +3,7 @@
 // synthetic data, in memory, so sign-in, the chat list, streaming, Stop, Retry/Continue, Regenerate,
 // Edit & re-run and Settings can be click-tested without a live server. Synthetic data only.
 //   npm run build:v2 && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
-//   QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
+//   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
 const http = require('node:http');
 const fs = require('node:fs');
@@ -69,6 +69,43 @@ function streamReply(res, text, opts = {}) {
   }, opts.slow ? 250 : 40);
 }
 
+// Optional live-engine mode: QA_ENGINE=http://host:port/v1 QA_ENGINE_MODEL=<name> forwards /api/chat to a real
+// OpenAI-compatible llama.cpp server and maps its stream onto the same SSE events (synthetic QA account only).
+const ENGINE = process.env.QA_ENGINE || '';
+const ENGINE_MODEL = process.env.QA_ENGINE_MODEL || '';
+async function streamEngine(res, b) {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+  const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
+  const msgs = [...(b.history || []).filter((h) => h && h.role && typeof h.content === 'string').map((h) => ({ role: h.role, content: h.content })), { role: 'user', content: String(b.message || '') }];
+  const ctl = new AbortController();
+  res.on('close', () => ctl.abort());
+  send({ type: 'meta', model: ENGINE_MODEL });
+  try {
+    const r = await fetch(`${ENGINE}/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ model: ENGINE_MODEL, messages: msgs, stream: true, max_tokens: 400, stream_options: { include_usage: true } }) });
+    if (!r.ok || !r.body) { send({ type: 'error', message: `engine HTTP ${r.status}` }); return res.end(); }
+    const dec = new TextDecoder(); let buf = ''; let n = 0; const t0 = Date.now();
+    for await (const chunk of r.body) {
+      buf += dec.decode(chunk, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (data === '[DONE]') continue;
+        let j; try { j = JSON.parse(data); } catch { continue; }
+        const d = j.choices && j.choices[0] && j.choices[0].delta;
+        if (d && d.reasoning_content) send({ type: 'reasoning', text: d.reasoning_content });
+        if (d && d.content) { n += 1; send({ type: 'delta', text: d.content }); }
+        if (j.usage) send({ type: 'usage', promptTokens: j.usage.prompt_tokens, completionTokens: j.usage.completion_tokens, totalTokens: j.usage.total_tokens, tokensPerSecond: Math.round((j.usage.completion_tokens / Math.max(0.001, (Date.now() - t0) / 1000)) * 10) / 10 });
+      }
+    }
+    send({ type: 'done', model: ENGINE_MODEL });
+    if (!(b.history && b.history.length)) send({ type: 'title', title: 'Live engine QA chat' });
+  } catch (e) { if (!ctl.signal.aborted) send({ type: 'error', message: String(e.message || e) }); }
+  res.end();
+}
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -113,6 +150,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/chats/search') return json({ chats: (url.searchParams.get('q') || '').includes('kv') ? ['qa-c1'] : [], truncated: false });
   if (p === '/api/chat') {
     state.chatCalls += 1;
+    if (ENGINE) return streamEngine(res, b);
     const msg = String(b.message || '');
     if (msg.includes('cut')) return streamReply(res, 'This synthetic reply is cut off before', { cut: true });
     if (msg.includes('slow')) return streamReply(res, 'A slow synthetic reply that keeps going so Stop can be pressed while it streams word by word for a while yet', { slow: true });
