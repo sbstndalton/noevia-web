@@ -33,7 +33,7 @@ import { shortAge } from '../data/workspace';
 import { fetchPermittedTools, ToolsPreparingError } from '../../api';
 import type { PermittedBox } from '../../tool-catalogue';
 import {
-  ACCESS, AGENTS, AWAY, CHANNELS, FEED, RUN_FLOW, TOOL_LOG, WORKSPACE, HARNESSES, MODELS, NEEDS_YOU_COUNT, OUTPUTS, PROJECTS, PROVIDERS, ROUTINES, RUN_TREE, SUGGESTED_CONNECTORS, TASKS,
+  ACCESS, AGENTS, AWAY, CHANNELS, FEED, RUN_FLOW, TOOL_LOG, WORKSPACE, HARNESSES, MODELS, OUTPUTS, PROJECTS, PROVIDERS, ROUTINES, RUN_TREE, SUGGESTED_CONNECTORS, TASKS,
   type AccessGroup, type AgentOutput, type FlowStepState, type WorkspaceFile, type AgentTask, type FeedItem, type OutputKind, type RunNode, type TaskLink, type TaskState,
 } from '../data/mock';
 
@@ -1256,8 +1256,10 @@ export function AgentsSurface() {
   const [focusTask, setFocusTask] = useState<string | null>(null);
 
   const openInspector = (t: InspectorTab) => { setInspectorTab(t); setInspectorOpen(true); };
-  const needsYou = NEEDS_YOU_COUNT;
-  const running = TASKS.filter((t) => t.state === 'running').length;
+  // The header counts the real code tasks only; the rest of the page is sample data.
+  const live = useActiveTasks();
+  const needsYou = live.needsYou;
+  const running = live.tasks.filter((t) => t.status === 'running').length;
   const onTask = (id: string) => { setFocusTask(id); go('agents', 'tasks'); };
   const inspector = <Inspector tab={inspectorTab} onTab={setInspectorTab} output={output} />;
 
@@ -1267,7 +1269,7 @@ export function AgentsSurface() {
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-display leading-none">Agents</h1>
         <p className="mt-1 flex items-center gap-1.5 text-xs text-fg-subtle">
-          <StatusDot state="running" /> Always on · {running} running · {needsYou} need you
+          <StatusDot state={running > 0 ? 'running' : 'idle'} /> {running} code {running === 1 ? 'task' : 'tasks'} running · {needsYou} {needsYou === 1 ? 'needs' : 'need'} you
         </p>
       </div>
     </header>
