@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { apiFetch } from '../../api';
 import { parseActiveTasks, type ActiveTask } from '../../components/code/active-tasks';
 
@@ -12,6 +12,8 @@ interface ActiveTasksState {
   /** Tasks that are paused for the person's decision. */
   needsYou: number;
   error: string | null;
+  /** The server only shows code tasks to administrators (403): not an error, just nothing for this account. */
+  restricted: boolean;
   loaded: boolean;
   refresh: () => Promise<void>;
 }
@@ -31,10 +33,12 @@ export function ActiveTasksProvider({ children }: { children: ReactNode }) {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [restricted, setRestricted] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const r = await apiFetch('/api/code/active');
+      if (r.status === 403) { setRestricted(true); setTasks([]); setTotal(0); setError(null); return; }
       if (!r.ok) throw new Error(`Task status unavailable (${r.status})`);
       const parsed = parseActiveTasks(await r.json());
       setTasks(parsed.tasks);
@@ -47,9 +51,11 @@ export function ActiveTasksProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const restrictedRef = useRef(false);
+  restrictedRef.current = restricted;
   useEffect(() => {
     void refresh();
-    const tick = () => { if (document.visibilityState === 'visible') void refresh(); };
+    const tick = () => { if (document.visibilityState === 'visible' && !restrictedRef.current) void refresh(); };
     const timer = window.setInterval(tick, POLL_MS);
     const answered = () => void refresh();
     window.addEventListener('noevia:code-task-answered', answered);
@@ -62,8 +68,8 @@ export function ActiveTasksProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const value = useMemo<ActiveTasksState>(
-    () => ({ tasks, total, needsYou: tasks.filter((t) => t.status === 'waiting_approval').length, error, loaded, refresh }),
-    [tasks, total, error, loaded, refresh],
+    () => ({ tasks, total, needsYou: tasks.filter((t) => t.status === 'waiting_approval').length, error, restricted, loaded, refresh }),
+    [tasks, total, error, restricted, loaded, refresh],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

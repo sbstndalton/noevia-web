@@ -8,6 +8,7 @@ import { Textarea } from './ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { ModelPicker } from './ModelPicker';
 import type { Project } from '../../types';
+import { composerKeyAction, sendHint, useAccountPreferences } from '../../user-preferences';
 
 interface Props {
   placeholder?: string;
@@ -33,6 +34,7 @@ interface Props {
 export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, project = null, className }: Props) {
   const [text, setText] = useState('');
   const [web, setWeb] = usePref('webSearch', false);
+  const { sendKey } = useAccountPreferences();
   const send = () => {
     const t = text.trim();
     if (!t || streaming) return;
@@ -52,13 +54,15 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            // The account's send key (Settings → Account): Enter, or ⌘/Ctrl+Enter with Enter adding a line.
+            if (composerKeyAction({ key: e.key, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, isComposing: e.nativeEvent.isComposing }, sendKey) === 'send') {
               e.preventDefault();
               send();
             }
           }}
           placeholder={placeholder}
           aria-label="Message"
+          title={sendHint(sendKey, typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent))}
           rows={1}
           className="max-h-96 px-0.5"
         />

@@ -578,7 +578,7 @@ function CodeApprovalCard({ task, onDone }: { task: { id: string; projectId: str
 
 /** The real thing: code tasks the server is running now (GET /api/code/active), with their approval cards and Cancel. */
 function LiveCodeTasks() {
-  const { tasks, error, loaded, refresh } = useActiveTasks();
+  const { tasks, error, restricted, loaded, refresh } = useActiveTasks();
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const cancel = async (t: { id: string; projectId: string }) => {
@@ -590,7 +590,8 @@ function LiveCodeTasks() {
       <h2 className="flex items-center gap-2 text-sm font-medium">Live code tasks <Badge variant="success">Live</Badge><span className="ml-auto text-xs font-normal text-fg-subtle">{tasks.length} active</span></h2>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
-      {loaded && !error && tasks.length === 0 && <p className="text-sm text-fg-subtle">No code tasks are running.</p>}
+      {restricted && <p className="text-sm text-fg-subtle">Code tasks are shown to administrators only. Nothing to show for this account.</p>}
+      {loaded && !error && !restricted && tasks.length === 0 && <p className="text-sm text-fg-subtle">No code tasks are running.</p>}
       <ul className="flex flex-col">
         {tasks.map((t) => (
           <li key={t.id} className="flex flex-col border-t border-border py-2 first:border-t-0">

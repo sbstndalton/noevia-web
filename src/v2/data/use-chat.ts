@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, streamChat } from '../../api';
 import { turnBoxesFor } from '../../tool-catalogue';
+import { notifyIfAway } from '../../components/notifications/notify';
 import { readPref } from '../lib/persist';
 import { declinedNames, editBase, modelHistory, rerunBase } from '../../applied-writes';
 import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../chat-title';
@@ -152,6 +153,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
           tools[at] = { name: ev.name || 'tool', args: ev.args || '', status: 'running' };
           patchReply(replyId, { toolCalls: tools.filter(Boolean).map((c) => ({ ...c })) });
         } else if (ev.type === 'tool_pending') {
+          notifyIfAway('Approval needed', 'A tool is waiting for you in noevia.', `approval-${chatId}`, 'approvalNeeded');
           const at = typeof ev.index === 'number' ? ev.index : Math.max(0, tools.length - 1);
           tools[at] = pendingToolCall(ev);
           patchReply(replyId, { toolCalls: tools.filter(Boolean).map((c) => ({ ...c })) });
@@ -183,7 +185,10 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
           }
         } else if (ev.type === 'error') {
           throw Object.assign(new Error(ev.text || 'Generation failed'), typeof ev.code === 'string' ? { code: ev.code } : {});
-        } else if (ev.type === 'done') settle();
+        } else if (ev.type === 'done') {
+          settle();
+          if (!controller.signal.aborted) notifyIfAway('Reply ready', 'noevia finished answering.', `reply-${chatId}`, 'replyFinished');
+        }
       }
     } catch (err) {
       if (!settled) {
@@ -192,6 +197,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
           patchReply(replyId, (m) => (m.content ? { ...m, stopped: true } : { ...m, senderLabel: STOPPED_SENDER }));
         } else {
           patchReply(replyId, (m) => failedReply(m, failureCopy(err, t, Boolean(m.content.trim()))));
+          notifyIfAway('Reply failed', 'noevia could not finish answering.', `reply-${chatId}`, 'replyFinished');
         }
       }
     } finally {

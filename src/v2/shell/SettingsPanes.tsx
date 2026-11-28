@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { LogOut } from 'lucide-react';
+import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
@@ -13,6 +14,8 @@ import { invalidateReasoningSettings } from '../../model-reads';
 import { modelDisplayName } from '../../model-display-name';
 import type { ChatGptStatus, InstalledModel, Provider } from '../../types';
 import { useSession } from '../data/session';
+import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../user-preferences';
+import { notificationsEnabled, setNotificationsEnabled } from '../../components/notifications/notify';
 
 // Phase 2 Settings categories that the live UI has, on the live endpoints. Anything the classic
 // page does with a multi-step flow (passkey registration, storage sign-in, ChatGPT device login,
@@ -77,6 +80,40 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): [T | null, (v
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+/** Send key and notifications: the account's choices (shared with the classic UI) plus this device's permission. */
+function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: string) => Promise<void> }) {
+  const prefs = useAccountPreferences();
+  const supported = typeof window !== 'undefined' && 'Notification' in window;
+  const [permission, setPermission] = useState<string>(supported ? Notification.permission : 'unsupported');
+  const [device, setDevice] = useState(() => supported && Notification.permission === 'granted' && notificationsEnabled());
+  const turnDevice = async (on: boolean) => {
+    if (!on) { setNotificationsEnabled(false); setDevice(false); return; }
+    const result = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    setPermission(result);
+    if (result === 'granted') { setNotificationsEnabled(true); setDevice(true); }
+  };
+  return (
+    <Section title="Sending and notifications" hint="Saved to your account, so the classic page follows the same choices.">
+      <Row label="Send with" hint={prefs.sendKey === 'enter' ? 'Enter sends; Shift+Enter adds a line.' : '⌘/Ctrl+Enter sends; Enter adds a line.'}>
+        <span role="radiogroup" aria-label="Send with" className="inline-flex rounded-md border border-border p-0.5 text-sm">
+          {([['enter', 'Enter'], ['mod-enter', '⌘/Ctrl+Enter']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="radio" aria-checked={prefs.sendKey === id} onClick={() => void act(() => savePreferences({ sendKey: id }), 'Send key saved.')}
+              className={cn('h-7 rounded-sm px-2.5', prefs.sendKey === id ? 'bg-selected text-fg' : 'text-fg-muted hover:text-fg')}>{label}</button>
+          ))}
+        </span>
+      </Row>
+      <Row label="Notify on this device" hint={permission === 'denied' ? 'Blocked in the browser settings for this site.' : permission === 'unsupported' ? 'This browser cannot show notifications.' : 'Only while this tab is in the background.'}>
+        <Switch aria-label="Notify on this device" checked={device} disabled={!supported || permission === 'denied'} onCheckedChange={(v) => void turnDevice(v)} />
+      </Row>
+      {NOTIFICATION_EVENTS.map((ev) => (
+        <Row key={ev.id} label={ev.label} hint={ev.description}>
+          <Switch aria-label={ev.label} checked={prefs.notifications[ev.id as NotificationEvent]} onCheckedChange={(v) => void act(() => savePreferences({ notifications: { [ev.id]: v } }), 'Notification choice saved.')} />
+        </Row>
+      ))}
+    </Section>
+  );
+}
+
 export function AccountPane() {
   const { user, signOut } = useSession();
   const [tick, setTick] = useState(0);
@@ -104,6 +141,7 @@ export function AccountPane() {
           <Switch aria-label="Diary" checked={diary} onCheckedChange={(v) => void act(() => updateFeatures(v), v ? 'Diary on.' : 'Diary off.')} />
         </Row>
       </Section>
+      <PreferencesSection act={act} />
       <Section title="Passkeys" hint="Add a passkey on the classic page; remove one here.">
         {passkeys.length === 0 && <p className="text-xs text-fg-subtle">No passkeys yet.</p>}
         {passkeys.map((k) => (
