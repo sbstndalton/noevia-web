@@ -46,11 +46,13 @@ function body(req) {
   });
 }
 
+const MD_REPLY = '## Plan\n\nHere is **bold**, *italic* and `inline code`, plus a [link](https://example.com).\n\n- first item\n- second item\n  - nested item\n\n1. one\n2. two\n\n```js\nconst kv = "f16";\nconsole.log(kv);\n```\n\n| Card | VRAM |\n| --- | --- |\n| B50 | 16 GB |\n| B50 #2 | 16 GB |\n\n> a quoted note\n\nDone.';
+
 function streamReply(res, text, opts = {}) {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
   const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
   send({ type: 'meta', model: 'Synthetic-27B' });
-  send({ type: 'reasoning', text: 'Synthetic reasoning for the QA reply.' });
+  send({ type: 'reasoning', text: opts.md ? 'Plan:\n\n1. **Compare** the two options\n2. Pick `f16` KV\n\n- note one\n- note two' : 'Synthetic reasoning for the QA reply.' });
   if (opts.tool) {
     send({ type: 'tool', index: 0, name: 'web_search', args: '{"q":"QA synthetic"}' });
     send({ type: 'tool_result', index: 0, name: 'web_search', text: 'Synthetic search result.', public: true });
@@ -152,6 +154,7 @@ http.createServer(async (req, res) => {
     state.chatCalls += 1;
     if (ENGINE) return streamEngine(res, b);
     const msg = String(b.message || '');
+    if (msg.includes('markdown')) return streamReply(res, MD_REPLY, { md: true, slow: true });
     if (msg.includes('cut')) return streamReply(res, 'This synthetic reply is cut off before', { cut: true });
     if (msg.includes('slow')) return streamReply(res, 'A slow synthetic reply that keeps going so Stop can be pressed while it streams word by word for a while yet', { slow: true });
     return streamReply(res, `Synthetic reply ${state.chatCalls} to: ${msg.slice(0, 60)}`, { tool: msg.includes('tool'), title: b.history?.length ? undefined : 'QA V2 generated title' });

@@ -18,6 +18,7 @@ import { useWorkspace } from '../data/workspace';
 import { uid, useChat } from '../data/use-chat';
 import { answerCount, branchCount } from '../../transcript-variants';
 import { t } from '../../i18n';
+import { MarkdownPreview } from '../../components/DiaryModal';
 import type { Message, ToolCallView } from '../../types';
 
 const SUGGESTION_ICON: Record<(typeof SUGGESTIONS)[number]['icon'], LucideIcon> = { lab: Server, plan: UtensilsCrossed, fix: Wifi };
@@ -105,21 +106,31 @@ function statsLine(m: Message): string {
 
 type ChatApi = ReturnType<typeof useChat>;
 
+/** The model's reasoning: open while it thinks, folds itself away once the answer starts, and stays re-openable. */
+function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
+  const thinking = live && !m.content;
+  const [open, setOpen] = useState(thinking);
+  const touched = useRef(false);
+  // Follow the stream (open while thinking, closed once the answer begins) until the reader chooses.
+  useEffect(() => { if (!touched.current) setOpen(thinking); }, [thinking]);
+  return (
+    <Collapsible open={open} onOpenChange={(v) => { touched.current = true; setOpen(v); }}>
+      <CollapsibleTrigger className="group/think flex items-center gap-1 text-sm text-fg-subtle hover:text-fg-muted">
+        <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/think:rotate-90" />
+        {thinking ? 'Thinking…' : m.reasoningMs ? `Thought for ${Math.max(1, Math.round(m.reasoningMs / 1000))} seconds` : 'Thinking'}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-1 border-l border-border pl-3 text-sm text-fg-muted"><MarkdownPreview text={m.reasoning ?? ''} /></CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 function AssistantMessage({ m, prev, last, chat }: { m: Message; prev?: Message; last: boolean; chat: ChatApi }) {
   const live = last && chat.streaming;
   const cutOff = !live && last && (m.interrupted || m.stopped);
   const answers = answerCount(prev);
   return (
     <div className="group flex flex-col gap-2" data-role="assistant">
-      {m.reasoning && (
-        <Collapsible defaultOpen={live && !m.content}>
-          <CollapsibleTrigger className="group/think flex items-center gap-1 text-sm text-fg-subtle hover:text-fg-muted">
-            <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/think:rotate-90" />
-            {live && !m.content ? 'Thinking…' : m.reasoningMs ? `Thought for ${Math.max(1, Math.round(m.reasoningMs / 1000))} seconds` : 'Thinking'}
-          </CollapsibleTrigger>
-          <CollapsibleContent className="mt-1 whitespace-pre-wrap border-l border-border pl-3 text-sm text-fg-muted">{m.reasoning}</CollapsibleContent>
-        </Collapsible>
-      )}
+      {m.reasoning && <ThinkingPanel m={m} live={live} />}
       {m.toolCalls && m.toolCalls.length > 0 && <ToolCalls calls={m.toolCalls} onDecide={(id, d) => void chat.decideTool(m.id, id, d).catch(() => undefined)} />}
       {m.warning && <p className="text-sm text-warning">{m.warning}</p>}
       {m.routePending && (
@@ -132,7 +143,7 @@ function AssistantMessage({ m, prev, last, chat }: { m: Message; prev?: Message;
         </div>
       )}
       {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || 'Waiting for the model…'}</p>}
-      {m.content && <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div>}
+      {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
       {m.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-danger px-3 py-2 text-sm text-danger">
           <span className="flex-1">{m.failure || m.content || 'The reply could not be finished.'}</span>

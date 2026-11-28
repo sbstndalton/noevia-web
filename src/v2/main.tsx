@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './tokens.css';
+import './markdown.css';
 import { AppShell } from './shell/AppShell';
 import { SignIn } from './shell/SignIn';
 import { SessionGate } from './data/session';
