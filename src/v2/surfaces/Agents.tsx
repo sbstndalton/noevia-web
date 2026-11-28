@@ -28,7 +28,7 @@ import { AGENT_MODES, type AgentMode } from '../shell/layout-model';
 import { Progress } from '../components/ui/progress';
 import { downloadText, slug } from '../lib/download';
 import { useActiveTasks } from '../data/active-tasks';
-import { cancelTask } from '../../components/code/api';
+import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval } from '../../components/code/api';
 import { shortAge } from '../data/workspace';
 import {
   ACCESS, AGENTS, AWAY, CHANNELS, FEED, RUN_FLOW, TOOL_LOG, WORKSPACE, HARNESSES, MODELS, NEEDS_YOU_COUNT, OUTPUTS, PROJECTS, PROVIDERS, ROUTINES, RUN_TREE, SUGGESTED_CONNECTORS, TASKS,
@@ -536,7 +536,45 @@ function Segmented<T extends string>({ label, options, value, onChange }: { labe
 
 const LIVE_STATUS: Record<string, string> = { queued: 'Queued', running: 'Running', waiting_approval: 'Waiting for your decision' };
 
-/** The real thing: code tasks the server is running now (GET /api/code/active). Decisions are made in the classic Code view, where the approval card lives. */
+/** The step a code task is waiting on, read from the task itself, with the same three answers the classic Code view gives. */
+function CodeApprovalCard({ task, onDone }: { task: { id: string; projectId: string }; onDone: () => void }) {
+  const [approval, setApproval] = useState<CodeApproval | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetchTask(task.projectId, task.id).then((t) => { if (live) setApproval(isUnreadableTask(t) ? null : t.approval); }).catch((e: unknown) => { if (live) { setApproval(null); setError(e instanceof Error ? e.message : 'Could not read the task.'); } });
+    return () => { live = false; };
+  }, [task.id, task.projectId]);
+  const decide = async (decision: 'approve' | 'approve_all' | 'deny') => {
+    if (!approval) return;
+    setBusy(true); setError(null);
+    try { await decideTask(task.projectId, task.id, approval.id, decision); onDone(); }
+    catch (e) { setError((e as { status?: number }).status === 409 ? 'That request is already answered. Refreshing.' : e instanceof Error ? e.message : 'Could not send your answer.'); onDone(); }
+    finally { setBusy(false); }
+  };
+  if (approval === undefined) return <p className="pb-2 text-xs text-fg-subtle">Loading the request…</p>;
+  if (!approval) return <p role={error ? 'alert' : undefined} className="pb-2 text-xs text-fg-muted">{error || 'This task is not waiting on a request any more.'}</p>;
+  return (
+    <div className="mb-2 flex flex-col gap-2 rounded-md border border-warning p-3 text-sm">
+      <span className="font-medium">{approval.title}</span>
+      {approval.command && <code className="break-words rounded-sm bg-surface px-2 py-1 font-mono text-xs">{approval.command}</code>}
+      {approval.paths.length > 0 && <span className="break-words font-mono text-xs text-fg-muted">{approval.paths.join(', ')}</span>}
+      {approval.reason && <span className="text-xs text-fg-muted">{approval.reason}</span>}
+      {approval.diff && (
+        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface p-2 font-mono text-xs">{`${approval.diff.path}\n${approval.diff.newText ?? '(file removed)'}`}</pre>
+      )}
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      <span className="flex flex-wrap gap-2">
+        <Button size="sm" variant="brand" disabled={busy} onClick={() => void decide('approve')}>Approve</Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void decide('approve_all')}>Allow for this task</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void decide('deny')}>Deny</Button>
+      </span>
+    </div>
+  );
+}
+
+/** The real thing: code tasks the server is running now (GET /api/code/active), with their approval cards and Cancel. */
 function LiveCodeTasks() {
   const { tasks, error, loaded, refresh } = useActiveTasks();
   const [busy, setBusy] = useState<string | null>(null);
@@ -553,15 +591,17 @@ function LiveCodeTasks() {
       {loaded && !error && tasks.length === 0 && <p className="text-sm text-fg-subtle">No code tasks are running.</p>}
       <ul className="flex flex-col">
         {tasks.map((t) => (
-          <li key={t.id} className="flex items-center gap-3 border-t border-border py-2 first:border-t-0">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm">{t.title || 'Code task'}</span>
-              <span className={cn('text-xs text-fg-subtle', t.status === 'waiting_approval' && 'text-warning')}>
-                {LIVE_STATUS[t.status] ?? t.status}{t.approvalAction ? ` · ${t.approvalAction}` : ''} · {t.projectName}{t.stage ? ` · ${t.stage}` : ''} · {shortAge(t.updatedAt)}
+          <li key={t.id} className="flex flex-col border-t border-border py-2 first:border-t-0">
+            <span className="flex items-center gap-3 pb-1">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm">{t.title || 'Code task'}</span>
+                <span className={cn('text-xs text-fg-subtle', t.status === 'waiting_approval' && 'text-warning')}>
+                  {LIVE_STATUS[t.status] ?? t.status}{t.approvalAction ? ` · ${t.approvalAction}` : ''} · {t.projectName}{t.stage ? ` · ${t.stage}` : ''} · {shortAge(t.updatedAt)}
+                </span>
               </span>
+              <Button size="sm" variant="ghost" disabled={busy === t.id} onClick={() => void cancel(t)}>Cancel</Button>
             </span>
-            {t.status === 'waiting_approval' && <a className="text-sm" href="/">Decide in Code</a>}
-            <Button size="sm" variant="ghost" disabled={busy === t.id} onClick={() => void cancel(t)}>Cancel</Button>
+            {t.status === 'waiting_approval' && <CodeApprovalCard task={t} onDone={() => void refresh()} />}
           </li>
         ))}
       </ul>
