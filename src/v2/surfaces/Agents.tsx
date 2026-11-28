@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Archive, ArrowLeft, ArrowUpRight, BarChart3, Braces, Columns3, Coffee, LayoutList, Minus, ScrollText, Waves, Calendar, Camera, Check, ChevronRight, Copy, Download, FileText, FolderOpen, Globe, Hand,
   KeyRound, Lock, Mail, Monitor, MoreHorizontal, Palette, Plug, Plus, RotateCw, Search, Server, Shield, ShieldCheck, ShieldOff,
-  Sun, Terminal, TriangleAlert, type LucideIcon,
+  Sun, Terminal, TriangleAlert, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile } from '../lib/use-mobile';
@@ -30,6 +30,8 @@ import { downloadText, slug } from '../lib/download';
 import { useActiveTasks } from '../data/active-tasks';
 import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval } from '../../components/code/api';
 import { shortAge } from '../data/workspace';
+import { fetchPermittedTools, ToolsPreparingError } from '../../api';
+import type { PermittedBox } from '../../tool-catalogue';
 import {
   ACCESS, AGENTS, AWAY, CHANNELS, FEED, RUN_FLOW, TOOL_LOG, WORKSPACE, HARNESSES, MODELS, NEEDS_YOU_COUNT, OUTPUTS, PROJECTS, PROVIDERS, ROUTINES, RUN_TREE, SUGGESTED_CONNECTORS, TASKS,
   type AccessGroup, type AgentOutput, type FlowStepState, type WorkspaceFile, type AgentTask, type FeedItem, type OutputKind, type RunNode, type TaskLink, type TaskState,
@@ -780,12 +782,66 @@ function OutputsTab({ onOpen, selected }: { onOpen: (o: AgentOutput) => void; se
 
 const ACCESS_ICON: Record<AccessGroup['icon'], LucideIcon> = { files: FolderOpen, mail: Mail, calendar: Calendar, server: Server, vault: KeyRound, browser: Globe };
 
+const PERMISSION_LABEL: Record<string, string> = { allowed: 'Allowed', 'needs-approval': 'Asks first', unavailable: 'Unavailable' };
+
+/** The real access list: the tool boxes this account may use and how each tool is gated (GET /api/toolboxes/permitted). Read-only; the server decides. */
+function LiveTools() {
+  const [boxes, setBoxes] = useState<PermittedBox[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    let timer = 0;
+    const load = () => fetchPermittedTools(null, 'chat').then((r) => { if (live) { setBoxes(r.boxes); setError(null); } }).catch((e: unknown) => {
+      if (!live) return;
+      if (e instanceof ToolsPreparingError) { timer = window.setTimeout(load, Math.max(1000, e.retryAfterMs)); return; }
+      setError(e instanceof Error ? e.message : 'Could not read the tool list.');
+    });
+    void load();
+    return () => { live = false; window.clearTimeout(timer); };
+  }, []);
+  return (
+    <section aria-label="Tools this account can use" className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3">
+      <header className="flex items-center gap-2 pb-1">
+        <Wrench className="size-4 shrink-0 text-fg-muted" strokeWidth={1.75} />
+        <h3 className="flex-1 text-sm font-medium">Tools this account can use</h3>
+        <Badge variant="success">Live</Badge>
+      </header>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {!error && !boxes && <p className="text-sm text-fg-subtle">Reading the tool list…</p>}
+      {boxes?.length === 0 && <p className="text-sm text-fg-subtle">No tools are set up yet.</p>}
+      {boxes?.map((b) => (
+        <Collapsible key={b.id}>
+          <CollapsibleTrigger className="group/box flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left hover:bg-hover">
+            <ChevronRight className="size-3.5 shrink-0 text-fg-subtle transition-transform duration-fast group-data-[state=open]/box:rotate-90" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm">{b.label}</span>
+              <span className="block truncate text-xs text-fg-subtle">{b.state === 'available' ? b.description : b.reason || 'Unavailable'}</span>
+            </span>
+            <Badge variant={b.state === 'available' ? 'outline' : 'warning'}>{b.state === 'available' ? `${b.tools.length} ${b.tools.length === 1 ? 'tool' : 'tools'}` : 'Unavailable'}</Badge>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-0.5 pb-1 pl-6">
+            {b.tools.length === 0 && <span className="text-xs text-fg-subtle">No individual tools listed.</span>}
+            {b.tools.map((t) => (
+              <span key={t.name} className="flex items-center gap-2 text-xs">
+                <span className="min-w-0 flex-1 truncate font-mono text-fg-muted">{t.name}</span>
+                <span className={cn('shrink-0', t.permission === 'needs-approval' ? 'text-warning' : 'text-fg-subtle')}>{PERMISSION_LABEL[t.permission] ?? t.permission}{t.write ? ' · writes' : ''}</span>
+              </span>
+            ))}
+          </CollapsibleContent>
+        </Collapsible>
+      ))}
+    </section>
+  );
+}
+
 function AccessTab() {
   const [connected, setConnected] = useState<Record<string, boolean>>({});
   const [mcpUrl, setMcpUrl] = useState('');
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-fg-muted">What Noevia has access to. Turn anything off and the always-on agent stops using it at its next step.</p>
+      <LiveTools />
+      <h2 className="pt-2 text-sm font-medium">Sample access rules <Badge variant="outline">Preview</Badge></h2>
+      <p className="text-sm text-fg-muted">What an always-on agent could be given. These switches are samples and change nothing yet.</p>
       {ACCESS.map((g) => {
         const Icon = ACCESS_ICON[g.icon];
         return (

@@ -382,4 +382,6 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   assert.match(read('data', 'use-chat.ts'), /readPref\('webSearch'[\s\S]*turnBoxesFor\(text,[\s\S]*\['web-search'\]/);
   assert.match(read('components', 'Composer.tsx'), /disabled title="Attach files in the classic chat for now"/);
   assert.match(chat, /The reply ended without any answer text/);
+  assert.match(read('surfaces', 'Agents.tsx'), /function LiveTools[\s\S]*fetchPermittedTools\(null, 'chat'\)/);
+  assert.match(read('surfaces', 'Agents.tsx'), /decideTask\(task\.projectId, task\.id, approval\.id, decision\)/);
 });
