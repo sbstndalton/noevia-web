@@ -315,3 +315,29 @@ test('dedupe: the Chat row goes while New chat is in the rail, the Feed tab carr
   assert.match(read('surfaces', 'Agents.tsx'), /<TabsTrigger value="feed">Feed<\/TabsTrigger>/);
   assert.doesNotMatch(read('components', 'QuickToggles.tsx'), /Remote Browser|Globe|quickRemoteBrowser/);
 });
+
+test('whole shell, rendered: the rail offers only what is real, and the switch brings the rest back', async () => {
+  await withV2(async ({ React, load, render }) => {
+    const { AppShell } = await load('/src/v2/shell/AppShell.tsx');
+    const { WorkspaceProvider } = await load('/src/v2/data/workspace.tsx');
+    const shell = () => React.createElement(WorkspaceProvider, null, React.createElement(AppShell));
+    const rail = (html) => html.slice(html.indexOf('aria-label="Quick actions"'), html.indexOf('aria-label="Projects"'));
+    // A member, no Agents backend, Diary off: only Chat, Projects and Engine.
+    const member = rail(render(shell(), false, { user: { role: 'member', diaryEnabled: false } }));
+    assert.match(member, /New chat/);
+    for (const re of [/Scheduled/, /Daily brief/, /Agents/, /Diary/]) assert.doesNotMatch(member, re, `a member sees no ${re}`);
+    assert.match(member, /Engine/);
+    assert.doesNotMatch(member, />Chat</, 'New chat is the one chat door in the rail');
+    // The same member once the Agents backend answers: Agents and the daily brief appear, Scheduled still has no backend.
+    const withBackend = rail(render(shell(), false, { user: { role: 'member', diaryEnabled: true }, agentsAvailable: true }));
+    assert.match(withBackend, /Agents/);
+    assert.match(withBackend, /Daily brief/);
+    assert.match(withBackend, /Diary/);
+    assert.doesNotMatch(withBackend, /Scheduled/);
+    // An administrator keeps Agents (live code tasks) without the backend.
+    assert.match(rail(render(shell(), false, { user: { role: 'admin' } })), /Agents/);
+    // Switch ON: everything from today is back.
+    const on = rail(render(shell(), true, { user: { role: 'admin' } }));
+    for (const re of [/Scheduled/, /Daily brief/, /Agents/, /Diary/]) assert.match(on, re, `ON shows ${re}`);
+  });
+});
