@@ -1,4 +1,5 @@
-import { apiFetch } from '../../api';
+import { apiFetch, fetchAutoRoles } from '../../api';
+import { fetchAssignments } from '../../components/models/assignments';
 import { mm } from '../../components/models/mm';
 import { httpErrorMessage, readErrorBody, runDeleteModelFiles } from '../../components/models/delete-model-sequence';
 import type { InstalledModel } from '../../types';
@@ -91,6 +92,48 @@ export async function deleteModel(m: InstalledModel, kind: Exclude<DeleteKind, '
   }
   const outcome = await runDeleteModelFiles(() => deleteByName(m.name));
   return { rolesCleared: outcome.rolesCleared, settingsCleanupFailed: !!outcome.error };
+}
+
+// ---------- Roles a model holds, and waiting for a service to let go ----------
+
+const ROLE_ORDER = ['fast', 'smart', 'vision', 'code', 'creative'] as const;
+export const roleLabel = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
+
+/** The chat and vision roles (Fast, Smart, Vision, Code, Creative) that name this model right now. The server clears them when the model is
+ *  deleted and auto-routing then picks another model for them. Rejects when the roles cannot be read. */
+export async function rolesHeldBy(name: string): Promise<string[]> {
+  const { roles } = await fetchAutoRoles();
+  if (!roles) return [];
+  return ROLE_ORDER.filter((r) => roles[r] === name).map(roleLabel);
+}
+
+/** How long the delete waits for an embedding or reranking service to let go of a model it has just stopped using: classic's
+ *  (`LibraryTab.tsx` `deleteAfterRelease`): up to 12 tries, 2.5 s apart. Mutable so tests can shorten it. */
+export const RELEASE_RETRY = { attempts: 12, waitMs: 2500 };
+
+/** True when no service names this model any more but the embedding service (one noevia runs itself) may still hold it for a few
+ *  seconds while its router restarts, so the delete should wait and try again instead of refusing. False when a service really
+ *  uses it, and when that cannot be read. */
+export async function serviceIsReleasing(name: string): Promise<boolean> {
+  try {
+    const { services } = await fetchAssignments();
+    const embed = services.find((s) => s.id === 'embedding');
+    const reranks = services.some((s) => s.id === 'reranker' && s.model === name);
+    return !reranks && embed?.managed === true && embed.model !== name && embed.next !== name;
+  } catch { return false; }
+}
+
+/** Run `attempt` again while the server answers `modelInUse` (the service lets go slowly). `onWait` is told before each pause so the screen
+ *  can say it is waiting; `stopped` ends the wait; `alreadyTried` counts tries made before (they use up the same allowance). Any other failure, or running out of tries, is thrown as it is. */
+export async function whileServiceHolds<T>(attempt: () => Promise<T>, stopped: () => boolean, onWait: () => void, alreadyTried = 0): Promise<T> {
+  for (let i = alreadyTried; ; i++) {
+    try { return await attempt(); } catch (e) {
+      if ((e as { errorId?: string })?.errorId !== 'modelInUse' || i >= RELEASE_RETRY.attempts - 1 || stopped()) throw e;
+      onWait();
+      await new Promise((r) => setTimeout(r, RELEASE_RETRY.waitMs));
+      if (stopped()) throw e;
+    }
+  }
 }
 
 /** Ask the server to remove the entries of models whose file is gone (idempotent). `scanUntrusted` = the model folder looked

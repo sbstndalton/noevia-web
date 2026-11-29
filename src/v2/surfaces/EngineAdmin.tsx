@@ -13,7 +13,7 @@ import { appLocale } from '../../user-preferences';
 import type { InstalledModel } from '../../types';
 import {
   ModelOpError, deleteKind, deleteModel, fetchBudget, fetchIdle, fetchModelFiles, fileForModel, loadOrUnload, pruneMissing,
-  reloadPresets, saveBudget, saveIdle, type BudgetInfo, type DeleteKind, type IdleInfo, type ModelFile,
+  reloadPresets, roleLabel, rolesHeldBy, saveBudget, saveIdle, serviceIsReleasing, whileServiceHolds, type BudgetInfo, type DeleteKind, type IdleInfo, type ModelFile,
 } from '../data/engine-admin';
 import { plainError } from '../lib/errors';
 
@@ -112,6 +112,10 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   const [removeSettings, setRemoveSettings] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The chat and vision roles this model holds (they are cleared with it), the service that may still hold it, and the wait for it to let go.
+  const [held, setHeld] = useState<{ state: 'loading' } | { state: 'ready'; roles: string[] } | { state: 'failed' }>({ state: 'loading' });
+  const [releasing, setReleasing] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   // The folder scan names the file (and its saved settings). Without it classic deletes by the model's name; so does this.
@@ -122,39 +126,63 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
     return () => { on = false; };
   }, [kind, model.name]);
 
+  useEffect(() => {
+    if (kind === 'inuse') return;
+    let on = true;
+    rolesHeldBy(model.name).then((roles) => { if (on) setHeld({ state: 'ready', roles }); }).catch(() => { if (on) setHeld({ state: 'failed' }); });
+    return () => { on = false; };
+  }, [kind, model.name]);
+  // A model a live service is named for may only be held for a few seconds: when no service names it any more, Delete waits and retries.
+  useEffect(() => {
+    if (kind !== 'inuse') { setReleasing(false); return; }
+    let on = true;
+    void serviceIsReleasing(model.name).then((r) => { if (on) setReleasing(r); });
+    return () => { on = false; };
+  }, [kind, model.name]);
+
   const file = scan.state === 'ready' ? scan.file : undefined;
   const freed = (file ? gbText(bytesToModelSizeGB(file.bytes)) : null) ?? gbText(model.sizeGB);
-  const waiting = kind === 'normal' && scan.state === 'loading';
+  const checking = (kind === 'normal' && scan.state === 'loading') || (kind !== 'inuse' && held.state === 'loading');
+  const roles = held.state === 'ready' ? held.roles : [];
   // A folder-configured model is deleted file by file, so its saved settings are a separate choice; any other is deleted by name and the server removes both.
   const folderPath = !!file && (model.canDelete === false || model.source === 'preset');
 
   const confirm = async () => {
     const asked: DeleteKind = kind;
-    if (asked === 'inuse' || busy) return;
+    if ((asked === 'inuse' && !releasing) || busy) return;
     setBusy(true); setError('');
+    // Both the first try and a retry go the way a normal delete does.
+    const attempt = () => deleteModel(model, asked === 'inuse' ? 'normal' : asked, file, removeSettings);
+    const keepWaiting = (tried: number) => whileServiceHolds(attempt, () => !live.current, () => { if (live.current) setWaiting(true); }, tried);
     try {
-      const out = await deleteModel(model, asked, file, removeSettings);
-      const roles = out.rolesCleared?.length ? ` Also cleared from auto-routing: ${out.rolesCleared.map((r) => r.charAt(0).toUpperCase() + r.slice(1)).join(', ')}.` : '';
-      onDone({ ok: true, text: `${model.name} was deleted.${out.settingsCleanupFailed ? ' Its saved settings could not be cleaned up; they are harmless but still listed.' : ''}${roles}` });
+      let out;
+      try { out = asked === 'inuse' ? await keepWaiting(0) : await attempt(); } catch (e) {
+        // The server still holds the model for a service. If no service names it any more it lets go in a few seconds: wait and try again.
+        if (asked !== 'inuse' && (e as { errorId?: string })?.errorId === 'modelInUse' && await serviceIsReleasing(model.name)) out = await keepWaiting(1);
+        else throw e;
+      }
+      const cleared = out.rolesCleared?.length ? ` ${out.rolesCleared.map(roleLabel).join(', ')} ${out.rolesCleared.length === 1 ? 'was' : 'were'} cleared from auto-routing, which will pick another model.` : '';
+      onDone({ ok: true, text: `${model.name} was deleted.${out.settingsCleanupFailed ? ' Its saved settings could not be cleaned up; they are harmless but still listed.' : ''}${cleared}` });
     } catch (e) {
       const id = (e as { errorId?: string })?.errorId;
       // A refusal that changes what the confirm should say moves to that confirm, as in classic.
       if (id === 'modelInUse') { setKind('inuse'); return; }
       if (id === 'systemModel' && asked !== 'system') { setKind('system'); return; }
       if (live.current) setError(modelErrorText(e, `${model.name} could not be deleted. Nothing was removed. Try again.`, model.name));
-    } finally { if (live.current) setBusy(false); }
+    } finally { if (live.current) { setBusy(false); setWaiting(false); } }
   };
 
   const title = kind === 'missing' ? `Remove ${model.name} from the list?` : kind === 'inuse' ? `${model.name} is in use` : `Delete ${model.name}?`;
   return (
-    <AlertDialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
+    <AlertDialog open onOpenChange={(o) => { if (!o && (!busy || waiting)) onClose(); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
           <AlertDialogDescription>
             {kind === 'missing' && 'Its file is already gone from the disk, so nothing is freed. This only removes the leftover entry from the list. It cannot be undone.'}
             {kind === 'system' && 'Noevia uses this model itself to check messages before they are sent (auto routing). Without it, messages that need that check stay on this server. It will be deleted from the disk and cannot be undone.'}
-            {kind === 'inuse' && 'A background service (such as Diary search) is using this model right now, so it cannot be deleted yet. Choose a different model for that service first, then come back and delete this one.'}
+            {kind === 'inuse' && !releasing && 'A background service (such as Diary search) is using this model right now, so it cannot be deleted yet. Choose a different model for that service first, then come back and delete this one.'}
+            {kind === 'inuse' && releasing && 'A background service has just stopped using this model but may hold it for a few more seconds. Delete waits for it to let go. This permanently deletes the downloaded files from this server\'s disk and cannot be undone.'}
             {kind === 'normal' && `This permanently deletes ${file ? `the file ${file.name}${file.projector ? ' and its vision file' : ''}` : 'the downloaded files'} from this server's disk${freed ? ` and frees about ${freed}` : ''}. It cannot be undone. To use ${model.name} again, you would have to download it again.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -165,13 +193,20 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
           </label>
         )}
         {kind === 'normal' && scan.state === 'failed' && <p className="text-xs text-fg-subtle">The file list could not be read, so the exact file is not named here. The model's files will still be deleted.</p>}
+        {kind !== 'inuse' && roles.length > 0 && (
+          <p role="note" className="rounded-md border border-warning px-3 py-2 text-sm text-warning">
+            Noevia currently uses {model.name} for {roles.join(' and ')}. If you delete it, {roles.length === 1 ? 'that role is' : 'those roles are'} cleared and auto-routing will pick another model for {roles.length === 1 ? 'it' : 'them'}.
+          </p>
+        )}
+        {kind !== 'inuse' && held.state === 'failed' && <p className="text-xs text-fg-subtle">Noevia could not check whether {model.name} is chosen for Fast, Smart, Vision, Code or Creative. If it is, that role is cleared and auto-routing picks another model.</p>}
+        {waiting && <p role="status" className="text-sm text-fg-muted">Waiting for the service to let go of this model...</p>}
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>{kind === 'inuse' ? 'Close' : 'Keep it'}</AlertDialogCancel>
-          {kind !== 'inuse' && (
+          <AlertDialogCancel disabled={busy && !waiting}>{kind === 'inuse' && !releasing ? 'Close' : waiting ? 'Stop waiting' : 'Keep it'}</AlertDialogCancel>
+          {(kind !== 'inuse' || releasing) && (
             <AlertDialogAction
               className={buttonVariants({ variant: 'destructive' })}
-              disabled={busy || waiting}
+              disabled={busy || checking}
               onClick={(e) => { e.preventDefault(); void confirm(); }}
             >
               {busy ? 'Deleting…' : kind === 'missing' ? 'Remove from list' : 'Delete for good'}

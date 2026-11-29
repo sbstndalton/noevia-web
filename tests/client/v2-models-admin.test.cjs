@@ -177,7 +177,7 @@ test('Delete by name: confirmed delete sends classic\'s body, the model leaves t
     assert.equal(w.st.models.some((m) => m.name === 'qwen-27b'), false);
     assert.doesNotMatch(d.qa('tbody tr').map((r) => r.textContent).join('|'), /qwen-27b/);
     assert.match(d.text(), /qwen-27b was deleted/);
-    assert.match(d.text(), /cleared from auto-routing: Smart/);
+    assert.match(d.text(), /Smart was cleared from auto-routing, which will pick another model/);
   });
 });
 
