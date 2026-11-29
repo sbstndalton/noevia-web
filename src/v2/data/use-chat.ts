@@ -29,6 +29,10 @@ const TOOL_RESULT_LIMIT = 4000;
 interface Turn { resend?: ResendOutcome; variantOf?: VariantSource }
 
 /** `chatId` is the open chat (a fresh id for a new one); `existing` says the server already has it. */
+// A reload or tab close aborts the in-flight request; that is not a network failure and must not be written into the chat as one.
+let pageUnloading = false;
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { pageUnloading = true; });
+
 export function useChat(chatId: string, chat: ChatRow | null, existing: boolean, projectId: string | null) {
   const { upsertChat, patchChat } = useWorkspace();
   const home = chat?.projectId ?? projectId;
@@ -193,7 +197,10 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       }
     } catch (err) {
       if (!settled) {
-        if (controller.signal.aborted) {
+        if (pageUnloading) {
+          // The page is going away mid-reply: keep the partial text and mark it cut off (Continue / Retry), not a network error.
+          patchReply(replyId, (m) => ({ ...m, interrupted: true }));
+        } else if (controller.signal.aborted) {
           // Stop: keep what streamed in, marked stopped, never an error (#1784).
           patchReply(replyId, (m) => (m.content ? { ...m, stopped: true } : { ...m, senderLabel: STOPPED_SENDER }));
         } else {
