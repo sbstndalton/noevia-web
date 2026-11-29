@@ -76,7 +76,7 @@ The owner's order: the old (classic) UI is **removed** once v2 does everything i
 | C7 | Approvals waiting elsewhere or after reload | A banner "approval is waiting in another chat/device"; pending approvals reappear after a reload (`open-approvals.ts`, `ChatView.tsx:934`, `App.tsx:93`, `approval-restore-2936`). | MISSING | `grep -rniE 'open-approvals\|tool-approvals' src/v2` = 0. | A write the assistant asked permission for stays stuck: after a reload or on a second device the question is no longer shown, so the task just waits. | YES | M | No (`GET /api/tool-approvals`) |
 | C8 | Local vs cloud routing question | "Keep local" / "Send to cloud" card; the route explanation with scores (`RouteControls.tsx`, `ChatView.tsx:154-176`). | PARTIAL | Card: `Chat.tsx:159-160`, `data/use-chat.ts` (`decideRoute`). The "why was this routed" detail is not shown (`grep -rni 'routeRoleName\|scoresNote' src/v2` = 0). | You can still choose; you cannot see why Noevia picked a route. | NO | S | No |
 | C9 | Sources under an answer | Source chips for project answers (`SourceChips.tsx`, `source-chips.ts`). | DONE | `Chat.tsx:175-180`. | None. | NO | - | No |
-| C10 | Attach files and images to a message | "+ > Add files", drag and drop, paste, upload progress, size limits, rename-on-conflict, images read by the vision model (`ComposerActions.tsx`, `ChatView.tsx:699-701`, `attached-files.ts`, `turn-images.ts`, `uploadProjectFile`). | MISSING | Not for chat messages yet. Inside a project the composer's Add menu now adds files to the project (`Composer.tsx`, `ProjectUploadStrip`); outside a project the entry is shown disabled only with the unfinished switch; `data/use-chat.ts:140` sends `turnImageIds: []`; `grep -rniE 'attached-files\|turn-images\|onPaste' src/v2` = 0. | You could not ask about a file, a photo or a screenshot. | YES | M to L | No (chat send already takes files; `/api/chat`) |
+| C10 | Attach files and images to a message | "+ > Add files", drag and drop, paste, upload progress, size limits, rename-on-conflict, images read by the vision model (`ComposerActions.tsx`, `ChatView.tsx:699-701`, `attached-files.ts`, `turn-images.ts`, `uploadProjectFile`). | DONE | Closed 2026-11-29: Attach button, drop anywhere on the chat pane, and paste of pictures (`Composer.tsx`, `data/chat-attachments.ts`, `lib/chat-attach.ts`); chips with remove in the composer and on the sent message (`components/AttachmentChips.tsx`, `Chat.tsx`); sent as `turnImageIds` (`data/use-chat.ts`, kept for Retry, Regenerate and Edit). Same pipeline and limits as classic: `uploadProjectFile`, `uploadUnderFreeName`, 25 MB / 60 MB PDF, at most 12 pictures with the newest kept; a free chat's own storage via `POST /api/chats/:id/context`. Tests: `tests/client/v2-chat-attach.test.cjs`. Not done: chips on a sent message are not saved with the transcript (same as classic: this session only). | None. | NO | - | No |
 | C11 | Tools and connectors for a chat or one message | Choose which tools or connectors (Drive, Nextcloud, web) a chat or one message may use; counts; saved with chat or project (`ToolCatalogue.tsx:22`, `ComposerActions.tsx`, `fetchToolboxes`). | PARTIAL | Only the Web chip: `Composer.tsx:96-107`, `data/use-chat.ts:135-139` (`turnBoxesFor` with `web-search`). `grep -rniE 'ToolCatalogue\|fetchToolboxes' src/v2` = 0. | The assistant could search the web but could not be pointed at Google Drive or Nextcloud tools. | YES (if connectors are used) | M | No (`/api/toolboxes`, `/api/toolboxes/permitted`) |
 | C12 | Web search chip | On/off per device (`ComposerActions.tsx`). | DONE | `Composer.tsx:96-107`. | None. | NO | - | No |
 | C13 | Choose the model for one chat | Pick Auto or a specific local model, a cloud or ChatGPT model, context size, machine, per chat or project (`ModelPopup.tsx:48`, `RoutingModeChoice.tsx`, `ProjectRoutingMode.tsx`). | PARTIAL | `v2/components/ModelPicker.tsx:62-65`: local models only; a free chat says "Choose a model inside a project"; no cloud or provider models, no context size, no machine. | Cannot pick a cloud model (ChatGPT subscription or provider) for a chat, or a specific model outside a project. | YES (if cloud providers are used) | M | No |
@@ -222,7 +222,7 @@ These must be rewired to real v2 screens (or removed) before classic is deleted.
 | K7 | `surfaces/Diary.tsx:93` | `/diary` | E2 |
 | K8 | `surfaces/Engine.tsx:81,306,316,349,394,431` | `/models` (five links, one helper) | F2 to F9 |
 | K9 | ~~`surfaces/Projects.tsx:154`~~ | ~~text "Add them in the classic project page"~~ closed 2026-11-29 (instructions are editable in v2) | D3 |
-| K10 | ~~`components/Composer.tsx:82`~~ | ~~text "Attach files in the classic chat"~~ closed 2026-11-29 (inside a project the Add menu adds files to the project; outside one the entry exists only with the unfinished switch, disabled) | C10 |
+| K10 | ~~`components/Composer.tsx:82`~~ | ~~text "Attach files in the classic chat"~~ closed 2026-11-29, and the chat Add menu now has a real Attach button for every chat (inside a project the Add menu adds files to the project; outside one the entry exists only with the unfinished switch, disabled) | C10 |
 | K11 | `shell/Rail.tsx:382` | `window.location.href = '/'` "Classic Noevia" (becomes a self-loop when v2 is at `/`) | Remove, or point at the opt-out during the soak stage |
 
 Total: 16 user-visible hand-offs in 7 files, counting each link (15 with the unfinished switch off; K10 shows only with it on). K9 and K10 were closed on 2026-11-29 by the Projects group.
@@ -251,25 +251,25 @@ From the audit (`v2-placeholder-audit-2026-11-29.md`). They do not block removal
 |---|---|---|---|---|---|
 | A Entry, routing, shell | 16 | 2 | 7 | 7 | 0 |
 | B Sign-in, accounts, devices | 13 | 4 | 1 | 8 | 0 |
-| C Chat | 31 | 15 | 7 | 9 | 0 |
+| C Chat | 31 | 16 | 7 | 8 | 0 |
 | D Projects | 15 | 5 | 7 | 3 | 0 |
 | E Diary | 10 | 3 | 1 | 6 | 0 |
 | F Models and engine | 15 | 3 | 7 | 5 | 0 |
 | G Settings | 18 | 2 | 6 | 10 | 0 |
 | H Other views | 6 | 1 | 2 | 2 | 0 (1 n/a) |
 | L v2-only placeholders | 7 | 0 | 0 | 0 | 7 |
-| **Total** | **131** | **35** | **38** | **50** | **7** (+1 n/a) |
+| **Total** | **131** | **36** | **38** | **49** | **7** (+1 n/a) |
 
 Blocks removal today:
 
 | Verdict | Rows | Meaning |
 |---|---|---|
-| YES (firm) | 34 | A1 A3 A4 B2 B3 B4 B5 B6 B8 C7 C10 D1 D3 D4 D5 E2 E4 E8 F2 F3 F4 F5 F6 F8 F9 G2 G3 G5 G8 G9 G10 G13 G14 G16. G8 only repeats B8 to B11, so 33 distinct. |
+| YES (firm) | 33 | A1 A3 A4 B2 B3 B4 B5 B6 B8 C7 D1 D3 D4 D5 E2 E4 E8 F2 F3 F4 F5 F6 F8 F9 G2 G3 G5 G8 G9 G10 G13 G14 G16. G8 only repeats B8 to B11, so 32 distinct. (C10 closed 2026-11-29.) |
 | YES (only if the feature is on for this server or used) | 12 | A6 B10 B11 C11 C13 C27 D6 D9 E6 E7 G12 H3 |
 | OWNER (owner decides, counts as a blocker until then) | 7 | A11 languages, D8 research, D10 browser tasks, F11 decision service, G11 Customise, H1 Spaces, H2 Coworkers |
-| NO | 78 | Nice to have, or cosmetic, or already DONE |
+| NO | 79 | Nice to have, or cosmetic, or already DONE |
 
-So **46 of 131 rows are blockers (34 firm, 12 conditional) and 7 more are the owner's call.** Of the 123 classic-feature rows, 32 are fully done in v2 (26 percent) and 38 are partly done.
+So **45 of 131 rows are blockers (33 firm, 12 conditional) and 7 more are the owner's call.** Of the 123 classic-feature rows, 33 are fully done in v2 (27 percent) and 38 are partly done.
 
 Rough effort, sequential agent time (S about a quarter day, M half a day, L about three days; agents can work areas in parallel): the 33 firm blockers are about 30 agent-days (11 S, 14 M, 2 M-to-L, 6 L); the 12 conditional ones add about 15; the 7 owner items add about 15 if all are wanted. Plus the test replacement in the removal plan (stage 0).
 
@@ -286,7 +286,7 @@ Package order is also build order: a person who cannot sign in cannot test anyth
 | 3 | **Be the front door.** Old links redirect (A1), stale-page guard (A3), install icons, manifest, theme before first paint (A4); `/device` page if native sign-in is on (A6) | Needed the moment v2 is served at `/`; all small | A1 S (+ server), A3 S, A4 S, A6 S |
 | 4 | **Pending approvals survive reload** (C7) | Safety: an assistant waiting for permission must never be invisible | M |
 | 5 | **Projects can hold files and be edited** (D3 edit instructions, D4 memory, D5 file upload, D1 archive and restore; D6 folder import and linked folders if used). **Done 2026-11-29 except linked storage folders (D6), rename and icon (D3), pin and sort (D1)** | Projects are the core of daily use; archived ones are invisible today | D3 M, D4 S, D5 M-L, D1 S, D6 L |
-| 6 | **Chat attachments** (C10) | Cannot ask about a file or photo | M-L |
+| 6 | ~~**Chat attachments** (C10)~~ **Done 2026-11-29**: attach button, drop, paste, chips with remove, pictures read by the model | Cannot ask about a file or photo | M-L |
 | 7 | **Diary can be written and is safe** (E2 write and save, E8 recovery, E4 agent-read permission; E6 file workspace and E7 notes-app sharing if used) | Today v2 can only read the Diary | E2 L, E8 M, E4 S, E6 L, E7 M |
 | 8 | **Your data and privacy** (G2 assistant and style, G3 memory, G5 export, import, retention) | The person cannot see or erase what is remembered, or take data out | M each |
 | 9 | **Connections** (G9 storage sign-in, G10 Drive and Nextcloud, G12 providers and ChatGPT, C11 per-chat tools, C13 cloud model choice, B11 app passwords) | Repairing an expired sign-in and using connectors need these | G9 L, G10 L, G12 M, C11 M, C13 M, B11 M |

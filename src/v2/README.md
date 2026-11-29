@@ -44,3 +44,13 @@ button, drag and drop, a dropped or chosen folder) and, inside a project, add fi
 functions and limits (`uploadProjectFile`, `uploadUnderFreeName`, `sources.ts` `uploadLimit`, `folder-import.ts`); progress and refusals are in plain words
 (`lib/projects-model.ts`, pure and tested; `data/project-uploads.ts` keeps the progress rows). Every delete or forget asks first. Not done: linked
 storage folders and Refresh from storage, rename and icon, pin and sort. Tests: `tests/client/v2-projects.test.cjs`; `qa/v2-stub-server.cjs` answers the upload, file delete and folder plan routes.
+
+## Chat attachments (2026-11-29)
+
+A chat message can carry files and pictures: the Attach button in the composer, files dropped anywhere on the chat pane, and a picture pasted from the
+clipboard. Each file is uploaded the way classic does it (`uploadProjectFile`, `uploadUnderFreeName`, 25 MB a file and 60 MB for a PDF) into the open
+project, or for a free chat into the chat's own storage (`POST /api/chats/:id/context`, made on first use). The files wait as chips (with remove) and go
+with the next message: the names are shown on the sent message and the picture ids are sent as `turnImageIds` (at most 12, newest kept), which is what
+makes the model look at them. Retry, Regenerate and Edit send them again. Pure rules: `lib/chat-attach.ts`; state: `data/chat-attachments.ts`;
+chips: `components/AttachmentChips.tsx`. The project page's composer (starting a chat) still adds files to the project only. Tests:
+`tests/client/v2-chat-attach.test.cjs`; `qa/v2-stub-server.cjs` answers the chat-context route and gives pictures an asset id.
