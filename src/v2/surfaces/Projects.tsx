@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { plainError } from '../lib/errors';
-import { ArrowLeft, FileText, Folder, Link2, Lock, MoreHorizontal, Plus, Search, Server, Sparkles, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, FileText, Folder, Link2, MoreHorizontal, Plus, Search, Server, Sparkles, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile } from '../lib/use-mobile';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import { ScrollArea } from '../components/ui/scroll-area';
@@ -26,7 +26,7 @@ import { shortAge, useWorkspace } from '../data/workspace';
 import { useShowUnfinished } from '../lib/unfinished';
 import { createProject, deleteProject } from '../../api';
 import type { Project } from '../../types';
-import { InstructionsCard } from './ProjectCards';
+import { InstructionsCard, MemoryCard } from './ProjectCards';
 
 const PROJECT_ICON: Record<string, LucideIcon> = {
   server: Server,
@@ -151,15 +151,7 @@ function CardStack({ project }: { project: Project }) {
   return (
     <div className="flex flex-col gap-3">
       <InstructionsCard project={project} />
-      <Card>
-        <CardHeader><CardTitle>Memory</CardTitle><Badge variant="outline"><Lock /> Only you</Badge></CardHeader>
-        <CardContent>
-          {(project.memories || []).length === 0 && <span className="text-sm text-fg-subtle">Nothing remembered yet.</span>}
-          {(project.memories || []).map((m, i) => (
-            <span key={i} className="flex items-start gap-2 text-sm text-fg-muted"><FileText className="mt-0.5 size-4 shrink-0" /><span className="break-words">{m}</span></span>
-          ))}
-        </CardContent>
-      </Card>
+      <MemoryCard project={project} />
       <Card>
         <CardHeader><CardTitle>Context</CardTitle></CardHeader>
         {(project.files || []).length === 0 && <span className="text-sm text-fg-subtle">No files or sources yet.</span>}

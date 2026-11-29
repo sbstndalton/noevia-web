@@ -31,9 +31,9 @@ async function withDom(fn, { projects = [project()], onRequest } = {}) {
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const saved = {};
   const domNames = Object.getOwnPropertyNames(w).filter((k) => /^(HTML|SVG)\w*Element$|^(Element|Node|Event|MouseEvent|KeyboardEvent|MutationObserver|DocumentFragment|CustomEvent|FocusEvent|DragEvent|File|FileReader|Blob|FileList|DataTransfer)$/.test(k));
-  const names = ['window', 'document', 'localStorage', 'fetch', 'Headers', 'ResizeObserver', 'IS_REACT_ACT_ENVIRONMENT', ...domNames];
+  const names = ['window', 'document', 'localStorage', 'fetch', 'Headers', 'ResizeObserver', 'IS_REACT_ACT_ENVIRONMENT', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', ...domNames];
   for (const k of names) saved[k] = Object.getOwnPropertyDescriptor(global, k);
-  Object.assign(global, { window: w, document: w.document, localStorage: w.localStorage, Headers: w.Headers, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} }, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(global, { window: w, document: w.document, localStorage: w.localStorage, Headers: w.Headers, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} }, IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: w.getComputedStyle.bind(w), requestAnimationFrame: (f) => setTimeout(f, 0), cancelAnimationFrame: clearTimeout });
   for (const k of domNames) Object.defineProperty(global, k, { value: w[k], configurable: true, writable: true });
   const world = { projects: projects.map((p) => ({ ...p })), requests: [], failNext: new Set() };
   global.fetch = async (input, init = {}) => {
@@ -163,5 +163,73 @@ test('instructions: Discard puts the saved text back; an outside change shows un
     w.dispatchEvent(new w.Event('cowork:workspace-changed'));
     await settle();
     assert.equal(q('textarea').value, 'Mine');
+  });
+});
+
+// ── 2. Memory ────────────────────────────────────────────────────────────────────────────────
+
+test('memory text: one fact per line, blank lines and padding dropped, forgetting one keeps the rest in order', async () => {
+  const { parseMemory, memoryText, memoryWithout } = await model();
+  assert.deepEqual(parseMemory('  Likes tea \n\n\r\nNo nuts\n'), ['Likes tea', 'No nuts']);
+  assert.deepEqual(parseMemory(''), []);
+  assert.equal(memoryText(['a', 'b']), 'a\nb');
+  assert.equal(memoryText(undefined), '');
+  assert.deepEqual(memoryWithout(['a', 'b', 'c'], 1), ['a', 'c']);
+  assert.deepEqual(memoryWithout(undefined, 0), []);
+});
+
+test('memory: facts are listed, editable as text, forgotten one at a time behind a confirm, or all at once', async () => {
+  await withDom(async ({ React, load, mount, live, settle, setValue, click, q, qa, byText, world }) => {
+    const { MemoryCard } = await load('/src/v2/surfaces/ProjectCards.tsx');
+    world.projects[0].memories = ['Prefers short answers', 'Allergic to nuts', 'Cooks for four'];
+    await mount(React.createElement(live(MemoryCard)));
+    await settle();
+    assert.match(q('[data-slot=card]').textContent, /Only you/);
+    assert.match(q('[data-slot=card]').textContent, /Allergic to nuts/);
+    // Forget one: a confirm first, and cancelling changes nothing.
+    await click(q('button[aria-label="Forget: Allergic to nuts"]'));
+    assert.match(q('[role=alertdialog]').textContent, /Allergic to nuts.*removed from the memory/);
+    await click(byText('button', 'Keep it'));
+    assert.equal(world.projects[0].memories.length, 3);
+    await click(q('button[aria-label="Forget: Allergic to nuts"]'));
+    await click(byText('[role=alertdialog] button', 'Forget'));
+    await settle();
+    assert.deepEqual(world.projects[0].memories, ['Prefers short answers', 'Cooks for four']);
+    assert.equal(q('button[aria-label="Forget: Allergic to nuts"]'), null);
+    // Edit as text: fix a fact and add one.
+    await click(q('button[aria-label="Edit memory"]'));
+    const box = q('textarea[aria-label^="Project memory"]');
+    assert.equal(box.value, 'Prefers short answers\nCooks for four');
+    assert.equal(byText('button', 'Save memory').disabled, true);
+    await setValue(box, 'Prefers short answers\nCooks for five\n\nVegetarian on Fridays');
+    await click(byText('button', 'Save memory'));
+    await settle();
+    assert.deepEqual(world.projects[0].memories, ['Prefers short answers', 'Cooks for five', 'Vegetarian on Fridays']);
+    assert.equal(q('textarea'), null, 'back to the list');
+    // Forget everything.
+    await click(byText('button', 'Forget everything'));
+    assert.match(q('[role=alertdialog]').textContent, /3 facts/);
+    await click(byText('[role=alertdialog] button', 'Forget everything'));
+    await settle();
+    assert.deepEqual(world.projects[0].memories, []);
+    assert.match(q('[data-slot=card]').textContent, /Nothing remembered yet/);
+    assert.equal(qa('button[aria-label^="Forget"]').length, 0);
+  });
+});
+
+test('memory: a failed save says so in plain words and keeps the edit open', async () => {
+  await withDom(async ({ React, load, mount, live, settle, setValue, click, q, byText, world }) => {
+    const { MemoryCard } = await load('/src/v2/surfaces/ProjectCards.tsx');
+    world.projects[0].memories = ['One'];
+    await mount(React.createElement(live(MemoryCard)));
+    await settle();
+    await click(q('button[aria-label="Edit memory"]'));
+    await setValue(q('textarea'), 'One\nTwo');
+    world.failNext.add('/config');
+    await click(byText('button', 'Save memory'));
+    await settle();
+    assert.match(q('[role=alert]').textContent, /Could not/);
+    assert.equal(q('textarea').value, 'One\nTwo');
+    assert.deepEqual(world.projects[0].memories, ['One']);
   });
 });
