@@ -120,7 +120,7 @@ function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
   useEffect(() => { if (!touched.current) setOpen(noAnswer); }, [noAnswer]);
   return (
     <Collapsible open={open} onOpenChange={(v) => { touched.current = true; setOpen(v); }}>
-      <CollapsibleTrigger className="group/think flex items-center gap-1 text-sm text-fg-subtle hover:text-fg-muted">
+      <CollapsibleTrigger className="group/think flex min-h-8 items-center gap-1 text-sm text-fg-subtle hover:text-fg-muted">
         <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/think:rotate-90" />
         {thinking ? 'Thinking…' : m.reasoningMs ? `Thought for ${Math.max(1, Math.round(m.reasoningMs / 1000))} seconds` : 'Thoughts'}
       </CollapsibleTrigger>
