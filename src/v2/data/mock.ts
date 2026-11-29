@@ -213,7 +213,7 @@ export const USAGE_STATS = [
 /** Life/work areas the always-on agent files its updates under. `all` is the Everything pill. */
 export const CHANNELS = ['server-management', 'school', 'small-business'] as const;
 
-export type TaskState = 'running' | 'needs-input' | 'queued' | 'done';
+export type TaskState = 'running' | 'needs-input' | 'queued' | 'done' | 'failed' | 'cancelled' | 'interrupted';
 
 export interface TaskLink { id: string; title: string; state: TaskState }
 

@@ -218,7 +218,7 @@ function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme
         <Segmented label="Corner radius" options={RADII} value={appearance.radius} onChange={(v) => set('radius', v)} />
       </Section>
 
-      <label className="flex items-center justify-between gap-4 text-sm">
+      <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-4 text-sm">
         <span>
           Reduce motion
           <span className="block text-xs text-fg-subtle">Follows your system setting until changed</span>
@@ -346,7 +346,7 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
                 }}
                 onDragEnd={() => setDragFrom(null)}
                 className={cn(
-                  'flex items-center gap-2 rounded-lg border border-border bg-surface p-2 transition-colors duration-fast',
+                  'flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-surface p-2 transition-colors duration-fast',
                   dragFrom === i && 'border-brand',
                   entry.visible === false && 'text-fg-subtle',
                 )}

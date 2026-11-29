@@ -38,6 +38,28 @@ const state = {
   decisions: [],
   lastChat: null,
   codeTasks: [{ id: 'qa-t1', projectId: 'proj-qa1', projectName: 'QA HomeLab', title: 'QA synthetic code task', status: 'waiting_approval', stage: 'edit', updatedAt: now - 60000, approvalAction: 'write file' }, { id: 'qa-t2', projectId: 'proj-qa1', projectName: 'QA HomeLab', title: 'QA second task', status: 'running', stage: 'test', updatedAt: now - 30000, approvalAction: null }],
+  agentsFeed: [
+    {
+      id: 'qa-af1', kind: 'briefing', channel: 'ops', createdAt: now - 3600000, title: 'QA Morning brief',
+      points: ['Synthetic overnight check passed.', 'One approval waiting in #ops.'],
+      links: [{ id: 'qa-ar1', title: 'QA nightly health sweep', state: 'running' }],
+    },
+    {
+      id: 'qa-af2', kind: 'approval', channel: 'ops', createdAt: now - 1800000, title: 'QA Restart worker container',
+      agent: 'Overseer', action: 'docker restart qa-worker', detail: 'Synthetic health check failed twice.',
+      approval: { id: 'qa-ap-1', state: 'open' },
+    },
+    {
+      id: 'qa-af3', kind: 'update', channel: 'research', createdAt: now - 600000, title: 'QA Digest ready',
+      body: 'Summarised 4 synthetic notes for review.',
+      links: [{ id: 'qa-ar3', title: 'QA digest run', state: 'failed' }],
+    },
+  ],
+  agentsRuns: [
+    { id: 'qa-ar1', title: 'QA nightly health sweep', channel: 'ops', state: 'running', elapsedMs: 185000, bucket: 'today', trigger: 'schedule' },
+    { id: 'qa-ar2', title: 'QA restart worker approval', channel: 'ops', state: 'needs-input', elapsedMs: 92000, bucket: 'today', trigger: 'alert' },
+    { id: 'qa-ar3', title: 'QA digest run', channel: 'research', state: 'failed', elapsedMs: 41000, bucket: 'today', trigger: 'manual' },
+  ],
 };
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
@@ -195,5 +217,69 @@ http.createServer(async (req, res) => {
   if (p === '/api/integrations/storage') return json({ kind: 'nextcloud', baseUrl: 'https://qa.invalid', username: 'qa', corpusRoot: 'QA' });
   if (p === '/api/providers/chatgpt') return json({ state: 'disconnected' });
   if (p === '/api/providers') return json({ providers: [{ id: 'qa-prov', label: 'QA endpoint', baseUrl: 'http://qa.invalid/v1', defaultModel: 'qa-model' }] });
+  if (process.env.AGENTS_BACKEND === '1') {
+    if (p === '/api/agents/summary' && req.method === 'GET') {
+      const openApprovals = state.agentsFeed.filter((f) => f.kind === 'approval' && f.approval && f.approval.state === 'open').length;
+      const unread = state.agentsFeed.filter((f) => !f.readAt && !f.dismissedAt).length;
+      const running = state.agentsRuns.filter((r) => !r.archived && r.state === 'running').length;
+      const needsInputs = state.agentsRuns.filter((r) => !r.archived && r.state === 'needs-input').length;
+      return json({
+        needsYou: openApprovals + needsInputs,
+        unread,
+        running,
+        since: now - 8 * 3600000,
+        away: {
+          finished: state.agentsRuns.filter((r) => r.state === 'done').length,
+          outputs: 2,
+          needs: openApprovals,
+          lines: ['QA synthetic health sweep is running.', 'One synthetic approval is waiting in #ops.'],
+        },
+        agent: { name: 'QA Overseer', status: running > 0 ? 'running' : openApprovals > 0 ? 'waiting' : 'idle', last: 'active now' },
+      });
+    }
+    if (p === '/api/agents/feed' && req.method === 'GET') {
+      const ch = url.searchParams.get('channel') || '';
+      const limit = Number(url.searchParams.get('limit') || 50);
+      const items = state.agentsFeed.filter((f) => (!ch || f.channel === ch) && !f.dismissedAt).slice(0, limit);
+      return json({ items });
+    }
+    if ((m = /^\/api\/agents\/feed\/([^/]+)\/(read|dismiss)$/.exec(p)) && req.method === 'POST') {
+      const item = state.agentsFeed.find((f) => f.id === m[1]);
+      if (!item) return json({ error: 'not found' }, 404);
+      if (m[2] === 'read') item.readAt = Date.now();
+      else item.dismissedAt = Date.now();
+      return json({ ok: true });
+    }
+    if (p === '/api/agents/runs' && req.method === 'GET') {
+      const st = url.searchParams.get('state') || '';
+      const limit = Number(url.searchParams.get('limit') || 50);
+      const runs = state.agentsRuns.filter((r) => !st || r.state === st).slice(0, limit);
+      return json({ runs });
+    }
+    if (p === '/api/agents/runs' && req.method === 'POST') {
+      const id = `qa-ar-${Date.now()}`;
+      state.agentsRuns.unshift({ id, title: `QA ${b.kind || 'brief'} run`, channel: 'ops', state: 'running', elapsedMs: 1000, bucket: 'today', trigger: 'manual' });
+      return json({ runId: id }, 202);
+    }
+    if ((m = /^\/api\/agents\/runs\/([^/]+)\/(cancel|archive)$/.exec(p)) && req.method === 'POST') {
+      const run = state.agentsRuns.find((r) => r.id === m[1]);
+      if (!run) return json({ error: 'not found' }, 404);
+      if (m[2] === 'cancel') { run.state = 'cancelled'; return json({ ok: true, state: 'cancelled' }); }
+      run.archived = true;
+      return json({ ok: true, archived: true });
+    }
+    if ((m = /^\/api\/agents\/approvals\/([^/]+)$/.exec(p)) && req.method === 'POST') {
+      const item = state.agentsFeed.find((f) => f.approval && f.approval.id === m[1]);
+      if (!item) return json({ error: 'not found' }, 404);
+      item.approval.state = b.choice === 'approve' ? 'approved' : 'rejected';
+      return json({ state: item.approval.state });
+    }
+    if (p === '/api/agents/stop' && req.method === 'POST') {
+      for (const r of state.agentsRuns) {
+        if (r.state === 'running' || r.state === 'queued') r.state = 'cancelled';
+      }
+      return json({ ok: true });
+    }
+  }
   return json({ error: `stub: ${p}` }, 404);
 }).listen(PORT, '127.0.0.1', () => console.log(`v2 stub on http://127.0.0.1:${PORT}/ui-v2.html (dist ${DIST})`));

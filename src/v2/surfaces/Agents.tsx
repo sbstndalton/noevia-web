@@ -28,6 +28,13 @@ import { AGENT_MODES, type AgentMode } from '../shell/layout-model';
 import { Progress } from '../components/ui/progress';
 import { downloadText, slug } from '../lib/download';
 import { useActiveTasks } from '../data/active-tasks';
+import {
+  useAgentsBackend,
+  type AgentsSummary,
+  type ApiAgentRun,
+  type ApiFeedItemBase,
+  type ApprovalState,
+} from '../data/agents-api';
 import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval } from '../../components/code/api';
 import { shortAge } from '../data/workspace';
 import { fetchPermittedTools, ToolsPreparingError } from '../../api';
@@ -107,7 +114,7 @@ function HarnessChooser({
           <span className="block text-sm font-medium">Run this with…</span>
           <span className="block truncate text-xs text-fg-subtle">“{task}”</span>
         </div>
-        <label className="flex shrink-0 items-center gap-2 text-xs text-fg-muted">
+        <label className="flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 text-xs text-fg-muted">
           <Switch aria-label="Remember for this project" /> remember for this project
         </label>
       </div>
@@ -209,7 +216,7 @@ function RemoteDesktop() {
           <span className="font-mono text-xs text-fg-subtle">1280×720 · Chromium sandbox</span>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-bg px-3 py-2">
+      <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-md border border-border bg-bg px-3 py-2">
         <label className="flex flex-1 cursor-pointer items-center justify-between gap-3 text-sm">
           <span className="flex items-center gap-2"><Hand className="size-4 text-fg-muted" strokeWidth={1.75} /> {control ? 'You have control' : 'Take control'}</span>
           <Switch checked={control} onCheckedChange={setControl} aria-label="You have control" />
@@ -290,12 +297,23 @@ export const AGENT_TABS = ['feed', 'tasks', 'outputs', 'access'] as const;
 type AgentTab = (typeof AGENT_TABS)[number];
 type InspectorTab = 'run' | 'desktop' | 'output';
 
-const TASK_LABEL: Record<TaskState, string> = { running: 'Running', 'needs-input': 'Needs input', queued: 'Queued', done: 'Done' };
+const TASK_LABEL: Record<TaskState, string> = {
+  running: 'Running',
+  'needs-input': 'Needs input',
+  queued: 'Queued',
+  done: 'Done',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  interrupted: 'Interrupted',
+};
 
-/** Task status mark: green dot running, amber half-dot needs input, hollow ring queued, check done. */
+/** Task status mark: green dot running, amber half-dot needs input, hollow ring queued, check done, red dot failed, neutral cancelled/interrupted. */
 function TaskDot({ state }: { state: TaskState }) {
   const label = TASK_LABEL[state];
   if (state === 'done') return <Check role="img" aria-label={label} className="size-3 shrink-0 text-fg-subtle" strokeWidth={2.25} />;
+  if (state === 'failed') return <span role="img" aria-label={label} className="inline-block size-2 shrink-0 rounded-full bg-danger" />;
+  if (state === 'cancelled') return <span role="img" aria-label={label} className="inline-block size-2 shrink-0 rounded-full bg-fg-subtle" />;
+  if (state === 'interrupted') return <span role="img" aria-label={label} className="inline-block size-2 shrink-0 rounded-full border border-fg-subtle bg-fg-subtle/40" />;
   if (state === 'needs-input') {
     return (
       <span role="img" aria-label={label} className="relative inline-block size-2 shrink-0 overflow-hidden rounded-full border border-warning">
@@ -305,6 +323,68 @@ function TaskDot({ state }: { state: TaskState }) {
   }
   if (state === 'queued') return <span role="img" aria-label={label} className="inline-block size-2 shrink-0 rounded-full border border-fg-subtle" />;
   return <StatusDot state="running" />;
+}
+
+type LiveFeedItem = FeedItem & {
+  approval?: { id: string; state: ApprovalState };
+  readAt?: number | null;
+  dismissedAt?: number | null;
+};
+
+function formatFeedWhen(epochMs: number): string {
+  const d = new Date(epochMs);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  if (sameDay) return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function formatElapsedMs(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '0s';
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s < 10 ? '0' : ''}${s}s`;
+  return `${s}s`;
+}
+
+function apiFeedToUiFeed(item: ApiFeedItemBase): LiveFeedItem {
+  const when = formatFeedWhen(item.createdAt);
+  const base = { id: item.id, channel: item.channel, when, title: item.title, readAt: item.readAt, dismissedAt: item.dismissedAt };
+  if (item.kind === 'briefing') {
+    return { ...base, kind: 'briefing', points: item.points ?? [], links: item.links ?? [] };
+  }
+  if (item.kind === 'alert') {
+    return { ...base, kind: 'alert', body: item.body ?? '', source: item.source ?? '', links: item.links ?? [] };
+  }
+  if (item.kind === 'approval') {
+    return {
+      ...base,
+      kind: 'approval',
+      agent: item.agent ?? 'Agent',
+      action: item.action ?? item.title,
+      detail: item.detail ?? '',
+      browser: item.browser,
+      diff: item.diff,
+      approval: item.approval,
+    };
+  }
+  return { ...base, kind: 'update', body: item.body ?? '', links: item.links ?? [] };
+}
+
+function apiRunToUiTask(run: ApiAgentRun): AgentTask {
+  return {
+    id: run.id,
+    title: run.title,
+    channel: run.channel,
+    state: run.state,
+    elapsed: run.state === 'queued' ? 'queued' : formatElapsedMs(run.elapsedMs),
+    bucket: run.bucket,
+    archived: run.archived,
+  };
 }
 
 function TaskChip({ link, onOpen }: { link: TaskLink; onOpen: (id: string) => void }) {
@@ -327,14 +407,14 @@ function ChannelTag({ channel }: { channel: string }) {
 
 const FEED_ICON: Record<FeedItem['kind'], LucideIcon> = { briefing: Sun, alert: Mail, update: Server, approval: ShieldCheck };
 
-function FeedCardShell({ item, children, tone }: { item: FeedItem; children: ReactNode; tone?: 'warning' }) {
+function FeedCardShell({ item, children, tone, live }: { item: FeedItem; children: ReactNode; tone?: 'warning'; live?: boolean }) {
   const Icon = FEED_ICON[item.kind];
   return (
     <article className={cn('flex animate-message-in flex-col gap-2.5 rounded-lg border bg-surface p-4', tone === 'warning' ? 'border-warning' : 'border-border')}>
       <header className="flex items-center gap-2">
         <Icon className={cn('size-4 shrink-0', item.kind === 'briefing' ? 'text-brand' : 'text-fg-muted')} strokeWidth={1.75} />
         <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</h3>
-        <Badge variant="outline">Sample</Badge>
+        {!live && <Badge variant="outline">Sample</Badge>}
         <ChannelTag channel={item.channel} />
         <span className="shrink-0 font-mono text-xs text-fg-subtle tabular-nums">{item.when}</span>
       </header>
@@ -343,24 +423,68 @@ function FeedCardShell({ item, children, tone }: { item: FeedItem; children: Rea
   );
 }
 
-/** AG-UI style inline action card: Approve / Deny / Open in Remote Browser, with Undo. */
-function ApprovalCard({ item, onBrowser }: { item: Extract<FeedItem, { kind: 'approval' }>; onBrowser: () => void }) {
-  const [decided, setDecided] = useState<'approved' | 'denied' | null>(null);
+/** AG-UI style inline action card: Approve / Deny / Open in Remote Browser, with Undo on sample cards. */
+function ApprovalCard({
+  item, onBrowser, live, onDecide,
+}: {
+  item: Extract<LiveFeedItem, { kind: 'approval' }>;
+  onBrowser: () => void;
+  live?: boolean;
+  onDecide?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
+}) {
+  const [sampleDecided, setSampleDecided] = useState<'approved' | 'denied' | null>(null);
+  const [liveDecided, setLiveDecided] = useState<ApprovalState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const serverState = live ? (liveDecided ?? item.approval?.state ?? 'open') : null;
+  const isResolved = live ? serverState !== 'open' : sampleDecided !== null;
+
+  const submit = async (choice: 'approve' | 'reject') => {
+    if (!onDecide) return;
+    const approvalId = item.approval?.id ?? item.id;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await onDecide(approvalId, choice);
+      setLiveDecided(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not send decision.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <FeedCardShell item={item} tone={decided ? undefined : 'warning'}>
+    <FeedCardShell item={item} tone={isResolved ? undefined : 'warning'} live={live}>
       <p className="text-sm text-fg-muted"><span className="font-medium text-fg">{item.agent}</span> wants to {formatInlineCode(`\`${item.action}\``)}</p>
       <p className="text-xs text-fg-subtle">{item.detail}</p>
       {item.diff && <DiffBlock diff={item.diff} />}
-      {decided ? (
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      {live ? (
+        serverState !== 'open' ? (
+          <div className="flex items-center gap-2 text-xs text-fg-muted">
+            <Badge variant={serverState === 'approved' ? 'success' : serverState === 'rejected' ? 'destructive' : 'outline'}>
+              {serverState === 'approved' ? 'Approved' : serverState === 'rejected' ? 'Rejected' : 'Expired'}
+            </Badge>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy} onClick={() => void submit('approve')}>Approve</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void submit('reject')}>Deny</Button>
+            {item.browser && <Button size="sm" variant="outline" className="ml-auto" onClick={onBrowser}><Monitor /> Open in Remote Browser</Button>}
+          </div>
+        )
+      ) : sampleDecided ? (
         <div className="flex items-center gap-2 text-xs text-fg-muted">
-          <Badge variant={decided === 'approved' ? 'success' : 'outline'}>{decided === 'approved' ? 'Approved' : 'Denied'}</Badge>
-          <Button size="sm" variant="ghost" onClick={() => setDecided(null)}>Undo</Button>
+          <Badge variant={sampleDecided === 'approved' ? 'success' : 'outline'}>{sampleDecided === 'approved' ? 'Approved' : 'Denied'}</Badge>
+          <Button size="sm" variant="ghost" onClick={() => setSampleDecided(null)}>Undo</Button>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
           {/* A sample card: nothing is connected, so it cannot be answered (it must never say "Approved"). */}
-          <Button size="sm" disabled title="Sample card: no agent is connected yet" onClick={() => setDecided('approved')}>Approve</Button>
-          <Button size="sm" variant="ghost" disabled title="Sample card: no agent is connected yet" onClick={() => setDecided('denied')}>Deny</Button>
+          <Button size="sm" disabled title="Sample card: no agent is connected yet" onClick={() => setSampleDecided('approved')}>Approve</Button>
+          <Button size="sm" variant="ghost" disabled title="Sample card: no agent is connected yet" onClick={() => setSampleDecided('denied')}>Deny</Button>
           {item.browser && <Button size="sm" variant="outline" className="ml-auto" onClick={onBrowser}><Monitor /> Open in Remote Browser</Button>}
         </div>
       )}
@@ -368,10 +492,18 @@ function ApprovalCard({ item, onBrowser }: { item: Extract<FeedItem, { kind: 'ap
   );
 }
 
-function FeedCard({ item, onTask, onBrowser }: { item: FeedItem; onTask: (id: string) => void; onBrowser: () => void }) {
-  if (item.kind === 'approval') return <ApprovalCard item={item} onBrowser={onBrowser} />;
+function FeedCard({
+  item, onTask, onBrowser, live, onDecide,
+}: {
+  item: LiveFeedItem;
+  onTask: (id: string) => void;
+  onBrowser: () => void;
+  live?: boolean;
+  onDecide?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
+}) {
+  if (item.kind === 'approval') return <ApprovalCard item={item} onBrowser={onBrowser} live={live} onDecide={onDecide} />;
   return (
-    <FeedCardShell item={item}>
+    <FeedCardShell item={item} live={live}>
       {item.kind === 'briefing' ? (
         <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-fg-muted">
           {item.points.map((p) => <li key={p}>{p}</li>)}
@@ -436,8 +568,17 @@ function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]
 }
 
 function FeedTab({
-  channels, onAddChannel, onTask, onBrowser,
-}: { channels: string[]; onAddChannel: (c: string) => void; onTask: (id: string) => void; onBrowser: () => void }) {
+  channels, onAddChannel, onTask, onBrowser, live, feedItems, summary, onDecideApproval,
+}: {
+  channels: string[];
+  onAddChannel: (c: string) => void;
+  onTask: (id: string) => void;
+  onBrowser: () => void;
+  live?: boolean;
+  feedItems?: LiveFeedItem[];
+  summary?: AgentsSummary | null;
+  onDecideApproval?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
+}) {
   const [channel, setChannel] = useState('all');
   const [approval, setApproval] = useState<Approval>('manual');
   const [project, setProject] = useState(PROJECTS[0].name);
@@ -446,27 +587,35 @@ function FeedTab({
   const [run, setRun] = useState<{ harness: string; task: string } | null>(null);
   const [away, setAway] = useState(true);
   const needsRef = useRef<HTMLDivElement>(null);
-  const items = channel === 'all' ? FEED : FEED.filter((f) => f.channel === channel);
+  const sourceFeed: LiveFeedItem[] = live ? (feedItems ?? []).filter((f) => !f.dismissedAt) : FEED;
+  const items = channel === 'all' ? sourceFeed : sourceFeed.filter((f) => f.channel === channel);
   // Opens with what matters: approvals first, then everything else newest first.
-  const needs = items.filter((f) => f.kind === 'approval');
-  const rest = items.filter((f) => f.kind !== 'approval');
+  const needs = items.filter((f) => f.kind === 'approval' && (!live || f.approval?.state === 'open'));
+  const rest = items.filter((f) => !(f.kind === 'approval' && (!live || f.approval?.state === 'open')));
 
   return (
     <div className="flex flex-col gap-4">
-      {away && <AwaySummary onDismiss={() => setAway(false)} onNeedsYou={() => { setAway(false); setChannel('all'); window.setTimeout(() => needsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0); }} />}
+      {away && (
+        <AwaySummary
+          live={live}
+          summary={summary}
+          onDismiss={() => setAway(false)}
+          onNeedsYou={() => { setAway(false); setChannel('all'); window.setTimeout(() => needsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0); }}
+        />
+      )}
       <ChannelPills channels={channels} value={channel} onChange={setChannel} onAdd={(c) => { onAddChannel(c); setChannel(c); }} />
       {needs.length > 0 && (
         <div ref={needsRef} className="flex scroll-mt-4 flex-col gap-3" aria-label="Needs you" role="feed">
           <h2 className="flex items-center gap-1.5 text-xs font-medium text-warning"><TaskDot state="needs-input" /> Needs you · {needs.length}</h2>
-          {needs.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} />)}
+          {needs.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} live={live} onDecide={onDecideApproval} />)}
         </div>
       )}
       <div className="flex flex-col gap-3" aria-label="Proactive updates" role="feed">
         {rest.length > 0 && <h2 className="text-xs font-medium text-fg-subtle">Updates</h2>}
-        {rest.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} />)}
+        {rest.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} live={live} onDecide={onDecideApproval} />)}
         {items.length === 0 && (
           <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-fg-subtle">
-            Nothing in #{channel} yet. The always-on agent files updates here as it works.
+            {channel === 'all' ? 'No updates yet. The always-on agent files updates here as it works.' : `Nothing in #${channel} yet. The always-on agent files updates here as it works.`}
           </p>
         )}
       </div>
@@ -614,19 +763,32 @@ function LiveCodeTasks() {
   );
 }
 
-function TasksTab({ channels, focus, onOpenRun }: { channels: string[]; focus: string | null; onOpenRun: () => void }) {
+function TasksTab({
+  channels, focus, onOpenRun, live, liveRuns, onCancelRun, onArchiveRun,
+}: {
+  channels: string[];
+  focus: string | null;
+  onOpenRun: () => void;
+  live?: boolean;
+  liveRuns?: AgentTask[];
+  onCancelRun?: (id: string) => Promise<void>;
+  onArchiveRun?: (id: string) => Promise<void>;
+}) {
   const [filter, setFilter] = useState<TaskFilter>('today');
-  const [tasks, setTasks] = useState<AgentTask[]>(TASKS);
+  const [sampleTasks, setSampleTasks] = useState<AgentTask[]>(TASKS);
   const [draft, setDraft] = useState('');
-  const [channel, setChannel] = useState<string>(channels[0]);
+  const [channel, setChannel] = useState<string>(channels[0] ?? 'general');
+  const [actionError, setActionError] = useState<string | null>(null);
   const focusRef = useRef<HTMLLIElement>(null);
   useEffect(() => { if (focus) { setFilter('all'); window.setTimeout(() => focusRef.current?.scrollIntoView({ block: 'nearest' }), 0); } }, [focus]);
+  useEffect(() => { if (channels.length > 0 && !channels.includes(channel)) setChannel(channels[0]); }, [channels, channel]);
 
-  const patch = (id: string, p: Partial<AgentTask>) => setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
+  const tasks = live ? (liveRuns ?? []) : sampleTasks;
+  const patch = (id: string, p: Partial<AgentTask>) => setSampleTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
   const shown = tasks.filter((t) => {
     if (filter === 'archived') return t.archived;
     if (t.archived) return false;
-    if (filter === 'resolved') return t.state === 'done';
+    if (filter === 'resolved') return t.state === 'done' || t.state === 'failed' || t.state === 'cancelled' || t.state === 'interrupted';
     if (filter === 'today') return t.bucket === 'today';
     return true;
   });
@@ -637,16 +799,27 @@ function TasksTab({ channels, focus, onOpenRun }: { channels: string[]; focus: s
 
   const add = () => {
     const title = draft.trim();
-    if (!title) return;
-    setTasks((ts) => [{ id: `t${Date.now()}`, title, channel, state: 'queued', elapsed: 'queued', bucket: 'today' }, ...ts]);
+    if (!title || live) return;
+    setSampleTasks((ts) => [{ id: `t${Date.now()}`, title, channel, state: 'queued', elapsed: 'queued', bucket: 'today' }, ...ts]);
     setDraft('');
     setFilter('today');
+  };
+
+  const runAction = async (fn: (() => Promise<void>) | undefined) => {
+    if (!fn) return;
+    setActionError(null);
+    try { await fn(); } catch (e) { setActionError(e instanceof Error ? e.message : 'Action failed.'); }
   };
 
   return (
     <div className="flex flex-col gap-4">
       <LiveCodeTasks />
-      <h2 className="text-sm font-medium">Sample tasks <Badge variant="outline">Preview</Badge></h2>
+      {live ? (
+        <h2 className="text-sm font-medium">Agent runs</h2>
+      ) : (
+        <h2 className="text-sm font-medium">Sample tasks <Badge variant="outline">Preview</Badge></h2>
+      )}
+      {actionError && <p role="alert" className="text-sm text-danger">{actionError}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <Segmented label="Show tasks" options={TASK_FILTERS} value={filter} onChange={setFilter} />
         <span className="ml-auto flex items-center gap-3 text-xs text-fg-subtle">
@@ -665,7 +838,11 @@ function TasksTab({ channels, focus, onOpenRun }: { channels: string[]; focus: s
             <button type="button" onClick={onOpenRun} className="flex min-w-0 flex-1 flex-col text-left">
               <span className="truncate text-sm text-fg">{t.title}</span>
               <span className="flex items-center gap-2 text-xs text-fg-subtle">
-                <span className={cn(t.state === 'needs-input' && 'text-warning')}>{TASK_LABEL[t.state]}</span>
+                {t.state === 'failed' || t.state === 'cancelled' || t.state === 'interrupted' ? (
+                  <Badge variant={t.state === 'failed' ? 'destructive' : 'outline'}>{TASK_LABEL[t.state]}</Badge>
+                ) : (
+                  <span className={cn(t.state === 'needs-input' && 'text-warning')}>{TASK_LABEL[t.state]}</span>
+                )}
                 <ChannelTag channel={t.channel} />
               </span>
             </button>
@@ -676,32 +853,47 @@ function TasksTab({ channels, focus, onOpenRun }: { channels: string[]; focus: s
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={onOpenRun}><ArrowUpRight /> Open run</DropdownMenuItem>
-                {t.state !== 'done' && <DropdownMenuItem onSelect={() => patch(t.id, { state: 'done' })}><Check /> Mark resolved</DropdownMenuItem>}
-                <DropdownMenuItem onSelect={() => patch(t.id, { archived: !t.archived })}><Archive /> {t.archived ? 'Unarchive' : 'Archive'}</DropdownMenuItem>
+                {live ? (
+                  <>
+                    {(t.state === 'running' || t.state === 'queued' || t.state === 'needs-input') && (
+                      <DropdownMenuItem onSelect={() => void runAction(() => onCancelRun?.(t.id) ?? Promise.resolve())}><Minus /> Cancel</DropdownMenuItem>
+                    )}
+                    {!t.archived && (
+                      <DropdownMenuItem onSelect={() => void runAction(() => onArchiveRun?.(t.id) ?? Promise.resolve())}><Archive /> Archive</DropdownMenuItem>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {t.state !== 'done' && <DropdownMenuItem onSelect={() => patch(t.id, { state: 'done' })}><Check /> Mark resolved</DropdownMenuItem>}
+                    <DropdownMenuItem onSelect={() => patch(t.id, { archived: !t.archived })}><Archive /> {t.archived ? 'Unarchive' : 'Archive'}</DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </li>
         ))}
         {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-fg-subtle">No tasks here.</li>}
       </ul>
-      <form
-        className="flex items-center gap-2 rounded-lg bg-elevated px-3 py-2 shadow-raised focus-within:ring-1 focus-within:ring-border-strong"
-        onSubmit={(e) => { e.preventDefault(); add(); }}
-      >
-        <Plus className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} />
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Add a task..."
-          aria-label="Add a task"
-          className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
-        />
-        <Select value={channel} onValueChange={setChannel}>
-          <SelectTrigger aria-label="Task channel" className="h-7 px-2 font-mono text-xs"><SelectValue /></SelectTrigger>
-          <SelectContent>{channels.map((c) => <SelectItem key={c} value={c}>#{c}</SelectItem>)}</SelectContent>
-        </Select>
-        <Button size="sm" type="submit" disabled={!draft.trim()}>Add</Button>
-      </form>
+      {!live && (
+        <form
+          className="flex items-center gap-2 rounded-lg bg-elevated px-3 py-2 shadow-raised focus-within:ring-1 focus-within:ring-border-strong"
+          onSubmit={(e) => { e.preventDefault(); add(); }}
+        >
+          <Plus className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} />
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Add a task..."
+            aria-label="Add a task"
+            className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
+          />
+          <Select value={channel} onValueChange={setChannel}>
+            <SelectTrigger aria-label="Task channel" className="h-7 px-2 font-mono text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>{channels.map((c) => <SelectItem key={c} value={c}>#{c}</SelectItem>)}</SelectContent>
+          </Select>
+          <Button size="sm" type="submit" disabled={!draft.trim()}>Add</Button>
+        </form>
+      )}
       <Collapsible>
         <CollapsibleTrigger className="group/rt flex w-full items-center gap-1.5 text-sm text-fg-muted hover:text-fg">
           <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/rt:rotate-90" />
@@ -710,7 +902,7 @@ function TasksTab({ channels, focus, onOpenRun }: { channels: string[]; focus: s
         </CollapsibleTrigger>
         <CollapsibleContent className="flex flex-col pt-2">
           {ROUTINES.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 border-b border-border py-2.5 last:border-b-0">
+            <div key={r.id} className="flex min-h-[44px] items-center gap-3 border-b border-border py-2.5 last:border-b-0">
               <span className="flex-1">
                 <span className="block text-sm font-medium">{r.name}</span>
                 <span className="block text-xs text-fg-subtle">{r.schedule} · to {r.target === 'Chat' ? 'Agents feed' : r.target}</span>
@@ -856,7 +1048,7 @@ function AccessTab() {
             </header>
             {g.note && <p className="pb-1 text-xs text-fg-subtle">{g.note}</p>}
             {g.items.map((i) => (
-              <label key={i.id} className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-1.5 hover:bg-hover">
+              <label key={i.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-md px-1 py-1.5 hover:bg-hover">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm">{i.name}</span>
                   <span className="block text-xs text-fg-subtle">{i.scope}</span>
@@ -1021,25 +1213,47 @@ function FlowGate() {
 }
 
 /** "While you were away": the first thing the hub shows after you have been gone a while. */
-function AwaySummary({ onNeedsYou, onDismiss }: { onNeedsYou: () => void; onDismiss: () => void }) {
+function AwaySummary({
+  onNeedsYou, onDismiss, live, summary,
+}: {
+  onNeedsYou: () => void;
+  onDismiss: () => void;
+  live?: boolean;
+  summary?: AgentsSummary | null;
+}) {
+  const since = live && summary ? formatFeedWhen(summary.since) : AWAY.since;
+  const stats = live && summary
+    ? [
+        { id: 'done', label: 'finished', value: summary.away.finished },
+        { id: 'outputs', label: 'new outputs', value: summary.away.outputs },
+        { id: 'needs', label: 'need you', value: summary.away.needs },
+      ]
+    : AWAY.stats;
+  const lines = live && summary ? summary.away.lines : AWAY.lines;
+
   return (
     <section aria-label="While you were away" className="flex animate-message-in flex-col gap-3 rounded-lg border border-brand bg-surface p-4">
       <header className="flex items-center gap-2">
         <Coffee className="size-4 shrink-0 text-brand" strokeWidth={1.75} />
-        <h2 className="flex-1 text-sm font-medium">While you were away <span className="font-normal text-fg-subtle">· since {AWAY.since}</span> <Badge variant="outline">Sample</Badge></h2>
+        <h2 className="flex-1 text-sm font-medium">
+          While you were away <span className="font-normal text-fg-subtle">· since {since}</span>
+          {!live && <> <Badge variant="outline">Sample</Badge></>}
+        </h2>
         <Button size="sm" variant="ghost" onClick={onDismiss}>Caught up</Button>
       </header>
       <dl className="grid grid-cols-3 gap-2">
-        {AWAY.stats.map((st) => (
+        {stats.map((st) => (
           <div key={st.id} className="rounded-md bg-bg px-3 py-2">
             <dt className="text-xs text-fg-subtle">{st.label}</dt>
             <dd className={cn('font-display text-xl tabular-nums', st.id === 'needs' && 'text-warning')}>{st.value}</dd>
           </div>
         ))}
       </dl>
-      <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-fg-muted">
-        {AWAY.lines.map((l) => <li key={l}>{l}</li>)}
-      </ul>
+      {lines.length > 0 && (
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-fg-muted">
+          {lines.map((l) => <li key={l}>{l}</li>)}
+        </ul>
+      )}
       <Button size="sm" variant="outline" className="self-start" onClick={onNeedsYou}>Show what needs you</Button>
     </section>
   );
@@ -1077,8 +1291,9 @@ function AgentModeMenu() {
 }
 
 /** Minimal Stream: quiet background status dots (one per live task); open them for detail. */
-function BackgroundDots({ onTask }: { onTask: (id: string) => void }) {
-  const live = TASKS.filter((t) => !t.archived && t.state !== 'done');
+function BackgroundDots({ onTask, tasks }: { onTask: (id: string) => void; tasks?: AgentTask[] }) {
+  const source = tasks ?? TASKS;
+  const live = source.filter((t) => !t.archived && (t.state === 'running' || t.state === 'needs-input' || t.state === 'queued'));
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -1103,8 +1318,16 @@ function BackgroundDots({ onTask }: { onTask: (id: string) => void }) {
 }
 
 /** One feed item as a quiet stream message (no card chrome); approvals keep their inline card. */
-function StreamItem({ item, onTask, onBrowser }: { item: FeedItem; onTask: (id: string) => void; onBrowser: () => void }) {
-  if (item.kind === 'approval') return <ApprovalCard item={item} onBrowser={onBrowser} />;
+function StreamItem({
+  item, onTask, onBrowser, live, onDecideApproval,
+}: {
+  item: LiveFeedItem;
+  onTask: (id: string) => void;
+  onBrowser: () => void;
+  live?: boolean;
+  onDecideApproval?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
+}) {
+  if (item.kind === 'approval') return <ApprovalCard item={item} onBrowser={onBrowser} live={live} onDecide={onDecideApproval} />;
   return (
     <article className="flex animate-message-in flex-col gap-1.5">
       <header className="flex items-center gap-2 text-xs text-fg-subtle">
@@ -1122,14 +1345,23 @@ function StreamItem({ item, onTask, onBrowser }: { item: FeedItem; onTask: (id: 
   );
 }
 
-function StreamView({ onTask, onBrowser }: { onTask: (id: string) => void; onBrowser: () => void }) {
+function StreamView({
+  onTask, onBrowser, live, feedItems, onDecideApproval,
+}: {
+  onTask: (id: string) => void;
+  onBrowser: () => void;
+  live?: boolean;
+  feedItems?: LiveFeedItem[];
+  onDecideApproval?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
+}) {
   const [pending, setPending] = useState<string | null>(null);
   const [harness, setHarness] = useState('noevia');
   const [run, setRun] = useState<{ harness: string; task: string } | null>(null);
+  const items: LiveFeedItem[] = live ? (feedItems ?? []).filter((f) => !f.dismissedAt) : FEED;
   return (
     <div className="flex flex-col gap-6">
       <div role="feed" aria-label="Agent stream" className="flex flex-col gap-6">
-        {FEED.map((f) => <StreamItem key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} />)}
+        {items.map((f) => <StreamItem key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} live={live} onDecideApproval={onDecideApproval} />)}
       </div>
       {run && <RunView {...run} />}
       <Composer
@@ -1158,15 +1390,16 @@ function Pane({ title, aside, className, children }: { title: string; aside?: Re
 }
 
 /** Operator Console: sessions · live subagent run tree · workspace files with previews. */
-function ConsoleView({ focus }: { focus: string | null }) {
+function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask[] }) {
+  const taskList = tasks ?? TASKS;
   const isMobile = useIsMobile();
-  const [session, setSession] = useState(focus ?? 't2');
+  const [session, setSession] = useState(focus ?? taskList[0]?.id ?? 't2');
   const [node, setNode] = useState(RUN_TREE.id);
   const [file, setFile] = useState(WORKSPACE[0].path);
   const [pane, setPane] = useState<'sessions' | 'run' | 'files'>('run');
   useEffect(() => { if (focus) setSession(focus); }, [focus]);
   const current = WORKSPACE.find((f) => f.path === file) ?? WORKSPACE[0];
-  const sess = TASKS.find((t) => t.id === session);
+  const sess = taskList.find((t) => t.id === session);
   const show = (p: typeof pane) => !isMobile || pane === p;
 
   return (
@@ -1178,9 +1411,9 @@ function ConsoleView({ focus }: { focus: string | null }) {
       )}
       <div className="flex min-h-0 flex-1">
         {show('sessions') && (
-          <Pane title="Sessions" aside={<span className="tabular-nums text-fg-subtle">{TASKS.filter((t) => !t.archived).length}</span>} className={cn(isMobile ? 'flex-1' : 'w-64 shrink-0 border-r border-border')}>
+          <Pane title="Sessions" aside={<span className="tabular-nums text-fg-subtle">{taskList.filter((t) => !t.archived).length}</span>} className={cn(isMobile ? 'flex-1' : 'w-64 shrink-0 border-r border-border')}>
             <ul className="flex flex-col gap-0.5">
-              {TASKS.filter((t) => !t.archived).map((t) => (
+              {taskList.filter((t) => !t.archived).map((t) => (
                 <li key={t.id}>
                   <button type="button" aria-pressed={session === t.id} onClick={() => { setSession(t.id); if (isMobile) setPane('run'); }} className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover', session === t.id && 'bg-selected')}>
                     <TaskDot state={t.state} />
@@ -1255,16 +1488,35 @@ export function AgentsSurface() {
   const mode = layout.agentMode;
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('run');
   const [output, setOutput] = useState<AgentOutput | null>(null);
-  const [channels, setChannels] = useState<string[]>([...CHANNELS]);
+  const [customChannels, setCustomChannels] = useState<string[]>([]);
   const [focusTask, setFocusTask] = useState<string | null>(null);
 
+  const backend = useAgentsBackend();
+  const live = backend.available;
+  const liveFeedItems = useMemo(() => backend.feed.map(apiFeedToUiFeed), [backend.feed]);
+  const liveRuns = useMemo(() => backend.runs.map(apiRunToUiTask), [backend.runs]);
+
+  const channels = useMemo(() => {
+    if (!live) return Array.from(new Set([...CHANNELS, ...customChannels]));
+    const fromData = [
+      ...backend.feed.map((f) => f.channel),
+      ...backend.runs.map((r) => r.channel),
+      ...customChannels,
+    ].filter(Boolean);
+    return Array.from(new Set(fromData));
+  }, [live, backend.feed, backend.runs, customChannels]);
+
   const openInspector = (t: InspectorTab) => { setInspectorTab(t); setInspectorOpen(true); };
-  // The header counts the real code tasks only; the rest of the page is sample data.
-  const live = useActiveTasks();
-  const needsYou = live.needsYou;
-  const running = live.tasks.filter((t) => t.status === 'running').length;
+  // When the agents backend is off, the header counts the real code tasks only and the rest of the page is sample data.
+  const liveCode = useActiveTasks();
+  const needsYou = live && backend.summary ? backend.summary.needsYou : liveCode.needsYou;
+  const running = live && backend.summary ? backend.summary.running : liveCode.tasks.filter((t) => t.status === 'running').length;
   const onTask = (id: string) => { setFocusTask(id); go('agents', 'tasks'); };
   const inspector = <Inspector tab={inspectorTab} onTab={setInspectorTab} output={output} />;
+
+  const previewBanner = live
+    ? undefined
+    : 'Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks.';
 
   const header = (
     <header className="flex items-center gap-3">
@@ -1272,7 +1524,16 @@ export function AgentsSurface() {
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-display leading-none">Agents</h1>
         <p className="mt-1 flex items-center gap-1.5 text-xs text-fg-subtle">
-          <StatusDot state={running > 0 ? 'running' : 'idle'} /> {live.restricted ? 'Live code tasks are shown to administrators' : `${running} code ${running === 1 ? 'task' : 'tasks'} running · ${needsYou} ${needsYou === 1 ? 'needs' : 'need'} you`}
+          {live && backend.summary ? (
+            <>
+              <StatusDot state={backend.summary.agent.status} />
+              {backend.summary.agent.name} · {running} {running === 1 ? 'run' : 'runs'} running · {needsYou} {needsYou === 1 ? 'needs' : 'need'} you
+            </>
+          ) : (
+            <>
+              <StatusDot state={running > 0 ? 'running' : 'idle'} /> {liveCode.restricted ? 'Live code tasks are shown to administrators' : `${running} code ${running === 1 ? 'task' : 'tasks'} running · ${needsYou} ${needsYou === 1 ? 'needs' : 'need'} you`}
+            </>
+          )}
         </p>
       </div>
     </header>
@@ -1280,10 +1541,30 @@ export function AgentsSurface() {
 
   const tabBody = (t: AgentTab) => (
     <>
+      {backend.error && <p role="alert" className="mb-2 text-sm text-danger">{backend.error}</p>}
       {t === 'feed' && (
-        <FeedTab channels={channels} onAddChannel={(c) => setChannels((cs) => (cs.includes(c) ? cs : [...cs, c]))} onTask={onTask} onBrowser={() => openInspector('desktop')} />
+        <FeedTab
+          channels={channels}
+          onAddChannel={(c) => setCustomChannels((cs) => (cs.includes(c) ? cs : [...cs, c]))}
+          onTask={onTask}
+          onBrowser={() => openInspector('desktop')}
+          live={live}
+          feedItems={liveFeedItems}
+          summary={backend.summary}
+          onDecideApproval={backend.decideApproval}
+        />
       )}
-      {t === 'tasks' && <TasksTab channels={channels} focus={focusTask} onOpenRun={() => openInspector('run')} />}
+      {t === 'tasks' && (
+        <TasksTab
+          channels={channels}
+          focus={focusTask}
+          onOpenRun={() => openInspector('run')}
+          live={live}
+          liveRuns={liveRuns}
+          onCancelRun={backend.cancelRun}
+          onArchiveRun={backend.archiveRun}
+        />
+      )}
       {t === 'outputs' && <OutputsTab selected={output?.id ?? null} onOpen={(o) => { setOutput(o); openInspector('output'); }} />}
       {t === 'access' && <AccessTab />}
     </>
@@ -1315,10 +1596,10 @@ export function AgentsSurface() {
 
   if (mode === 'stream') {
     return (
-      <SurfaceLayout title="Agents" preview="Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks." actions={<><BackgroundDots onTask={onTask} />{pageLinks}<AgentModeMenu /></>} inspectorTitle="Run" inspector={inspector}>
+      <SurfaceLayout title="Agents" preview={previewBanner} actions={<><BackgroundDots onTask={onTask} tasks={live ? liveRuns : undefined} />{pageLinks}<AgentModeMenu /></>} inspectorTitle="Run" inspector={inspector}>
         {subPage || (
           <Column width="prose" className="flex flex-col gap-6 py-8">
-            <StreamView onTask={onTask} onBrowser={() => openInspector('desktop')} />
+            <StreamView onTask={onTask} onBrowser={() => openInspector('desktop')} live={live} feedItems={liveFeedItems} onDecideApproval={backend.decideApproval} />
           </Column>
         )}
       </SurfaceLayout>
@@ -1327,14 +1608,14 @@ export function AgentsSurface() {
 
   if (mode === 'console') {
     return (
-      <SurfaceLayout title="Agents · Operator Console" preview="Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks." actions={<>{pageLinks}<AgentModeMenu /></>} bare={!subPage} inspectorTitle="Run" inspector={subPage ? inspector : undefined}>
-        {subPage || <ConsoleView focus={focusTask} />}
+      <SurfaceLayout title="Agents · Operator Console" preview={previewBanner} actions={<>{pageLinks}<AgentModeMenu /></>} bare={!subPage} inspectorTitle="Run" inspector={subPage ? inspector : undefined}>
+        {subPage || <ConsoleView focus={focusTask} tasks={live ? liveRuns : undefined} />}
       </SurfaceLayout>
     );
   }
 
   return (
-    <SurfaceLayout title="Agents" preview="Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks." actions={<AgentModeMenu />} inspectorTitle="Run" inspector={inspector}>
+    <SurfaceLayout title="Agents" preview={previewBanner} actions={<AgentModeMenu />} inspectorTitle="Run" inspector={inspector}>
       <Column width="composer" className="flex flex-col gap-6 py-8">
         {header}
         <Tabs value={tab} onValueChange={(v) => go('agents', v)}>
