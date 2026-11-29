@@ -27,3 +27,11 @@ when `/api/agents/*` answers, the feed and runs; the sample composer, run, acces
 remote browser, Vault, the Diary preview and the Chat | Agent segment are hidden. With it on, today's labelled `Sample` and
 `Preview` screens come back. Audit and plan: `docs/qa/v2-placeholder-audit-2026-11-29.md`, `docs/qa/v2-ia-proposal-2026-11-29.md`.
 Tests: `tests/client/v2-unfinished.test.cjs`.
+
+## Getting in (2026-11-29)
+
+The v2 sign-in screen handles passkey sign-in (primary when the browser supports WebAuthn and the address is a host name,
+password behind "Use a password instead"), invitation links (`?invite=<token>`) and recovery links (`?recovery=<token>`).
+The token is read once, taken off the address bar and kept only in memory (`data/session.tsx`). Rules and plain-words error
+mapping: `lib/get-in-model.ts`; passkey ceremonies: `data/passkeys.ts`; forms: `shell/GetIn.tsx`. Settings > Security adds a named
+passkey in place. First-run setup of a brand-new server still happens on the classic page. Tests: `tests/client/v2-get-in.test.cjs`.
