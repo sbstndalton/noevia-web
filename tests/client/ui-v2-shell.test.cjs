@@ -194,7 +194,7 @@ test('Reset UI clears appearance, layout and rail/inspector prefs and nothing el
 
 test('Reset UI to default sits in Appearance and Layout behind an AlertDialog confirmation', () => {
   const settings = fs.readFileSync(path.join(V2, 'shell', 'SettingsDialog.tsx'), 'utf8');
-  assert.match(settings, /'Appearance', 'Layout'/);
+  assert.match(fs.readFileSync(path.join(V2, 'lib', 'settings-search.ts'), 'utf8'), /'Appearance', 'Layout'/, 'the page list lives in lib/settings-search.ts (one list for the dialog, its search and the rail search)');
   assert.match(settings, /cat === 'Appearance' \|\| cat === 'Layout'[\s\S]*<ResetUiButton onReset=\{onResetUi\} \/>/);
   const reset = settings.slice(settings.indexOf('function ResetUiButton'), settings.indexOf('function LayoutPane'));
   assert.match(reset, /<AlertDialogTrigger asChild>[\s\S]*RotateCcw[\s\S]*Reset UI to default/);
@@ -302,7 +302,7 @@ test('Phase 2: v2 runs on the live API (session, chat lists, transcript, stream)
     assert.doesNotMatch(view, new RegExp(`\\b${mock}\\b`), `Chat uses no ${mock}`);
   }
   const settings = fs.readFileSync(path.join(V2, 'shell', 'SettingsDialog.tsx'), 'utf8');
-  assert.match(settings, /'Account', 'Devices', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Your data', 'Engine'/);
+  assert.match(fs.readFileSync(path.join(V2, 'lib', 'settings-search.ts'), 'utf8'), /'Account', 'Devices', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Your data', 'Engine'/);
   assert.match(settings, /<AccountPane \/>[\s\S]*<IntegrationsPane \/>[\s\S]*<PrivacyPane[\s\S]*<DataPane \/>[\s\S]*<EnginePane \/>/);
 });
 

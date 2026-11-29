@@ -382,6 +382,7 @@ test('v2 uses classic’s own routes, keeps no password in storage and never log
   assert.match(api, /fetchFeatureFlags/);
   const pane = read('shell/DevicesPane.tsx');
   assert.doesNotMatch(api + pane, /localStorage|sessionStorage|console\./);
-  assert.match(read('shell/SettingsDialog.tsx'), /'Account', 'Devices'/);
-  assert.doesNotMatch(read('shell/SettingsDialog.tsx').match(/const ADMIN_ONLY[^\n]*/)[0], /Devices/, 'every account gets Devices');
+  const pages = read('lib/settings-search.ts');
+  assert.match(pages, /'Account', 'Devices'/);
+  assert.doesNotMatch(pages.match(/export const SETTINGS_ADMIN_ONLY[^\n]*/)[0], /Devices/, 'every account gets Devices');
 });

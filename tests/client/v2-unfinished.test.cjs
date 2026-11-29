@@ -39,8 +39,10 @@ test('the hook is one small context hook that defaults to OFF, fed by one provid
 
 test('Settings has an Advanced group with the toggle, for administrators only', () => {
   const dialog = read('shell', 'SettingsDialog.tsx');
-  assert.match(dialog, /'Engine', 'Members', 'Features', 'Backups', 'Web address', 'Advanced'\] as const/);
-  assert.match(dialog, /const ADMIN_ONLY = \['Members', 'Features', 'Backups', 'Web address', 'Advanced'\] as const/);
+  const pages = read('lib', 'settings-search.ts');
+  assert.match(pages, /'Engine', 'Members', 'Features', 'Backups', 'Web address', 'Advanced'\] as const/);
+  assert.match(pages, /export const SETTINGS_ADMIN_ONLY = \['Members', 'Features', 'Backups', 'Web address', 'Advanced'\] as const/);
+  assert.match(dialog, /const ADMIN_ONLY = SETTINGS_ADMIN_ONLY;/);
   assert.match(dialog, /isAdmin \|\| !\(ADMIN_ONLY as readonly string\[\]\)\.includes\(c\)/);
   assert.match(dialog, /cat === 'Advanced' \? <AdvancedPane \/>/);
   const panes = read('shell', 'SettingsPanes.tsx');
