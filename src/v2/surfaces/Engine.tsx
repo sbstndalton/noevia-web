@@ -73,7 +73,7 @@ function Models({ models, error, onPick, selected }: { models: InstalledModel[] 
   if (!models) return <p className="px-1 py-4 text-sm text-fg-subtle">Loading models…</p>;
   if (models.length === 0) return <p className="px-1 py-4 text-sm text-fg-subtle">No models installed yet.</p>;
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-lg border border-border focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Installed models">
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-fg-subtle">
           <tr className="border-b border-border">
