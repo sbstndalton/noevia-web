@@ -85,7 +85,9 @@ export function AppShell() {
   };
 
   // Tablet keeps the rail collapsed; the inspector closes by default on small screens.
-  const collapsed = isTablet ? true : railCollapsed;
+  // On a tablet the rail starts collapsed, and its own toggle can still expand it for that visit.
+  const [tabletRailOpen, setTabletRailOpen] = useState(false);
+  const collapsed = isTablet ? !tabletRailOpen : railCollapsed;
   // Small screens open the inspector as a sheet on demand, so it never starts open there.
   const [smallInspector, setSmallInspector] = useState(false);
   const small = isMobile || isTablet;
@@ -110,7 +112,7 @@ export function AppShell() {
               surface={surface}
               collapsed={collapsed}
               rail={layout.rail}
-              onToggle={() => setRailCollapsed(!railCollapsed)}
+              onToggle={() => (isTablet ? setTabletRailOpen(!tabletRailOpen) : setRailCollapsed(!railCollapsed))}
               onSettings={() => setSettingsOpen(true)}
             />
           )}
