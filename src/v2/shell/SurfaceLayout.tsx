@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Menu, PanelRight } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
@@ -33,6 +33,11 @@ interface Props {
 export function SurfaceLayout({ title, actions, center, inspectorTitle, inspector, preview, bare, children }: Props) {
   const { isMobile, isTablet, inspectorOpen, setInspectorOpen, openHistory, layout } = useShell();
   const desktopInspector = inspector && !isMobile && !isTablet && inspectorOpen;
+  // The tab and history entry name the page; a page whose title is not plain text falls back to the base title.
+  useEffect(() => {
+    const base = 'noevia · v2 preview';
+    document.title = typeof title === 'string' && title ? `${title} · ${base}` : base;
+  }, [title]);
 
   const topbar = (
     <header className="flex h-topbar shrink-0 items-center gap-2 border-b border-border px-3">
