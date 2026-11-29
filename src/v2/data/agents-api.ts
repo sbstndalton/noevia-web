@@ -260,11 +260,13 @@ export function useAgentsBackend(): AgentsBackendState {
       setRuns(runsRes.runs);
       setError(null);
     } catch (e) {
-      if (!mountedRef.current) return;
+      // A superseded load owns no state: its failure must not show a banner over newer data.
+      if (!mountedRef.current || seq !== loadSeq.current) return;
       failuresRef.current += 1;
       setError(e instanceof Error ? e.message : 'Could not load agents data.');
     } finally {
-      if (mountedRef.current) { setLoading(false); schedule(); }
+      // Only the newest load re-arms the timer, otherwise overlapping loads keep superseding each other.
+      if (mountedRef.current && seq === loadSeq.current) { setLoading(false); schedule(); }
     }
   }, [goUnavailable, schedule]);
   loadRef.current = loadAll;
