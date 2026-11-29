@@ -1,9 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { logout, passwordLogin, probeSession, type AuthUser } from '../../api';
+import { acceptInvitation, completeRecovery, logout, passwordLogin, probeSession, type AuthUser } from '../../api';
+import { plainError } from '../lib/errors';
+import { addressWithoutEntryParams, currentPasskeySupport, entryLinkErrorMessage, hasEntryParams, readEntryLink, type EntryLink, type PasskeySupport } from '../lib/get-in-model';
+import { signInWithPasskey } from './passkeys';
 
 // Phase 2: the real account. The same session cookie and endpoints the legacy client uses
 // (GET /api/auth/session, POST /api/auth/login/password, POST /api/auth/logout), so signing in on
-// either UI signs in both. Passkeys, first-run setup and invitations stay on the legacy page for now.
+// either UI signs in both. Passkey sign-in, invitation links and password recovery links are handled here;
+// first-run setup stays on the legacy page for now.
 
 interface SessionState {
   user: AuthUser;
@@ -19,18 +23,36 @@ export function useSession(): SessionState {
   return ctx;
 }
 
-type Phase = { kind: 'checking' } | { kind: 'signed-out'; error?: string } | { kind: 'signed-in'; user: AuthUser };
+type Phase = { kind: 'checking' } | { kind: 'signed-out'; error?: string; notice?: string } | { kind: 'signed-in'; user: AuthUser };
 
-export function SessionGate({ signIn, children }: {
-  signIn: (props: { onSubmit: (username: string, password: string) => Promise<void>; error?: string; checking: boolean }) => ReactNode;
-  children: ReactNode;
-}) {
+export interface InviteForm { username: string; displayName: string; password: string; diaryEnabled: boolean }
+
+/** What the sign-in screen is given. `invite` and `recovery` are set while a link from the address is being used. */
+export interface SignInProps {
+  onSubmit: (username: string, password: string) => Promise<void>;
+  onPasskey: (username: string) => Promise<void>;
+  onAcceptInvite: (form: InviteForm) => Promise<void>;
+  onResetPassword: (password: string) => Promise<void>;
+  /** Leave an invitation or reset link and use the ordinary sign-in form. */
+  onLeaveLink: () => void;
+  error?: string;
+  notice?: string;
+  checking: boolean;
+  passkeys: PasskeySupport;
+  link: EntryLink;
+}
+
+export function SessionGate({ signIn, children }: { signIn: (props: SignInProps) => ReactNode; children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
+  // The invitation or recovery token lives only here: it is read from the address once and the address is cleaned.
+  const [link, setLink] = useState<EntryLink>(() => (typeof window === 'undefined' ? null : readEntryLink(window.location.search)));
+  const [passkeys] = useState<PasskeySupport>(currentPasskeySupport);
 
   useEffect(() => {
+    if (hasEntryParams(window.location.search)) window.history.replaceState(window.history.state, '', addressWithoutEntryParams(window.location));
     let live = true;
     probeSession()
-      .then((user) => { if (live) setPhase(user ? { kind: 'signed-in', user } : { kind: 'signed-out' }); })
+      .then((user) => { if (live) { if (user) setLink(null); setPhase(user ? { kind: 'signed-in', user } : { kind: 'signed-out' }); } })
       .catch(() => { if (live) setPhase({ kind: 'signed-out', error: 'Cannot reach Noevia. Check your connection and reload.' }); });
     // apiFetch raises this on any 401: the session ended (signed out elsewhere, expired).
     const dropped = () => setPhase({ kind: 'signed-out', error: 'Your session ended. Sign in again.' });
@@ -38,21 +60,51 @@ export function SessionGate({ signIn, children }: {
     return () => { live = false; window.removeEventListener('cowork:unauthorized', dropped); };
   }, []);
 
+  const failed = (error: string) => setPhase({ kind: 'signed-out', error });
+
   const onSubmit = useCallback(async (username: string, password: string) => {
     try {
       const { user } = await passwordLogin(username, password);
       setPhase({ kind: 'signed-in', user });
     } catch (e) {
-      setPhase({ kind: 'signed-out', error: e instanceof Error ? e.message : 'Sign-in failed.' });
+      failed(plainError(e, 'Sign-in failed. Check your username and password and try again.'));
     }
   }, []);
+
+  const onPasskey = useCallback(async (username: string) => {
+    try { setPhase({ kind: 'signed-in', user: await signInWithPasskey(username) }); }
+    catch (e) { failed(e instanceof Error ? e.message : 'Passkey sign-in did not work. Try again, or use your password.'); }
+  }, []);
+
+  // Same call and fields as classic's invitation form; a successful accept leaves the new account signed in.
+  const onAcceptInvite = useCallback(async (form: InviteForm) => {
+    if (link?.kind !== 'invite') return;
+    try {
+      const { user } = await acceptInvitation({ token: link.token, username: form.username, displayName: form.displayName || form.username, password: form.password, diaryEnabled: form.diaryEnabled });
+      setLink(null);
+      setPhase({ kind: 'signed-in', user });
+    } catch (e) { failed(entryLinkErrorMessage(e, 'invite')); }
+  }, [link]);
+
+  // After a reset every session ends, so the person signs in again with the new password.
+  const onResetPassword = useCallback(async (password: string) => {
+    if (link?.kind !== 'recovery') return;
+    try {
+      await completeRecovery(link.token, password);
+      setLink(null);
+      setPhase({ kind: 'signed-out', notice: 'Your password is changed. Sign in with the new one. Passkeys and app passwords you had set up before will need setting up again.' });
+    } catch (e) { failed(entryLinkErrorMessage(e, 'recovery')); }
+  }, [link]);
+
+  const onLeaveLink = useCallback(() => { setLink(null); setPhase({ kind: 'signed-out' }); }, []);
 
   const signOut = useCallback(async () => {
     try { await logout(); } finally { setPhase({ kind: 'signed-out' }); }
   }, []);
 
   if (phase.kind !== 'signed-in') {
-    return <>{signIn({ onSubmit, error: phase.kind === 'signed-out' ? phase.error : undefined, checking: phase.kind === 'checking' })}</>;
+    const out = phase.kind === 'signed-out' ? phase : undefined;
+    return <>{signIn({ onSubmit, onPasskey, onAcceptInvite, onResetPassword, onLeaveLink, error: out?.error, notice: out?.notice, checking: phase.kind === 'checking', passkeys, link })}</>;
   }
   return <SessionContext.Provider value={{ user: phase.user, signOut }}>{children}</SessionContext.Provider>;
 }
