@@ -3,6 +3,7 @@
 // synthetic data, in memory, so sign-in, the chat list, streaming, Stop, Retry/Continue, Regenerate,
 // Edit & re-run and Settings can be click-tested without a live server. Synthetic data only.
 //   npm run build:v2 && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
+//   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
 const http = require('node:http');
@@ -27,6 +28,9 @@ const ACCOUNTS = {
   'qa-v2': { id: 'u-qa', username: 'qa-v2', displayName: 'QA Tester', role: 'admin', disabled: false, diaryEnabled: true, onboarded: true },
   'qa-member': { id: 'u-qa-member', username: 'qa-member', displayName: 'QA Member', role: 'member', disabled: false, diaryEnabled: true, onboarded: true },
 };
+const ONBOARD = process.env.QA_ONBOARD || '';
+if (ONBOARD === 'member' || ONBOARD === 'both') ACCOUNTS['qa-member'].onboarded = false;
+if (ONBOARD === 'admin' || ONBOARD === 'both') ACCOUNTS['qa-v2'].onboarded = false;
 let USER = ACCOUNTS['qa-v2'];
 const now = Date.now();
 const state = {
@@ -88,7 +92,7 @@ const state = {
   routingDefault: 'auto',
   sampling: true,
   chatCalls: 0,
-  prefs: { notifications: { replyFinished: true, approvalNeeded: true }, sendKey: 'enter', locale: 'system' },
+  prefs: { notifications: { replyFinished: true, approvalNeeded: true }, sendKey: 'enter', locale: 'system', setupDone: [] },
   decisions: [],
   // G2, G3, G5: each account's own records, kept per username (synthetic). QA_FAIL_ACCOUNT=1 makes every /api/account/{memory,instructions,retention} write answer 500 so the failure wording can be seen.
   mine: {},
@@ -232,9 +236,20 @@ http.createServer(async (req, res) => {
     return json({ error: 'That recovery link is no longer valid.' }, 400);
   }
   if (p === '/api/auth/logout') { state.signedIn = false; return json({ ok: true }); }
+  // B3 first-run setup (QA_SETUP=1): the server answers "not configured" until the wizard's account is made with the right code.
+  if (p === '/api/setup/status') return json({ configured: !(process.env.QA_SETUP === '1' && !state.setupDone), publicOrigin: 'https://noevia.qa.invalid' });
+  if (p === '/api/setup/complete' && req.method === 'POST') {
+    if (state.setupDone || process.env.QA_SETUP !== '1') return json({ error: 'This server has already been set up.' }, 409);
+    if (b.setupCode !== 'qa-setup-code') return json({ error: 'That setup code is not right.' }, 403);
+    if (String(b.password || '').length < 12 || !b.username) return json({ error: 'Choose a username and a password of at least 12 characters.' }, 400);
+    USER = { id: 'u-qa-first', username: b.username, displayName: b.displayName || b.username, role: 'admin', disabled: false, diaryEnabled: !!b.diaryEnabled, onboarded: false };
+    ACCOUNTS[b.username] = USER; state.setupDone = true; state.signedIn = true;
+    return json({ user: USER });
+  }
   if (!state.signedIn) return json({ error: 'not signed in' }, 401);
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }] });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
+  if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
   if (p === '/api/profile/features') { USER.diaryEnabled = !!b.diaryEnabled; return json({ diaryEnabled: USER.diaryEnabled }); }
   if (p === '/api/workspace') return json({ projects: state.projects, freeChats: state.freeChats });
   if (p === '/api/projects' && req.method === 'POST') { const pr = { id: `proj-${Date.now()}`, name: b.name, goal: b.goal || '', instructions: '', memories: [], files: [], routing: 'auto', chats: [] }; state.projects.push(pr); return json(pr); }
@@ -417,7 +432,7 @@ http.createServer(async (req, res) => {
     }
     return json({ imported, skipped, projectsCreated: 0 });
   }
-  if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); } return json({ ...state.prefs, updatedAt: null }); }
+  if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); if (Array.isArray(b.setupDone)) state.prefs.setupDone = b.setupDone; } return json({ ...state.prefs, updatedAt: null }); }
   const codeTask = /^\/api\/projects\/([^/]+)\/code\/([^/]+)(?:\/(approve|cancel))?$/.exec(p);
   if (codeTask) {
     const t = state.codeTasks.find((x) => x.id === codeTask[2]);
@@ -483,6 +498,9 @@ http.createServer(async (req, res) => {
   if (p === '/api/routing-mode') return json({ enabled: true, mode: 'local', storedMode: 'local', whenSensitive: 'ask', allowed: ['local', 'hybrid', 'cloud'], admin: true });
   if (p === '/api/chat-framing/preferences') return json({ autoAccept: false, keepReasoningTraces: true });
   if (p === '/api/chat-vault-mirror/preferences') return json({ enabled: false, available: true });
+  if (p === '/api/integrations/storage' && req.method === 'PUT') return json({ kind: b.kind || 'local', baseUrl: b.baseUrl || '', username: b.username || '', corpusRoot: b.corpusRoot || '' });
+  if (p === '/api/providers/test' && req.method === 'POST') return json({ ok: true, models: ['qa-model'] });
+  if (p === '/api/providers' && req.method === 'POST') return json({ id: 'qa-prov-new', label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel || '' });
   if (p === '/api/integrations/storage') return json({ kind: 'nextcloud', baseUrl: 'https://qa.invalid', username: 'qa', corpusRoot: 'QA' });
   if (p === '/api/providers/chatgpt') return json({ state: 'disconnected' });
   if (p === '/api/providers') return json({ providers: [{ id: 'qa-prov', label: 'QA endpoint', baseUrl: 'http://qa.invalid/v1', defaultModel: 'qa-model' }] });

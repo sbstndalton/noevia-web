@@ -8,7 +8,8 @@ import type { SignInProps } from '../data/session';
 import { AcceptInviteForm, Field, GetInCard, PasswordInput, ResetPasswordForm } from './GetIn';
 
 /** Sign-in for the v2 page: passkey first when this browser can, password otherwise, plus invitation and reset links.
- *  First-run setup of a brand-new server still happens on the classic page. */
+ *  First-run setup of a brand-new server is its own wizard (SetupWizard), which the session gate shows instead of this
+ *  screen when the server says it has never been set up. */
 export function SignIn({ onSubmit, onPasskey, onAcceptInvite, onResetPassword, onLeaveLink, error, notice, checking, passkeys, link }: SignInProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -56,7 +57,6 @@ export function SignIn({ onSubmit, onPasskey, onAcceptInvite, onResetPassword, o
         </>
       )}
       {passkeys === 'ip-address' && <p className="text-xs text-fg-subtle">{PASSKEY_IP_NOTE}</p>}
-      <a href="/" className="text-center text-xs text-fg-subtle hover:text-fg">Setting up a brand-new Noevia server? Use the classic page</a>
     </GetInCard>
   );
 }

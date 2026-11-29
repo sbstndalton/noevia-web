@@ -71,7 +71,7 @@ export function BackupsPane() {
   return <Backups />;
 }
 
-type Working = '' | 'run' | 'verify' | 'newStore' | 'copy' | 'disconnect' | 'connect' | 'cancel';
+export type Working = '' | 'run' | 'verify' | 'newStore' | 'copy' | 'disconnect' | 'connect' | 'cancel';
 type Confirm = 'newStore' | 'disconnect' | null;
 
 function Backups() {
@@ -223,7 +223,7 @@ function Backups() {
 
 /** The recovery key: fetched only when asked for, held in this component's memory only (never logged, never stored in the
  *  browser) and cleared when hidden, when this page closes, or after two minutes. */
-function RecoveryKey() {
+export function RecoveryKey() {
   const [secret, setSecret] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -276,7 +276,7 @@ function RecoveryKey() {
 }
 
 /** Google Drive copy, the same device sign-in as classic: the server shows a code, the person approves it on Google's page. */
-function DriveSection({ google: g, working, locked, reload, onConnect, onCancel, onCopy, onDisconnect }: {
+export function DriveSection({ google: g, working, locked, reload, onConnect, onCancel, onCopy, onDisconnect }: {
   google: GoogleState; working: Working; locked: boolean; reload: () => Promise<void>;
   onConnect: () => void; onCancel: () => void; onCopy: () => void; onDisconnect: () => void;
 }) {

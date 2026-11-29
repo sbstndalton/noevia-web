@@ -427,9 +427,10 @@ test('Settings > Security: no passkey button on an IP address, with the reason',
 test('v2 no longer sends sign-in, invitation, recovery or add-a-passkey to the classic page', () => {
   const signIn = read('shell', 'SignIn.tsx');
   assert.doesNotMatch(signIn, /Use a passkey, set up or accept an invitation on the classic page/);
-  assert.match(signIn, /Setting up a brand-new Noevia server\?/, 'first-run setup (B3) still lives on the classic page');
+  assert.doesNotMatch(signIn, /Setting up a brand-new Noevia server\?/, 'first-run setup (B3) is the v2 wizard now, not a link to the classic page');
   const panes = read('shell', 'SettingsPanes.tsx');
   assert.doesNotMatch(panes, /Add a passkey on the classic page/);
   assert.doesNotMatch(panes, /to="\/settings\/security"/);
   assert.match(read('main.tsx'), /<SignIn \{\.\.\.p\} \/>/);
+  assert.match(read('main.tsx'), /guided=\{\(p\) => <SetupWizard/);
 });

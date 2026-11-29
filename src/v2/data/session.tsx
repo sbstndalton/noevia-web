@@ -1,13 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { acceptInvitation, completeRecovery, logout, passwordLogin, probeSession, type AuthUser } from '../../api';
 import { plainError } from '../lib/errors';
 import { addressWithoutEntryParams, currentPasskeySupport, entryLinkErrorMessage, hasEntryParams, readEntryLink, type EntryLink, type PasskeySupport } from '../lib/get-in-model';
 import { signInWithPasskey } from './passkeys';
+import { readSetupState } from './setup-api';
+import { modeForUser, type WizardMode } from '../lib/setup-model';
 
 // Phase 2: the real account. The same session cookie and endpoints the legacy client uses
 // (GET /api/auth/session, POST /api/auth/login/password, POST /api/auth/logout), so signing in on
-// either UI signs in both. Passkey sign-in, invitation links and password recovery links are handled here;
-// first-run setup stays on the legacy page for now.
+// either UI signs in both. Passkey sign-in, invitation links and password recovery links are handled here, and so are
+// the guided screens (first-run setup of a brand-new server, and the start an invited member has not finished).
 
 interface SessionState {
   user: AuthUser;
@@ -23,7 +25,23 @@ export function useSession(): SessionState {
   return ctx;
 }
 
-type Phase = { kind: 'checking' } | { kind: 'signed-out'; error?: string; notice?: string } | { kind: 'signed-in'; user: AuthUser };
+type Phase =
+  | { kind: 'checking' }
+  | { kind: 'signed-out'; error?: string; notice?: string }
+  | { kind: 'signed-in'; user: AuthUser }
+  // The server says it has never been set up: the first-run wizard. Only reachable through the server's own answer.
+  | { kind: 'setup'; publicOrigin: string }
+  // Signed in, but this account has not finished its start (an invited member, or an administrator who left setup half done).
+  | { kind: 'onboarding'; user: AuthUser };
+
+/** What the guided screen is told to show, and how to leave it. `mode` is classic's: fresh, resume (administrator) or invited (member). */
+export interface GuidedProps {
+  mode: WizardMode;
+  user?: AuthUser;
+  publicOrigin?: string;
+  onFinished: () => void;
+  onSignOut: () => Promise<void>;
+}
 
 export interface InviteForm { username: string; displayName: string; password: string; diaryEnabled: boolean }
 
@@ -42,8 +60,17 @@ export interface SignInProps {
   link: EntryLink;
 }
 
-export function SessionGate({ signIn, children }: { signIn: (props: SignInProps) => ReactNode; children: ReactNode }) {
+/** Where a signed-in account goes: its unfinished start when it has one (and this page can show it), else the app. */
+function nextPhase(user: AuthUser, guided: boolean): Phase {
+  return guided && user.onboarded === false ? { kind: 'onboarding', user } : { kind: 'signed-in', user };
+}
+
+export function SessionGate({ signIn, guided, children }: { signIn: (props: SignInProps) => ReactNode; guided?: (props: GuidedProps) => ReactNode; children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
+  // Read by the effect that runs once; whether the page has guided screens does not change while it lives.
+  const hasGuided = useRef(!!guided);
+  const phaseKind = useRef<Phase['kind']>('checking');
+  phaseKind.current = phase.kind;
   // The invitation or recovery token lives only here: it is read from the address once and the address is cleaned.
   const [link, setLink] = useState<EntryLink>(() => (typeof window === 'undefined' ? null : readEntryLink(window.location.search)));
   const [passkeys] = useState<PasskeySupport>(currentPasskeySupport);
@@ -51,11 +78,25 @@ export function SessionGate({ signIn, children }: { signIn: (props: SignInProps)
   useEffect(() => {
     if (hasEntryParams(window.location.search)) window.history.replaceState(window.history.state, '', addressWithoutEntryParams(window.location));
     let live = true;
-    probeSession()
-      .then((user) => { if (live) { if (user) setLink(null); setPhase(user ? { kind: 'signed-in', user } : { kind: 'signed-out' }); } })
-      .catch(() => { if (live) setPhase({ kind: 'signed-out', error: 'Cannot reach Noevia. Check your connection and reload.' }); });
-    // apiFetch raises this on any 401: the session ended (signed out elsewhere, expired).
-    const dropped = () => setPhase({ kind: 'signed-out', error: 'Your session ended. Sign in again.' });
+    void (async () => {
+      // Classic asks the server first whether it was ever set up. Only an explicit "not set up" opens the wizard.
+      const session = probeSession();
+      session.catch(() => undefined);
+      if (hasGuided.current) {
+        const state = await readSetupState();
+        if (!live) return;
+        if (state.need === 'needed') { setPhase({ kind: 'setup', publicOrigin: state.publicOrigin }); return; }
+      }
+      try {
+        const user = await session;
+        if (!live) return;
+        if (user) setLink(null);
+        setPhase(user ? nextPhase(user, hasGuided.current) : { kind: 'signed-out' });
+      } catch { if (live) setPhase({ kind: 'signed-out', error: 'Cannot reach Noevia. Check your connection and reload.' }); }
+    })();
+    // apiFetch raises this on any 401: the session ended (signed out elsewhere, expired). The first-run wizard has no session
+    // to lose before its account exists, and a refused setup code must not throw the person out of it.
+    const dropped = () => { if (phaseKind.current !== 'setup') setPhase({ kind: 'signed-out', error: 'Your session ended. Sign in again.' }); };
     window.addEventListener('cowork:unauthorized', dropped);
     return () => { live = false; window.removeEventListener('cowork:unauthorized', dropped); };
   }, []);
@@ -65,14 +106,14 @@ export function SessionGate({ signIn, children }: { signIn: (props: SignInProps)
   const onSubmit = useCallback(async (username: string, password: string) => {
     try {
       const { user } = await passwordLogin(username, password);
-      setPhase({ kind: 'signed-in', user });
+      setPhase(nextPhase(user, hasGuided.current));
     } catch (e) {
       failed(plainError(e, 'Sign-in failed. Check your username and password and try again.'));
     }
   }, []);
 
   const onPasskey = useCallback(async (username: string) => {
-    try { setPhase({ kind: 'signed-in', user: await signInWithPasskey(username) }); }
+    try { setPhase(nextPhase(await signInWithPasskey(username), hasGuided.current)); }
     catch (e) { failed(e instanceof Error ? e.message : 'Passkey sign-in did not work. Try again, or use your password.'); }
   }, []);
 
@@ -82,7 +123,7 @@ export function SessionGate({ signIn, children }: { signIn: (props: SignInProps)
     try {
       const { user } = await acceptInvitation({ token: link.token, username: form.username, displayName: form.displayName || form.username, password: form.password, diaryEnabled: form.diaryEnabled });
       setLink(null);
-      setPhase({ kind: 'signed-in', user });
+      setPhase(nextPhase(user, hasGuided.current));
     } catch (e) { failed(entryLinkErrorMessage(e, 'invite')); }
   }, [link]);
 
@@ -102,6 +143,15 @@ export function SessionGate({ signIn, children }: { signIn: (props: SignInProps)
     try { await logout(); } finally { setPhase({ kind: 'signed-out' }); }
   }, []);
 
+  // The guided screen ends by reading the account again, so the page opens as what the server now says (finished, signed in).
+  const finishGuided = async () => {
+    const user = await probeSession().catch(() => null);
+    setPhase(user ? { kind: 'signed-in', user } : { kind: 'signed-out' });
+  };
+  if ((phase.kind === 'setup' || phase.kind === 'onboarding') && guided) {
+    const mode: WizardMode = phase.kind === 'setup' ? 'fresh' : modeForUser(phase.user.role);
+    return <>{guided({ mode, user: phase.kind === 'onboarding' ? phase.user : undefined, publicOrigin: phase.kind === 'setup' ? phase.publicOrigin : undefined, onFinished: () => void finishGuided(), onSignOut: signOut })}</>;
+  }
   if (phase.kind !== 'signed-in') {
     const out = phase.kind === 'signed-out' ? phase : undefined;
     return <>{signIn({ onSubmit, onPasskey, onAcceptInvite, onResetPassword, onLeaveLink, error: out?.error, notice: out?.notice, checking: phase.kind === 'checking', passkeys, link })}</>;
