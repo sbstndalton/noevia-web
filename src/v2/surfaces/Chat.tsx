@@ -210,7 +210,7 @@ function UserMessage({ m, chat }: { m: Message; chat: ChatApi }) {
   }
   return (
     <div className="group ml-auto flex max-w-4/5 flex-col items-end gap-1" data-role="user">
-      <div dir="auto" className="animate-message-in whitespace-pre-wrap break-words rounded-lg bg-elevated px-4 py-2 text-base">{m.content}</div>
+      <div dir="auto" className="forced-outline animate-message-in whitespace-pre-wrap break-words rounded-lg bg-elevated px-4 py-2 text-base">{m.content}</div>
       <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
         <Stepper label="Version" index={m.branch ?? 0} count={versions} onPick={(n) => chat.chooseVersion(m.id, n)} disabled={chat.streaming} />
         <CopyButton text={m.content} />
@@ -332,7 +332,7 @@ export function ChatSurface() {
             )}
           </div>
           {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
-          <Column width="composer" className="pb-4"><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} /></Column>
+          <Column width="composer" className="pb-4 print:hidden"><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} /></Column>
         </>
       )}
     </SurfaceLayout>

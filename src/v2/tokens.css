@@ -364,6 +364,20 @@
   :root { --control-h: 44px; }
 }
 
+/* Print (a chat as a document): let the page grow past the viewport instead of clipping to one screen. */
+@media print {
+  html, body, #root, main, [data-slot="scroll-area"], [data-slot="scroll-area-viewport"], [data-panel], [data-group] {
+    height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; position: static !important;
+  }
+  .h-dvh-shell { height: auto !important; display: block !important; }
+  [data-slot="scroll-area-scrollbar"] { display: none !important; }
+}
+
+/* Forced colours (Windows high contrast): borders carry what background fills lose. */
+@media (forced-colors: active) {
+  .forced-outline { border: 1px solid CanvasText; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-instant: 0ms;
