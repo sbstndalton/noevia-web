@@ -4,7 +4,7 @@ import './tokens.css';
 import './markdown.css';
 import { AppShell } from './shell/AppShell';
 import { SignIn } from './shell/SignIn';
-import { SetupWizard } from './shell/SetupWizard';
+import { PasskeyOffer, SetupWizard } from './shell/SetupWizard';
 import { SessionGate } from './data/session';
 import { WorkspaceProvider } from './data/workspace';
 import { ActiveTasksProvider } from './data/active-tasks';
@@ -15,7 +15,9 @@ import { AgentsAvailabilityProvider } from './data/agents-availability';
 // with the same session as the legacy UI and reads and writes the same chats (see data/).
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <SessionGate signIn={(p) => <SignIn {...p} />} guided={(p) => <SetupWizard key={p.user?.id ?? 'first-run'} {...p} initialUser={p.user} />}>
+    <SessionGate signIn={(p) => <SignIn {...p} />} guided={(p) => (p.mode === 'passkey' && p.user
+      ? <PasskeyOffer user={p.user} onFinished={p.onFinished} />
+      : p.mode !== 'passkey' && <SetupWizard key={p.user?.id ?? 'first-run'} {...p} mode={p.mode} initialUser={p.user} />)}>
       <UnfinishedProvider>
         <WorkspaceProvider>
           <ActiveTasksProvider>

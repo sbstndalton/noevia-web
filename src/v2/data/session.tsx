@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { acceptInvitation, completeRecovery, logout, passwordLogin, probeSession, type AuthUser } from '../../api';
 import { plainError } from '../lib/errors';
 import { addressWithoutEntryParams, currentPasskeySupport, entryLinkErrorMessage, hasEntryParams, readEntryLink, type EntryLink, type PasskeySupport } from '../lib/get-in-model';
+import { passkeyStepDeferred } from '../../passkey-later';
 import { signInWithPasskey } from './passkeys';
 import { readSetupState } from './setup-api';
 import { modeForUser, type WizardMode } from '../lib/setup-model';
@@ -32,11 +33,13 @@ type Phase =
   // The server says it has never been set up: the first-run wizard. Only reachable through the server's own answer.
   | { kind: 'setup'; publicOrigin: string }
   // Signed in, but this account has not finished its start (an invited member, or an administrator who left setup half done).
-  | { kind: 'onboarding'; user: AuthUser };
+  | { kind: 'onboarding'; user: AuthUser }
+  // Right after a password sign-in (B7): offer a passkey once, unless "Set up later" is still remembered in this browser.
+  | { kind: 'passkey-offer'; user: AuthUser };
 
-/** What the guided screen is told to show, and how to leave it. `mode` is classic's: fresh, resume (administrator) or invited (member). */
+/** What the guided screen is told to show, and how to leave it. `mode` is classic's for the wizard: fresh, resume (administrator) or invited (member); 'passkey' is the one-off passkey offer after a sign-in. */
 export interface GuidedProps {
-  mode: WizardMode;
+  mode: WizardMode | 'passkey';
   user?: AuthUser;
   publicOrigin?: string;
   onFinished: () => void;
@@ -60,9 +63,13 @@ export interface SignInProps {
   link: EntryLink;
 }
 
-/** Where a signed-in account goes: its unfinished start when it has one (and this page can show it), else the app. */
-function nextPhase(user: AuthUser, guided: boolean): Phase {
-  return guided && user.onboarded === false ? { kind: 'onboarding', user } : { kind: 'signed-in', user };
+/** Where a signed-in account goes: its unfinished start when it has one (and this page can show it), else the passkey offer after a fresh
+ *  password sign-in (`offerPasskey`: this browser can make one and the person has not said "later" in the last 30 days), else the app.
+ *  Classic's order (AuthGate.tsx): unfinished start first, then the offer. */
+function nextPhase(user: AuthUser, guided: boolean, offerPasskey = false): Phase {
+  if (guided && user.onboarded === false) return { kind: 'onboarding', user };
+  if (guided && offerPasskey && !passkeyStepDeferred(user.id)) return { kind: 'passkey-offer', user };
+  return { kind: 'signed-in', user };
 }
 
 export function SessionGate({ signIn, guided, children }: { signIn: (props: SignInProps) => ReactNode; guided?: (props: GuidedProps) => ReactNode; children: ReactNode }) {
@@ -106,11 +113,11 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
   const onSubmit = useCallback(async (username: string, password: string) => {
     try {
       const { user } = await passwordLogin(username, password);
-      setPhase(nextPhase(user, hasGuided.current));
+      setPhase(nextPhase(user, hasGuided.current, passkeys === 'ok'));
     } catch (e) {
       failed(plainError(e, 'Sign-in failed. Check your username and password and try again.'));
     }
-  }, []);
+  }, [passkeys]);
 
   const onPasskey = useCallback(async (username: string) => {
     try { setPhase(nextPhase(await signInWithPasskey(username), hasGuided.current)); }
@@ -123,9 +130,9 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
     try {
       const { user } = await acceptInvitation({ token: link.token, username: form.username, displayName: form.displayName || form.username, password: form.password, diaryEnabled: form.diaryEnabled });
       setLink(null);
-      setPhase(nextPhase(user, hasGuided.current));
+      setPhase(nextPhase(user, hasGuided.current, passkeys === 'ok'));
     } catch (e) { failed(entryLinkErrorMessage(e, 'invite')); }
-  }, [link]);
+  }, [link, passkeys]);
 
   // After a reset every session ends, so the person signs in again with the new password.
   const onResetPassword = useCallback(async (password: string) => {
@@ -148,9 +155,9 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
     const user = await probeSession().catch(() => null);
     setPhase(user ? { kind: 'signed-in', user } : { kind: 'signed-out' });
   };
-  if ((phase.kind === 'setup' || phase.kind === 'onboarding') && guided) {
-    const mode: WizardMode = phase.kind === 'setup' ? 'fresh' : modeForUser(phase.user.role);
-    return <>{guided({ mode, user: phase.kind === 'onboarding' ? phase.user : undefined, publicOrigin: phase.kind === 'setup' ? phase.publicOrigin : undefined, onFinished: () => void finishGuided(), onSignOut: signOut })}</>;
+  if ((phase.kind === 'setup' || phase.kind === 'onboarding' || phase.kind === 'passkey-offer') && guided) {
+    const mode: GuidedProps['mode'] = phase.kind === 'setup' ? 'fresh' : phase.kind === 'passkey-offer' ? 'passkey' : modeForUser(phase.user.role);
+    return <>{guided({ mode, user: phase.kind === 'setup' ? undefined : phase.user, publicOrigin: phase.kind === 'setup' ? phase.publicOrigin : undefined, onFinished: () => void finishGuided(), onSignOut: signOut })}</>;
   }
   if (phase.kind !== 'signed-in') {
     const out = phase.kind === 'signed-out' ? phase : undefined;

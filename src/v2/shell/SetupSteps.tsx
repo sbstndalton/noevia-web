@@ -209,17 +209,18 @@ export function PrefsStep({ theme, setTheme, member, onDone }: { theme: ThemeCho
 // ---------- Passkey ----------
 
 /** The passkey step and the "Secure your account" screen share this body: create one, or set it up later. */
-export function PasskeyChoice({ support, onCreated, onLater, laterLabel = 'Set up later', busyOverride }: { support: PasskeySupport; onCreated: () => void; onLater: () => void; laterLabel?: string; busyOverride?: boolean }) {
+/** `add` is the passkey ceremony (a test hands in a stand-in, since a device prompt cannot run without a real browser and authenticator). */
+export function PasskeyChoice({ support, onCreated, onLater, laterLabel = 'Set up later', busyOverride, add = () => addPasskey('Primary passkey') }: { support: PasskeySupport; onCreated: () => void; onLater: () => void; laterLabel?: string; busyOverride?: boolean; add?: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const create = useCallback(async () => {
     setBusy(true); setError('');
-    try { await addPasskey('Primary passkey'); if (live.current) onCreated(); }
+    try { await add(); if (live.current) onCreated(); }
     catch (e) { if (live.current) setError(e instanceof Error && e.message ? e.message : 'A passkey could not be added. You can add one later in Settings.'); }
     finally { if (live.current) setBusy(false); }
-  }, [onCreated]);
+  }, [onCreated, add]);
   const locked = busy || !!busyOverride;
   return (
     <div className="flex flex-col gap-4">

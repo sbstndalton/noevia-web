@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { completeOnboarding, completeSetup, type AuthUser } from '../../api';
-import { deferPasskeyStep } from '../../passkey-later';
+import { clearPasskeyStepDeferral, deferPasskeyStep } from '../../passkey-later';
 import { SETUP_STEPS, loadSetupSteps, resumeAt, saveSetupSteps, withStep, type SetupStep } from '../../setup-progress';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { Button } from '../components/ui/button';
@@ -37,7 +37,7 @@ export interface SetupWizardProps {
   onSignOut: () => Promise<void>;
 }
 
-function Frame({ children }: { children: ReactNode }) {
+export function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-dvh-shell flex-col overflow-y-auto bg-bg text-fg">
       <div className="m-auto flex w-full max-w-lg flex-col gap-4 p-4">
@@ -225,5 +225,22 @@ function AccountStep({ publicOrigin, diaryEnabled, onDiary, onCreated }: { publi
       {problem && <ErrorLine>{problem}</ErrorLine>}
       <Button type="submit" variant="brand" className="self-start" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'}</Button>
     </form>
+  );
+}
+
+/** B7: right after a password sign-in, offer a passkey once. "Set up later" is remembered for 30 days in this browser (classic's passkey-later.ts);
+ *  creating one ends that memory. Either way the page opens next. */
+export function PasskeyOffer({ user, onFinished, add }: { user: AuthUser; onFinished: () => void; add?: () => Promise<void> }) {
+  const support = useState(currentPasskeySupport)[0];
+  return (
+    <Frame>
+      <div className="flex items-center gap-2">
+        <NoeviaMark className="size-7 text-fg" />
+        <h1 className="font-display text-xl">Secure your account</h1>
+      </div>
+      <PasskeyChoice support={support} add={add}
+        onCreated={() => { clearPasskeyStepDeferral(user.id); onFinished(); }}
+        onLater={() => { deferPasskeyStep(user.id); onFinished(); }} />
+    </Frame>
   );
 }
