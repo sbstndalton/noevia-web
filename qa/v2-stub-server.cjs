@@ -47,7 +47,7 @@ const state = {
     // G5: old enough for the retention preview to count it (the 30 and 90 day periods), so the confirmation has a real number to show.
     { id: 'qa-c4', title: 'QA V2 old chat from last summer', preview: 'old', updatedAt: now - 120 * 86400000 },
   ],
-  projects: [{ id: 'proj-qa1', name: 'QA HomeLab', goal: '', instructions: '', memories: [], files: [{ name: 'dinner-plan.md', chars: 1200 }, { name: 'unraid-shares.csv', chars: 800 }], routing: 'auto', chats: [
+  projects: [{ id: 'proj-qa1', name: 'QA HomeLab', goal: '', instructions: '', memories: ['Uses Unraid on the garage box', 'Backups run at night'], files: [{ name: 'dinner-plan.md', chars: 1200 }, { name: 'unraid-shares.csv', chars: 800 }], routing: 'auto', chats: [
     { id: 'qa-p1', title: 'QA V2 Unraid shares', preview: 'shares', updatedAt: now - 86400000 },
   ] }],
   history: {
