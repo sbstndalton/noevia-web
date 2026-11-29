@@ -39,11 +39,12 @@ test('the hook is one small context hook that defaults to OFF, fed by one provid
 
 test('Settings has an Advanced group with the toggle, for administrators only', () => {
   const dialog = read('shell', 'SettingsDialog.tsx');
-  assert.match(dialog, /'Engine', 'Advanced'\] as const/);
-  assert.match(dialog, /c !== 'Advanced' \|\| isAdmin/);
+  assert.match(dialog, /'Engine', 'Members', 'Features', 'Advanced'\] as const/);
+  assert.match(dialog, /const ADMIN_ONLY = \['Members', 'Features', 'Advanced'\] as const/);
+  assert.match(dialog, /isAdmin \|\| !\(ADMIN_ONLY as readonly string\[\]\)\.includes\(c\)/);
   assert.match(dialog, /cat === 'Advanced' \? <AdvancedPane \/>/);
   const panes = read('shell', 'SettingsPanes.tsx');
-  assert.match(panes, /export function AdvancedPane[\s\S]*Show unfinished features[\s\S]*<Switch aria-label="Show unfinished features" checked=\{on\} onCheckedChange=\{setOn\}/);
+  assert.match(panes, /export function AdvancedPane[\s\S]*Show unfinished features[\s\S]*<Switch aria-label="Show unfinished features in this browser" checked=\{on\} onCheckedChange=\{setOn\}/);
 });
 
 // ── SSR helper: real v2 components, rendered with the providers a screen needs ──────────────

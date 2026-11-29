@@ -37,6 +37,19 @@ const state = {
   },
   revision: {},
   // C7: a write the assistant asked permission for, kept by the server while its turn waits. Chat "QA V2 grocery plan" (qa-c2) ends on the person's own message with this question open.
+  // G13/G14: the people list and server feature switches (administrator only; a member gets 403 like the real server). Synthetic names only.
+  people: [
+    { id: 'u-qa', username: 'qa-v2', displayName: 'QA Tester', role: 'admin', disabled: false },
+    { id: 'u-qa-member', username: 'qa-member', displayName: 'QA Member', role: 'member', disabled: false },
+    { id: 'u-qa-sam', username: 'qa-sam', displayName: 'QA Sam', role: 'member', disabled: false },
+    { id: 'u-qa-off', username: 'qa-off', displayName: 'QA Switched Off', role: 'member', disabled: true },
+  ],
+  features: [
+    { id: 'previews', name: 'previews', label: 'Previews', description: 'Show previews of files in chat.', enabled: true, source: 'admin', locked: false, env: 'QA_PREVIEWS' },
+    { id: 'deepResearch', name: 'deepResearch', label: 'Deep research', description: 'Let the assistant research a question for a long time.', enabled: false, source: 'default', locked: false, env: 'QA_DEEP_RESEARCH', pendingRestart: false },
+    { id: 'kiwix', name: 'kiwix', label: 'Offline encyclopedia', description: 'Search an offline encyclopedia.', enabled: false, source: 'env', locked: true, env: 'QA_KIWIX' },
+    { id: 'toolRouter', name: 'toolRouter', label: 'Tool router test', description: 'Try a new way to pick tools.', enabled: false, source: 'default', locked: false, env: 'QA_TOOL_ROUTER', experimental: true },
+  ],
   approvals: [{ chat: 'qa-c2', id: 'qa-ap1', kind: 'write', card: { id: 'qa-ap1', name: 'write_file', args: '{"path":"Plans/groceries.md"}', target: 'Plans/groceries.md', targetKind: 'drive' } }],
   reasoningDefault: 'default',
   routingDefault: 'auto',
@@ -247,6 +260,29 @@ http.createServer(async (req, res) => {
   }
   if ((m = /^\/api\/chats\/([^/]+)\/export$/.exec(p))) { res.writeHead(200, { 'content-type': 'text/markdown', 'content-disposition': 'attachment; filename="qa-chat.md"' }); return res.end('# QA chat\n'); }
   if (p === '/api/chats/search') return json({ chats: (url.searchParams.get('q') || '').includes('kv') ? ['qa-c1'] : [], truncated: false });
+  // G13/G14 admin routes. A member is refused with 403, as the real server does.
+  if (p.startsWith('/api/admin/')) {
+    if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    if (p === '/api/admin/users' && req.method === 'GET') return json({ users: state.people });
+    if (p === '/api/admin/invitations' && req.method === 'POST') return json({ token: `qa-invite-${Date.now()}`, expiresAt: Date.now() + 86400000 });
+    if ((m = /^\/api\/admin\/users\/([^/]+)\/recovery$/.exec(p)) && req.method === 'POST') return json({ token: `qa-recover-${m[1]}`, expiresAt: Date.now() + 3600000 });
+    if ((m = /^\/api\/admin\/users\/([^/]+)\/disabled$/.exec(p)) && req.method === 'PUT') { const u = state.people.find((x) => x.id === m[1]); if (!u) return json({ error: 'No such person.' }, 404); u.disabled = !!b.disabled; return json({ ok: true }); }
+    if ((m = /^\/api\/admin\/users\/([^/]+)$/.exec(p)) && req.method === 'DELETE') {
+      const u = state.people.find((x) => x.id === m[1]);
+      if (!u) return json({ error: 'No such person.' }, 404);
+      if (b.username !== u.username) return json({ error: 'The username did not match.' }, 400);
+      state.people = state.people.filter((x) => x !== u); return json({ ok: true });
+    }
+    if (p === '/api/admin/features' && req.method === 'GET') return json({ features: state.features });
+    if ((m = /^\/api\/admin\/features\/([^/]+)$/.exec(p)) && req.method === 'PUT') {
+      const f = state.features.find((x) => x.name === m[1]);
+      if (!f) return json({ error: 'No such feature.' }, 404);
+      if (f.locked) return json({ error: 'That feature is fixed by the server setup.' }, 409);
+      f.enabled = !!b.enabled; f.source = 'admin'; f.pendingRestart = f.name === 'deepResearch';
+      return json(f);
+    }
+    return json({ error: 'Not found.' }, 404);
+  }
   // C7: GET ?chat= lists the account's open questions in that chat; a POST answers one and (stub) finishes the turn.
   if (p === '/api/tool-approvals' && req.method === 'GET') return json({ pending: state.approvals.filter((a) => a.chat === url.searchParams.get('chat')).map(({ chat, ...q }) => q) });
   if ((m = /^\/api\/tool-approvals\/([^/]+)$/.exec(p)) && req.method === 'POST') {

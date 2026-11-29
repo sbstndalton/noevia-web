@@ -2,6 +2,6 @@
  *  stack-like text fall back to the plain wording. */
 export function plainError(e: unknown, fallback: string): string {
   const m = e instanceof Error ? e.message.trim() : '';
-  if (!m || m.length > 160 || /\/api\/|^stub:|^HTTP \d|^\w*Error:|\bat \S+:\d+/.test(m)) return fallback;
+  if (!m || m.length > 160 || /\/api\/|^stub:|^HTTP \d|^\w*Error:|\bat \S+:\d+|\bfailed: \d{3}\b/.test(m)) return fallback;
   return m;
 }

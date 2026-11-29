@@ -34,7 +34,7 @@ function userFacingMessage(e: unknown): string | undefined {
 /** A long-lived account can hold hundreds of sign-ins; the list opens short. */
 const SESSIONS_SHOWN = 6;
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <div>
@@ -46,7 +46,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="flex min-h-touch items-center gap-3 rounded-lg border border-border bg-surface p-3">
       <span className="flex min-w-0 flex-1 flex-col">
@@ -58,7 +58,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-function Choice<T extends string>({ label, options, value, onChange, disabled }: {
+export function Choice<T extends string>({ label, options, value, onChange, disabled }: {
   label: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; disabled?: boolean;
 }) {
   return (
@@ -384,9 +384,9 @@ export function EnginePane() {
 export function AdvancedPane() {
   const [on, setOn] = useUnfinishedSetting();
   return (
-    <Section title="Unfinished features" hint="For testing the parts of Noevia that are not connected yet.">
-      <Row label="Show unfinished features" hint="Shows previews with sample data (marked Sample or Preview): the Agents composer and access rules, the Diary preview, Vault notes and more. Off keeps only what works.">
-        <Switch aria-label="Show unfinished features" checked={on} onCheckedChange={setOn} />
+    <Section title="Unfinished features (this browser only)" hint="For testing the parts of Noevia that are not connected yet. Saved in this browser only: it changes nothing on the server and nothing for anyone else. The server's own feature switches are under Features.">
+      <Row label="Show unfinished features in this browser" hint="Shows previews with sample data (marked Sample or Preview): the Agents composer and access rules, the Diary preview, Vault notes and more. Off keeps only what works.">
+        <Switch aria-label="Show unfinished features in this browser" checked={on} onCheckedChange={setOn} />
       </Row>
     </Section>
   );
