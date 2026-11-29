@@ -48,7 +48,6 @@ function str(v: unknown, path: string, opts: { raw?: boolean; empty?: boolean } 
   if (!opts.raw && HTML.test(v)) bad(path, 'HTML is not allowed');
   return v;
 }
-const optStr = (o: R, k: string, path: string): string | undefined => (o[k] === undefined ? undefined : str(o[k], `${path}.${k}`));
 function id(v: unknown, path: string): string {
   if (typeof v !== 'string' || !ID.test(v)) return bad(path, 'must be an id of letters, digits, _ . : -');
   return v;

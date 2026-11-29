@@ -165,7 +165,7 @@ function Diagram({ n }: { n: DiagramNode }) {
     for (const l of layers) if (l) for (let i = 0; i < l.length; i += 3) rows.push(l.slice(i, i + 3));
     const pos = new Map<string, { x: number; y: number }>();
     rows.forEach((r, ri) => r.forEach((id, ci) => pos.set(id, { x: 250 + (ci - (r.length - 1) / 2) * 160, y: 30 + ri * 80 })));
-    return { pos, h: 30 + rows.length * 80 };
+    return { pos, h: Math.max(1, rows.length - 1) * 80 + 60 };
   }, [n]);
   const lines = (s: string) => { const w = s.split(/\s+/); const out: string[] = ['']; for (const x of w) { if ((out[out.length - 1] + ' ' + x).trim().length > 18 && out[out.length - 1]) out.push(x); else out[out.length - 1] = (out[out.length - 1] + ' ' + x).trim(); } return out.slice(0, 2).map((l, i, a) => (i === 1 && out.length > 2 ? `${l.slice(0, 16)}…` : l.length > 20 ? `${l.slice(0, 19)}…` : l) && a[i].length > 20 ? `${a[i].slice(0, 19)}…` : a[i]); };
   const summary = n.summary || `Flow diagram with ${n.nodes.length} steps: ${n.nodes.map((v) => v.label).join(', ')}.`;
