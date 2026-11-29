@@ -37,10 +37,10 @@ const PART_WORDS: Record<string, string> = {
 };
 export const partWord = (name: string): string => PART_WORDS[name] ?? name;
 
-/** The one-line state, in words a person would use. */
-export function meterSentence(level: MeterLevel): string {
-  if (level === 'full') return 'The chat memory is almost full. Compact it to keep going.';
-  if (level === 'warn') return 'The chat memory is getting full. Older messages will be summarised soon; you can compact now.';
+/** The one-line state, in words a person would use. A chat with too little in it has nothing to summarise, so it is not told to compact. */
+export function meterSentence(level: MeterLevel, compactable = true): string {
+  if (level === 'full') return compactable ? 'The chat memory is almost full. Compact it to keep going.' : 'The chat memory is almost full. Start a new chat to keep going.';
+  if (level === 'warn') return compactable ? 'The chat memory is getting full. Older messages will be summarised soon; you can compact now.' : 'The chat memory is getting full.';
   return '';
 }
 

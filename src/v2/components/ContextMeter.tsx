@@ -18,7 +18,7 @@ export function ContextMeter({ state, disabled }: { state: ContextState; disable
   const [asking, setAsking] = useState(false);
   const { view, show, compactable, busy, status, failed } = state;
   if (!show) return null;
-  const warn = view ? meterSentence(view.level) : '';
+  const warn = view ? meterSentence(view.level, compactable) : '';
   const tone = view?.level === 'full' ? 'bg-danger' : view?.level === 'warn' ? 'bg-warning' : 'bg-brand';
   const canCompact = compactable && !busy && !disabled;
   return (
@@ -55,7 +55,7 @@ export function ContextMeter({ state, disabled }: { state: ContextState; disable
             ) : <p>Noevia measures how full the memory is the next time you send a message. You can compact a long chat now.</p>}
           </PopoverContent>
         </Popover>
-        {(view?.level === 'warn' || view?.level === 'full' || compactable) && (
+        {compactable && (
           <Button type="button" size="sm" variant={view && view.level !== 'ok' ? 'secondary' : 'ghost'} disabled={!canCompact} onClick={() => setAsking(true)}>
             <Minimize2 /> {busy ? 'Compacting…' : 'Compact'}
           </Button>

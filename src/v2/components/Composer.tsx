@@ -103,7 +103,8 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
           rows={1}
           className="max-h-96 px-0.5"
         />
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-end gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {attachments && (
             <Button variant="ghost" size="icon-sm" aria-label="Attach files or pictures" title="Attach files or pictures. You can also drop them here or paste a picture." disabled={streaming || attachments.busy} onClick={() => fileInput.current?.click()}>
               <Paperclip strokeWidth={1.75} />
@@ -158,7 +159,8 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
           )}
           {skillPin && <SkillPinSelect options={skillPin.options} value={skillPin.value} onChange={skillPin.onChange} disabled={streaming || busy} />}
           {chips}
-          <div className="flex-1" />
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
           {showModel && <ModelPicker project={project} />}
           {streaming ? (
             <Button variant="secondary" size="round" aria-label="Stop generating" onClick={onStop}>
@@ -169,6 +171,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               <ArrowUp strokeWidth={2} />
             </Button>
           )}
+          </div>
         </div>
       </div>
     </div>

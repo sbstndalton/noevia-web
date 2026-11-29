@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ShieldQuestion, Square } from 'lucide-react';
+import { Ban, ShieldQuestion } from 'lucide-react';
 import { Button } from './ui/button';
 import { cancelTask, decideTask, fetchTask, type CodeApproval, type CodeTask, type UnreadableTask } from '../../components/code/api';
 import { isDecisionStale } from '../../components/code/decision-guard';
@@ -7,6 +7,8 @@ import { TASK_FINAL } from '../../chat-mode';
 import type { CoworkTaskRef } from '../../types';
 import { plainError } from '../lib/errors';
 import { ACTION_LABEL, CANCEL_FAILED, DECISION_FAILED, READ_FAILED, TASK_STATUS, hasStandingAnswer, isNoChange } from '../lib/task-model';
+
+const hasDetails = (a: unknown) => a !== null && a !== undefined && !(typeof a === 'object' && Object.keys(a as object).length === 0);
 
 /** What the task asks permission for, with the three answers classic offers (Allow once, Decline, Allow for this task). */
 function Approval({ approval, busy, onDecide }: { approval: CodeApproval; busy: boolean; onDecide: (d: 'approve' | 'approve_all' | 'deny', approvalId: string) => void }) {
@@ -25,7 +27,7 @@ function Approval({ approval, busy, onDecide }: { approval: CodeApproval; busy: 
       {approval.reason && !noChange && <p className="text-fg-muted">{approval.reason}</p>}
       {approval.command && <pre aria-label="Command" className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-bg p-2 font-mono text-xs">{approval.command}</pre>}
       {approval.diff && <pre aria-label={`Changes to ${approval.diff.path}`} className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-bg p-2 font-mono text-xs">{approval.diff.newText ?? ''}</pre>}
-      {approval.arguments !== null && approval.arguments !== undefined && !noChange && (
+      {hasDetails(approval.arguments) && !noChange && (
         <pre aria-label="Details" className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-bg p-2 font-mono text-xs">{JSON.stringify(approval.arguments, null, 2)}</pre>
       )}
       {noChange ? (
@@ -101,7 +103,7 @@ export function TaskCard({ task: ref, onRetry, disabled }: { task: CoworkTaskRef
       {full?.error && <p role="alert" className="text-xs text-danger">{plainError(new Error(full.error), 'The task stopped with an error.')}</p>}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {task && !final && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void cancel()}><Square /> Cancel task</Button>}
+        {task && !final && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void cancel()}><Ban /> Cancel task</Button>}
         {task && final && task.status !== 'completed' && !unreadable && <Button size="sm" variant="secondary" disabled={disabled} onClick={onRetry}>Retry as a new task</Button>}
         {full?.branch && <span className="min-w-0 break-all text-xs text-fg-muted">Branch <code>{full.branch}</code></span>}
       </div>

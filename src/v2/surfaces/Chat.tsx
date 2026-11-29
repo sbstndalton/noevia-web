@@ -349,6 +349,14 @@ export function ChatSurface() {
   const jump = () => { viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: 'smooth' }); stick.current = true; };
   useEffect(() => { if (stick.current && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight; }, [messages]);
   useEffect(() => { stick.current = true; setAtEnd(true); }, [chatId]);
+  // Something in the transcript grows after it was drawn (a task card loading its status, an image): stay at the end if the reader was there.
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => { if (stick.current) el.scrollTop = el.scrollHeight; });
+    for (const child of Array.from(el.children)) watch.observe(child);
+    return () => watch.disconnect();
+  }, [messages.length === 0, chat.loading]);
   // A rotation or window resize rewraps the text: stay at the end if the reader was there.
   useEffect(() => {
     const onResize = () => { if (stick.current && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight; };

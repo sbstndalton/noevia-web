@@ -47,6 +47,8 @@ test('thresholds: under 80 is fine, 80 to 94 is getting full, 95 and over is alm
   assert.equal(meterSentence('ok'), '');
   assert.match(meterSentence('warn'), /getting full/);
   assert.match(meterSentence('full'), /almost full/);
+  assert.doesNotMatch(meterSentence('warn', false), /compact/i, 'a chat with nothing to summarise is not told to compact');
+  assert.match(meterSentence('full', false), /Start a new chat/);
   const v = meterView([{ id: 'a', role: 'user', content: 'x' }], meter(8500), false);
   assert.equal(v.level, 'warn');
   assert.ok(v.percent >= 85 && v.percent <= 86, `percent ${v.percent}`);
@@ -63,6 +65,14 @@ test('a chat with room shows the gauge and no warning; a short chat has no Compa
     assert.match(d.q('section[aria-label="Chat memory"]').textContent, /62%.*full/);
     assert.doesNotMatch(d.text(), /getting full|almost full/);
     assert.equal(d.byText('button', 'Compact'), undefined, 'two messages are not worth compacting');
+  });
+  // near full but too short to summarise: the warning does not promise a Compact that is not there
+  const short = world({ used: 8600 });
+  await withDom(server, { hash: '#/chat/c1', handler: short.handler }, async (d) => {
+    await screen(d);
+    assert.match(d.text(), /chat memory is getting full\.$|chat memory is getting full\./);
+    assert.doesNotMatch(d.text(), /you can compact now/);
+    assert.equal(d.byText('button', 'Compact'), undefined);
   });
 });
 

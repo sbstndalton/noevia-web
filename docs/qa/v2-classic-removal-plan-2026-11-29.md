@@ -131,6 +131,12 @@ v2 imports 29 modules from outside `src/v2` directly (116 files once their own i
 | `components/RouteControls.tsx` | via `transcript-variants.ts:16` (`isRouteTarget`) | **Move** `isRouteTarget` into `transcript-variants.ts` or a shared file; the rest of `RouteControls` (classic buttons) goes. A shared helper must not import a classic component |
 | `components/code/api.ts`, `components/code/active-tasks.ts` | `Agents.tsx:43`, `data/active-tasks.tsx` | Move to `src/shared/code/` |
 | `components/machines/api.ts` | `Engine.tsx:21` | Move to `src/shared/machines-api.ts` |
+| `chat-organise.ts`, `chat-frame.ts`, `sidebar-search.ts` (added 2026-11-29, G9) | `shell/Rail.tsx`, `components/ChatLinks.tsx`, `components/FrameChips.tsx`, `data/chat-frame.ts` | Stay (pure; the tag tree, `#tag` filter, frame draft and links) |
+| `chat-mode.ts`, `context-meter.ts`, `skill-pin-store.ts` (added 2026-11-29, G9) | `surfaces/Chat.tsx`, `data/use-chat.ts`, `data/context-meter.ts`, `lib/context-model.ts`, `components/ModeSwitch.tsx` | Stay (pure) |
+| `components/features/api.ts`, `components/features/useFeatureFlags.ts` (added 2026-11-29, G9) | `data/features.ts`, `data/task-access.ts` | Move to `src/shared/` (the server's feature switches; classic's `App.tsx` reads them too) |
+| `components/SkillPinPicker.tsx` (added 2026-11-29, G9) | `surfaces/Chat.tsx` (`useSkillPinOptions`), `components/SkillPin.tsx` (`SkillPinOption`), `components/Composer.tsx` | **Move** the hook, `skillPinOptions` and the option type to `src/shared/`; classic's `SkillPinSelect` is classic-only |
+| `components/code/decision-guard.ts` (added 2026-11-29, G9) | `components/TaskCard.tsx` | Moves with `components/code/api.ts` |
+| `components/models/assignments.ts`, `delete-model-sequence.ts`, `mm.ts` (listed here 2026-11-29, G9; used by `data/engine-admin.ts` since the F3/F4 builds) | `data/engine-admin.ts` | Move to `src/shared/models/`; the rest of `components/models/**` is classic-only |
 | `components/notifications/notify.ts` | `use-chat.ts`, `SettingsPanes.tsx` | Move to `src/shared/` |
 | `contracts/*.json` (`folder-import`, `project-icons`, `project-limits`, `egress-grant`) | read by the server and by classic helpers | Stay (the server reads them). Not classic-only |
 

@@ -15,7 +15,7 @@ export function SkillPinSelect({ options, value, onChange, disabled }: { options
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.currentTarget.value)}
-        className="min-w-0 max-w-40 truncate bg-transparent text-sm outline-none disabled:opacity-50"
+        className="min-w-20 max-w-40 truncate bg-transparent text-sm outline-none disabled:opacity-50"
       >
         <option value="">Automatic</option>
         {options.map((o) => <option key={o.value} value={o.value} title={o.title}>{o.label}</option>)}

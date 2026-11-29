@@ -5,6 +5,7 @@
 //   npm run build:v2 && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
 //   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
 //   QA_NATIVE=1 turns native-app sign-ins on (Settings > Devices lists two synthetic apps, revocable); QA_SHARING=off|lan|unavailable sets file sharing (default off: Connect a device turns it on); QA_FAIL_DEVICES=1 makes app-password and native-app writes answer 500.
+//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
 const http = require('node:http');
@@ -50,8 +51,14 @@ const state = {
     'qa-c1': [
       { role: 'user', content: 'QA: how should I offload KV for the 27B?' },
       { role: 'assistant', content: 'Synthetic answer: keep f16 KV on the second card and spill the rest to RAM.', model: 'Synthetic-27B', reasoning: 'Synthetic thinking.', reasoningMs: 2100, stats: { tokensPerSecond: 41.2, completionTokens: 18, elapsedMs: 900 } },
+      { role: 'user', content: 'QA: and what about the second model?' },
+      { role: 'assistant', content: 'Synthetic answer: keep it unloaded until it is needed.', model: 'Synthetic-27B' },
+      { role: 'user', content: 'QA: how much RAM does that leave?' },
+      { role: 'assistant', content: 'Synthetic answer: about 20 GB stays free.', model: 'Synthetic-27B' },
     ],
     'qa-c2': [{ role: 'user', content: 'QA: add milk and eggs to my grocery plan file.' }],
+    // Enough turns that Compact is offered (a chat needs six messages), and a project chat with a little history so switching Chat/Task asks first.
+    'qa-p1': [{ role: 'user', content: 'QA: which share should hold the backups?' }, { role: 'assistant', content: 'Synthetic answer: put the backups on a share that is not exported to the network.', model: 'Synthetic-27B' }],
   },
   revision: {},
   // C7: a write the assistant asked permission for, kept by the server while its turn waits. Chat "QA V2 grocery plan" (qa-c2) ends on the person's own message with this question open.
@@ -131,6 +138,16 @@ const state = {
   // or changes a day behind the editor's back (so the 409 path can be clicked).
   diary: { files: { 'Entries/2026-11-20.md': { content: '# 2026-11-20\n\nSynthetic entry about a walk by the river.\n', version: 'v1' }, 'Entries/2026-10-31.md': { content: '# 2026-10-31\n\nSynthetic entry from the end of October.\n', version: 'v1' } }, counter: 1, failNext: null },
 };
+
+// QA_FRAMING=1: two chats carry tags and one links to the other, so the Tags tree, the #tag filter and the Links panel have something to show.
+if (process.env.QA_FRAMING === '1') {
+  const frame = (tags, links = []) => ({ projectId: null, kind: 'idea', tags, links, confirmed: true, source: 'user' });
+  state.freeChats.find((c) => c.id === 'qa-c1').frame = frame(['kv/offload', 'gpu']);
+  state.freeChats.find((c) => c.id === 'qa-c2').frame = frame(['plans', 'gpu'], ['qa-c1']);
+  state.projects[0].chats[0].frame = frame(['homelab']);
+}
+state.ctxUsed = Math.round(Number(process.env.QA_CONTEXT || 38) * 100);
+state.releaseRefusals = 0;
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 
@@ -258,7 +275,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }] });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1' } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: process.env.QA_CODE === '1' } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
@@ -324,6 +341,7 @@ http.createServer(async (req, res) => {
     let meta = state.freeChats.find((c) => c.id === id);
     state.freeChats = state.freeChats.filter((c) => c.id !== id);
     for (const pr of state.projects) { meta = meta || pr.chats.find((c) => c.id === id); pr.chats = pr.chats.filter((c) => c.id !== id); }
+    if (b.frame) meta.frame = b.frame;
     if (b.projectId) state.projects.find((x) => x.id === b.projectId).chats.unshift(meta); else state.freeChats.unshift(meta);
     return json({ ok: true, from: null });
   }
@@ -393,6 +411,16 @@ http.createServer(async (req, res) => {
   if (p === '/api/chat') {
     state.chatCalls += 1;
     state.lastChat = b;
+    // C15 Compact: the chat's memory reads lower afterwards.
+    if (b.compactOnly) { state.ctxUsed = 3000; res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write(`data: ${JSON.stringify({ type: 'status', text: 'Compacting' })}\n\n`); await new Promise((r) => setTimeout(r, 500)); res.write(`data: ${JSON.stringify({ type: 'done' })}\n\n`); return res.end(); }
+    // C27 Task: start a synthetic code task that waits for permission.
+    if (b.mode === 'cowork') {
+      const pr = state.projects.find((x) => x.id === b.projectId);
+      if (!pr) return json({ error: 'No such project.' }, 404);
+      const id = `qa-tc${state.codeTasks.length + 1}`;
+      state.codeTasks.push({ id, projectId: pr.id, projectName: pr.name, title: String(b.message).slice(0, 60), status: 'waiting_approval', stage: 'edit', updatedAt: Date.now(), approvalAction: 'edit files', branch: 'task/qa-synthetic' });
+      return json({ task: { taskId: id, branch: 'task/qa-synthetic', repository: b.repository } });
+    }
     if (ENGINE) return streamEngine(res, b);
     const msg = String(b.message || '');
     const uiKind = /^\/ui (\w+)/.exec(msg);
@@ -457,13 +485,14 @@ http.createServer(async (req, res) => {
     return json({ imported, skipped, projectsCreated: 0 });
   }
   if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); if (Array.isArray(b.setupDone)) state.prefs.setupDone = b.setupDone; } return json({ ...state.prefs, updatedAt: null }); }
+  if (p === '/api/projects/proj-qa1/code' && req.method === 'GET') return process.env.QA_CODE === '1' ? json({ repositories: [{ id: 'qa-api' }, { id: 'qa-web' }], capabilities: [], defaultCapabilities: [], harnesses: [], promptPreparation: [], sandboxed: true, tasks: [] }) : json({ error: 'Not found.' }, 404);
   const codeTask = /^\/api\/projects\/([^/]+)\/code\/([^/]+)(?:\/(approve|cancel))?$/.exec(p);
   if (codeTask) {
     const t = state.codeTasks.find((x) => x.id === codeTask[2]);
     if (!t) return json({ error: 'not found' }, 404);
-    if (codeTask[3] === 'approve') { if (b.approvalId !== 'ap-' + t.id) return json({ error: 'gone' }, 409); state.decisions.push(b.decision); t.status = b.decision === 'deny' ? 'running' : 'running'; t.approvalAction = null; return json({ ok: true }); }
-    if (codeTask[3] === 'cancel') { state.codeTasks = state.codeTasks.filter((x) => x.id !== t.id); return json({ id: t.id, status: 'cancelled' }); }
-    return json({ id: t.id, status: t.status, steps: [], capabilities: [], plan: null, result: null, approval: t.status === 'waiting_approval' ? { id: 'ap-' + t.id, action: 'write', title: 'Write notes.md', kind: 'write', command: '', paths: ['notes.md'], reason: 'The task wants to save its notes.', arguments: {}, diff: { path: 'notes.md', oldText: null, newText: 'hello from QA' } } : null });
+    if (codeTask[3] === 'approve') { if (b.approvalId !== 'ap-' + t.id) return json({ error: 'gone' }, 409); state.decisions.push(b.decision); t.status = t.id.startsWith('qa-tc') ? 'completed' : 'running'; t.stage = null; t.approvalAction = null; return json({ ok: true }); }
+    if (codeTask[3] === 'cancel') { if (t.id.startsWith('qa-tc')) { t.status = 'cancelled'; t.stage = null; return json({ id: t.id, status: 'cancelled', steps: [], capabilities: [], approval: null }); } state.codeTasks = state.codeTasks.filter((x) => x.id !== t.id); return json({ id: t.id, status: 'cancelled' }); }
+    return json({ id: t.id, status: t.status, stage: t.stage || null, error: null, branch: t.branch || null, steps: [{ id: 's1', title: 'Read the repository', status: 'done' }, { id: 's2', title: 'Plan the change', status: 'done' }], assistantOutput: { text: 'I read the code and plan to edit notes.md.', truncated: false }, capabilities: [], plan: null, result: null, approval: t.status === 'waiting_approval' ? { id: 'ap-' + t.id, action: 'edit_file', title: 'Write notes.md', kind: 'write', command: '', paths: ['notes.md'], reason: 'The task wants to save its notes.', arguments: {}, diff: { path: 'notes.md', oldText: null, newText: 'hello from QA' } } : null });
   }
   if (p === '/api/stats') return json({ up: true, tokensPerSecond: 38.5, timeToFirstToken: 0.4, inputTokens: 120, outputTokens: 46, inputTokensTotal: 1200, outputTokensTotal: 460, requestCount: state.chatCalls, cpuPercent: 12, gpuPercent: 63, vramGb: 17.9, memoryGb: 21.4 });
   if (p === '/api/code/active') return json({ tasks: state.codeTasks, total: state.codeTasks.length });
@@ -483,6 +512,7 @@ http.createServer(async (req, res) => {
     if (process.env.QA_FAIL_MODELS === '1') return json({ error: 'boom' }, 500);
     const mdl = state.models.find((x) => x.name === b.name);
     if (!mdl) return json({ error: 'No such model.' }, 404);
+    if (mdl.sidecarProtected && process.env.QA_RELEASE === '1' && (state.releaseRefusals += 1) > 6) { state.models = state.models.filter((x) => x !== mdl); return json({ ok: true, rolesCleared: [] }); }
     if (mdl.sidecarProtected) return json({ error: 'in use', errorId: 'modelInUse' }, 409);
     state.models = state.models.filter((x) => x !== mdl);
     return json({ ok: true, rolesCleared: mdl.name === 'Synthetic-Flash' ? ['fast'] : [] });
@@ -491,6 +521,7 @@ http.createServer(async (req, res) => {
     if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
     return json({ models: [], unregistered: [] });
   }
+  if (p === '/api/models/assignments' && req.method === 'GET') return process.env.QA_RELEASE === '1' ? json({ admin: true, services: [{ id: 'embedding', model: 'Synthetic-Other', state: 'ready', canChange: true, managed: true }, { id: 'reranker', model: null, state: 'off', canChange: true }] }) : json({ error: 'Not found.' }, 404);
   if (p === '/api/models/prune-missing' && req.method === 'POST') {
     if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
     const gone = state.models.filter((x) => x.missingFile).map((x) => x.name);
@@ -521,6 +552,9 @@ http.createServer(async (req, res) => {
   if (p === '/api/auto-roles') return json({ configured: true, roles: { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' } });
   if (p === '/api/routing-mode') return json({ enabled: true, mode: 'local', storedMode: 'local', whenSensitive: 'ask', allowed: ['local', 'hybrid', 'cloud'], admin: true });
   if (p === '/api/chat-framing/preferences') return json({ autoAccept: false, keepReasoningTraces: true });
+  if (p === '/api/chat-framing/suggest' && req.method === 'POST') return process.env.QA_FRAMING === '1' ? json({ frame: { projectId: 'proj-qa1', kind: 'question', tags: ['homelab', 'shares'], links: ['qa-c1'], confirmed: false, source: 'suggested' } }) : json({ frame: null });
+  if ((m = /^\/api\/chats\/([^/]+)\/context-window$/.exec(p))) return json({ meter: { historyCount: 2, model: 'Synthetic-27B', limit: 10000, limitSource: 'Configured backend context', used: state.ctxUsed, reserve: 1000, safety: 500, threshold: 8000, parts: [{ name: 'Messages & summary', tokens: Math.max(0, state.ctxUsed - 1100) }, { name: 'Instructions, memory & sources', tokens: 900 }, { name: 'Tools', tokens: 200 }], compactedAt: null, covered: 0, updatedAt: Date.now() } });
+  if ((m = /^\/api\/projects\/([^/]+)\/instruction-skills\/manifests$/.exec(p))) return process.env.QA_SKILLS === '1' && m[1] === 'proj-qa1' ? json({ schemaVersion: 1, skills: [{ schemaVersion: 1, id: 'skill_' + 'a'.repeat(32), status: 'enabled', resolvable: true, version: 'b'.repeat(64), name: 'Meal planner', versionLabel: '2', file: 'SKILL.md' }] }) : json({ schemaVersion: 1, skills: [] });
   if (p === '/api/chat-vault-mirror/preferences') return json({ enabled: false, available: true });
   if (p === '/api/integrations/storage' && req.method === 'PUT') return json({ kind: b.kind || 'local', baseUrl: b.baseUrl || '', username: b.username || '', corpusRoot: b.corpusRoot || '' });
   if (p === '/api/providers/test' && req.method === 'POST') return json({ ok: true, models: ['qa-model'] });

@@ -172,7 +172,7 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
     } finally { if (live.current) { setBusy(false); setWaiting(false); } }
   };
 
-  const title = kind === 'missing' ? `Remove ${model.name} from the list?` : kind === 'inuse' ? `${model.name} is in use` : `Delete ${model.name}?`;
+  const title = kind === 'missing' ? `Remove ${model.name} from the list?` : kind === 'inuse' && !releasing ? `${model.name} is in use` : `Delete ${model.name}?`;
   return (
     <AlertDialog open onOpenChange={(o) => { if (!o && (!busy || waiting)) onClose(); }}>
       <AlertDialogContent>
