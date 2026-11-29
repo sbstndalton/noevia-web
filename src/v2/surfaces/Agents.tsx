@@ -168,7 +168,7 @@ function TreeNode({ node, depth = 0, selected, onSelect }: { node: RunNode; dept
     <Collapsible open={open} onOpenChange={setOpen}>
       <div className={cn('flex items-start gap-1.5 rounded-md px-1.5 py-1.5 transition-colors duration-instant hover:bg-hover', depth > 0 && 'border-l border-border pl-2.5', isSelected && 'bg-selected')}>
         {hasKids ? (
-          <CollapsibleTrigger aria-label={open ? 'Collapse' : 'Expand'} className="-m-1 mt-0 shrink-0 p-1 text-fg-subtle hover:text-fg">
+          <CollapsibleTrigger aria-label={open ? 'Collapse' : 'Expand'} title={open ? 'Collapse' : 'Expand'} className="-m-1 mt-0 shrink-0 p-1 text-fg-subtle hover:text-fg">
             <ChevronRight className={cn('size-3.5 transition-transform duration-fast', open && 'rotate-90')} />
           </CollapsibleTrigger>
         ) : <span className="w-3.5 shrink-0" />}

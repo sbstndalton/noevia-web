@@ -167,6 +167,7 @@ function ChatRowMenu({
         <button
           type="button"
           aria-label={`${chat.title} actions`}
+          title="More actions"
           className="flex size-6 shrink-0 items-center justify-center rounded-sm text-fg-subtle opacity-0 transition-opacity duration-fast group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100"
         >
           <MoreHorizontal className="size-3.5" strokeWidth={1.75} />
