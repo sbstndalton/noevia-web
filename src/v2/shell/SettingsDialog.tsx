@@ -27,14 +27,14 @@ import { DataPane } from './DataPane';
 import { MemoryPane } from './MemoryPane';
 import { useSession } from '../data/session';
 import { useShowUnfinished } from '../lib/unfinished';
-import { searchSettings } from '../lib/settings-search';
+import { SETTINGS_ADMIN_ONLY, SETTINGS_PAGE_LIST, searchSettings } from '../lib/settings-search';
 import { Search } from 'lucide-react';
 import { Input } from '../components/ui/input';
 import { LAYOUT_OPTIONS, layoutDescription, useLayoutMode } from '../lib/layout-mode';
 
-const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Devices', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Your data', 'Engine', 'Members', 'Features', 'Backups', 'Web address', 'Advanced'] as const;
+const CATEGORIES = SETTINGS_PAGE_LIST;
 /** Only an administrator is offered these (the panes also render nothing for anyone else). */
-const ADMIN_ONLY = ['Members', 'Features', 'Backups', 'Web address', 'Advanced'] as const;
+const ADMIN_ONLY = SETTINGS_ADMIN_ONLY;
 const COLOR_LABELS: Record<(typeof CUSTOM_KEYS)[number], string> = { bg: 'Background', surface: 'Surface', text: 'Text', accent: 'Accent' };
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {

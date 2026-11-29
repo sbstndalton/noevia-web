@@ -68,7 +68,7 @@ export function ToolsMenu({ projectId, added, onChange, disabled }: { projectId:
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm text-fg">{copy.label}</span>
                   <span className="text-xs text-fg-subtle">{state === 'unavailable' ? 'Not available to you here.' : copy.description}</span>
-                  {state !== 'unavailable' && b.tools.length > 0 && <span className="truncate text-xs text-fg-subtle">{b.tools.slice(0, 3).map((x) => x.name).join(', ')}{b.tools.length > 3 ? `, and ${b.tools.length - 3} more` : ''} </span>}
+                  {state !== 'unavailable' && b.tools.length > 0 && <span className="text-xs text-fg-subtle">{b.tools.length} tool{b.tools.length === 1 ? '' : 's'}.</span>}
                   {state !== 'unavailable' && boxAccess(b) && <span className="text-xs text-fg-subtle">{boxAccess(b)}.</span>}
                 </span>
                 {state === 'on-for-chat' && <span className="shrink-0 text-xs text-success">On for this chat</span>}

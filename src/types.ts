@@ -40,6 +40,8 @@ export interface Message {
   /** #1551: on the reply of the current turn: the context meter the server measured for it, and how many
    *  characters of its prose that measurement already counted. Kept in this session; never saved. */
   contextMeter?: { meter: ContextMeter; replyBytes: number };
+  /** C16: what the stream reported about speed beyond the saved figures (seconds to the first word, how many of the model's speed-up guesses were right). This session only, never saved. */
+  replyExtras?: { firstTokenSeconds: number | null; mtpRate: number | null };
   content: string;
   /** Generative UI (render_ui): an untrusted spec, validated before it renders. Not saved with the transcript yet. */
   ui?: { uiId: string; spec: unknown };

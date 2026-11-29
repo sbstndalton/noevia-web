@@ -31,6 +31,9 @@ import { visibleRailSections, type RailEntry } from './layout-model';
 import { quickActionVisible, surfaceVisible, type QuickActionId } from '../lib/unfinished-model';
 import { useNavFacts } from './nav-facts';
 import { ARCHIVED_EVENT, takeArchivedRequest } from '../lib/entry-routes';
+import { destinationHits, fileHits, type Place } from '../lib/rail-search';
+import { SETTINGS_ADMIN_ONLY, SETTINGS_PAGE_LIST } from '../lib/settings-search';
+import { surfaceVisible as placeVisible } from '../lib/unfinished-model';
 
 export const SURFACE_META: Record<Surface, { label: string; icon: LucideIcon }> = {
   chat: { label: 'Chat', icon: MessageCircle },
@@ -289,6 +292,12 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   const rest = visible.filter((c) => !c.pinned);
   const archivedCount = rows.filter((c) => c.archived).length;
   const tags = framing ? tagTree(rows) : [];
+  // C22: besides chats, typed text finds the places Noevia has, Settings pages (by name or task word) and files in the person's projects.
+  const navFacts = useNavFacts();
+  const settingsPages = SETTINGS_PAGE_LIST.filter((n) => navFacts.isAdmin || !(SETTINGS_ADMIN_ONLY as readonly string[]).includes(n));
+  const destinations = !tagQuery && !showArchived ? destinationHits(textQuery, (['chat', 'agents', 'projects', 'diary', 'engine'] as Place[]).filter((id) => placeVisible(id, navFacts)), settingsPages) : [];
+  const fileMatches = !tagQuery && !showArchived ? fileHits(projects, textQuery) : [];
+  const openDestination = (d: (typeof destinations)[number]) => { if (d.kind === 'place') go(d.id); else window.location.hash = `/settings/${d.slug}`; };
 
   const row = (c: ChatRow) => (
     <div key={c.id} className={cn(LIST_ROW, 'pr-1 text-fg-muted')}>
@@ -356,8 +365,8 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-rail-search]')?.focus()); } }}
-            placeholder={framing ? 'Search chats or #tag' : 'Search chats'}
-            aria-label={framing ? 'Search chats by title, project or #tag' : 'Search chats by title or project'}
+            placeholder={framing ? 'Search chats, files, settings or #tag' : 'Search chats, files and settings'}
+            aria-label={framing ? 'Search chats by title, project or #tag, and files, places and settings' : 'Search chats by title or project, and files, places and settings'}
             className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
           />
         </label>
@@ -370,13 +379,33 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
           {!tagsClosed && <TagTree nodes={tags} onPick={(path) => setQuery(`#${path}`)} open={openTags} toggle={(path) => setOpenTags((o) => ({ ...o, [path]: !o[path] }))} />}
         </div>
       )}
+      {destinations.length > 0 && (
+        <div role="group" aria-label="Go to" className="flex flex-col gap-0.5 pb-1">
+          <span className="px-2 pt-1 text-xs text-fg-subtle">Go to</span>
+          {destinations.map((d) => (
+            <button key={`${d.kind}:${d.id}`} type="button" onClick={() => openDestination(d)} className={cn(LIST_ROW, 'text-fg-muted')} title={d.kind === 'settings' && d.via ? `${d.label} (matches “${d.via}”)` : d.label}>
+              <span className="min-w-0 flex-1 truncate text-left">{d.label}{d.kind === 'settings' && d.via ? <span className="text-fg-subtle"> · matches “{d.via}”</span> : null}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {fileMatches.length > 0 && (
+        <div role="group" aria-label="Files in your projects" className="flex flex-col gap-0.5 pb-1">
+          <span className="px-2 pt-1 text-xs text-fg-subtle">Files in your projects</span>
+          {fileMatches.map((f) => (
+            <button key={`${f.projectId}:${f.file}`} type="button" onClick={() => go('projects', f.projectId)} className={cn(LIST_ROW, 'text-fg-muted')} title={`${f.file} in ${f.projectName}`}>
+              <span className="min-w-0 flex-1 truncate text-left">{f.file} <span className="text-fg-subtle">· {f.projectName}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
       {pinned.length > 0 && <span className="px-2 pt-1 text-xs text-fg-subtle">Pinned</span>}
       {pinned.map(row)}
       {pinned.length > 0 && rest.length > 0 && <span className="px-2 pt-1 text-xs text-fg-subtle">Recent</span>}
       {rest.map(row)}
       {error && <span role="alert" className="px-2 py-1.5 text-xs text-danger">{error}</span>}
       {visible.length === 0 && (
-        <span className="px-2 py-1.5 text-xs text-fg-subtle">{!loaded ? 'Loading chats…' : q ? `No chats match “${query}”` : showArchived ? 'Nothing archived' : 'No chats yet'}</span>
+        <span className="px-2 py-1.5 text-xs text-fg-subtle">{!loaded ? 'Loading chats…' : q ? `No chats match “${query}”${destinations.length || fileMatches.length ? ', but see above' : ''}` : showArchived ? 'Nothing archived' : 'No chats yet'}</span>
       )}
       <button type="button" onClick={() => setShowArchived(!showArchived)} className={cn(LIST_ROW, 'text-xs text-fg-subtle')}>
         {showArchived ? <ArrowLeft className="size-3.5" strokeWidth={1.75} /> : <Archive className="size-3.5" strokeWidth={1.75} />}

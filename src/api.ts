@@ -459,6 +459,8 @@ export function saveProjectConfig(
     provider?: string;
     routing?: 'manual' | 'auto';
     reasoningEffort?: 'default' | 'low' | 'high' | null;
+    /** #1079: Context Low (the model as tuned) or High (its long-context profile). */
+    contextProfile?: 'low' | 'high' | null;
     toolboxes?: string[];
     /** #1006: tools picked automatically or by hand from `toolboxes`. */
     toolsMode?: 'auto' | 'manual';

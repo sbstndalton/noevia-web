@@ -16,6 +16,7 @@ import { planRegenerate, resendOutcome, type ResendOutcome } from '../../regener
 import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../tool-call-state';
 import { mergeTranscripts } from '../../transcript-merge';
 import { contextMeterFromEvent, utf8Bytes } from '../../context-meter';
+import { replyExtrasFromUsage } from '../lib/reply-stats';
 import {
   answersBeforeRegenerate, branchesBeforeEdit, entriesFor, messageFromEntry, selectAnswer, selectBranch, withStoredAnswers,
   type VariantSource,
@@ -189,6 +190,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
         } else if (ev.type === 'ui' && typeof ev.uiId === 'string') patchReply(replyId, { ui: { uiId: ev.uiId, spec: ev.spec } });
         else if (ev.type === 'sources' && Array.isArray(ev.sources)) patchReply(replyId, { sources: ev.sources });
         else if (ev.type === 'usage') {
+          const extras = replyExtrasFromUsage(ev);
+          if (extras) patchReply(replyId, { replyExtras: extras });
           patchReply(replyId, { stats: { promptTokens: ev.promptTokens ?? undefined, completionTokens: ev.completionTokens ?? undefined, totalTokens: ev.totalTokens ?? undefined, tokensPerSecond: ev.tokensPerSecond ?? undefined, elapsedMs: Date.now() - startedAt } });
         } else if (ev.type === 'paused') {
           const applied = typeof ev.applied === 'number' && Number.isInteger(ev.applied) && ev.applied >= 0 ? ev.applied : 0;

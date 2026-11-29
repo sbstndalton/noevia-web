@@ -47,13 +47,13 @@ const state = {
     // G5: old enough for the retention preview to count it (the 30 and 90 day periods), so the confirmation has a real number to show.
     { id: 'qa-c4', title: 'QA V2 old chat from last summer', preview: 'old', updatedAt: now - 120 * 86400000 },
   ],
-  projects: [{ id: 'proj-qa1', name: 'QA HomeLab', goal: '', instructions: '', memories: [], files: [], routing: 'auto', chats: [
+  projects: [{ id: 'proj-qa1', name: 'QA HomeLab', goal: '', instructions: '', memories: [], files: [{ name: 'dinner-plan.md', chars: 1200 }, { name: 'unraid-shares.csv', chars: 800 }], routing: 'auto', chats: [
     { id: 'qa-p1', title: 'QA V2 Unraid shares', preview: 'shares', updatedAt: now - 86400000 },
   ] }],
   history: {
     'qa-c1': [
       { role: 'user', content: 'QA: how should I offload KV for the 27B?' },
-      { role: 'assistant', content: 'Synthetic answer: keep f16 KV on the second card and spill the rest to RAM.', model: 'Synthetic-27B', reasoning: 'Synthetic thinking.', reasoningMs: 2100, stats: { tokensPerSecond: 41.2, completionTokens: 18, elapsedMs: 900 } },
+      { role: 'assistant', content: 'Synthetic answer: keep f16 KV on the second card and spill the rest to RAM.', model: 'Synthetic-27B', reasoning: 'Synthetic thinking.', reasoningMs: 2100, routingDecision: { offered: [{ id: 'fast', label: 'x' }, { id: 'smart', label: 'y' }, { id: 'code', label: 'z' }], scores: { fast: 0.11, smart: 0.8123, code: 0.0577 }, selectedRole: 'smart', effectiveRole: 'smart', backend: 'decision-service', model: null, calibrated: false, latencyMs: 38, status: 'accepted', fallbackReason: null }, stats: { tokensPerSecond: 41.2, completionTokens: 18, elapsedMs: 900 } },
       { role: 'user', content: 'QA: and what about the second model?' },
       { role: 'assistant', content: 'Synthetic answer: keep it unloaded until it is needed.', model: 'Synthetic-27B' },
       { role: 'user', content: 'QA: how much RAM does that leave?' },
@@ -81,7 +81,7 @@ const state = {
   // F3/F4/F10 Engine > Models admin (synthetic; state in memory so load, unload, delete and the budget survive a reload). QA_BUSY_UNLOAD=1 makes
   // Synthetic-27B refuse a plain unload as "answering a request"; QA_FAIL_MODELS=1 makes load, unload and delete answer 500.
   models: [
-    { name: 'Synthetic-27B', sizeGB: 17.1, loaded: true, labels: [], maxContext: 131072, suggested: true, mtp: { supported: true, enabled: false, reason: '' }, source: 'cache' },
+    { name: 'Synthetic-27B', sizeGB: 17.1, loaded: true, labels: [], maxContext: 131072, suggested: true, longVariant: 'Synthetic-27B-long', mtp: { supported: true, enabled: false, reason: '' }, source: 'cache' },
     { name: 'Synthetic-Flash', sizeGB: 9.4, loaded: false, labels: [], maxContext: 65536, suggested: false, source: 'cache' },
     { name: 'Synthetic-Embed', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, sidecarProtected: true },
     { name: 'Synthetic-Gone-3B', sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false },
@@ -208,7 +208,7 @@ function streamReply(res, text, opts = {}) {
     clearInterval(timer);
     if (opts.ui) send({ type: 'ui', uiId: opts.ui.uiId, spec: opts.ui.spec });
     if (opts.cut) { res.end(); return; } // connection ends before 'done' → the client marks it failed
-    send({ type: 'usage', promptTokens: 120, completionTokens: words.length, totalTokens: 120 + words.length, tokensPerSecond: 38.5 });
+    send({ type: 'usage', promptTokens: 120, completionTokens: words.length, totalTokens: 120 + words.length, tokensPerSecond: 38.5, timeToFirstToken: 0.72, drafted: 40, accepted: 26 });
     send({ type: 'done', model: 'Synthetic-27B' });
     if (opts.title) send({ type: 'title', title: opts.title });
     res.end();
@@ -581,7 +581,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/reasoning-settings') { if (req.method === 'PUT') state.reasoningDefault = b.default; return json({ default: state.reasoningDefault, effort: 'default', mode: 'real', admin: true }); }
   if (p === '/api/routing-default') { if (req.method === 'PUT') state.routingDefault = b.routing; return json({ routing: state.routingDefault, updated: 0 }); }
   if (p === '/api/sampling-settings') { if (req.method === 'PUT') state.sampling = b.enabled; return json({ enabled: state.sampling, admin: true }); }
-  if (p === '/api/auto-roles') return json({ configured: true, roles: { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' } });
+  if (p === '/api/auto-roles') return json({ configured: true, roles: { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' }, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ['smart'] }] });
   if (p === '/api/routing-mode') return json({ enabled: true, mode: 'local', storedMode: 'local', whenSensitive: 'ask', allowed: ['local', 'hybrid', 'cloud'], admin: true });
   if (p === '/api/chat-framing/preferences') return json({ autoAccept: false, keepReasoningTraces: true });
   if (p === '/api/chat-framing/suggest' && req.method === 'POST') return process.env.QA_FRAMING === '1' ? json({ frame: { projectId: 'proj-qa1', kind: 'question', tags: ['homelab', 'shares'], links: ['qa-c1'], confirmed: false, source: 'suggested' } }) : json({ frame: null });
@@ -620,7 +620,7 @@ http.createServer(async (req, res) => {
   if ((m = /^\/api\/providers\/([^/]+)$/.exec(p)) && req.method === 'DELETE') { state.providers = state.providers.filter((x) => x.id !== m[1]); return json({ ok: true }); }
   if ((m = /^\/api\/providers\/([^/]+)$/.exec(p)) && req.method === 'PUT') { state.providers = state.providers.map((x) => (x.id === m[1] ? { ...x, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel } : x)); return json(state.providers.find((x) => x.id === m[1])); }
   if (p === '/api/providers' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 500); const row = { id: `qa-prov-${state.providers.length + 1}`, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel || '', shared: !!b.shared, apiKeyMasked: b.apiKey ? 'sk-…new1' : null }; state.providers = [...state.providers, row]; return json(row); }
-  if (p === '/api/providers') return json({ providers: state.providers });
+  if (p === '/api/providers') return json({ providers: process.env.QA_CHATGPT === '1' ? [...state.providers, { id: 'qa-gpt', label: 'ChatGPT', baseUrl: 'https://chatgpt.invalid', kind: 'chatgpt-oauth' }] : state.providers });
   if (p === '/api/diary/source' && req.method === 'GET') {
     const ids = [...new Set(Object.keys(state.diary.files).map((f) => /^Entries\/(\d{4}-\d{2})-\d{2}\.md$/.exec(f)).filter(Boolean).map((m) => m[1]))].sort().reverse();
     return json({ source: 'synthetic', months: ids.map((id) => ({ id, label: new Date(`${id}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) })) });

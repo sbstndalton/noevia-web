@@ -2,6 +2,10 @@
 // Same rule as classic's SettingsShell search: a page matches when its name or one of its task words holds the typed text (case ignored), and a page
 // that matched only by a task word says which word, so a person sees why it is in the list.
 
+/** Every Settings page, in the order the dialog lists them, and the ones only an administrator is offered (the panes also render nothing for anyone else). */
+export const SETTINGS_PAGE_LIST = ['Appearance', 'Layout', 'Account', 'Devices', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Your data', 'Engine', 'Members', 'Features', 'Backups', 'Web address', 'Advanced'] as const;
+export const SETTINGS_ADMIN_ONLY = ['Members', 'Features', 'Backups', 'Web address', 'Advanced'] as const;
+
 export const SETTINGS_KEYWORDS: Record<string, string> = {
   Appearance: 'theme dark light mode colour color palette accent font text motion animation reduce screen layout phone desktop tablet',
   Layout: 'sidebar rail order sections hide show density compact inspector home suggestions workspace',

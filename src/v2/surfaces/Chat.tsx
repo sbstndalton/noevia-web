@@ -9,6 +9,8 @@ import { ContextMeter } from '../components/ContextMeter';
 import { useSkillPinOptions } from '../../components/SkillPinPicker';
 import type { SkillPin } from '../../api-contract';
 import { ChatLinks } from '../components/ChatLinks';
+import { RouteWhy } from '../components/RouteWhy';
+import { statsLine } from '../lib/reply-stats';
 import { TaskCard } from '../components/TaskCard';
 import { ModeCaption, ModeToggle } from '../components/ModeSwitch';
 import { useTaskAccess } from '../data/task-access';
@@ -153,12 +155,6 @@ function WaitingApproval({ chat }: { chat: ChatApi }) {
   );
 }
 
-function statsLine(m: Message): string {
-  const s = m.stats;
-  if (!s) return '';
-  return [s.tokensPerSecond ? `${s.tokensPerSecond.toFixed(1)} tok/s` : null, s.completionTokens ? `${s.completionTokens} tokens` : null, s.elapsedMs ? `${(s.elapsedMs / 1000).toFixed(1)} s` : null].filter(Boolean).join(' · ');
-}
-
 type ChatApi = ReturnType<typeof useChat>;
 
 /** The model's reasoning: open while it thinks, folds itself away once the answer starts, and stays re-openable. */
@@ -236,6 +232,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
           {m.content && <Button size="sm" variant="secondary" onClick={chat.continueReply}><Play /> {t('chat.interrupted.continue')}</Button>}
         </div>
       )}
+      {m.routingDecision && !live && !m.error && <RouteWhy decision={m.routingDecision} />}
       {!live && (
         <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
           {m.content && <CopyButton text={m.content} />}
