@@ -11,11 +11,16 @@ import type { Project } from '../../types';
 import { composerKeyAction, sendHint, useAccountPreferences } from '../../user-preferences';
 import { useShowUnfinished } from '../lib/unfinished';
 import { useShell } from '../shell/shell-context';
-import { ProjectUploadStrip } from '../surfaces/ProjectFiles';
+import { ProjectUploadStrip, UploadList } from '../surfaces/ProjectFiles';
+import { ComposerChips } from './AttachmentChips';
+import type { ChatAttachments } from '../data/chat-attachments';
+import { attachWhere, clipboardFiles, pastedName, pictureCapNote } from '../lib/chat-attach';
 
 interface Props {
   placeholder?: string;
-  onSend?: (text: string) => void;
+  onSend?: (text: string, turn?: { files: string[]; turnImageIds: string[] }) => void;
+  /** A chat's files and pictures: the attach button, paste, chips and progress. Without it (project page, Agents) nothing is attached here. */
+  attachments?: ChatAttachments;
   /** G5: a strip fused to the composer's top edge (Agents: choose project). */
   topBar?: ReactNode;
   /** Extra chips on the left of the footer (Agents: approval chip). */
@@ -34,7 +39,7 @@ interface Props {
 }
 
 /** C2 composer: 14px box, chip row underneath, quiet model text, G4 round send. No stub voice button (NEON §2 cut list). */
-export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, project = null, className }: Props) {
+export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, project = null, attachments, className }: Props) {
   const [text, setText] = useState('');
   const [web, setWeb] = usePref('webSearch', false);
   const { sendKey } = useAccountPreferences();
@@ -43,8 +48,8 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
   const fileInput = useRef<HTMLInputElement>(null);
   const send = () => {
     const t = text.trim();
-    if (!t || streaming) return;
-    onSend?.(t);
+    if (!t || streaming || attachments?.busy) return;
+    onSend?.(t, attachments?.take());
     setText('');
   };
   return (
@@ -56,10 +61,26 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
       )}
       <div className="forced-outline flex flex-col gap-2.5 rounded-xl bg-elevated px-4 py-3 shadow-raised transition-shadow duration-fast focus-within:ring-1 focus-within:ring-border-strong">
         {inline}
-        {project && <ProjectUploadStrip project={project} inputRef={fileInput} />}
+        {project && !attachments && <ProjectUploadStrip project={project} inputRef={fileInput} />}
+        {attachments && (
+          <>
+            <input ref={fileInput} type="file" multiple hidden aria-label="Choose files or pictures to attach" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void attachments.addFiles(chosen); }} />
+            <ComposerChips items={attachments.items} inProject={!!attachments.inProject} disabled={attachments.busy} onRemove={(n) => void attachments.remove(n)} />
+            <UploadList rows={attachments.rows} onClear={attachments.clearRows} />
+            {attachments.error && <p role="alert" className="text-sm text-danger">{attachments.error}</p>}
+            {attachments.items.length > 0 && <p className="text-xs text-fg-subtle">{pictureCapNote(attachments.items) ?? attachWhere(attachments.inProject)}</p>}
+          </>
+        )}
         <Textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={attachments ? (e) => {
+            // A screenshot or copied file is attached; pasted text goes into the box as usual.
+            const files = clipboardFiles(e.clipboardData);
+            if (!files.length || streaming) return;
+            e.preventDefault();
+            void attachments.addFiles(files.map((f) => { const name = pastedName(f); return name === f.name ? f : new File([f], name, { type: f.type }); }));
+          } : undefined}
           onKeyDown={(e) => {
             // The account's send key (Settings → Account): Enter, or ⌘/Ctrl+Enter with Enter adding a line.
             if (composerKeyAction({ key: e.key, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, isComposing: e.nativeEvent.isComposing }, sendKey) === 'send') {
@@ -74,12 +95,23 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
           className="max-h-96 px-0.5"
         />
         <div className="flex items-center gap-1.5">
+          {attachments && (
+            <Button variant="ghost" size="icon-sm" aria-label="Attach files or pictures" title="Attach files or pictures. You can also drop them here or paste a picture." disabled={streaming || attachments.busy} onClick={() => fileInput.current?.click()}>
+              <Paperclip strokeWidth={1.75} />
+            </Button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label="Add"><Plus strokeWidth={1.75} /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {project && (
+              {project && attachments && (
+                <>
+                  <DropdownMenuItem onSelect={() => go('projects', project.id)}><FolderOpen /> Project files and instructions</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              {project && !attachments && (
                 <>
                   {/* In a project the files go into the project, where every chat in it can read them. */}
                   <DropdownMenuItem onSelect={() => fileInput.current?.click()}><Paperclip /> Add files to this project</DropdownMenuItem>
@@ -90,7 +122,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               {unfinished ? (
                 <>
                   {/* Outside a project nothing can be attached yet: shown disabled (switch ON only) so nothing here is a dead click. */}
-                  {!project && <DropdownMenuItem disabled title="Open a project to add files"><Paperclip /> Add files</DropdownMenuItem>}
+                  {!project && !attachments && <DropdownMenuItem disabled title="Open a project to add files"><Paperclip /> Add files</DropdownMenuItem>}
                   {!project && <DropdownMenuItem disabled title="Not available in v2 yet"><FolderOpen /> Project context</DropdownMenuItem>}
                   <DropdownMenuItem disabled title="Not available in v2 yet"><FileText /> From the vault</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => go('agents', 'access')}><Wrench /> Tools</DropdownMenuItem>
@@ -123,7 +155,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               <Square className="fill-current" strokeWidth={2} />
             </Button>
           ) : (
-            <Button variant="brand" size="round" aria-label="Send" onClick={send} disabled={!text.trim()}>
+            <Button variant="brand" size="round" aria-label="Send" onClick={send} disabled={!text.trim() || !!attachments?.busy}>
               <ArrowUp strokeWidth={2} />
             </Button>
           )}

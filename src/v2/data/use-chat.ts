@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, streamChat } from '../../api';
 import { turnBoxesFor } from '../../tool-catalogue';
+import { turnImageIdsToSend } from '../../turn-images';
 import { notifyIfAway } from '../../components/notifications/notify';
 import { readPref } from '../lib/persist';
 import { declinedNames, editBase, modelHistory, rerunBase } from '../../applied-writes';
@@ -26,7 +27,8 @@ import { useWorkspace } from './workspace';
 export const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const TOOL_RESULT_LIMIT = 4000;
 
-interface Turn { resend?: ResendOutcome; variantOf?: VariantSource }
+/** `files` and `turnImageIds` are the message's attachments (shown on it, and the pictures the model looks at). */
+interface Turn { resend?: ResendOutcome; variantOf?: VariantSource; files?: string[]; turnImageIds?: string[] }
 
 /** `chatId` is the open chat (a fresh id for a new one); `existing` says the server already has it. */
 // A reload or tab close aborts the in-flight request; that is not a network failure and must not be written into the chat as one.
@@ -103,7 +105,9 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const before = base ?? ref.current;
     const variantFields = turn.variantOf?.kind === 'answer' ? answersBeforeRegenerate(turn.variantOf.user, turn.variantOf.reply)
       : turn.variantOf?.kind === 'branch' ? branchesBeforeEdit(turn.variantOf.user, turn.variantOf.tail) : {};
-    const userMsg: Message = { id: uid(), role: 'user', content: text, ...variantFields };
+    const sentImages = turnImageIdsToSend(turn.turnImageIds);
+    // The attachments stay on the message in this session, so Retry, Regenerate and Edit send them again.
+    const userMsg: Message = { id: uid(), role: 'user', content: text, ...(sentImages.length ? { turnImageIds: sentImages } : {}), ...(turn.files?.length ? { files: turn.files } : {}), ...variantFields };
     const history = modelHistory(before);
     const replyId = uid();
     loadedFor.current = chatId;
@@ -137,7 +141,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       try { turnToolboxes = turnBoxesFor(text, (await fetchPermittedTools(home, 'chat')).boxes, ['web-search']); } catch { /* the reply still goes out without it */ }
     }
     try {
-      for await (const ev of streamChat({ spaceId: home || 'free', message: text, history, projectId: home, chatId, mode: 'chat', turnImageIds: [],
+      for await (const ev of streamChat({ spaceId: home || 'free', message: text, history, projectId: home, chatId, mode: 'chat', turnImageIds: sentImages,
         ...(turnToolboxes.length ? { turnToolboxes } : {}),
         ...(turn.resend ? { resend: turn.resend } : {}) }, controller.signal)) {
         if (settled && ev.type !== 'title') continue;
@@ -220,7 +224,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const msgs = ref.current;
     const index = msgs.findIndex((m) => m.id === messageId && (m.error || m.interrupted || m.stopped));
     if (streaming || index !== msgs.length - 1 || index < 1 || msgs[index - 1].role !== 'user') return;
-    void send(msgs[index - 1].content, rerunBase(msgs, index), { resend: resendOutcome('retry', msgs[index]) });
+    const prompt = msgs[index - 1];
+    void send(prompt.content, rerunBase(msgs, index), { resend: resendOutcome('retry', msgs[index]), files: prompt.files, turnImageIds: prompt.turnImageIds });
   }, [send, streaming]);
 
   /** Continue a reply that was cut off (interrupted or stopped): the legacy "Continue" prompt. */
@@ -231,7 +236,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const msgs = ref.current;
     const plan = planRegenerate(msgs, messageId);
     if (streaming || !plan) return;
-    void send(plan.userText, plan.base, { resend: resendOutcome('regenerate', msgs[msgs.length - 1]), variantOf: { kind: 'answer', user: msgs[msgs.length - 2], reply: msgs[msgs.length - 1] } });
+    void send(plan.userText, plan.base, { files: msgs[msgs.length - 2].files, turnImageIds: plan.turnImageIds, resend: resendOutcome('regenerate', msgs[msgs.length - 1]), variantOf: { kind: 'answer', user: msgs[msgs.length - 2], reply: msgs[msgs.length - 1] } });
   }, [send, streaming]);
 
   /** Edit a sent message and re-run from there; the old version stays as a stored branch. */
@@ -240,7 +245,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const index = msgs.findIndex((m) => m.id === messageId);
     const text = nextText.trim();
     if (streaming || index < 0 || msgs[index].role !== 'user' || !text) return;
-    void send(text, editBase(msgs, index), { variantOf: { kind: 'branch', user: msgs[index], tail: msgs.slice(index + 1) } });
+    void send(text, editBase(msgs, index), { files: msgs[index].files, turnImageIds: msgs[index].turnImageIds, variantOf: { kind: 'branch', user: msgs[index], tail: msgs.slice(index + 1) } });
   }, [send, streaming]);
 
   const showVariant = useCallback((pick: (msgs: Message[]) => Message[] | null) => {

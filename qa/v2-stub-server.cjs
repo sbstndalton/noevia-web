@@ -186,7 +186,7 @@ http.createServer(async (req, res) => {
   if ((m = /^\/api\/projects\/([^/]+)\/config$/.exec(p))) { const pr = state.projects.find((x) => x.id === m[1]); Object.assign(pr || {}, b); return json({ ok: true }); }
   // Project files (v2 Projects): upload runs as a job the page polls; a name already stored is refused as classic's server does; synthetic only.
   if ((m = /^\/api\/projects\/([^/]+)\/upload$/.exec(p)) && req.method === 'POST') {
-    const pr = state.projects.find((x) => x.id === m[1]);
+    const pr = state.projects.find((x) => x.id === m[1]) || Object.values(state.contexts).find((x) => x.id === m[1]);
     if (!pr) return json({ error: 'No such project.' }, 404);
     const folder = `QA/Projects/${pr.id}`;
     const stored = b.relativePath ? `${folder}/${b.relativePath}` : `${folder}/Text/${b.name}`;
@@ -194,14 +194,23 @@ http.createServer(async (req, res) => {
     const bytes = Buffer.from(String(b.dataBase64 || ''), 'base64').length;
     pr.projectFolder = folder;
     pr.files = pr.files.filter((f) => f.name !== stored);
-    pr.files.push({ name: stored, source: folder, attachment: { id: `att-${Date.now()}`, bytes, group: 'Text', state: 'extracted' } });
+    // A picture is kept as a vision asset with an id the chat sends as turnImageIds; anything else is read as text.
+    const picture = /\.(png|jpe?g|gif|webp)$/i.test(String(b.name));
+    const assetId = picture ? `asset-${Date.now()}-${pr.files.length}` : undefined;
+    pr.files.push({ name: stored, source: folder, attachment: { id: `att-${Date.now()}`, bytes, group: picture ? 'Image' : 'Text', state: picture ? 'vision' : 'extracted' } });
     state.jobs = state.jobs || {};
     const jid = `job-${Date.now()}-${Object.keys(state.jobs).length}`;
-    state.jobs[jid] = { done: true, status: 200, body: { name: b.name, path: stored, bytes, attachment: { state: 'extracted', group: 'Text' } } };
+    state.jobs[jid] = { done: true, status: 200, body: { name: b.name, path: stored, bytes, attachment: { state: picture ? 'vision' : 'extracted', group: picture ? 'Image' : 'Text', ...(assetId ? { assetId } : {}) } } };
     return json({ poll: `/api/jobs/${jid}` });
   }
+  // A free chat's own storage ("attachments project"): made on first use, never listed with the projects.
+  if ((m = /^\/api\/chats\/([^/]+)\/context$/.exec(p))) {
+    state.contexts = state.contexts || {};
+    if (req.method === 'POST' && !state.contexts[m[1]]) state.contexts[m[1]] = { id: `ctx-${m[1]}`, name: 'Chat files', goal: '', instructions: '', memories: [], files: [], routing: 'auto', chats: [] };
+    return json({ project: state.contexts[m[1]] || null });
+  }
   if ((m = /^\/api\/jobs\/([^/]+)$/.exec(p))) return json((state.jobs || {})[m[1]] || { done: true, status: 404, body: { error: 'No such job.' } });
-  if ((m = /^\/api\/projects\/([^/]+)\/files$/.exec(p)) && req.method === 'DELETE') { const pr = state.projects.find((x) => x.id === m[1]); if (pr) pr.files = pr.files.filter((f) => f.name !== b.path); return json({ ok: true }); }
+  if ((m = /^\/api\/projects\/([^/]+)\/files$/.exec(p)) && req.method === 'DELETE') { const pr = state.projects.find((x) => x.id === m[1]) || Object.values(state.contexts || {}).find((x) => x.id === m[1]); if (pr) pr.files = pr.files.filter((f) => f.name !== b.path); return json({ ok: true }); }
   if ((m = /^\/api\/projects\/([^/]+)\/assets\/([^/]+)$/.exec(p)) && req.method === 'DELETE') { const pr = state.projects.find((x) => x.id === m[1]); if (pr) pr.assets = (pr.assets || []).filter((a) => a.id !== m[2]); return json({ ok: true }); }
   if ((m = /^\/api\/projects\/([^/]+)\/folder-import\/plan$/.exec(p))) {
     const pr = state.projects.find((x) => x.id === m[1]);
@@ -236,6 +245,7 @@ http.createServer(async (req, res) => {
     if (msg.includes('markdown')) return streamReply(res, MD_REPLY, { md: true, slow: true });
     if (msg.includes('cut')) return streamReply(res, 'This synthetic reply is cut off before', { cut: true });
     if (msg.includes('slow')) return streamReply(res, 'A slow synthetic reply that keeps going so Stop can be pressed while it streams word by word for a while yet', { slow: true });
+    if (Array.isArray(b.turnImageIds) && b.turnImageIds.length) return streamReply(res, `I can see ${b.turnImageIds.length} attached ${b.turnImageIds.length === 1 ? 'picture' : 'pictures'}.`, {});
     return streamReply(res, `Synthetic reply ${state.chatCalls} to: ${msg.slice(0, 60)}`, { tool: msg.includes('tool'), title: b.history?.length ? undefined : 'QA V2 generated title' });
   }
   if (p === '/api/toolboxes/permitted') return json({ mode: 'chat', boxes: [{ id: 'web-search', label: 'Web search', description: 'Search the web', source: 'builtin', inApp: true, state: 'available', reason: null, active: false, tools: [{ name: 'web_search', description: 'Search', write: false, permission: 'allowed', reason: null }] }, { id: 'nextcloud-files', label: 'Nextcloud files', description: 'Read and write files', source: 'builtin', inApp: true, state: 'available', reason: null, active: true, tools: [{ name: 'files_write', description: 'Write', write: true, permission: 'needs-approval', reason: null }] }, { id: 'drive', label: 'Google Drive', description: 'x', source: 'mcp', state: 'unavailable', reason: 'Not connected', active: false, tools: [] }] });

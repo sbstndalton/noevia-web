@@ -4,6 +4,9 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Composer } from '../components/Composer';
+import { AttachmentChips } from '../components/AttachmentChips';
+import { useChatAttachments, useFileDrop } from '../data/chat-attachments';
+import { pastedName } from '../lib/chat-attach';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { Button } from '../components/ui/button';
 import { ScrollArea } from '../components/ui/scroll-area';
@@ -223,6 +226,7 @@ function UserMessage({ m, chat }: { m: Message; chat: ChatApi }) {
   }
   return (
     <div className="group ml-auto flex max-w-4/5 flex-col items-end gap-1" data-role="user">
+      <AttachmentChips names={m.files ?? []} label="Files attached to this message" />
       <div dir="auto" className="forced-outline animate-message-in whitespace-pre-wrap break-words rounded-lg bg-elevated px-4 py-2 text-base">{m.content}</div>
       <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
         <Stepper label="Version" index={m.branch ?? 0} count={versions} onPick={(n) => chat.chooseVersion(m.id, n)} disabled={chat.streaming} />
@@ -236,7 +240,7 @@ function UserMessage({ m, chat }: { m: Message; chat: ChatApi }) {
 export function ChatSurface() {
   const { layout, isMobile } = useShell();
   const { user } = useSession();
-  const { chats, projects, loaded } = useWorkspace();
+  const { chats, projects, loaded, refresh } = useWorkspace();
   const sub = useSubroute();
   const [freshId, setFreshId] = useState(uid);
   useEffect(() => { if (!sub) setFreshId(uid()); }, [sub]);
@@ -249,6 +253,10 @@ export function ChatSurface() {
   sendRef.current = chat.send;
   useEffect(() => { const s = takeProjectChat(chatId); if (s) void sendRef.current(s.text); }, [chatId]);
   const project = projects.find((p) => p.id === row?.projectId) ?? null;
+  // Files attached to a message: into the open project, or (free chat) the chat's own storage. A chat started from a project page is already in it.
+  const attachProject = project ?? projects.find((p) => p.id === started?.projectId) ?? null;
+  const attachments = useChatAttachments(chatId, attachProject, refresh);
+  const drop = useFileDrop((files) => void attachments.addFiles(files.map((f) => { const n = pastedName(f); return n === f.name ? f : new File([f], n, { type: f.type }); })), chat.streaming || attachments.busy);
   // The top bar has no centre slot on phones, so the segment stays under the composer there.
   // The Chat | Agent segment is only a link to Agents, not a mode: it belongs to the unfinished features.
   const unfinished = useShowUnfinished();
@@ -275,11 +283,11 @@ export function ChatSurface() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const send = (text: string) => {
+  const send = (text: string, turn?: { files: string[]; turnImageIds: string[] }) => {
     // A new chat gets its address now, without a remount, so its reply keeps streaming.
     if (!sub) window.history.replaceState(null, '', `#/chat/${chatId}`);
     stick.current = true;
-    void chat.send(text);
+    void chat.send(text, undefined, turn);
   };
 
   const empty = messages.length === 0 && !chat.loading;
@@ -291,6 +299,7 @@ export function ChatSurface() {
 
   return (
     <SurfaceLayout title={title} actions={chatActions} center={segmentInTopbar ? <ModeSegment /> : undefined} bare>
+      <div className="relative flex min-h-0 flex-1 flex-col" data-drop={drop.over || undefined} {...(missing ? {} : drop.dropProps)}>
       {missing ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-fg-muted">
           <p>This chat is not in your lists (it may have been deleted).</p>
@@ -303,7 +312,7 @@ export function ChatSurface() {
             <Column width="composer" className="relative flex flex-col items-center gap-5 px-0">
               <NoeviaMark className="size-9 text-fg" />
               <h1 className="-mt-2 text-center text-balance font-display font-display-greeting text-display text-fg">{greeting(user.displayName || user.username)}</h1>
-              <Composer placeholder="How can I help you today?" onSend={send} project={project} />
+              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
               {layout.suggestions === 'show' && <ul aria-label="Suggestions" className="flex w-full flex-col gap-0.5 px-1 pt-2">
                 {(unfinished ? SUGGESTIONS : STARTERS).map((g) => {
@@ -347,9 +356,15 @@ export function ChatSurface() {
             )}
           </div>
           {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
-          <Column width="composer" className="pb-4 print:hidden"><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} /></Column>
+          <Column width="composer" className="pb-4 print:hidden"><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} attachments={attachments} /></Column>
         </>
       )}
+      {drop.over && (
+        <div aria-hidden className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border border-dashed border-brand bg-surface/80 text-sm text-fg">
+          Drop files or pictures to attach them to your next message
+        </div>
+      )}
+      </div>
     </SurfaceLayout>
   );
 }
