@@ -10,8 +10,16 @@ test.before(async () => { server = await startServer(); });
 test.after(async () => { await server.close(); });
 
 function world(over = {}) {
-  const st = { memories: ['I live in Oslo', 'I prefer metric units'], useProjectMemories: true, failRead: false, failWrite: false, ...over };
+  const st = { memories: ['I live in Oslo', 'I prefer metric units'], useProjectMemories: true, failRead: false, failWrite: false, failWorkspace: false, failProjectSave: false,
+    projects: [{ id: 'p-home', name: 'HomeLab', memories: ['Uses Unraid', 'Backups run at night'] }, { id: 'p-empty', name: 'Garden', memories: [] }, { id: 'p-kitchen', name: 'Kitchen', memories: ['Vegetarian dinners'] }], ...over };
   const handler = (rel, method, body) => {
+    if (rel === '/api/workspace') return st.failWorkspace ? json({ error: 'GET /api/workspace failed: 500' }, 500) : { projects: st.projects.map((p) => ({ ...p, goal: '', instructions: '', files: [], chats: [] })), freeChats: [] };
+    let pm;
+    if ((pm = /^\/api\/projects\/([^/]+)\/config$/.exec(rel)) && method === 'POST') {
+      if (st.failProjectSave) return json({ error: 'POST /api/projects/x/config failed: 500' }, 500);
+      st.projects = st.projects.map((p) => (p.id === pm[1] ? { ...p, ...body } : p));
+      return { ok: true };
+    }
     if (rel !== '/api/account/memory') return undefined;
     if (method === 'GET') return st.failRead ? json({ error: 'GET /api/account/memory failed: 500' }, 500) : { memories: st.memories, useProjectMemories: st.useProjectMemories, updatedAt: 1, maxItems: 4, maxItemChars: 300 };
     if (st.failWrite) return json({ error: 'PUT /api/account/memory failed: 500' }, 500);
@@ -23,7 +31,7 @@ function world(over = {}) {
 
 const writes = (requests) => requests.filter((r) => r.method === 'PUT');
 const buttonIn = (d, root, label) => d.qa(`${root} button`).find((b) => b.textContent.trim() === label);
-const mountPane = async (d) => { const m = await d.ssr('/src/v2/shell/MemoryPane.tsx'); await d.mount(d.React.createElement(m.MemoryPane)); await d.settle(); };
+const mountPane = async (d) => { (await d.ssr('/src/request-cache.ts')).clearRequestCache(); const m = await d.ssr('/src/v2/shell/MemoryPane.tsx'); await d.mount(d.React.createElement(m.MemoryPane)); await d.settle(); };
 
 test('a member sees what the assistant remembers, and no administrator request is sent', async () => {
   const { handler } = world();
@@ -34,7 +42,7 @@ test('a member sees what the assistant remembers, and no administrator request i
     assert.match(t, /2 of 4 lines used/);
     assert.match(t, /nothing is added automatically/i);
     assert.deepEqual(d.requests.filter((r) => r.url.startsWith('/api/admin/')), []);
-    assert.deepEqual(d.requests.map((r) => `${r.method} ${r.url}`), ['GET /api/account/memory']);
+    assert.deepEqual(d.requests.map((r) => `${r.method} ${r.url}`).sort(), ['GET /api/account/memory', 'GET /api/workspace'], 'the account list and the projects\' own lines, nothing else');
   });
 });
 
@@ -191,5 +199,97 @@ test('the Settings dialog lists Memory for a member', async () => {
     assert.match(d.text(), /What the assistant remembers about you/);
     assert.match(d.text(), /I live in Oslo/);
     assert.deepEqual(d.requests.filter((r) => r.url.startsWith('/api/admin/')), []);
+  });
+});
+
+// ── Projects' own lines (classic Settings > Memory lists them; each is forgotten or cleared through the project's own settings) ──
+
+const projectGroup = (d, name) => d.q(`[role="group"][aria-label="What ${name} remembers"]`);
+
+test('each project that remembers something is listed with its own lines; one with none is not', async () => {
+  const { handler } = world();
+  await withDom(server, { role: 'member', handler }, async (d) => {
+    await mountPane(d);
+    assert.ok(projectGroup(d, 'HomeLab'));
+    assert.ok(projectGroup(d, 'Kitchen'));
+    assert.equal(projectGroup(d, 'Garden'), null, 'a project with no lines is left out');
+    assert.match(projectGroup(d, 'HomeLab').textContent, /Uses Unraid/);
+    assert.match(projectGroup(d, 'HomeLab').textContent, /Backups run at night/);
+    assert.equal(d.requests.filter((r) => r.method !== 'GET').length, 0, 'reading changes nothing');
+    assert.deepEqual(d.requests.filter((r) => r.url.startsWith('/api/admin/')), []);
+  });
+});
+
+test('Forget on one project line asks first, then saves the remaining lines through that project\'s own settings', async () => {
+  const { st, handler } = world();
+  await withDom(server, { role: 'member', handler }, async (d) => {
+    await mountPane(d);
+    await d.click(d.q('button[aria-label="Forget in HomeLab: Uses Unraid"]'));
+    assert.match(d.q('[role="alertdialog"]').textContent, /no longer be sent in HomeLab/);
+    assert.match(d.q('[role="alertdialog"]').textContent, /cannot be undone/);
+    assert.equal(d.requests.filter((r) => r.method === 'POST').length, 0, 'nothing is sent before the confirm');
+    await d.click(d.qa('[role="alertdialog"] button').find((b) => b.textContent.trim() === 'Cancel'));
+    assert.equal(d.requests.filter((r) => r.method === 'POST').length, 0);
+    await d.click(d.q('button[aria-label="Forget in HomeLab: Uses Unraid"]'));
+    await d.click(d.qa('[role="alertdialog"] button').find((b) => b.textContent.trim() === 'Forget'));
+    await d.settle();
+    const post = d.requests.find((r) => r.method === 'POST');
+    assert.equal(post.url, '/api/projects/p-home/config');
+    assert.deepEqual(post.body, { memories: ['Backups run at night'] });
+    assert.deepEqual(st.projects.find((p) => p.id === 'p-home').memories, ['Backups run at night']);
+    assert.doesNotMatch(projectGroup(d, 'HomeLab').textContent, /Uses Unraid/);
+    assert.match(projectGroup(d, 'Kitchen').textContent, /Vegetarian dinners/, 'another project is untouched');
+    assert.equal(d.requests.filter((r) => r.url === '/api/account/memory' && r.method === 'PUT').length, 0, 'the account list is not written');
+  });
+});
+
+test('Clear a project names the consequence, empties only that project, and the project then disappears from the list', async () => {
+  const { st, handler } = world();
+  await withDom(server, { role: 'member', handler }, async (d) => {
+    await mountPane(d);
+    await d.click(d.qa('button').find((b) => b.textContent.trim() === 'Clear Kitchen…'));
+    const text = d.q('[role="alertdialog"]').textContent;
+    assert.match(text, /Kitchen will forget its 1 line/);
+    assert.match(text, /What you remember about yourself and the Diary are not affected/);
+    await d.click(d.qa('[role="alertdialog"] button').find((b) => b.textContent.trim() === 'Clear it'));
+    await d.settle();
+    assert.deepEqual(d.requests.find((r) => r.method === 'POST').body, { memories: [] });
+    assert.deepEqual(st.projects.find((p) => p.id === 'p-kitchen').memories, []);
+    assert.equal(projectGroup(d, 'Kitchen'), null);
+    assert.ok(projectGroup(d, 'HomeLab'));
+    assert.match(d.text(), /Kitchen forgot everything it remembered/);
+  });
+});
+
+test('a failed project save says so in a fixed sentence and leaves the lines as they were', async () => {
+  const { handler } = world({ failProjectSave: true });
+  await withDom(server, { role: 'member', handler }, async (d) => {
+    await mountPane(d);
+    await d.click(d.q('button[aria-label="Forget in HomeLab: Uses Unraid"]'));
+    await d.click(d.qa('[role="alertdialog"] button').find((b) => b.textContent.trim() === 'Forget'));
+    await d.settle();
+    const t = d.text();
+    assert.match(t, /That did not save, so what HomeLab remembers is unchanged/);
+    assert.doesNotMatch(t, /\/api\/|500|failed:/);
+    assert.match(projectGroup(d, 'HomeLab').textContent, /Uses Unraid/);
+  });
+});
+
+test('a failed read of the projects keeps the account half working, with Try again; the switch off marks project lines as not sent', async () => {
+  const w = world({ failWorkspace: true });
+  await withDom(server, { role: 'member', handler: w.handler }, async (d) => {
+    await mountPane(d);
+    assert.match(d.text(), /What your projects remember could not be loaded/);
+    assert.doesNotMatch(d.text(), /\/api\/|500|failed:/);
+    assert.match(d.text(), /I live in Oslo/, 'the account list still shows');
+    w.st.failWorkspace = false;
+    await d.click(d.qa('button').find((b) => b.textContent.trim() === 'Try again'));
+    await d.settle();
+    assert.ok(projectGroup(d, 'HomeLab'));
+  });
+  const off = world({ useProjectMemories: false });
+  await withDom(server, { role: 'member', handler: off.handler }, async (d) => {
+    await mountPane(d);
+    assert.match(projectGroup(d, 'HomeLab').textContent, /not being sent/);
   });
 });
