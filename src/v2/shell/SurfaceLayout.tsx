@@ -51,7 +51,7 @@ export function SurfaceLayout({ title, actions, center, inspectorTitle, inspecto
             variant="ghost"
             size="icon-sm"
             aria-label={inspectorOpen ? `Hide ${inspectorTitle ?? 'inspector'}` : `Show ${inspectorTitle ?? 'inspector'}`}
-            aria-pressed={inspectorOpen}
+            aria-expanded={inspectorOpen}
             onClick={() => setInspectorOpen(!inspectorOpen)}
           >
             <PanelRight strokeWidth={1.75} />
