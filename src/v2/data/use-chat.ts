@@ -16,7 +16,8 @@ import {
   answersBeforeRegenerate, branchesBeforeEdit, entriesFor, messageFromEntry, selectAnswer, selectBranch, withStoredAnswers,
   type VariantSource,
 } from '../../transcript-variants';
-import type { Message, ReplyPause, ToolCallView } from '../../types';
+import type { HistoryEntry, Message, ReplyPause, ToolCallView } from '../../types';
+import { useOpenApprovals } from './open-approvals';
 import type { ChatRow } from './workspace';
 import { useWorkspace } from './workspace';
 
@@ -270,5 +271,14 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     patchReply(replyId, { routePending: undefined });
   }, [patchReply]);
 
-  return { chatId, messages, loading, streaming, saveError, send, stop, retry, continueReply, regenerate, editAndRerun, chooseAnswer, chooseVersion, decideTool, decideRouting };
+  // C7: a question waiting for an answer after a reload, or in another tab or on another device.
+  const approvalsElsewhere = useOpenApprovals({
+    chatId, existing, streaming, loading, messages: () => ref.current,
+    adopt: useCallback((history: HistoryEntry[], rev: string | null) => {
+      revision.current = rev;
+      setMessages(withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid));
+    }, [setMessages]),
+  });
+
+  return { chatId, messages, loading, streaming, saveError, approvalsElsewhere, send, stop, retry, continueReply, regenerate, editAndRerun, chooseAnswer, chooseVersion, decideTool, decideRouting };
 }

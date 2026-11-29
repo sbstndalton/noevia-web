@@ -11,7 +11,12 @@ const path = require('node:path');
 
 const PORT = Number(process.argv[2] || process.env.QA_PORT || 31520);
 const DIST = path.resolve(process.env.QA_DIST || path.join(__dirname, '..', 'dist-v2'));
-const USER = { id: 'u-qa', username: 'qa-v2', displayName: 'QA Tester', role: 'admin', disabled: false, diaryEnabled: true, onboarded: true };
+// Two synthetic accounts, both with the password qa-v2-password: qa-v2 (administrator) and qa-member (a member, who must see no admin pages).
+const ACCOUNTS = {
+  'qa-v2': { id: 'u-qa', username: 'qa-v2', displayName: 'QA Tester', role: 'admin', disabled: false, diaryEnabled: true, onboarded: true },
+  'qa-member': { id: 'u-qa-member', username: 'qa-member', displayName: 'QA Member', role: 'member', disabled: false, diaryEnabled: true, onboarded: true },
+};
+let USER = ACCOUNTS['qa-v2'];
 const now = Date.now();
 const state = {
   signedIn: false,
@@ -28,8 +33,11 @@ const state = {
       { role: 'user', content: 'QA: how should I offload KV for the 27B?' },
       { role: 'assistant', content: 'Synthetic answer: keep f16 KV on the second card and spill the rest to RAM.', model: 'Synthetic-27B', reasoning: 'Synthetic thinking.', reasoningMs: 2100, stats: { tokensPerSecond: 41.2, completionTokens: 18, elapsedMs: 900 } },
     ],
+    'qa-c2': [{ role: 'user', content: 'QA: add milk and eggs to my grocery plan file.' }],
   },
   revision: {},
+  // C7: a write the assistant asked permission for, kept by the server while its turn waits. Chat "QA V2 grocery plan" (qa-c2) ends on the person's own message with this question open.
+  approvals: [{ chat: 'qa-c2', id: 'qa-ap1', kind: 'write', card: { id: 'qa-ap1', name: 'write_file', args: '{"path":"Plans/groceries.md"}', target: 'Plans/groceries.md', targetKind: 'drive' } }],
   reasoningDefault: 'default',
   routingDefault: 'auto',
   sampling: true,
@@ -163,7 +171,7 @@ http.createServer(async (req, res) => {
   const b = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? await body(req) : {};
   if (p === '/api/auth/session') return state.signedIn ? json({ user: USER }) : json({ error: 'not signed in' }, 401);
   if (p === '/api/auth/login/password') {
-    if (b.username === 'qa-v2' && b.password === 'qa-v2-password') { state.signedIn = true; return json({ user: USER }); }
+    if (ACCOUNTS[b.username] && b.password === 'qa-v2-password') { USER = ACCOUNTS[b.username]; state.signedIn = true; return json({ user: USER }); }
     return json({ error: 'Wrong username or password.' }, 401);
   }
   // Get-in links (v2 B5/B6): open /ui-v2.html?invite=qa-invite or ?recovery=qa-recover; any other token is refused as expired.
@@ -239,6 +247,16 @@ http.createServer(async (req, res) => {
   }
   if ((m = /^\/api\/chats\/([^/]+)\/export$/.exec(p))) { res.writeHead(200, { 'content-type': 'text/markdown', 'content-disposition': 'attachment; filename="qa-chat.md"' }); return res.end('# QA chat\n'); }
   if (p === '/api/chats/search') return json({ chats: (url.searchParams.get('q') || '').includes('kv') ? ['qa-c1'] : [], truncated: false });
+  // C7: GET ?chat= lists the account's open questions in that chat; a POST answers one and (stub) finishes the turn.
+  if (p === '/api/tool-approvals' && req.method === 'GET') return json({ pending: state.approvals.filter((a) => a.chat === url.searchParams.get('chat')).map(({ chat, ...q }) => q) });
+  if ((m = /^\/api\/tool-approvals\/([^/]+)$/.exec(p)) && req.method === 'POST') {
+    const q = state.approvals.find((a) => a.id === m[1]);
+    if (!q) return json({ error: 'That question is no longer open.' }, 404);
+    state.approvals = state.approvals.filter((a) => a !== q);
+    state.history[q.chat] = [...(state.history[q.chat] || []), { role: 'assistant', content: b.decision === 'deny' ? 'Synthetic reply: understood, I left the file alone.' : 'Synthetic reply: done, the file is updated.', model: 'Synthetic-27B' }];
+    state.revision[q.chat] = `r${Date.now()}`;
+    return json({ ok: true });
+  }
   if (p === '/api/chat') {
     state.chatCalls += 1;
     state.lastChat = b;

@@ -114,6 +114,23 @@ function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (appr
   );
 }
 
+/** C7: the chat is waiting for an answer that was asked before a reload, or in another tab or on another device. */
+function WaitingApproval({ chat }: { chat: ChatApi }) {
+  const w = chat.approvalsElsewhere;
+  if (!w.waiting) return null;
+  return (
+    <section aria-label="Waiting for your answer" className="flex flex-col gap-2">
+      {w.cards.length > 0
+        ? <>
+            <p role="status" className="text-sm text-fg-muted">Noevia is waiting for your answer before it carries on.</p>
+            <ToolCalls calls={w.cards} onDecide={(id, d) => void w.answer(id, d)} />
+          </>
+        : <p role="status" className="text-sm text-warning">{t('chat.approval.elsewhere')}</p>}
+      {w.error && <p role="alert" className="text-sm text-danger">{w.error}</p>}
+    </section>
+  );
+}
+
 function statsLine(m: Message): string {
   const s = m.stats;
   if (!s) return '';
@@ -347,6 +364,7 @@ export function ChatSurface() {
                 ) : (
                   <AssistantMessage key={m.id} m={m} prev={messages[i - 1]?.role === 'user' ? messages[i - 1] : undefined} last={i === messages.length - 1} chat={chat} project={project} />
                 ))}
+                <WaitingApproval chat={chat} />
               </Column>
             </ScrollArea>
             {!atEnd && (
