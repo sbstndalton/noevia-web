@@ -4,6 +4,7 @@
 // Edit & re-run and Settings can be click-tested without a live server. Synthetic data only.
 //   npm run build:v2 && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
 //   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
+//   QA_NATIVE=1 turns native-app sign-ins on (Settings > Devices lists two synthetic apps, revocable); QA_SHARING=off|lan|unavailable sets file sharing (default off: Connect a device turns it on); QA_FAIL_DEVICES=1 makes app-password and native-app writes answer 500.
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
 const http = require('node:http');
@@ -92,6 +93,13 @@ const state = {
   routingDefault: 'auto',
   sampling: true,
   chatCalls: 0,
+  // B11/B10 Settings > Devices (synthetic): app passwords per account (the password itself is returned once, never listed), file sharing and native-app sign-ins.
+  appPasswords: [{ id: 'qa-ap1', name: 'QA Obsidian on laptop', scope: 'lan', createdAt: now - 20 * 86400000, lastUsedAt: now - 3600000 }],
+  sharing: { scope: process.env.QA_SHARING === 'lan' ? 'lan' : 'off' },
+  nativeDevices: [
+    { id: 'qa-nd1', clientName: 'QA Noevia for Mac', createdAt: now - 9 * 86400000, lastUsedAt: now - 2 * 3600000, expiresAt: now + 80 * 86400000, ip: '10.69.0.50', userAgent: 'QA Mac app' },
+    { id: 'qa-nd2', clientName: 'QA Noevia for iPhone', createdAt: now - 3 * 86400000, lastUsedAt: now - 86400000, expiresAt: now + 80 * 86400000, ip: null, userAgent: 'QA iPhone app' },
+  ],
   prefs: { notifications: { replyFinished: true, approvalNeeded: true }, sendKey: 'enter', locale: 'system', setupDone: [] },
   decisions: [],
   // G2, G3, G5: each account's own records, kept per username (synthetic). QA_FAIL_ACCOUNT=1 makes every /api/account/{memory,instructions,retention} write answer 500 so the failure wording can be seen.
@@ -250,6 +258,22 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }] });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1' } });
+  if (p === '/api/profile/sharing') {
+    const available = process.env.QA_SHARING !== 'unavailable';
+    if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
+    return json({ available, reason: available ? undefined : 'The operator has not configured a file-sharing endpoint.', reasonId: available ? undefined : 'not-configured', scope: state.sharing.scope, endpointScope: 'lan', cleartext: true, port: 8022, url: `http://noevia.qa.invalid:8022/dav/${USER.username}`, eligible: !!USER.diaryEnabled });
+  }
+  if (p === '/api/profile/app-passwords' && req.method === 'GET') return json({ appPasswords: state.appPasswords });
+  if (p === '/api/profile/app-passwords' && req.method === 'POST') {
+    if (process.env.QA_FAIL_DEVICES === '1') return json({ error: 'boom' }, 500);
+    const made = { id: `qa-ap${Date.now()}`, name: String(b.name || '').slice(0, 80), scope: b.scope === 'public' ? 'public' : 'lan', createdAt: Date.now(), lastUsedAt: null };
+    state.appPasswords.push(made);
+    return json({ id: made.id, password: 'qa-synthetic-app-password-7x2k9q' });
+  }
+  { const m = /^\/api\/profile\/app-passwords\/([^/]+)$/.exec(p); if (m && req.method === 'DELETE') { if (process.env.QA_FAIL_DEVICES === '1') return json({ error: 'boom' }, 500); state.appPasswords = state.appPasswords.filter((x) => x.id !== m[1]); return json({ ok: true }); } }
+  if (p === '/api/auth/devices' && req.method === 'GET') return process.env.QA_NATIVE === '1' ? json({ devices: state.nativeDevices }) : json({ error: 'Not found.' }, 404);
+  { const m = /^\/api\/auth\/devices\/([^/]+)$/.exec(p); if (m && req.method === 'DELETE') { if (process.env.QA_FAIL_DEVICES === '1') return json({ error: 'boom' }, 500); state.nativeDevices = state.nativeDevices.filter((x) => x.id !== m[1]); return json({ ok: true }); } }
   if (p === '/api/profile/features') { USER.diaryEnabled = !!b.diaryEnabled; return json({ diaryEnabled: USER.diaryEnabled }); }
   if (p === '/api/workspace') return json({ projects: state.projects, freeChats: state.freeChats });
   if (p === '/api/projects' && req.method === 'POST') { const pr = { id: `proj-${Date.now()}`, name: b.name, goal: b.goal || '', instructions: '', memories: [], files: [], routing: 'auto', chats: [] }; state.projects.push(pr); return json(pr); }
