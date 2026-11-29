@@ -371,7 +371,7 @@ export function ChatSurface() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const send = (text: string, turn?: { files: string[]; turnImageIds: string[] }) => {
+  const send = (text: string, turn?: { files: string[]; turnImageIds: string[]; toolboxes?: string[] }) => {
     // A new chat gets its address now, without a remount, so its reply keeps streaming.
     if (!sub) window.history.replaceState(null, '', `#/chat/${chatId}`);
     stick.current = true;
@@ -422,7 +422,7 @@ export function ChatSurface() {
                     : 'Ask an administrator to add one.'}
                 </p>
               )}
-              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
+              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} tools={mode === 'chat' ? { projectId: project?.id ?? null } : undefined} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
               {layout.suggestions === 'show' && <ul aria-label="Suggestions" className="flex w-full flex-col gap-0.5 px-1 pt-2">
                 {(unfinished ? SUGGESTIONS : STARTERS).map((g) => {
@@ -473,7 +473,7 @@ export function ChatSurface() {
             )}
           </div>
           {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
-          <Column width="composer" className="pb-4 print:hidden"><ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} /></Column>
+          <Column width="composer" className="pb-4 print:hidden"><ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} attachments={attachments} tools={mode === 'chat' ? { projectId: project?.id ?? null } : undefined} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} /></Column>
         </>
       )}
       {drop.over && (
