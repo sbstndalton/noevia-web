@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Archive, ArrowLeft, ArrowUpRight, BarChart3, Braces, Columns3, Coffee, LayoutList, Minus, ScrollText, Waves, Calendar, Camera, Check, ChevronRight, Copy, Download, FileText, FolderOpen, Globe, Hand,
   KeyRound, Lock, Mail, Monitor, MoreHorizontal, Palette, Plug, Plus, RotateCw, Search, Server, Shield, ShieldCheck, ShieldOff,
-  Sun, Terminal, TriangleAlert, Wrench, type LucideIcon,
+  Pause, Play, Square, Sun, Terminal, TriangleAlert, Wrench, X, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile } from '../lib/use-mobile';
 import { Composer } from '../components/Composer';
 import { StatusDot } from '../components/StatusDot';
-import { Button } from '../components/ui/button';
+import { Button, buttonVariants } from '../components/ui/button';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { Badge } from '../components/ui/badge';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { Switch } from '../components/ui/switch';
@@ -30,6 +31,8 @@ import { downloadText, slug } from '../lib/download';
 import { useActiveTasks } from '../data/active-tasks';
 import {
   useAgentsBackend,
+  type AgentsBackendState,
+  type AgentsSettings,
   type AgentsSummary,
   type ApiAgentRun,
   type ApiFeedItemBase,
@@ -395,9 +398,9 @@ function TaskChip({ link, onOpen }: { link: TaskLink; onOpen: (id: string) => vo
       onClick={() => onOpen(link.id)}
       className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border bg-bg px-2.5 text-xs text-fg-muted transition-colors duration-instant hover:border-border-strong hover:text-fg"
     >
-      <TaskDot state={link.state} />
+      {link.state && <TaskDot state={link.state} />}
       <span className="truncate">{link.title}</span>
-      <span className="shrink-0 text-fg-subtle">· {TASK_LABEL[link.state]}</span>
+      {link.state && <span className="shrink-0 text-fg-subtle">· {TASK_LABEL[link.state]}</span>}
     </button>
   );
 }
@@ -408,7 +411,7 @@ function ChannelTag({ channel }: { channel: string }) {
 
 const FEED_ICON: Record<FeedItem['kind'], LucideIcon> = { briefing: Sun, alert: Mail, update: Server, approval: ShieldCheck };
 
-function FeedCardShell({ item, children, tone, live }: { item: FeedItem; children: ReactNode; tone?: 'warning'; live?: boolean }) {
+function FeedCardShell({ item, children, tone, live, onDismiss }: { item: FeedItem; children: ReactNode; tone?: 'warning'; live?: boolean; onDismiss?: (id: string) => void }) {
   const Icon = FEED_ICON[item.kind];
   return (
     <article className={cn('flex animate-message-in flex-col gap-2.5 rounded-lg border bg-surface p-4', tone === 'warning' ? 'border-warning' : 'border-border')}>
@@ -418,6 +421,9 @@ function FeedCardShell({ item, children, tone, live }: { item: FeedItem; childre
         {!live && <Badge variant="outline">Sample</Badge>}
         <ChannelTag channel={item.channel} />
         <span className="shrink-0 font-mono text-xs text-fg-subtle tabular-nums">{item.when}</span>
+        {live && onDismiss && (
+          <Button variant="ghost" size="icon-sm" aria-label={`Dismiss ${item.title}`} data-dismiss={item.id} onClick={() => onDismiss(item.id)}><X /></Button>
+        )}
       </header>
       {children}
     </article>
@@ -426,12 +432,13 @@ function FeedCardShell({ item, children, tone, live }: { item: FeedItem; childre
 
 /** AG-UI style inline action card: Approve / Deny / Open in Remote Browser, with Undo on sample cards. */
 function ApprovalCard({
-  item, onBrowser, live, onDecide,
+  item, onBrowser, live, onDecide, onDismiss,
 }: {
   item: Extract<LiveFeedItem, { kind: 'approval' }>;
   onBrowser: () => void;
   live?: boolean;
   onDecide?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
+  onDismiss?: (id: string) => void;
 }) {
   const [sampleDecided, setSampleDecided] = useState<'approved' | 'denied' | null>(null);
   const [liveDecided, setLiveDecided] = useState<ApprovalState | null>(null);
@@ -457,7 +464,7 @@ function ApprovalCard({
   };
 
   return (
-    <FeedCardShell item={item} tone={isResolved ? undefined : 'warning'} live={live}>
+    <FeedCardShell item={item} tone={isResolved ? undefined : 'warning'} live={live} onDismiss={onDismiss}>
       <p className="text-sm text-fg-muted"><span className="font-medium text-fg">{item.agent}</span> wants to {formatInlineCode(`\`${item.action}\``)}</p>
       <p className="text-xs text-fg-subtle">{item.detail}</p>
       {item.diff && <DiffBlock diff={item.diff} />}
@@ -494,17 +501,18 @@ function ApprovalCard({
 }
 
 function FeedCard({
-  item, onTask, onBrowser, live, onDecide,
+  item, onTask, onBrowser, live, onDecide, onDismiss,
 }: {
   item: LiveFeedItem;
   onTask: (id: string) => void;
   onBrowser: () => void;
   live?: boolean;
   onDecide?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
+  onDismiss?: (id: string) => void;
 }) {
-  if (item.kind === 'approval') return <ApprovalCard item={item} onBrowser={onBrowser} live={live} onDecide={onDecide} />;
+  if (item.kind === 'approval') return <ApprovalCard item={item} onBrowser={onBrowser} live={live} onDecide={onDecide} onDismiss={onDismiss} />;
   return (
-    <FeedCardShell item={item} live={live}>
+    <FeedCardShell item={item} live={live} onDismiss={onDismiss}>
       {item.kind === 'briefing' ? (
         <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-fg-muted">
           {item.points.map((p) => <li key={p}>{p}</li>)}
@@ -568,8 +576,92 @@ function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]
   );
 }
 
+/** Run a brief now, pause or resume the agents, and the Stop-all kill switch. Only shown when the backend answers (S1 routes). */
+function AgentControls({
+  settings, onRunBrief, onSetPaused, onStopAll, onOpenRun,
+}: {
+  settings: AgentsSettings | null;
+  onRunBrief: () => Promise<{ runId: string }>;
+  onSetPaused: (paused: boolean) => Promise<void>;
+  onStopAll: () => Promise<{ cancelled: number }>;
+  onOpenRun: (id: string) => void;
+}) {
+  const [busy, setBusy] = useState<'brief' | 'pause' | 'stop' | null>(null);
+  const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string; runId?: string } | null>(null);
+  const [confirm, setConfirm] = useState<'pause' | 'stop' | null>(null);
+  const paused = settings?.paused === true;
+  const fail = (e: unknown) => setNote({ tone: 'error', text: e instanceof Error ? e.message : 'That did not work. Try again.' });
+
+  const runBrief = async () => {
+    setBusy('brief'); setNote(null);
+    try {
+      const { runId } = await onRunBrief();
+      setNote({ tone: 'ok', text: 'Brief started. It shows in Tasks.', runId });
+    } catch (e) { fail(e); } finally { setBusy(null); }
+  };
+  const setPaused = async (next: boolean) => {
+    setBusy('pause'); setNote(null);
+    try { await onSetPaused(next); setNote({ tone: 'ok', text: next ? 'Agents paused. New runs will not start.' : 'Agents resumed.' }); }
+    catch (e) { fail(e); } finally { setBusy(null); }
+  };
+  const stopAll = async () => {
+    setBusy('stop'); setNote(null);
+    try {
+      const { cancelled } = await onStopAll();
+      setNote({ tone: 'ok', text: `Stopped. ${cancelled} ${cancelled === 1 ? 'run' : 'runs'} cancelled and agents paused.` });
+    } catch (e) { fail(e); } finally { setBusy(null); }
+  };
+
+  return (
+    <section aria-label="Agent controls" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" data-run-brief disabled={busy !== null || paused} title={paused ? 'Agents are paused' : undefined} onClick={() => void runBrief()}>
+          <Play /> Run brief now
+        </Button>
+        {paused ? (
+          <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void setPaused(false)}><Play /> Resume agents</Button>
+        ) : (
+          <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => setConfirm('pause')}><Pause /> Pause agents</Button>
+        )}
+        <Button size="sm" variant="ghost" className="text-danger" disabled={busy !== null} onClick={() => setConfirm('stop')}><Square /> Stop all</Button>
+        {paused && <Badge variant="outline">Paused</Badge>}
+        {settings && settings.dailyTokenCap > 0 && (
+          <span className="ml-auto text-xs text-fg-subtle tabular-nums">{settings.usedToday.toLocaleString()} of {settings.dailyTokenCap.toLocaleString()} tokens today</span>
+        )}
+      </div>
+      {note && (
+        <p role={note.tone === 'error' ? 'alert' : 'status'} className={cn('flex flex-wrap items-center gap-2 text-xs', note.tone === 'error' ? 'text-danger' : 'text-fg-muted')}>
+          {note.text}
+          {note.runId && <Button size="sm" variant="ghost" onClick={() => onOpenRun(note.runId!)}>Open Tasks</Button>}
+        </p>
+      )}
+      <AlertDialog open={confirm !== null} onOpenChange={(o) => { if (!o) setConfirm(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm === 'stop' ? 'Stop all agents?' : 'Pause agents?'}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm === 'stop'
+                ? 'Every running agent run of yours is cancelled now and agents stay paused until you resume them.'
+                : 'No new agent runs start until you resume. Runs already going are not cancelled.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: confirm === 'stop' ? 'destructive' : 'default' })}
+              onClick={() => { const c = confirm; setConfirm(null); void (c === 'stop' ? stopAll() : setPaused(true)); }}
+            >
+              {confirm === 'stop' ? 'Stop all' : 'Pause agents'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
+
 function FeedTab({
-  channels, onAddChannel, onTask, onBrowser, live, feedItems, summary, onDecideApproval,
+  channels, onAddChannel, onTask, onBrowser, live, feedItems, summary, onDecideApproval, backend,
 }: {
   channels: string[];
   onAddChannel: (c: string) => void;
@@ -579,6 +671,7 @@ function FeedTab({
   feedItems?: LiveFeedItem[];
   summary?: AgentsSummary | null;
   onDecideApproval?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
+  backend?: AgentsBackendState;
 }) {
   const [channel, setChannel] = useState('all');
   const [approval, setApproval] = useState<Approval>('manual');
@@ -593,10 +686,48 @@ function FeedTab({
   // Opens with what matters: approvals first, then everything else newest first.
   const needs = items.filter((f) => f.kind === 'approval' && (!live || f.approval?.state === 'open'));
   const rest = items.filter((f) => !(f.kind === 'approval' && (!live || f.approval?.state === 'open')));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const markedRef = useRef(new Set<string>());
+  const focusAfter = useRef<string | null>(null);
+  const [feedNote, setFeedNote] = useState<string | null>(null);
+
+  // Viewing the feed marks what is on screen as read (once per item, after a short beat so a quick pass-through does not count).
+  const markRead = backend?.markRead;
+  const unreadKey = live ? items.filter((f) => !f.readAt && !markedRef.current.has(f.id)).map((f) => f.id).join(',') : '';
+  useEffect(() => {
+    if (!unreadKey || !markRead) return;
+    const ids = unreadKey.split(',');
+    const t = window.setTimeout(() => { ids.forEach((id) => markedRef.current.add(id)); void markRead(ids); }, 1500);
+    return () => window.clearTimeout(t);
+  }, [unreadKey, markRead]);
+
+  // After a dismiss the card is gone: move focus to the next card's Dismiss button (or the previous, or Run brief now).
+  useEffect(() => {
+    const target = focusAfter.current;
+    if (!target) return;
+    focusAfter.current = null;
+    const root = rootRef.current;
+    const el = (target !== '__brief' ? root?.querySelector<HTMLElement>(`[data-dismiss="${target}"]`) : null) ?? root?.querySelector<HTMLElement>('[data-run-brief]');
+    el?.focus();
+  }, [items]);
+
+  const dismiss = async (id: string) => {
+    if (!backend) return;
+    const ids = items.map((f) => f.id);
+    const i = ids.indexOf(id);
+    setFeedNote(null);
+    focusAfter.current = ids[i + 1] ?? ids[i - 1] ?? '__brief';
+    try { await backend.dismissFeed(id); } catch (e) { focusAfter.current = null; setFeedNote(e instanceof Error ? e.message : 'Could not dismiss that.'); }
+  };
+  const showAway = away && (!live || (summary ? summary.away.finished + summary.away.outputs + summary.away.needs + summary.away.lines.length > 0 : false));
 
   return (
-    <div className="flex flex-col gap-4">
-      {away && (
+    <div ref={rootRef} className="flex flex-col gap-4">
+      {live && backend && (
+        <AgentControls settings={backend.settings} onRunBrief={backend.startBrief} onSetPaused={backend.setPaused} onStopAll={backend.stopAll} onOpenRun={onTask} />
+      )}
+      {feedNote && <p role="alert" className="text-sm text-danger">{feedNote}</p>}
+      {showAway && (
         <AwaySummary
           live={live}
           summary={summary}
@@ -608,12 +739,12 @@ function FeedTab({
       {needs.length > 0 && (
         <div ref={needsRef} className="flex scroll-mt-4 flex-col gap-3" aria-label="Needs you" role="feed">
           <h2 className="flex items-center gap-1.5 text-xs font-medium text-warning"><TaskDot state="needs-input" /> Needs you · {needs.length}</h2>
-          {needs.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} live={live} onDecide={onDecideApproval} />)}
+          {needs.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} live={live} onDecide={onDecideApproval} onDismiss={live ? (id) => void dismiss(id) : undefined} />)}
         </div>
       )}
       <div className="flex flex-col gap-3" aria-label="Proactive updates" role="feed">
         {rest.length > 0 && <h2 className="text-xs font-medium text-fg-subtle">Updates</h2>}
-        {rest.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} live={live} onDecide={onDecideApproval} />)}
+        {rest.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} live={live} onDecide={onDecideApproval} onDismiss={live ? (id) => void dismiss(id) : undefined} />)}
         {items.length === 0 && (
           <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-fg-subtle">
             {channel === 'all' ? 'No updates yet. The always-on agent files updates here as it works.' : `Nothing in #${channel} yet. The always-on agent files updates here as it works.`}
@@ -667,7 +798,14 @@ const TASK_FILTERS = [
   { id: 'resolved', label: 'Resolved' },
   { id: 'archived', label: 'Archived' },
 ] as const;
-type TaskFilter = (typeof TASK_FILTERS)[number]['id'];
+// Real runs have no "today" bucket (needs-you | active | finished), so the live list leads with Active.
+const LIVE_TASK_FILTERS = [
+  { id: 'active', label: 'Active' },
+  { id: 'all', label: 'All' },
+  { id: 'resolved', label: 'Finished' },
+  { id: 'archived', label: 'Archived' },
+] as const;
+type TaskFilter = (typeof TASK_FILTERS)[number]['id'] | (typeof LIVE_TASK_FILTERS)[number]['id'];
 
 function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
@@ -787,9 +925,12 @@ function TasksTab({
   live?: boolean;
   liveRuns?: AgentTask[];
   onCancelRun?: (id: string) => Promise<void>;
-  onArchiveRun?: (id: string) => Promise<void>;
+  onArchiveRun?: (id: string, archived?: boolean) => Promise<void>;
 }) {
-  const [filter, setFilter] = useState<TaskFilter>('today');
+  const [filter, setFilter] = useState<TaskFilter>(live ? 'active' : 'today');
+  useEffect(() => { setFilter(live ? 'active' : 'today'); }, [live]);
+  const listRef = useRef<HTMLUListElement>(null);
+  const focusAfterRef = useRef<string | null>(null);
   const [sampleTasks, setSampleTasks] = useState<AgentTask[]>(TASKS);
   const [draft, setDraft] = useState('');
   const [channel, setChannel] = useState<string>(channels[0] ?? 'general');
@@ -805,6 +946,7 @@ function TasksTab({
     if (t.archived) return false;
     if (filter === 'resolved') return t.state === 'done' || t.state === 'failed' || t.state === 'cancelled' || t.state === 'interrupted';
     if (filter === 'today') return t.bucket === 'today';
+    if (filter === 'active') return t.bucket !== 'finished';
     return true;
   });
   const counts = useMemo(() => ({
@@ -820,11 +962,36 @@ function TasksTab({
     setFilter('today');
   };
 
-  const runAction = async (fn: (() => Promise<void>) | undefined) => {
+  const shownKey = shown.map((t) => t.id).join(',');
+  // After an archive/cancel the row may leave the list: focus the next row's actions button (or the previous, or the list).
+  useEffect(() => {
+    const target = focusAfterRef.current;
+    if (!target) return;
+    focusAfterRef.current = null;
+    const list = listRef.current;
+    const el = (target !== '__list' ? list?.querySelector<HTMLElement>(`[data-run-actions="${target}"]`) : null) ?? list;
+    el?.focus();
+  }, [shownKey]);
+
+  const runAction = async (fn: (() => Promise<void>) | undefined, rowId?: string) => {
     if (!fn) return;
     setActionError(null);
-    try { await fn(); } catch (e) { setActionError(e instanceof Error ? e.message : 'Action failed.'); }
+    if (rowId) {
+      const ids = shown.map((t) => t.id);
+      const i = ids.indexOf(rowId);
+      focusAfterRef.current = ids[i + 1] ?? ids[i - 1] ?? '__list';
+    }
+    try { await fn(); } catch (e) { focusAfterRef.current = null; setActionError(e instanceof Error ? e.message : 'Action failed.'); }
+    // The row stayed (action refused, or it did not leave this filter): keep focus on its button.
+    if (rowId && focusAfterRef.current) {
+      const keep = rowId;
+      window.setTimeout(() => {
+        if (focusAfterRef.current) { const still = shownIdsRef.current.includes(keep); focusAfterRef.current = null; if (still) listRef.current?.querySelector<HTMLElement>(`[data-run-actions="${keep}"]`)?.focus(); }
+      }, 250);
+    }
   };
+  const shownIdsRef = useRef<string[]>([]);
+  shownIdsRef.current = shown.map((t) => t.id);
 
   return (
     <div className="flex flex-col gap-4">
@@ -836,13 +1003,13 @@ function TasksTab({
       )}
       {actionError && <p role="alert" className="text-sm text-danger">{actionError}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented label="Show tasks" options={TASK_FILTERS} value={filter} onChange={setFilter} />
+        <Segmented<TaskFilter> label="Show tasks" options={live ? LIVE_TASK_FILTERS : TASK_FILTERS} value={filter} onChange={setFilter} />
         <span className="ml-auto flex items-center gap-3 text-xs text-fg-subtle">
           <span className="flex items-center gap-1.5"><TaskDot state="running" /> {counts.running} running</span>
           <span className="flex items-center gap-1.5"><TaskDot state="needs-input" /> {counts.input} {counts.input === 1 ? 'needs' : 'need'} input</span>
         </span>
       </div>
-      <ul aria-label="Tasks" className="flex flex-col rounded-lg border border-border">
+      <ul aria-label="Tasks" ref={listRef} tabIndex={-1} className="flex flex-col rounded-lg border border-border outline-none">
         {shown.map((t) => (
           <li
             key={t.id}
@@ -864,17 +1031,20 @@ function TasksTab({
             <span className="shrink-0 font-mono text-xs text-fg-subtle tabular-nums">{t.elapsed}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label={`${t.title} actions`}><MoreHorizontal /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={`${t.title} actions`} data-run-actions={t.id}><MoreHorizontal /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={onOpenRun}><ArrowUpRight /> Open run</DropdownMenuItem>
                 {live ? (
                   <>
                     {(t.state === 'running' || t.state === 'queued' || t.state === 'needs-input') && (
-                      <DropdownMenuItem onSelect={() => void runAction(() => onCancelRun?.(t.id) ?? Promise.resolve())}><Minus /> Cancel</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => void runAction(() => onCancelRun?.(t.id) ?? Promise.resolve(), t.id)}><Minus /> Cancel</DropdownMenuItem>
                     )}
-                    {!t.archived && (
-                      <DropdownMenuItem onSelect={() => void runAction(() => onArchiveRun?.(t.id) ?? Promise.resolve())}><Archive /> Archive</DropdownMenuItem>
+                    {t.bucket === 'finished' && !t.archived && (
+                      <DropdownMenuItem onSelect={() => void runAction(() => onArchiveRun?.(t.id, true) ?? Promise.resolve(), t.id)}><Archive /> Archive</DropdownMenuItem>
+                    )}
+                    {t.archived && (
+                      <DropdownMenuItem onSelect={() => void runAction(() => onArchiveRun?.(t.id, false) ?? Promise.resolve(), t.id)}><Archive /> Unarchive</DropdownMenuItem>
                     )}
                   </>
                 ) : (
@@ -1189,6 +1359,7 @@ const FLOW_TONE: Record<FlowStepState, string> = {
   running: 'border-success text-fg',
   gate: 'border-warning text-fg',
   pending: 'border-dashed border-border text-fg-subtle',
+  failed: 'border-danger text-fg',
 };
 
 /** n8n-style flow with an approval gate: the run stops at the gate until you let it through. */
@@ -1545,6 +1716,8 @@ export function AgentsSurface() {
             <>
               <StatusDot state={backend.summary.agent.status} />
               {backend.summary.agent.name} · {running} {running === 1 ? 'run' : 'runs'} running · {needsYou} {needsYou === 1 ? 'needs' : 'need'} you
+              {backend.summary.agent.last !== null && <> · last run {shortAge(backend.summary.agent.last)}{/^\d/.test(shortAge(backend.summary.agent.last)) ? ' ago' : ''}</>}
+              {backend.settings?.paused && <> · <span className="text-warning">paused</span></>}
             </>
           ) : (
             <>
@@ -1569,6 +1742,7 @@ export function AgentsSurface() {
           feedItems={liveFeedItems}
           summary={backend.summary}
           onDecideApproval={backend.decideApproval}
+          backend={backend}
         />
       )}
       {t === 'tasks' && (

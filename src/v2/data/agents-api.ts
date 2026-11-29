@@ -1,67 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../api';
-import type { AgentStatus, TaskLink, TaskState } from './mock';
+import {
+  describeAgentsError, parseAudit, parseFeed, parseRuns, parseSettings, parseSummary, sinceToSend,
+  type ParsedAuditEntry, type ParsedFeedItem, type ParsedRun, type ParsedSettings, type ParsedSummary,
+} from './agents-parse';
 
-export interface AgentsSummary {
-  needsYou: number;
-  unread: number;
-  running: number;
-  since: number;
-  away: {
-    finished: number;
-    outputs: number;
-    needs: number;
-    lines: string[];
-  };
-  agent: {
-    name: string;
-    status: AgentStatus;
-    last: string;
-  };
-}
-
+export type AgentsSummary = ParsedSummary;
+export type ApiFeedItemBase = ParsedFeedItem;
+export type ApiAgentRun = ParsedRun;
+export type AgentsSettings = ParsedSettings;
+export type AgentsAuditEntry = ParsedAuditEntry;
 export type ApprovalState = 'open' | 'approved' | 'rejected' | 'expired';
 
-export interface ApiFeedItemBase {
-  id: string;
-  kind: 'briefing' | 'alert' | 'update' | 'approval';
-  channel: string;
-  createdAt: number;
-  readAt?: number | null;
-  dismissedAt?: number | null;
-  title: string;
-  run_id?: string;
-  approval?: { id: string; state: ApprovalState };
-  points?: string[];
-  links?: TaskLink[];
-  body?: string;
-  source?: string;
-  agent?: string;
-  action?: string;
-  detail?: string;
-  browser?: boolean;
-  diff?: { file: string; lines: { kind: 'same' | 'add' | 'del'; text: string }[] };
-}
-
-export interface AgentsFeedResponse {
-  items: ApiFeedItemBase[];
-  next?: string | number | null;
-}
-
-export interface ApiAgentRun {
-  id: string;
-  title: string;
-  channel: string;
-  state: TaskState;
-  elapsedMs: number;
-  bucket: 'today' | 'earlier';
-  trigger?: string;
-  archived?: boolean;
-}
-
-export interface AgentsRunsResponse {
-  runs: ApiAgentRun[];
-}
+export interface AgentsFeedResponse { items: ApiFeedItemBase[]; next: number | null }
+export interface AgentsRunsResponse { runs: ApiAgentRun[] }
 
 export class AgentsApiError extends Error {
   status: number;
@@ -75,10 +27,11 @@ export class AgentsApiError extends Error {
   }
 }
 
-async function agentsFetch<T>(
+/** Every call goes through the app's apiFetch, which adds the CSRF header to POST/PUT. A 404 means "off or not allowed" (S1 contract). */
+async function agentsFetch(
   path: string,
   init: RequestInit & { json?: unknown; allow404?: boolean } = {},
-): Promise<T | null> {
+): Promise<unknown | null> {
   const { json, allow404, headers: initHeaders, ...rest } = init;
   const headers = new Headers(initHeaders);
   let body = rest.body;
@@ -100,13 +53,10 @@ async function agentsFetch<T>(
   }
   if (!res.ok) {
     const code = typeof payload?.code === 'string' ? payload.code : undefined;
-    const msg =
-      (typeof payload?.message === 'string' && payload.message) ||
-      (typeof payload?.error === 'string' && payload.error) ||
-      `Agents API error (${res.status})`;
-    throw new AgentsApiError(msg, res.status, code);
+    const serverText = typeof payload?.error === 'string' ? payload.error : undefined;
+    throw new AgentsApiError(describeAgentsError(res.status, code, serverText), res.status, code);
   }
-  return (payload ?? ({} as Record<string, unknown>)) as T;
+  return payload ?? {};
 }
 
 function buildQuery(params: Record<string, string | number | undefined>): string {
@@ -118,130 +68,162 @@ function buildQuery(params: Record<string, string | number | undefined>): string
   return s ? `?${s}` : '';
 }
 
-export function fetchAgentsSummary(): Promise<AgentsSummary | null> {
-  return agentsFetch<AgentsSummary>('/api/agents/summary', { allow404: true });
+/** null = the backend answered 404 (off, or this account is not allowed): the page falls back to Sample data. */
+export async function fetchAgentsSummary(since?: number): Promise<AgentsSummary | null> {
+  const raw = await agentsFetch(`/api/agents/summary${buildQuery({ since })}`, { allow404: true });
+  return raw === null ? null : parseSummary(raw);
 }
 
-export function fetchAgentsFeed(params: { channel?: string; before?: string | number; limit?: number } = {}): Promise<AgentsFeedResponse> {
-  return agentsFetch<AgentsFeedResponse>(
+export async function fetchAgentsFeed(params: { channel?: string; before?: number; limit?: number } = {}): Promise<AgentsFeedResponse | null> {
+  const raw = await agentsFetch(
     `/api/agents/feed${buildQuery({ channel: params.channel, before: params.before, limit: params.limit ?? 50 })}`,
-  ).then((r) => r ?? { items: [] });
+    { allow404: true },
+  );
+  return raw === null ? null : parseFeed(raw);
 }
 
-export function markFeedRead(id: string): Promise<{ ok: boolean }> {
-  return agentsFetch<{ ok: boolean }>(`/api/agents/feed/${encodeURIComponent(id)}/read`, {
-    method: 'POST',
-    json: {},
-  }).then((r) => r ?? { ok: true });
+export async function markFeedRead(id: string): Promise<void> {
+  await agentsFetch(`/api/agents/feed/${encodeURIComponent(id)}/read`, { method: 'POST', json: {} });
 }
 
-export function dismissFeedItem(id: string): Promise<{ ok: boolean }> {
-  return agentsFetch<{ ok: boolean }>(`/api/agents/feed/${encodeURIComponent(id)}/dismiss`, {
-    method: 'POST',
-    json: {},
-  }).then((r) => r ?? { ok: true });
+export async function dismissFeedItem(id: string): Promise<void> {
+  await agentsFetch(`/api/agents/feed/${encodeURIComponent(id)}/dismiss`, { method: 'POST', json: {} });
 }
 
-export function fetchAgentsRuns(params: { state?: string; limit?: number } = {}): Promise<AgentsRunsResponse> {
-  return agentsFetch<AgentsRunsResponse>(
-    `/api/agents/runs${buildQuery({ state: params.state, limit: params.limit })}`,
-  ).then((r) => r ?? { runs: [] });
+export async function fetchAgentsRuns(params: { state?: string; archived?: '0' | '1' | 'all'; limit?: number } = {}): Promise<AgentsRunsResponse | null> {
+  const raw = await agentsFetch(
+    `/api/agents/runs${buildQuery({ state: params.state, archived: params.archived, limit: params.limit })}`,
+    { allow404: true },
+  );
+  return raw === null ? null : { runs: parseRuns(raw) };
 }
 
-export function startBriefRun(): Promise<{ runId: string }> {
-  return agentsFetch<{ runId: string }>('/api/agents/runs', {
-    method: 'POST',
-    json: { kind: 'brief' },
-  }).then((r) => r ?? { runId: '' });
+export async function startBriefRun(): Promise<{ runId: string }> {
+  const raw = (await agentsFetch('/api/agents/runs', { method: 'POST', json: { kind: 'brief' } })) as { runId?: unknown };
+  return { runId: typeof raw?.runId === 'string' ? raw.runId : '' };
 }
 
-export function cancelAgentRun(id: string): Promise<{ ok?: boolean; state?: string }> {
-  return agentsFetch<{ ok?: boolean; state?: string }>(`/api/agents/runs/${encodeURIComponent(id)}/cancel`, {
-    method: 'POST',
-    json: {},
-  }).then((r) => r ?? { ok: true });
+export async function cancelAgentRun(id: string): Promise<{ state: string }> {
+  const raw = (await agentsFetch(`/api/agents/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST', json: {} })) as { state?: unknown };
+  return { state: typeof raw?.state === 'string' ? raw.state : 'cancelled' };
 }
 
-export function archiveAgentRun(id: string): Promise<{ ok?: boolean; archived?: boolean }> {
-  return agentsFetch<{ ok?: boolean; archived?: boolean }>(`/api/agents/runs/${encodeURIComponent(id)}/archive`, {
-    method: 'POST',
-    json: {},
-  }).then((r) => r ?? { ok: true });
+export async function archiveAgentRun(id: string, archived = true): Promise<{ archived: boolean }> {
+  const raw = (await agentsFetch(`/api/agents/runs/${encodeURIComponent(id)}/archive`, { method: 'POST', json: { archived } })) as { archived?: unknown };
+  return { archived: typeof raw?.archived === 'boolean' ? raw.archived : archived };
 }
 
-export function decideAgentApproval(
-  id: string,
-  choice: 'approve' | 'reject',
-): Promise<{ state: ApprovalState }> {
-  return agentsFetch<{ state: ApprovalState }>(`/api/agents/approvals/${encodeURIComponent(id)}`, {
-    method: 'POST',
-    json: { choice },
-  }).then((r) => r ?? { state: choice === 'approve' ? 'approved' : 'rejected' });
+/** Approvals do not exist in S1: the route 404s, and the caller must show "not available yet" and leave the card alone. */
+export async function decideAgentApproval(id: string, choice: 'approve' | 'reject'): Promise<{ state: ApprovalState }> {
+  try {
+    const raw = (await agentsFetch(`/api/agents/approvals/${encodeURIComponent(id)}`, { method: 'POST', json: { choice } })) as { state?: unknown };
+    const s = raw?.state;
+    if (s === 'approved' || s === 'rejected' || s === 'expired' || s === 'open') return { state: s };
+    throw new AgentsApiError('The server did not confirm that decision.', 502);
+  } catch (e) {
+    if (e instanceof AgentsApiError && e.status === 404) throw new AgentsApiError('Approvals are not available yet.', 404, 'approvals_unavailable');
+    throw e;
+  }
 }
 
-export function stopAllAgents(): Promise<{ ok?: boolean }> {
-  return agentsFetch<{ ok?: boolean }>('/api/agents/stop', {
-    method: 'POST',
-    json: {},
-  }).then((r) => r ?? { ok: true });
+export async function fetchAgentsSettings(): Promise<AgentsSettings | null> {
+  const raw = await agentsFetch('/api/agents/settings', { allow404: true });
+  return raw === null ? null : parseSettings(raw);
+}
+
+export async function putAgentsSettings(patch: { paused?: boolean; dailyTokenCap?: number }): Promise<AgentsSettings> {
+  const raw = await agentsFetch('/api/agents/settings', { method: 'PUT', json: patch });
+  const parsed = parseSettings(raw);
+  if (!parsed) throw new AgentsApiError('The server did not confirm that change.', 502);
+  return parsed;
+}
+
+export async function stopAllAgents(): Promise<{ paused: boolean; cancelled: number }> {
+  const raw = (await agentsFetch('/api/agents/stop', { method: 'POST', json: {} })) as { paused?: unknown; cancelled?: unknown };
+  return { paused: raw?.paused === true, cancelled: typeof raw?.cancelled === 'number' ? raw.cancelled : 0 };
+}
+
+export async function fetchAgentsAudit(params: { before?: number; limit?: number } = {}): Promise<AgentsAuditEntry[]> {
+  const raw = await agentsFetch(`/api/agents/audit${buildQuery({ before: params.before, limit: params.limit ?? 50 })}`);
+  return parseAudit(raw);
 }
 
 const SUMMARY_POLL_MS = 30_000;
+const SEEN_KEY = 'noevia.v2.agents.feedSeenAt';
+
+function readSeenAt(): number | undefined {
+  try { return sinceToSend(window.localStorage.getItem(SEEN_KEY), Date.now()); } catch { return undefined; }
+}
+function writeSeenAt(): void {
+  try { window.localStorage.setItem(SEEN_KEY, String(Date.now())); } catch { /* storage may be blocked: the server default (now - 12 h) applies */ }
+}
 
 export interface AgentsBackendState {
   available: boolean;
   loading: boolean;
   error: string | null;
   summary: AgentsSummary | null;
+  settings: AgentsSettings | null;
   feed: ApiFeedItemBase[];
   runs: ApiAgentRun[];
   refresh: () => Promise<void>;
   decideApproval: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
-  markRead: (id: string) => Promise<void>;
+  markRead: (ids: string[]) => Promise<void>;
   dismissFeed: (id: string) => Promise<void>;
   cancelRun: (id: string) => Promise<void>;
-  archiveRun: (id: string) => Promise<void>;
+  archiveRun: (id: string, archived?: boolean) => Promise<void>;
   startBrief: () => Promise<{ runId: string }>;
-  stopAll: () => Promise<void>;
+  setPaused: (paused: boolean) => Promise<void>;
+  stopAll: () => Promise<{ cancelled: number }>;
 }
 
 /**
- * Polls `/api/agents/summary` every 30 s while the Agents surface is open and visible.
- * A 404 on summary means the agents backend is off (`available: false`, no error).
+ * Polls the agents routes every 30 s while the Agents surface is mounted and the tab is visible (S1 has no event stream).
+ * A 404 on any read means the backend is off or this account is not allowed: `available: false`, no error, Sample data.
+ * `since` sent to /summary is the time the feed was last shown (kept in localStorage; the server defaults to now - 12 h).
  */
 export function useAgentsBackend(): AgentsBackendState {
   const [available, setAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<AgentsSummary | null>(null);
+  const [settings, setSettings] = useState<AgentsSettings | null>(null);
   const [feed, setFeed] = useState<ApiFeedItemBase[]>([]);
   const [runs, setRuns] = useState<ApiAgentRun[]>([]);
   const availableRef = useRef<boolean | null>(null);
   const mountedRef = useRef(true);
+  const sinceRef = useRef<number | undefined>(undefined);
+  const sinceReadRef = useRef(false);
+  if (!sinceReadRef.current) { sinceReadRef.current = true; sinceRef.current = readSeenAt(); }
+
+  const goUnavailable = useCallback(() => {
+    availableRef.current = false;
+    setAvailable(false);
+    setSummary(null);
+    setSettings(null);
+    setFeed([]);
+    setRuns([]);
+    setError(null);
+  }, []);
 
   const loadAll = useCallback(async () => {
     try {
-      const s = await fetchAgentsSummary();
+      const s = await fetchAgentsSummary(sinceRef.current);
       if (!mountedRef.current) return;
-      if (s === null) {
-        availableRef.current = false;
-        setAvailable(false);
-        setSummary(null);
-        setFeed([]);
-        setRuns([]);
-        setError(null);
-        return;
-      }
+      if (s === null) { goUnavailable(); return; }
+      const [feedRes, runsRes, settingsRes] = await Promise.all([
+        fetchAgentsFeed({ limit: 50 }),
+        fetchAgentsRuns({ archived: 'all', limit: 100 }),
+        fetchAgentsSettings().catch(() => null),
+      ]);
+      if (!mountedRef.current) return;
+      if (feedRes === null || runsRes === null) { goUnavailable(); return; }
       availableRef.current = true;
       setAvailable(true);
       setSummary(s);
-      const [feedRes, runsRes] = await Promise.all([
-        fetchAgentsFeed({ limit: 50 }),
-        fetchAgentsRuns(),
-      ]);
-      if (!mountedRef.current) return;
-      setFeed(feedRes.items ?? []);
-      setRuns(runsRes.runs ?? []);
+      setSettings(settingsRes);
+      setFeed(feedRes.items);
+      setRuns(runsRes.runs);
       setError(null);
     } catch (e) {
       if (!mountedRef.current) return;
@@ -249,6 +231,13 @@ export function useAgentsBackend(): AgentsBackendState {
     } finally {
       if (mountedRef.current) setLoading(false);
     }
+  }, [goUnavailable]);
+
+  const refreshSummary = useCallback(async () => {
+    try {
+      const s = await fetchAgentsSummary(sinceRef.current);
+      if (mountedRef.current && s) setSummary(s);
+    } catch { /* the next poll reports a real outage */ }
   }, []);
 
   useEffect(() => {
@@ -260,22 +249,25 @@ export function useAgentsBackend(): AgentsBackendState {
       }
     };
     const timer = window.setInterval(tick, SUMMARY_POLL_MS);
+    const onHide = () => { if (availableRef.current) writeSeenAt(); };
     document.addEventListener('visibilitychange', tick);
+    window.addEventListener('pagehide', onHide);
     return () => {
       mountedRef.current = false;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('pagehide', onHide);
+      onHide();
     };
   }, [loadAll]);
 
   const decideApproval = useCallback(
     async (approvalId: string, choice: 'approve' | 'reject'): Promise<ApprovalState> => {
+      // Throws on failure (404 in S1), so the card is never flipped by a failed call.
       const res = await decideAgentApproval(approvalId, choice);
       setFeed((prev) =>
         prev.map((item) =>
-          item.approval?.id === approvalId
-            ? { ...item, approval: { ...item.approval, state: res.state } }
-            : item,
+          item.approval?.id === approvalId ? { ...item, approval: { ...item.approval, state: res.state } } : item,
         ),
       );
       void loadAll();
@@ -285,21 +277,26 @@ export function useAgentsBackend(): AgentsBackendState {
   );
 
   const markRead = useCallback(
-    async (id: string) => {
-      await markFeedRead(id);
-      setFeed((prev) => prev.map((item) => (item.id === id ? { ...item, readAt: Date.now() } : item)));
-      void loadAll();
+    async (ids: string[]) => {
+      const done: string[] = [];
+      for (const id of ids) {
+        try { await markFeedRead(id); done.push(id); } catch { /* silent: it stays unread and is retried on the next view */ }
+      }
+      if (done.length === 0 || !mountedRef.current) return;
+      const at = Date.now();
+      setFeed((prev) => prev.map((item) => (done.includes(item.id) && !item.readAt ? { ...item, readAt: at } : item)));
+      void refreshSummary();
     },
-    [loadAll],
+    [refreshSummary],
   );
 
   const dismissFeed = useCallback(
     async (id: string) => {
       await dismissFeedItem(id);
       setFeed((prev) => prev.filter((item) => item.id !== id));
-      void loadAll();
+      void refreshSummary();
     },
-    [loadAll],
+    [refreshSummary],
   );
 
   const cancelRun = useCallback(
@@ -311,8 +308,8 @@ export function useAgentsBackend(): AgentsBackendState {
   );
 
   const archiveRun = useCallback(
-    async (id: string) => {
-      await archiveAgentRun(id);
+    async (id: string, archived = true) => {
+      await archiveAgentRun(id, archived);
       await loadAll();
     },
     [loadAll],
@@ -324,25 +321,23 @@ export function useAgentsBackend(): AgentsBackendState {
     return res;
   }, [loadAll]);
 
+  const setPaused = useCallback(
+    async (paused: boolean) => {
+      const next = await putAgentsSettings({ paused });
+      if (mountedRef.current) setSettings(next);
+      await loadAll();
+    },
+    [loadAll],
+  );
+
   const stopAll = useCallback(async () => {
-    await stopAllAgents();
+    const res = await stopAllAgents();
     await loadAll();
+    return { cancelled: res.cancelled };
   }, [loadAll]);
 
   return {
-    available,
-    loading,
-    error,
-    summary,
-    feed,
-    runs,
-    refresh: loadAll,
-    decideApproval,
-    markRead,
-    dismissFeed,
-    cancelRun,
-    archiveRun,
-    startBrief,
-    stopAll,
+    available, loading, error, summary, settings, feed, runs,
+    refresh: loadAll, decideApproval, markRead, dismissFeed, cancelRun, archiveRun, startBrief, setPaused, stopAll,
   };
 }
