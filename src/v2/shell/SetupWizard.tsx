@@ -232,6 +232,7 @@ function AccountStep({ publicOrigin, diaryEnabled, onDiary, onCreated }: { publi
  *  creating one ends that memory. Either way the page opens next. */
 export function PasskeyOffer({ user, onFinished, add }: { user: AuthUser; onFinished: () => void; add?: () => Promise<void> }) {
   const support = useState(currentPasskeySupport)[0];
+  useTheme(); // the page is dark until a screen applies the saved theme; this one is shown before the app does
   return (
     <Frame>
       <div className="flex items-center gap-2">

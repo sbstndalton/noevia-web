@@ -36,9 +36,9 @@ function SecretRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-surface p-3">
       <span className="text-xs text-fg-muted">{label}</span>
-      <Textarea readOnly rows={1} value={value} aria-label={label} spellCheck={false} autoComplete="off" onFocus={(e) => e.currentTarget.select()} className="min-w-0 break-all font-mono text-sm" />
+      <Textarea readOnly rows={1} value={value} aria-label={label} spellCheck={false} autoComplete="off" onFocus={(e) => e.currentTarget.select()} className="min-h-0 min-w-0 break-all font-mono text-sm" />
       <span className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" aria-label={`Copy ${label}`} onClick={() => void copy()}>{state === 'done' ? <Check className="text-success" /> : <Copy />}{state === 'done' ? 'Copied' : 'Copy'}</Button>
+        <Button size="sm" variant="outline" aria-label={`Copy ${label}`} onClick={() => void copy()}>{state === 'done' ? <Check className="text-success" /> : <Copy />}{state === 'done' ? 'Copied' : 'Copy'}</Button>
         {state === 'failed' && <span role="alert" className="text-xs text-danger">Could not copy it automatically. Select it and copy it by hand.</span>}
       </span>
     </div>
@@ -251,7 +251,7 @@ function AppPasswords({ reload, address }: { reload: number; address: string }) 
         </label>
         <Choice label="Where it will be used" options={SCOPE_CHOICES} value={scope} onChange={setScope} disabled={busy || !!secret} />
         <p className={note}>{scope === 'lan' ? 'Only works from your home or office network.' : 'Works from anywhere, over a secure (https) address.'}</p>
-        <Button type="submit" variant="secondary" className="self-start" disabled={busy || !!secret || !name.trim()}>{busy ? 'Working…' : 'Make app password'}</Button>
+        <Button type="submit" variant="outline" className="self-start" disabled={busy || !!secret || !name.trim()}>{busy ? 'Working…' : 'Make app password'}</Button>
         {secret && <p className={note}>Save or dismiss the password above to make another.</p>}
       </form>
 

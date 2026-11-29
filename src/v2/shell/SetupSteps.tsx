@@ -70,7 +70,7 @@ export function ProviderStep({ onDone, onSkip }: { onDone: () => void; onSkip: (
       {error && <ErrorLine>{error}</ErrorLine>}
       <Actions>
         <Button variant="brand" disabled={!label.trim() || !baseUrl.trim() || busy} onClick={() => void connect()}>{busy ? 'Connecting…' : 'Connect this service'}</Button>
-        <Button variant="secondary" disabled={busy} onClick={onSkip}>Skip for now</Button>
+        <Button variant="outline" disabled={busy} onClick={onSkip}>Skip for now</Button>
       </Actions>
       <p className={hint}>You can add or change services any time in Settings.</p>
     </div>
@@ -111,14 +111,14 @@ export function DiaryStep({ enabled, onEnabled, onDone, member }: { enabled: boo
           <p className="text-sm text-fg">Where should your Diary files live?</p>
           {stored
             ? <p role="status" className="text-sm text-success">Saved. Your Diary will be kept on this server.</p>
-            : <Button variant="secondary" className="self-start" disabled={busy} onClick={() => void keepHere()}>{busy ? 'Saving…' : 'Keep my Diary on this server'}</Button>}
+            : <Button variant="outline" className="self-start" disabled={busy} onClick={() => void keepHere()}>{busy ? 'Saving…' : 'Keep my Diary on this server'}</Button>}
           <p className={hint}>To use Nextcloud, WebDAV or S3 instead, finish setup first and choose it under Settings, then Integrations. Changing this later never moves or deletes files you already have.</p>
         </div>
       ) : <p className="text-sm text-fg-muted">The Diary is off for your account. You can turn it on later in Settings.</p>}
       {error && <ErrorLine>{error}</ErrorLine>}
       <Actions>
         <Button variant="brand" disabled={busy} onClick={onDone}>Continue</Button>
-        {enabled && !stored && <Button variant="secondary" disabled={busy} onClick={onDone}>Skip for now</Button>}
+        {enabled && !stored && <Button variant="outline" disabled={busy} onClick={onDone}>Skip for now</Button>}
       </Actions>
     </div>
   );
@@ -161,7 +161,7 @@ export function BackupStep({ offer, reload, onDone }: { offer: BackupStatus; rel
       {offer.ready && <RecoveryKey />}
       {error && <ErrorLine>{error}</ErrorLine>}
       <Actions>
-        {connected ? <Button variant="brand" onClick={onDone}>Continue</Button> : <Button variant="secondary" onClick={onDone}>Skip for now</Button>}
+        {connected ? <Button variant="brand" onClick={onDone}>Continue</Button> : <Button variant="outline" onClick={onDone}>Skip for now</Button>}
       </Actions>
     </div>
   );
@@ -200,7 +200,7 @@ export function PrefsStep({ theme, setTheme, member, onDone }: { theme: ThemeCho
       </label>
       <Actions>
         <Button variant="brand" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save and continue'}</Button>
-        <Button variant="secondary" disabled={busy} onClick={onDone}>Skip for now</Button>
+        <Button variant="outline" disabled={busy} onClick={onDone}>Skip for now</Button>
       </Actions>
     </div>
   );
@@ -230,7 +230,7 @@ export function PasskeyChoice({ support, onCreated, onLater, laterLabel = 'Set u
       {error && <ErrorLine>{error}</ErrorLine>}
       <Actions>
         {support === 'ok' && <Button variant="brand" disabled={locked} onClick={() => void create()}><KeyRound />{busy ? 'Waiting for your device…' : 'Create a passkey'}</Button>}
-        <Button variant="secondary" disabled={locked} onClick={onLater}>{laterLabel}</Button>
+        <Button variant="outline" disabled={locked} onClick={onLater}>{laterLabel}</Button>
       </Actions>
       <p className={hint}>You can add or remove passkeys any time in Settings, under Account.</p>
     </div>
