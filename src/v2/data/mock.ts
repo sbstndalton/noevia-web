@@ -144,7 +144,6 @@ export const VAULT_DIFF = {
   ],
 };
 
-export const DIARY_MONTHS = ['November 2026', 'October 2026', 'September 2026'];
 
 export const ENGINE_MODELS = [
   { id: 'qwen3.8-27b', name: 'Qwen3.8 27B', quant: 'Q8_0', size: '28.7 GB', ctx: '262K', roles: ['chat'], status: 'loaded' as const },

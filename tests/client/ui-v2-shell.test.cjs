@@ -98,7 +98,7 @@ test('the five surfaces and the mobile tab bar are fixed', () => {
 });
 
 test('Diary carries no model chip or agent chrome', () => {
-  const diary = fs.readFileSync(path.join(V2, 'surfaces', 'Diary.tsx'), 'utf8');
+  const diary = fs.readFileSync(path.join(V2, 'surfaces', 'Diary.tsx'), 'utf8') + fs.readFileSync(path.join(V2, 'surfaces', 'DiaryEditor.tsx'), 'utf8');
   assert.doesNotMatch(diary, /ModelPicker|Composer|StatusDot/);
   assert.match(diary, /Save entry/);
 });
@@ -368,7 +368,7 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   assert.match(chat, /MarkdownPreview text=\{m\.content\} autolink/);
   assert.match(chat, /function ThinkingPanel[\s\S]*useEffect\(\(\) => \{ if \(!touched\.current\) setOpen\(noAnswer\)/);
   // Pages that still show sample data carry the Preview note; the rail badge counts real code tasks only.
-  for (const f of ['Agents.tsx', 'Diary.tsx', 'Engine.tsx', 'Projects.tsx']) assert.match(read('surfaces', f), /preview=/, `${f} must say it is a preview`);
+  for (const f of ['Agents.tsx', 'Engine.tsx', 'Projects.tsx']) assert.match(read('surfaces', f), /preview=/, `${f} must say it is a preview`);
   const rail = read('shell', 'Rail.tsx');
   assert.doesNotMatch(rail, /NEEDS_YOU_COUNT/);
   assert.match(rail, /useActiveTasks\(\)/);

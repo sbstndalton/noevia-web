@@ -224,20 +224,21 @@ test('Chat cards from the model stay out of the normal view (a click is not sent
 
 // ── 4. Diary, Projects, Engine ───────────────────────────────────────────────────────────────
 
-test('Diary: OFF drops the fake dots, months, privacy claims and the unsaveable box, and reads the real months; ON keeps the labelled preview', async () => {
+test('Diary: the real screen with the switch OFF or ON (no fake dots, months, privacy claims or unsaveable box); it reads the real months and writes through the Diary files', async () => {
   await withV2(async ({ React, load, render }) => {
     const { DiarySurface } = await load('/src/v2/surfaces/Diary.tsx');
     const opts = { shell: { inspectorOpen: true } };
-    const off = render(React.createElement(DiarySurface), false, opts);
-    for (const re of [/Save entry/, /Not saved/, /Start writing/, /Agent read permission/, /Stored as/, /November 2026/, /entries<\/span>/, /has an entry/, /Reflect on this/]) assert.doesNotMatch(off, re, `OFF must not show ${re}`);
-    assert.match(off, /Open the Diary in classic Noevia/);
-    assert.match(off, /Reading your Diary/);
-    const on = render(React.createElement(DiarySurface), true, opts);
-    for (const re of [/Save entry/, /Not saved/, /Agent read permission/, /Stored as/]) assert.match(on, re, `ON shows ${re}`);
+    for (const unfinished of [false, true]) {
+      const html = render(React.createElement(DiarySurface), unfinished, opts);
+      for (const re of [/Not saved: this preview/, /Agent read permission/, /Stored as/, /November 2026/, /entries<\/span>/, /has an entry/, /Reflect on this/, /Preview\./, /classic/i]) assert.doesNotMatch(html, re, `must not show ${re} (switch ${unfinished})`);
+      assert.match(html, /Reading your Diary/);
+      assert.match(html, /Write for another day/);
+    }
   });
   const diary = read('surfaces', 'Diary.tsx');
   assert.match(diary, /fetchDiarySource\(\)/);
   assert.match(diary, /fetchDiaryMonth\(open\)/);
+  assert.match(read('surfaces', 'DiaryEditor.tsx'), /writeFile\(/);
 });
 
 test('Projects: the Vault tab, its sample notes and the made-up proposed change need the switch', () => {

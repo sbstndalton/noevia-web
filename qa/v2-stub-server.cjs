@@ -58,6 +58,10 @@ const state = {
   // QA switches, set with POST /api/qa-agents {noModel,busy,cap,fail500}.
   agentsFlags: { noModel: false, busy: false, cap: false, fail500: false, holdBusy: false },
   agentsLog: { list: [], detail: [], errors: [] },
+  // Diary (synthetic days only). Each file is { content, version }; a save must carry the version it read (409 otherwise).
+  // POST /api/qa-diary {failNext:'unavailable'|'unavailable-unsure'|'storage-login', externalEdit:{path,content}} sets a one-shot failure
+  // or changes a day behind the editor's back (so the 409 path can be clicked).
+  diary: { files: { 'Entries/2026-11-20.md': { content: '# 2026-11-20\n\nSynthetic entry about a walk by the river.\n', version: 'v1' }, 'Entries/2026-10-31.md': { content: '# 2026-10-31\n\nSynthetic entry from the end of October.\n', version: 'v1' } }, counter: 1, failNext: null },
 };
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
@@ -276,6 +280,35 @@ http.createServer(async (req, res) => {
   if (p === '/api/integrations/storage') return json({ kind: 'nextcloud', baseUrl: 'https://qa.invalid', username: 'qa', corpusRoot: 'QA' });
   if (p === '/api/providers/chatgpt') return json({ state: 'disconnected' });
   if (p === '/api/providers') return json({ providers: [{ id: 'qa-prov', label: 'QA endpoint', baseUrl: 'http://qa.invalid/v1', defaultModel: 'qa-model' }] });
+  if (p === '/api/diary/source' && req.method === 'GET') {
+    const ids = [...new Set(Object.keys(state.diary.files).map((f) => /^Entries\/(\d{4}-\d{2})-\d{2}\.md$/.exec(f)).filter(Boolean).map((m) => m[1]))].sort().reverse();
+    return json({ source: 'synthetic', months: ids.map((id) => ({ id, label: new Date(`${id}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) })) });
+  }
+  if (p === '/api/diary/today' && req.method === 'GET') {
+    const month = url.searchParams.get('month') || '';
+    const todayLog = Object.keys(state.diary.files).filter((f) => f.startsWith(`Entries/${month}-`)).sort().map((f) => state.diary.files[f].content).join('\n');
+    return json({ todayLog, standing: '' });
+  }
+  if (p === '/api/diary/file' && req.method === 'POST') {
+    const f = state.diary.files[b.path];
+    return json({ path: b.path, content: f ? f.content : null, version: f ? f.version : null });
+  }
+  if (p === '/api/diary/file' && req.method === 'PUT') {
+    const fail = state.diary.failNext; state.diary.failNext = null;
+    if (fail === 'unavailable') return json({ error: 'The Diary is down.', code: 'diaryUnavailable', saved: false }, 503);
+    if (fail === 'unavailable-unsure') return json({ error: 'The Diary is down.', code: 'diaryUnavailable' }, 503);
+    if (fail === 'storage-login') return json({ error: 'rejected', code: 'storageLoginRejected' }, 424);
+    const cur = state.diary.files[b.path];
+    if ((cur ? cur.version : null) !== (b.version ?? null)) return json({ error: `${b.path} changed. Compare the stored version before saving.` }, 409);
+    state.diary.counter += 1;
+    state.diary.files[b.path] = { content: String(b.content ?? ''), version: `v${state.diary.counter}` };
+    return json({ path: b.path, content: state.diary.files[b.path].content, version: state.diary.files[b.path].version });
+  }
+  if (p === '/api/qa-diary' && req.method === 'POST') {
+    if (b.failNext !== undefined) state.diary.failNext = b.failNext;
+    if (b.externalEdit) { state.diary.counter += 1; state.diary.files[b.externalEdit.path] = { content: b.externalEdit.content, version: `v${state.diary.counter}` }; }
+    return json({ ok: true });
+  }
   if (p === '/api/qa-agents' && req.method === 'GET') return json({ flags: state.agentsFlags, log: state.agentsLog, now: Date.now() });
   if (p === '/api/qa-agents' && req.method === 'POST') {
     const { addApproval, setPaused, resetLog, releaseBusy, ...flags } = b;
