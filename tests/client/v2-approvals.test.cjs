@@ -52,6 +52,8 @@ test('after a reload the waiting question shows again and can be approved; the f
     const post = d.requests.find((r) => r.method === 'POST' && r.url === '/api/tool-approvals/ap1');
     assert.deepEqual(post && post.body, { decision: 'approve' });
     assert.equal(state.pending.length, 0);
+    // The header line goes at once after a successful decision, before the next poll clears the section.
+    assert.doesNotMatch(d.text(), /waiting for your answer/i);
     // The next ask finds nothing open and reads the saved copy, so the written reply shows without a reload.
     await d.act(async () => { await new Promise((r) => setTimeout(r, 4300)); });
     assert.match(d.text(), /Done, the notes are updated\./);
@@ -103,5 +105,29 @@ test('a failed answer says so in plain words, never the route', async () => {
     assert.match(alert.textContent, /did not go through/i);
     assert.doesNotMatch(d.text(), /\/api\/|HTTP 500|Stub/);
     assert.ok(d.byText('button', 'Approve'), 'the buttons stay so the person can try again');
+  });
+});
+
+test('the "waiting for your answer" line goes once a question is denied', async () => {
+  const { handler } = world();
+  await withDom(server, { hash: '#/chat/c1', handler }, async (d) => {
+    await chatScreen(d);
+    await d.settle(150);
+    assert.match(d.text(), /waiting for your answer/i);
+    await d.click(d.byText('button', 'Deny'));
+    await d.settle(100);
+    assert.doesNotMatch(d.text(), /waiting for your answer/i);
+    assert.match(d.text(), /Declined/);
+  });
+});
+
+test('a failed answer keeps the waiting line, because the question is still open', async () => {
+  const { handler } = world({ answerFails: true });
+  await withDom(server, { hash: '#/chat/c1', handler }, async (d) => {
+    await chatScreen(d);
+    await d.settle(150);
+    await d.click(d.byText('button', 'Approve'));
+    await d.settle(100);
+    assert.match(d.text(), /waiting for your answer/i);
   });
 });

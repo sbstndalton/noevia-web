@@ -122,7 +122,7 @@ function WaitingApproval({ chat }: { chat: ChatApi }) {
     <section aria-label="Waiting for your answer" className="flex flex-col gap-2">
       {w.cards.length > 0
         ? <>
-            <p role="status" className="text-sm text-fg-muted">Noevia is waiting for your answer before it carries on.</p>
+            {w.cards.some((c) => c.status === 'pending') && <p role="status" className="text-sm text-fg-muted">Noevia is waiting for your answer before it carries on.</p>}
             <ToolCalls calls={w.cards} onDecide={(id, d) => void w.answer(id, d)} />
           </>
         : <p role="status" className="text-sm text-warning">{t('chat.approval.elsewhere')}</p>}
