@@ -306,7 +306,7 @@ test('Phase 2: v2 runs on the live API (session, chat lists, transcript, stream)
 
 test('Phase 2: the rail lists Projects once (the surface row hides while the Projects section shows)', () => {
   const rail = fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8');
-  assert.match(rail, /ORDER\.filter\(\(s\) => !\(hideProjects && s === 'projects'\)\)/);
+  assert.match(rail, /ORDER\.filter\(\(s\) => !\(hideProjects && s === 'projects'\) && surfaceVisible\(s, facts\)\)/);
   assert.match(rail, /hideProjects=\{projectsShown\}/);
 });
 
