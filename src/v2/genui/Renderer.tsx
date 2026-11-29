@@ -141,15 +141,17 @@ function Chart({ n }: { n: ChartNode }) {
   return (
     <figure className="m-0 flex flex-col gap-2">
       {n.title && <figcaption className={cn(heading, 'mb-0')}>{n.title}</figcaption>}
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} className="h-auto w-full max-w-xl text-fg-muted">
-        {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--border)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="currentColor">{fmt(t)}</text></g>)}
+      <div className="max-w-full overflow-x-auto" tabIndex={0} role="group" aria-label={`${n.title || 'Chart'} (scrolls sideways on narrow screens)`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} className="h-auto w-full min-w-chart max-w-xl text-fg-muted">
+        {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--border)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="currentColor">{fmt(t)}</text></g>)}
         <line x1={L} x2={L} y1={T} y2={H - B} stroke="var(--border-strong)" /><line x1={L} x2={W - R} y1={y(Math.max(lo, 0))} y2={y(Math.max(lo, 0))} stroke="var(--border-strong)" />
         {n.kind === 'bar' ? n.points.map((p, i) => <rect key={i} x={x(i) - Math.max(2, step * 0.3)} width={Math.max(4, step * 0.6)} y={Math.min(y(p.value), y(0))} height={Math.max(1, Math.abs(y(p.value) - y(0)))} rx="2" fill="var(--accent)" />)
           : <><polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={n.points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} />{n.points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.value)} r="3" fill="var(--accent)" />)}</>}
-        {n.points.map((p, i) => i % every === 0 && <text key={i} x={x(i)} y={H - B + 14} textAnchor="middle" fontSize="11" fill="currentColor">{p.label.length > 10 ? `${p.label.slice(0, 9)}…` : p.label}</text>)}
+        {n.points.map((p, i) => i % every === 0 && <text key={i} x={x(i)} y={H - B + 14} textAnchor="middle" fontSize="12" fill="currentColor">{p.label.length > 10 ? `${p.label.slice(0, 9)}…` : p.label}</text>)}
         <text x={(L + W - R) / 2} y={H - 8} textAnchor="middle" fontSize="12" fill="currentColor">{n.xLabel}</text>
         <text transform={`translate(12 ${(T + H - B) / 2}) rotate(-90)`} textAnchor="middle" fontSize="12" fill="currentColor">{n.yLabel}</text>
       </svg>
+      </div>
       <p className="text-xs text-fg-muted">{summary}</p>
     </figure>
   );
@@ -173,11 +175,13 @@ function Diagram({ n }: { n: DiagramNode }) {
   return (
     <figure className="m-0 flex flex-col gap-2">
       {n.title && <figcaption className={cn(heading, 'mb-0')}>{n.title}</figcaption>}
-      <svg viewBox={`0 0 500 ${layout.h}`} role="img" aria-label={summary} className="h-auto w-full max-w-xl text-fg">
+      <div className="max-w-full overflow-x-auto" tabIndex={0} role="group" aria-label={`${n.title || 'Diagram'} (scrolls sideways on narrow screens)`}>
+      <svg viewBox={`0 0 500 ${layout.h}`} role="img" aria-label={summary} className="h-auto w-full min-w-diagram max-w-xl text-fg">
         <defs><marker id={mid} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--border-strong)" /></marker></defs>
-        {n.edges.map((e, i) => { const a = layout.pos.get(e.from)!, b = layout.pos.get(e.to)!; if (e.from === e.to) return null; const down = b.y > a.y; const sx = a.x, sy = down ? a.y + 22 : b.y > a.y - 1 ? a.y : a.y - 22; const ex = b.x, ey = down ? b.y - 22 : b.y + 22; const same = b.y === a.y; return <g key={i}><path d={same ? `M${a.x + (b.x > a.x ? 70 : -70)} ${a.y}L${b.x + (b.x > a.x ? -70 : 70)} ${b.y}` : `M${sx} ${sy}L${ex} ${ey}`} stroke="var(--border-strong)" strokeWidth="1.5" fill="none" markerEnd={`url(#${mid})`} />{e.label && <text x={(sx + ex) / 2 + 4} y={(sy + ey) / 2 - 4} fontSize="10" fill="var(--text-muted)">{e.label.slice(0, 18)}</text>}</g>; })}
+        {n.edges.map((e, i) => { const a = layout.pos.get(e.from)!, b = layout.pos.get(e.to)!; if (e.from === e.to) return null; const down = b.y > a.y; const sx = a.x, sy = down ? a.y + 22 : b.y > a.y - 1 ? a.y : a.y - 22; const ex = b.x, ey = down ? b.y - 22 : b.y + 22; const same = b.y === a.y; return <g key={i}><path d={same ? `M${a.x + (b.x > a.x ? 70 : -70)} ${a.y}L${b.x + (b.x > a.x ? -70 : 70)} ${b.y}` : `M${sx} ${sy}L${ex} ${ey}`} stroke="var(--border-strong)" strokeWidth="1.5" fill="none" markerEnd={`url(#${mid})`} />{e.label && <text x={(sx + ex) / 2 + 4} y={(sy + ey) / 2 - 4} fontSize="12" fill="var(--text-muted)">{e.label.slice(0, 18)}</text>}</g>; })}
         {n.nodes.map((v) => { const p = layout.pos.get(v.id)!; const ls = lines(v.label); return <g key={v.id}><rect x={p.x - 70} y={p.y - 22} width="140" height="44" rx="8" fill="var(--elevated)" stroke="var(--border-strong)" />{ls.map((l, i) => <text key={i} x={p.x} y={p.y + 4 + (i - (ls.length - 1) / 2) * 14} textAnchor="middle" fontSize="12" fill="currentColor">{l}</text>)}</g>; })}
       </svg>
+      </div>
       <p className="text-xs text-fg-muted">{summary}</p>
     </figure>
   );

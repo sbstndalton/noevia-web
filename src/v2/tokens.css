@@ -516,5 +516,7 @@
 /* Lint-sweep utilities (2026-11-29): same values the components used as arbitrary classes. */
 @utility min-h-touch { min-height: 44px; }
 @utility h-dialog { height: min(40rem, 85dvh); }
+@utility min-w-chart { min-width: 30rem; }
+@utility min-w-diagram { min-width: 31.25rem; }
 @utility accent-brand { accent-color: var(--accent); }
 @utility grid-cols-label-value { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
