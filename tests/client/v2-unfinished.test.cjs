@@ -297,9 +297,8 @@ test('usage heat map: real days in, calendar-aligned levels out, no invented act
 // ── 5. Connectors in Settings, and the pure-removal dedupes ───────────────────────────────────
 
 test('Settings > Integrations lists Google Drive and Nextcloud from GET /api/connectors', async () => {
-  const panes = read('shell', 'SettingsPanes.tsx');
-  assert.match(panes, /apiFetch\('\/api\/connectors'\)/);
-  assert.match(panes, /<ConnectorsSection \/>\s*<Section title="ChatGPT subscription"/);
+  assert.match(read('data', 'connections-api.ts'), /call<\{ connectors\?: unknown \}>\('\/api\/connectors'\)/);
+  assert.match(read('shell', 'SettingsPanes.tsx'), /<ConnectorsSection \/>\s*<ChatGptSection \/>/);
   await withV2(async ({ React, load, render }) => {
     const { ConnectorsSection } = await load('/src/v2/shell/SettingsPanes.tsx');
     const html = render(React.createElement(ConnectorsSection), false);

@@ -6,6 +6,7 @@
 //   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
 //   QA_NATIVE=1 turns native-app sign-ins on (Settings > Devices lists two synthetic apps, revocable); QA_SHARING=off|lan|unavailable sets file sharing (default off: Connect a device turns it on); QA_FAIL_DEVICES=1 makes app-password and native-app writes answer 500.
 //   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
+//   QA_CONNECT=drive|nextcloud sets how Settings > Integrations starts (drive: Drive connected with a backup copy switch; default: Drive not connected, Nextcloud sign-in needs repair); QA_CHATGPT=1 turns Sign in with ChatGPT on (device code QA-CHATGPT-1234, approved on the third check); QA_FAIL_CONNECT=1 makes every connection write answer 500.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
@@ -98,6 +99,20 @@ const state = {
   webAddress: { origin: 'https://noevia.qa.invalid', source: 'settings', previous: ['https://cowork.qa.invalid'], rpId: 'noevia.qa.invalid' },
   approvals: [{ chat: 'qa-c2', id: 'qa-ap1', kind: 'write', card: { id: 'qa-ap1', name: 'write_file', args: '{"path":"Plans/groceries.md"}', target: 'Plans/groceries.md', targetKind: 'drive', provenance: [{ source: 'a web page', field: 'content' }] } }],
   reasoningDefault: 'default',
+  // G9/G10/G12 Settings > Integrations (synthetic, in memory). Drive: a device-code sign-in that Google "approves" 5 seconds after Connect; a
+  // Nextcloud sign-in that is handed over on the third check; providers and ChatGPT as the real routes shape them.
+  drive: { id: 'gdrive', state: process.env.QA_CONNECT === 'drive' ? 'connected' : 'disconnected', email: process.env.QA_CONNECT === 'drive' ? 'qa.tester@gmail.com' : null, connectAt: 0,
+    backup: { copyEnabled: false, copy: null, lastBackup: { at: now - 20 * 3600000, uploadedBytes: 5 * 1024 * 1024 } },
+    tools: [{ name: 'drive_list', label: 'List files', write: false, mode: 'allow' }, { name: 'drive_read', label: 'Read a file', write: false, mode: 'ask' }, { name: 'drive_search', label: 'Search files', write: false, mode: 'ask' }, { name: 'drive_save', label: 'Save a file', write: true, mode: 'ask' }, { name: 'drive_delete', label: 'Delete a file', write: true, mode: 'block' }] },
+  ncTools: [{ name: 'nc_list', label: 'List folders', write: false, mode: 'allow' }, { name: 'nc_read', label: 'Read a file', write: false, mode: 'ask' }, { name: 'nc_write', label: 'Write a file', write: true, mode: 'ask' }],
+  storage: { kind: 'nextcloud', baseUrl: 'https://cloud.qa.invalid/remote.php/dav', username: 'qa', corpusRoot: 'Cowork/Diary', secretConfigured: true, secretNeedsReauth: process.env.QA_CONNECT !== 'drive' },
+  ncPolls: 0,
+  providers: [
+    { id: 'qa-prov-default', label: 'Local engine', baseUrl: 'http://engine.qa.invalid:8080/v1', isDefault: true },
+    { id: 'qa-prov', label: 'QA OpenAI', baseUrl: 'https://api.openai.com/v1', apiKeyMasked: 'sk-…qa42', defaultModel: 'qa-model' },
+    { id: 'qa-prov-shared', label: 'House service', baseUrl: 'http://house.qa.invalid:9/v1', shared: true },
+  ],
+  chatgpt: { state: 'disconnected', polls: 0 },
   routingDefault: 'auto',
   sampling: true,
   chatCalls: 0,
@@ -276,7 +291,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }] });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: process.env.QA_CODE === '1' } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: process.env.QA_CODE === '1', chatgptOAuth: process.env.QA_CHATGPT === '1' } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
@@ -557,12 +572,39 @@ http.createServer(async (req, res) => {
   if ((m = /^\/api\/chats\/([^/]+)\/context-window$/.exec(p))) return json({ meter: { historyCount: 2, model: 'Synthetic-27B', limit: 10000, limitSource: 'Configured backend context', used: state.ctxUsed, reserve: 1000, safety: 500, threshold: 8000, parts: [{ name: 'Messages & summary', tokens: Math.max(0, state.ctxUsed - 1100) }, { name: 'Instructions, memory & sources', tokens: 900 }, { name: 'Tools', tokens: 200 }], compactedAt: null, covered: 0, updatedAt: Date.now() } });
   if ((m = /^\/api\/projects\/([^/]+)\/instruction-skills\/manifests$/.exec(p))) return process.env.QA_SKILLS === '1' && m[1] === 'proj-qa1' ? json({ schemaVersion: 1, skills: [{ schemaVersion: 1, id: 'skill_' + 'a'.repeat(32), status: 'enabled', resolvable: true, version: 'b'.repeat(64), name: 'Meal planner', versionLabel: '2', file: 'SKILL.md' }] }) : json({ schemaVersion: 1, skills: [] });
   if (p === '/api/chat-vault-mirror/preferences') return json({ enabled: false, available: true });
-  if (p === '/api/integrations/storage' && req.method === 'PUT') return json({ kind: b.kind || 'local', baseUrl: b.baseUrl || '', username: b.username || '', corpusRoot: b.corpusRoot || '' });
-  if (p === '/api/providers/test' && req.method === 'POST') return json({ ok: true, models: ['qa-model'] });
-  if (p === '/api/providers' && req.method === 'POST') return json({ id: 'qa-prov-new', label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel || '' });
-  if (p === '/api/integrations/storage') return json({ kind: 'nextcloud', baseUrl: 'https://qa.invalid', username: 'qa', corpusRoot: 'QA' });
-  if (p === '/api/providers/chatgpt') return json({ state: 'disconnected' });
-  if (p === '/api/providers') return json({ providers: [{ id: 'qa-prov', label: 'QA endpoint', baseUrl: 'http://qa.invalid/v1', defaultModel: 'qa-model' }] });
+  // G9/G10/G12 (see the state above). Every write refuses with 500 when QA_FAIL_CONNECT=1, so the failure sentences can be seen.
+  const failWrite = process.env.QA_FAIL_CONNECT === '1' && req.method !== 'GET';
+  if (p === '/api/connectors') {
+    if (state.drive.state === 'pending' && Date.now() - state.drive.connectAt > 5000) state.drive = { ...state.drive, state: 'connected', email: 'qa.tester@gmail.com', userCode: undefined };
+    const drive = { ...state.drive, backup: USER.role === 'admin' && state.drive.state === 'connected' ? state.drive.backup : null };
+    return json({ connectors: [drive, { id: 'nextcloud', state: 'connected', account: 'qa', baseUrl: 'https://cloud.qa.invalid/remote.php/dav', boxes: [{ id: 'nextcloud-files', label: 'Nextcloud files', toolCount: 3 }], tools: state.ncTools }] });
+  }
+  if (p === '/api/connectors/gdrive/connect' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 500); state.drive = { ...state.drive, state: 'pending', connectAt: Date.now(), userCode: 'QA-GDRV-4821', verificationUrl: 'https://www.google.com/device' }; return json(state.drive); }
+  if (p === '/api/connectors/gdrive/disconnect' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 500); state.drive = { ...state.drive, state: 'disconnected', email: null, userCode: undefined }; return json(state.drive); }
+  if (p === '/api/connectors/gdrive/policy' && req.method === 'PUT') { if (failWrite) return json({ error: 'boom' }, 500); state.drive.tools = state.drive.tools.map((t) => (b.tools.includes(t.name) ? { ...t, mode: b.mode } : t)); return json(state.drive); }
+  if (p === '/api/connectors/gdrive/backup-copy' && req.method === 'PUT') { if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403); state.drive.backup = { ...state.drive.backup, copyEnabled: !!b.enabled }; return json(state.drive); }
+  if (p === '/api/connectors/nextcloud/policy' && req.method === 'PUT') { if (failWrite) return json({ error: 'boom' }, 500); state.ncTools = state.ncTools.map((t) => (b.tools.includes(t.name) ? { ...t, mode: b.mode } : t)); return json({ id: 'nextcloud', state: 'connected', account: 'qa', baseUrl: 'https://cloud.qa.invalid/remote.php/dav', boxes: [], tools: state.ncTools }); }
+  if (p === '/api/integrations/storage' && req.method === 'PUT') { if (failWrite) return json({ error: 'boom' }, 500); state.storage = { kind: b.kind || 'local', baseUrl: b.baseUrl || '', username: b.username || '', corpusRoot: b.corpusRoot || '', secretConfigured: !!b.secret || state.storage.secretConfigured }; return json(state.storage); }
+  if (p === '/api/integrations/storage/test' && req.method === 'POST') return failWrite ? json({ error: 'boom' }, 500) : json({ ok: true });
+  if (p === '/api/integrations/storage/nextcloud/start' && req.method === 'POST') { if (failWrite) return json({ error: 'boom', code: 'nextcloudUnreachable', reason: 'timeout' }, 400); state.ncPolls = 0; return json({ flowId: 'qa-flow-1', loginUrl: 'https://cloud.qa.invalid/index.php/login/v2/flow/qa', expiresAt: Date.now() + 600000 }); }
+  if (p === '/api/integrations/storage/nextcloud/poll' && req.method === 'POST') {
+    if (++state.ncPolls < 3) { res.writeHead(202, { 'content-type': 'application/json' }); return res.end('{}'); }
+    state.storage = { kind: 'nextcloud', baseUrl: 'https://cloud.qa.invalid/remote.php/dav', username: 'qa', corpusRoot: b.corpusRoot || 'Cowork/Diary', secretConfigured: true };
+    return json(state.storage);
+  }
+  if (p === '/api/integrations/storage/nextcloud/cancel' && req.method === 'POST') return json({ cancelled: true });
+  if (p === '/api/integrations/storage') return json(state.storage);
+  if (p === '/api/providers/test' && req.method === 'POST') return failWrite ? json({ error: 'boom' }, 400) : json({ ok: true, models: ['qa-model'] });
+  if (p === '/api/providers/chatgpt/models') return json({ models: ['qa-gpt-a', 'qa-gpt-b'] });
+  if (p === '/api/providers/chatgpt/device' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 502); state.chatgpt.polls = 0; return json({ loginId: 'qa-login-1', userCode: 'QA-CHATGPT-1234', verificationUrl: 'https://auth.openai.com/codex/device', interval: 1, expiresAt: Date.now() + 600000 }); }
+  if (p === '/api/providers/chatgpt/device/poll' && req.method === 'POST') { if (++state.chatgpt.polls < 3) return json({ state: 'pending', interval: 1 }); state.chatgpt = { state: 'connected', account: { email: 'qa.tester@example.com', plan: 'Plus' }, polls: 0 }; return json({ state: 'connected' }); }
+  if (p === '/api/providers/chatgpt/device/cancel' && req.method === 'POST') return json({ ok: true });
+  if (p === '/api/providers/chatgpt' && req.method === 'DELETE') { state.chatgpt = { state: 'disconnected', polls: 0 }; return json({ ok: true }); }
+  if (p === '/api/providers/chatgpt') return json({ state: state.chatgpt.state, account: state.chatgpt.account });
+  if ((m = /^\/api\/providers\/([^/]+)$/.exec(p)) && req.method === 'DELETE') { state.providers = state.providers.filter((x) => x.id !== m[1]); return json({ ok: true }); }
+  if ((m = /^\/api\/providers\/([^/]+)$/.exec(p)) && req.method === 'PUT') { state.providers = state.providers.map((x) => (x.id === m[1] ? { ...x, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel } : x)); return json(state.providers.find((x) => x.id === m[1])); }
+  if (p === '/api/providers' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 500); const row = { id: `qa-prov-${state.providers.length + 1}`, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel || '', shared: !!b.shared, apiKeyMasked: b.apiKey ? 'sk-…new1' : null }; state.providers = [...state.providers, row]; return json(row); }
+  if (p === '/api/providers') return json({ providers: state.providers });
   if (p === '/api/diary/source' && req.method === 'GET') {
     const ids = [...new Set(Object.keys(state.diary.files).map((f) => /^Entries\/(\d{4}-\d{2})-\d{2}\.md$/.exec(f)).filter(Boolean).map((m) => m[1]))].sort().reverse();
     return json({ source: 'synthetic', months: ids.map((id) => ({ id, label: new Date(`${id}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) })) });

@@ -1,29 +1,33 @@
-import { useEffect, useState, type ReactNode, useContext } from 'react';
+import { useEffect, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { plainError } from '../lib/errors';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
+import { Row, Section, Choice } from './settings-ui';
+import { ConnectorsSection } from './ConnectorsSection';
+import { StorageSection } from './StorageSection';
+import { ProvidersSection } from './ProvidersSection';
+import { ChatGptSection } from './ChatGptSection';
 import {
-  apiFetch, disconnectChatGpt, fetchAutoRoles, fetchChatGptStatus, fetchFramingPreferences, fetchInstalledModels, fetchProfile, fetchProviders,
-  fetchReasoningSettings, fetchRoutingDefault, fetchRoutingMode, fetchStorage, fetchVaultMirrorPreferences, putRoutingDefault, revokeSession,
+  apiFetch, fetchAutoRoles, fetchFramingPreferences, fetchInstalledModels, fetchProfile,
+  fetchReasoningSettings, fetchRoutingDefault, fetchRoutingMode, fetchVaultMirrorPreferences, putRoutingDefault, revokeSession,
   removePasskey, saveFramingPreferences, saveRoutingMode, saveVaultMirrorPreferences, updateFeatures, updateProfile,
-  type FramingPreferences, type PasskeyInfo, type RoutingModeSettings, type SessionInfo, type StorageConnection,
+  type FramingPreferences, type PasskeyInfo, type RoutingModeSettings, type SessionInfo,
 } from '../../api';
 import { invalidateReasoningSettings } from '../../model-reads';
 import { modelDisplayName } from '../../model-display-name';
-import type { ChatGptStatus, InstalledModel, Provider } from '../../types';
-import { SessionContext, useSession } from '../data/session';
+import type { InstalledModel } from '../../types';
+import { useSession } from '../data/session';
 import { addPasskey } from '../data/passkeys';
 import { cleanPasskeyName, currentPasskeySupport, defaultPasskeyName, PASSKEY_IP_NOTE, PASSKEY_NAME_MAX } from '../lib/get-in-model';
 import { useUnfinishedSetting } from '../lib/unfinished';
 import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../user-preferences';
 import { notificationsEnabled, setNotificationsEnabled } from '../../components/notifications/notify';
 
-// Phase 2 Settings categories that the live UI has, on the live endpoints. Anything the classic
-// page does with a multi-step flow (passkey registration, storage sign-in, ChatGPT device login,
-// adding providers, user admin) links there instead of being rebuilt here. Passkey adding is built here.
+// Settings pages on the live endpoints. Connections (storage sign-in, Google Drive, Nextcloud, ChatGPT and AI services) are built here
+// in v2 (ConnectorsSection, StorageSection, ProvidersSection, ChatGptSection); nothing sends the person to another page.
 
 /** The sentence a failure carries for the person: the server's own wording (#863) when it sent one, else the message. */
 function userFacingMessage(e: unknown): string | undefined {
@@ -35,51 +39,7 @@ function userFacingMessage(e: unknown): string | undefined {
 /** A long-lived account can hold hundreds of sign-ins; the list opens short. */
 const SESSIONS_SHOWN = 6;
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <div>
-        <h3 className="text-sm font-medium text-fg">{title}</h3>
-        {hint && <p className="text-xs text-fg-subtle">{hint}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-touch items-center gap-3 rounded-lg border border-border bg-surface p-3">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm text-fg">{label}</span>
-        {hint && <span className="text-xs text-fg-subtle">{hint}</span>}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-export function Choice<T extends string>({ label, options, value, onChange, disabled }: {
-  label: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; disabled?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs text-fg-muted">{label}</span>
-      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1">
-        {options.map(([id, text]) => (
-          <button key={id} type="button" role="radio" aria-checked={value === id} disabled={disabled} onClick={() => onChange(id)}
-            className={`flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-fast disabled:opacity-50 ${value === id ? 'bg-elevated font-medium text-fg shadow-raised' : 'text-fg-muted hover:text-fg'}`}>
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const ClassicLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <a href={to} className="text-xs text-brand underline-offset-4 hover:underline">{children}</a>
-);
+export { Section, Row, Choice } from './settings-ui';
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): [T | null, (v: T) => void, string] {
   const [value, setValue] = useState<T | null>(null);
@@ -107,7 +67,7 @@ function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: s
     if (result === 'granted') { setNotificationsEnabled(true); setDevice(true); }
   };
   return (
-    <Section title="Sending and notifications" hint="Saved to your account, so the classic page follows the same choices.">
+    <Section title="Sending and notifications" hint="Saved to your account, so every device you sign in on follows the same choices.">
       <Row label="Send with" hint={prefs.sendKey === 'enter' ? 'Enter sends; Shift+Enter adds a line.' : '⌘/Ctrl+Enter sends; Enter adds a line.'}>
         <span role="radiogroup" aria-label="Send with" className="inline-flex rounded-md border border-border p-0.5 text-sm">
           {([['enter', 'Enter'], ['mod-enter', '⌘/Ctrl+Enter']] as const).map(([id, label]) => (
@@ -214,66 +174,16 @@ export function AccountPane() {
   );
 }
 
-/** Google Drive and Nextcloud as the server reports them (GET /api/connectors); connecting stays in the classic Connectors page. */
-export interface ConnectorStatus { id: string; name: string; state: string; account: string | null }
-const CONNECTOR_STATE: Record<string, string> = { connected: 'Connected', pending: 'Waiting for sign-in', error: 'Needs attention', disconnected: 'Not connected', 'not-configured': 'Not available on this server' };
-export const fetchConnectorStatus = (): Promise<ConnectorStatus[]> => apiFetch('/api/connectors').then(async (r) => {
-  if (!r.ok) throw new Error('Connectors are not available right now.');
-  const v = (await r.json().catch(() => ({}))) as { connectors?: Record<string, unknown>[] };
-  return (Array.isArray(v.connectors) ? v.connectors : []).map((c) => ({
-    id: String(c.id ?? ''), name: String(c.name ?? c.id ?? ''), state: String(c.state ?? ''),
-    account: typeof c.email === 'string' ? c.email : typeof c.account === 'string' ? c.account : null,
-  })).filter((c) => c.id);
-});
+export { ConnectorsSection } from './ConnectorsSection';
 
-export function ConnectorsSection() {
-  const [connectors, , error] = useLoad<ConnectorStatus[]>(fetchConnectorStatus);
-  return (
-    <Section title="Google Drive and Nextcloud" hint="What Noevia can reach on your behalf.">
-      {error && <p className="text-xs text-danger">{error}</p>}
-      {!error && !connectors && <p className="text-xs text-fg-subtle">Loading…</p>}
-      {connectors?.length === 0 && <p className="text-xs text-fg-subtle">No connectors on this server.</p>}
-      {connectors?.map((c) => (
-        <Row key={c.id} label={c.name} hint={c.account ?? undefined}><span className={cn('text-xs', c.state === 'connected' ? 'text-success' : c.state === 'error' ? 'text-warning' : 'text-fg-subtle')}>{CONNECTOR_STATE[c.state] ?? c.state}</span></Row>
-      ))}
-      <ClassicLink to="/customise/connectors">Connect or change them on the classic page</ClassicLink>
-    </Section>
-  );
-}
-
+/** Integrations: storage, Google Drive and Nextcloud, ChatGPT and AI services, each with its own connect, repair and disconnect (G9, G10, G12). */
 export function IntegrationsPane() {
-  // Server addresses are for administrators; no session counts as a member (the safe side). #3480
-  const isAdmin = useContext(SessionContext)?.user.role === 'admin';
-  const [storage, , storageError] = useLoad<StorageConnection>(fetchStorage);
-  const [tick, setTick] = useState(0);
-  const [chatgpt] = useLoad<ChatGptStatus>(fetchChatGptStatus, [tick]);
-  const [providers] = useLoad<{ providers: Provider[] }>(fetchProviders);
-  const [status, setStatus] = useState('');
-  const kind = storage ? ({ local: 'This server', nextcloud: 'Nextcloud', webdav: 'WebDAV', s3: 'S3' } as const)[storage.kind] : '';
   return (
     <>
-      <Section title="Storage" hint="Where project files and the Diary live.">
-        <Row label={storage ? kind : storageError ? 'Not available' : 'Loading…'} hint={storage ? (isAdmin ? [storage.baseUrl, storage.corpusRoot].filter(Boolean).join(' · ') : '') || undefined : storageError || undefined}>
-          {storage?.secretNeedsReauth && <span className="text-xs text-warning">Sign in again</span>}
-        </Row>
-        <ClassicLink to="/settings/diary">Change storage on the classic page</ClassicLink>
-      </Section>
+      <StorageSection />
       <ConnectorsSection />
-      <Section title="ChatGPT subscription" hint="Use your ChatGPT plan as a cloud model provider.">
-        <Row label={chatgpt?.state === 'connected' ? 'Connected' : chatgpt ? 'Not connected' : 'Loading…'} hint={chatgpt?.account?.email ?? undefined}>
-          {chatgpt?.state === 'connected'
-            ? <Button size="sm" variant="ghost" onClick={() => void disconnectChatGpt().then(() => { setStatus('Disconnected.'); setTick((n) => n + 1); }).catch(() => setStatus('Could not disconnect.'))}>Disconnect</Button>
-            : <ClassicLink to="/settings/providers">Connect</ClassicLink>}
-        </Row>
-      </Section>
-      <Section title="Model providers" hint="OpenAI-compatible endpoints this account can use.">
-        {providers?.providers.length === 0 && <p className="text-xs text-fg-subtle">Only the local engine.</p>}
-        {providers?.providers.map((p) => (
-          <Row key={p.id} label={p.label} hint={isAdmin ? p.baseUrl : undefined}>{p.defaultModel && <span className="truncate text-xs text-fg-subtle">{p.defaultModel}</span>}</Row>
-        ))}
-        <ClassicLink to="/settings/providers">Add or edit providers on the classic page</ClassicLink>
-      </Section>
-      {status && <p role="status" className="text-xs text-fg-muted">{status}</p>}
+      <ChatGptSection />
+      <ProvidersSection />
     </>
   );
 }
@@ -287,7 +197,7 @@ export function PrivacyPane({ onOpenData }: { onOpenData?: () => void } = {}) {
   const mode = (routing?.storedMode ?? routing?.mode ?? 'local') as 'local' | 'cloud' | 'hybrid';
   const allowed = routing?.allowed ?? ['local'];
   const saveRouting = (patch: Partial<Pick<RoutingModeSettings, 'mode' | 'whenSensitive'>>) => {
-    if (!routing?.cloud && (patch.mode ?? mode) !== 'local') { setStatus('Choose a cloud provider on the classic page first.'); return; }
+    if (!routing?.cloud && (patch.mode ?? mode) !== 'local') { setStatus('Add a cloud AI service under Integrations first.'); return; }
     void saveRoutingMode({ mode: patch.mode ?? mode, whenSensitive: patch.whenSensitive ?? routing?.whenSensitive ?? 'ask', cloud: routing?.cloud ?? { providerId: '', fast: '', smart: '', code: '' } })
       .then((r) => { setRouting(r); setStatus('Saved.'); }).catch(fail);
   };
