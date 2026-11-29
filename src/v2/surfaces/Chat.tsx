@@ -262,6 +262,8 @@ export function ChatSurface() {
   const [freshId, setFreshId] = useState(uid);
   useEffect(() => { if (!sub) setFreshId(uid()); }, [sub]);
   const chatId = sub || freshId;
+  // C23: a new chat that has no address yet keeps its half-typed message under one shared key.
+  const draftKey = sub || 'new-chat';
   const row = chats.find((c) => c.id === chatId) ?? null;
   // A chat started from a project page is filed in that project from its first message.
   const [started] = useState(() => peekProjectChat(chatId));
@@ -329,7 +331,7 @@ export function ChatSurface() {
             <Column width="composer" className="relative flex flex-col items-center gap-5 px-0">
               <NoeviaMark className="size-9 text-fg" />
               <h1 className="-mt-2 text-center text-balance font-display font-display-greeting text-display text-fg">{greeting(user.displayName || user.username)}</h1>
-              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} />
+              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} draftKey={draftKey} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
               {layout.suggestions === 'show' && <ul aria-label="Suggestions" className="flex w-full flex-col gap-0.5 px-1 pt-2">
                 {(unfinished ? SUGGESTIONS : STARTERS).map((g) => {
@@ -374,7 +376,7 @@ export function ChatSurface() {
             )}
           </div>
           {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
-          <Column width="composer" className="pb-4 print:hidden"><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} attachments={attachments} /></Column>
+          <Column width="composer" className="pb-4 print:hidden"><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} attachments={attachments} draftKey={draftKey} /></Column>
         </>
       )}
       {drop.over && (

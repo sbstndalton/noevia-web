@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ArrowUp, FileText, Square, FolderOpen, Globe, Paperclip, Plug, Plus, Wrench } from 'lucide-react';
 import { usePref } from '../lib/persist';
 import { go } from '../shell/routes';
@@ -15,6 +15,7 @@ import { ProjectUploadStrip, UploadList } from '../surfaces/ProjectFiles';
 import { ComposerChips } from './AttachmentChips';
 import type { ChatAttachments } from '../data/chat-attachments';
 import { attachWhere, clipboardFiles, pastedName, pictureCapNote } from '../lib/chat-attach';
+import { useDraft } from '../data/chat-draft';
 
 interface Props {
   placeholder?: string;
@@ -35,12 +36,14 @@ interface Props {
   onStop?: () => void;
   /** The open chat's project: the model picker saves to it (free chats follow the routing default). */
   project?: Project | null;
+  /** C23: where the half-typed message is kept (a chat's id). Without it nothing is kept. */
+  draftKey?: string;
   className?: string;
 }
 
 /** C2 composer: 14px box, chip row underneath, quiet model text, G4 round send. No stub voice button (NEON §2 cut list). */
-export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, project = null, attachments, className }: Props) {
-  const [text, setText] = useState('');
+export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, project = null, attachments, draftKey, className }: Props) {
+  const { text, setText, clear: clearText } = useDraft(draftKey);
   const [web, setWeb] = usePref('webSearch', false);
   const { sendKey } = useAccountPreferences();
   const unfinished = useShowUnfinished();
@@ -50,7 +53,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
     const t = text.trim();
     if (!t || streaming || attachments?.busy) return;
     onSend?.(t, attachments?.take());
-    setText('');
+    clearText();
   };
   return (
     <div className={cn('flex w-full flex-col', className)}>
