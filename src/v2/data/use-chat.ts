@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, streamChat } from '../../api';
+import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, startCowork, streamChat } from '../../api';
 import { turnBoxesFor } from '../../tool-catalogue';
 import { turnImageIdsToSend } from '../../turn-images';
 import { storablePin } from '../../skill-pin-store';
@@ -8,8 +8,9 @@ import { notifyIfAway } from '../../components/notifications/notify';
 import { readPref } from '../lib/persist';
 import { declinedNames, editBase, modelHistory, rerunBase } from '../../applied-writes';
 import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../chat-title';
-import { STOPPED_SENDER } from '../../chat-labels';
-import { failedReply, failureCopy } from '../../failure-copy';
+import { STOPPED_SENDER, COWORK_SENDER } from '../../chat-labels';
+import { coworkStartFailure, failedReply, failureCopy } from '../../failure-copy';
+import { startFailureText } from '../lib/task-model';
 import { t } from '../../i18n';
 import { planRegenerate, resendOutcome, type ResendOutcome } from '../../regenerate';
 import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../tool-call-state';
@@ -32,7 +33,7 @@ export const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)
 const TOOL_RESULT_LIMIT = 4000;
 
 /** `files` and `turnImageIds` are the message's attachments (shown on it, and the pictures the model looks at). */
-interface Turn { resend?: ResendOutcome; variantOf?: VariantSource; files?: string[]; turnImageIds?: string[]; /** C28: one reviewed skill version for this message (`skill_<id>@<sha256>`); Retry, Regenerate and Edit send the same one again. */ skill?: SkillPin }
+interface Turn { resend?: ResendOutcome; variantOf?: VariantSource; files?: string[]; turnImageIds?: string[]; /** C27: a one-line note shown with the reply (a Task that fell back to Chat). */ notice?: string | null; /** C28: one reviewed skill version for this message (`skill_<id>@<sha256>`); Retry, Regenerate and Edit send the same one again. */ skill?: SkillPin }
 
 /** `chatId` is the open chat (a fresh id for a new one); `existing` says the server already has it. */
 // A reload or tab close aborts the in-flight request; that is not a network failure and must not be written into the chat as one.
@@ -119,7 +120,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const history = modelHistory(before);
     const replyId = uid();
     loadedFor.current = chatId;
-    setMessages([...before, userMsg, { id: replyId, role: 'assistant', content: '', reasoning: '', toolCalls: [] }]);
+    setMessages([...before, userMsg, { id: replyId, role: 'assistant', content: '', reasoning: '', toolCalls: [], ...(turn.notice ? { warning: turn.notice } : {}) }]);
     persist(chatId, [...before, userMsg]);
     const sentAt = Date.now();
     const prior = ref.current;
@@ -232,14 +233,46 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
 
   const stop = useCallback(() => abort.current?.abort(), []);
 
+  /** C27: a Task turn. Starts a code task through /api/chat (the server guards administrator, harness switch and project) and shows it as a
+   *  task card in the reply. A refusal is a failed reply with Retry; it is never quietly run as a Chat turn. */
+  const sendTask = useCallback(async (text: string, repository: string, projectId: string, base?: Message[]) => {
+    if (streaming || abort.current) return;
+    const before = base ?? ref.current;
+    const replyId = uid();
+    loadedFor.current = chatId;
+    setMessages([...before, { id: uid(), role: 'user', content: text }, { id: replyId, role: 'assistant', content: '', senderLabel: COWORK_SENDER, processingStatus: 'Starting a task…' }]);
+    setStreaming(true);
+    const sentAt = Date.now();
+    await upsertChat(projectId, chatId, (meta) => meta
+      ? { ...meta, preview: text.slice(0, 200), updatedAt: sentAt, mode: 'cowork' }
+      : { id: chatId, title: deriveChatTitle(text), preview: text.slice(0, 200), updatedAt: sentAt, createdAt: sentAt, mode: 'cowork' }).catch(() => undefined);
+    persist(chatId, ref.current.slice(0, -1));
+    let patch: Partial<Message>;
+    try {
+      const task = await startCowork({ projectId, chatId, repository, message: text });
+      const repo = task.repository || repository;
+      patch = { content: task.branch ? `Started a task in **${repo}** on branch \`${task.branch}\`.` : `Started a task in **${repo}**.`, coworkTask: { projectId, taskId: task.taskId, repository: repo }, processingStatus: undefined };
+    } catch (err) {
+      patch = coworkStartFailure(startFailureText(err), repository);
+    }
+    setStreaming(false);
+    patchReply(replyId, patch);
+    persist(chatId, ref.current);
+  }, [chatId, patchReply, persist, setMessages, streaming, upsertChat]);
+
   /** Retry a failed or interrupted last reply: re-run the same user turn. */
   const retry = useCallback((messageId: string) => {
     const msgs = ref.current;
     const index = msgs.findIndex((m) => m.id === messageId && (m.error || m.interrupted || m.stopped));
     if (streaming || index !== msgs.length - 1 || index < 1 || msgs[index - 1].role !== 'user') return;
     const prompt = msgs[index - 1];
+    // A task that did not start is retried as a task, never as a chat turn.
+    if (msgs[index].coworkRepository && home) { void sendTask(prompt.content, msgs[index].coworkRepository!, home, rerunBase(msgs, index)); return; }
     void send(prompt.content, rerunBase(msgs, index), { resend: resendOutcome('retry', msgs[index]), files: prompt.files, turnImageIds: prompt.turnImageIds, ...pinOf(prompt) });
-  }, [send, streaming]);
+  }, [home, send, sendTask, streaming]);
+
+  /** "Retry as a new task" on a task card: the same message, the same repository, a new task. */
+  const rerunTask = useCallback((text: string, repository: string) => { if (home) void sendTask(text, repository, home); }, [home, sendTask]);
 
   /** Continue a reply that was cut off (interrupted or stopped): the legacy "Continue" prompt. */
   const continueReply = useCallback(() => { if (!streaming) void send(t('chat.interrupted.continuePrompt')); }, [send, streaming]);
@@ -292,5 +325,5 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     }, [setMessages]),
   });
 
-  return { chatId, messages, loading, streaming, saveError, approvalsElsewhere, send, stop, retry, continueReply, regenerate, editAndRerun, chooseAnswer, chooseVersion, decideTool, decideRouting };
+  return { chatId, messages, loading, streaming, saveError, approvalsElsewhere, send, sendTask, rerunTask, stop, retry, continueReply, regenerate, editAndRerun, chooseAnswer, chooseVersion, decideTool, decideRouting };
 }

@@ -392,5 +392,5 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   assert.match(read('surfaces', 'Agents.tsx'), /disabled title="Sample card: no agent is connected yet" onClick=\{\(\) => setSampleDecided\('approved'\)\}/);
   assert.match(read('surfaces', 'Agents.tsx'), /disabled title="Sample card: no agent is connected yet" onClick=\{\(\) => setSampleDecided\('denied'\)\}/);
   assert.match(read('surfaces', 'Projects.tsx'), /queueProjectChat\(\{ chatId: id, projectId: project\.id, text \}\)/);
-  assert.match(read('surfaces', 'Chat.tsx'), /useChat\(chatId, row, !!sub && !started, started\?\.projectId \?\? null\)/);
+  assert.match(read('surfaces', 'Chat.tsx'), /useChat\(chatId, row, !!sub && !started, started\?\.projectId \?\? freshHere\?\.projectId \?\? null\)/);
 });

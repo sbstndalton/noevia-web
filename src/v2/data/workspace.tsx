@@ -134,7 +134,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ...freeChats.map((c) => ({ ...c, projectId: null })),
       ...projects.filter((p) => !p.archived).flatMap((p) => (p.chats || []).map((c) => ({ ...c, projectId: p.id }))),
     ];
-    return rows.filter((c) => c.mode !== 'cowork').sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    return rows.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }, [freeChats, projects]);
 
   const value = useMemo(() => ({ loaded, error, projects, chats, refresh, patchChat, upsertChat, deleteChat, moveChat, acceptFrame }),

@@ -9,6 +9,12 @@ import { ContextMeter } from '../components/ContextMeter';
 import { useSkillPinOptions } from '../../components/SkillPinPicker';
 import type { SkillPin } from '../../api-contract';
 import { ChatLinks } from '../components/ChatLinks';
+import { TaskCard } from '../components/TaskCard';
+import { ModeCaption, ModeToggle } from '../components/ModeSwitch';
+import { useTaskAccess } from '../data/task-access';
+import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, MODE_LABELS, type ChatMode } from '../../chat-mode';
+import { senderLabelText } from '../../chat-labels';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { FrameChips } from '../components/FrameChips';
 import { useChatFrame } from '../data/chat-frame';
 import { useFeature } from '../data/features';
@@ -181,6 +187,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       {m.reasoning && <ThinkingPanel m={m} live={live} />}
       {m.toolCalls && m.toolCalls.length > 0 && <ToolCalls calls={m.toolCalls} onDecide={(id, d) => void chat.decideTool(m.id, id, d).catch(() => undefined)} />}
       {m.warning && <p className="text-sm text-warning">{m.warning}</p>}
+      {m.coworkTask && <TaskCard task={m.coworkTask} disabled={chat.streaming} onRetry={() => { if (prev) chat.rerunTask(prev.content, m.coworkTask!.repository); }} />}
       {m.routePending && (
         <div className="flex flex-col gap-2 rounded-md border border-warning p-3 text-sm">
           <span>This message looks sensitive. Where should it go?</span>
@@ -225,9 +232,9 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       {!live && (
         <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
           {m.content && <CopyButton text={m.content} />}
-          {last && !m.error && <Button variant="ghost" size="icon-sm" aria-label="Regenerate" onClick={() => chat.regenerate(m.id)}><RotateCcw /></Button>}
+          {last && !m.error && !m.coworkTask && <Button variant="ghost" size="icon-sm" aria-label="Regenerate" onClick={() => chat.regenerate(m.id)}><RotateCcw /></Button>}
           {prev && <Stepper label="Answer" index={prev.answer ?? 0} count={answers} onPick={(n) => chat.chooseAnswer(prev.id, n)} disabled={chat.streaming} />}
-          <span className="ml-1 truncate text-xs text-fg-subtle">{[m.senderLabel, statsLine(m)].filter(Boolean).join(' · ')}</span>
+          <span className="ml-1 truncate text-xs text-fg-subtle">{[m.senderLabel ? senderLabelText(t, m.senderLabel) : '', statsLine(m)].filter(Boolean).join(' · ')}</span>
         </div>
       )}
     </div>
@@ -266,17 +273,21 @@ function UserMessage({ m, chat }: { m: Message; chat: ChatApi }) {
 export function ChatSurface() {
   const { layout, isMobile } = useShell();
   const { user } = useSession();
-  const { chats, projects, loaded, refresh } = useWorkspace();
+  const { chats, projects, loaded, refresh, patchChat } = useWorkspace();
   const sub = useSubroute();
   const [freshId, setFreshId] = useState(uid);
-  useEffect(() => { if (!sub) setFreshId(uid()); }, [sub]);
+  // C27: a new session started from a chat that had messages (to switch Chat/Task) keeps the project and mode it was started for.
+  const [fresh, setFresh] = useState<{ chatId: string; projectId: string | null; mode: ChatMode } | null>(null);
+  const keepFresh = useRef(false);
+  useEffect(() => { if (!sub) { if (keepFresh.current) keepFresh.current = false; else setFreshId(uid()); } }, [sub]);
   const chatId = sub || freshId;
+  const freshHere = fresh && fresh.chatId === chatId ? fresh : null;
   // C23: a new chat that has no address yet keeps its half-typed message under one shared key.
   const draftKey = sub || 'new-chat';
   const row = chats.find((c) => c.id === chatId) ?? null;
   // A chat started from a project page is filed in that project from its first message.
   const [started] = useState(() => peekProjectChat(chatId));
-  const chat = useChat(chatId, row, !!sub && !started, started?.projectId ?? null);
+  const chat = useChat(chatId, row, !!sub && !started, started?.projectId ?? freshHere?.projectId ?? null);
   // C17: chat organising (suggested project and tags) is the server's switch; off means no request of its own.
   const framing = useFeature('chatFraming').on;
   const frame = useChatFrame(framing);
@@ -287,7 +298,7 @@ export function ChatSurface() {
   useEffect(() => { const s = takeProjectChat(chatId); if (s) { void suggestRef.current(chatId, s.text, s.projectId); void sendRef.current(s.text); } }, [chatId]);
   const project = projects.find((p) => p.id === row?.projectId) ?? null;
   // Files attached to a message: into the open project, or (free chat) the chat's own storage. A chat started from a project page is already in it.
-  const attachProject = project ?? projects.find((p) => p.id === started?.projectId) ?? null;
+  const attachProject = project ?? projects.find((p) => p.id === (started?.projectId ?? freshHere?.projectId)) ?? null;
   const attachments = useChatAttachments(chatId, attachProject, refresh);
   const drop = useFileDrop((files) => void attachments.addFiles(files.map((f) => { const n = pastedName(f); return n === f.name ? f : new File([f], n, { type: f.type }); })), chat.streaming || attachments.busy);
   // The top bar has no centre slot on phones, so the segment stays under the composer there.
@@ -300,6 +311,29 @@ export function ChatSurface() {
   const skillOptions = useSkillPinOptions(project?.id ?? null, `${project?.updatedAt ?? ''}:${chat.streaming}`, true);
   useEffect(() => { setSkillPin(''); }, [chatId, project?.id]);
   useEffect(() => { if (skillPin && !skillOptions.some((o) => o.value === skillPin)) setSkillPin(''); }, [skillOptions, skillPin]);
+  // C27: Chat or Task for the next message (administrators, code harness on, inside a project).
+  const taskProjectId = row?.projectId ?? started?.projectId ?? freshHere?.projectId ?? null;
+  const access = useTaskAccess(taskProjectId);
+  const [askedMode, setAskedMode] = useState<ChatMode | undefined>(undefined);
+  useEffect(() => { setAskedMode(undefined); }, [chatId]);
+  const mode = modeWithAccess(sessionMode(row?.mode, askedMode ?? freshHere?.mode), access);
+  const [repoChoice, setRepoChoice] = useState<string | null>(null);
+  const repository = repoChoice && access.repositories.includes(repoChoice) ? repoChoice : access.repositories[0] ?? null;
+  const [confirmMode, setConfirmMode] = useState<ChatMode | null>(null);
+  const chooseMode = (next: ChatMode) => {
+    if (next === mode) return;
+    if (switchNeedsNewSession(messages.length, mode, next)) { setConfirmMode(next); return; }
+    setAskedMode(next);
+    if (row) void patchChat(row, { mode: next }).catch(() => undefined);
+  };
+  const startNewSession = (next: ChatMode) => {
+    setConfirmMode(null);
+    const id = uid();
+    keepFresh.current = true;
+    setFresh({ chatId: id, projectId: taskProjectId, mode: next });
+    setFreshId(id);
+    go('chat');
+  };
   const context = useContextMeter(chatId, project?.id ?? null, messages, chat.streaming);
 
   const viewport = useRef<HTMLDivElement>(null);
@@ -326,9 +360,12 @@ export function ChatSurface() {
     // A new chat gets its address now, without a remount, so its reply keeps streaming.
     if (!sub) window.history.replaceState(null, '', `#/chat/${chatId}`);
     stick.current = true;
+    // C27: a Task starts a coding task in the chosen repository instead of a chat reply. A Task that cannot run is sent as Chat, with a note.
+    const decision = decideDispatch({ mode, harnessEnabled: access.harnessEnabled, canUseCode: access.canUseCode, projectId: taskProjectId, repository });
+    if (decision.harness === 'cowork' && repository && taskProjectId) { void chat.sendTask(text, repository, taskProjectId); return; }
     // C17: a new chat's first message also asks for a suggested project and tags; it never delays the reply.
     if (messages.length === 0) void frame.suggest(chatId, text, project?.id ?? started?.projectId ?? null);
-    void chat.send(text, undefined, { ...turn, ...(skillPin ? { skill: skillPin as SkillPin } : {}) });
+    void chat.send(text, undefined, { ...turn, ...(skillPin ? { skill: skillPin as SkillPin } : {}), ...(decision.notice ? { notice: decision.notice } : {}) });
     setSkillPin('');
   };
 
@@ -354,7 +391,7 @@ export function ChatSurface() {
             <Column width="composer" className="relative flex flex-col items-center gap-5 px-0">
               <NoeviaMark className="size-9 text-fg" />
               <h1 className="-mt-2 text-center text-balance font-display font-display-greeting text-display text-fg">{greeting(user.displayName || user.username)}</h1>
-              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} />
+              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
               {layout.suggestions === 'show' && <ul aria-label="Suggestions" className="flex w-full flex-col gap-0.5 px-1 pt-2">
                 {(unfinished ? SUGGESTIONS : STARTERS).map((g) => {
@@ -405,7 +442,7 @@ export function ChatSurface() {
             )}
           </div>
           {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
-          <Column width="composer" className="pb-4 print:hidden"><ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} /></Column>
+          <Column width="composer" className="pb-4 print:hidden"><ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} /></Column>
         </>
       )}
       {drop.over && (
@@ -414,6 +451,18 @@ export function ChatSurface() {
         </div>
       )}
       </div>
+      <AlertDialog open={confirmMode !== null} onOpenChange={(o) => { if (!o) setConfirmMode(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Start a new {confirmMode ? MODE_LABELS[confirmMode].label : ''} session?</AlertDialogTitle>
+            <AlertDialogDescription>{confirmMode ? MODE_LABELS[confirmMode].label : ''} runs differently from {MODE_LABELS[mode].label}, so it cannot carry on this conversation. A new session starts empty in the same project; this conversation stays as it is.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep {MODE_LABELS[mode].label}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (confirmMode) startNewSession(confirmMode); }}>Start new session</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SurfaceLayout>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Archive, ArchiveRestore, ArrowLeft, Bot, BookOpen, Clock, LogOut, Cpu, Download, FolderInput, FolderKanban, ListFilter,
   MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Server, Settings,
-  Sparkles, SquarePen, Sun, Trash2, UtensilsCrossed, ChevronRight, Hash, type LucideIcon,
+  Sparkles, SquarePen, Sun, Trash2, UtensilsCrossed, ChevronRight, Code2, Hash, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { plainError } from '../lib/errors';
@@ -300,6 +300,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
       ) : (
         <button type="button" onClick={() => onOpen(c.id)} aria-current={surface === 'chat' && openId === c.id ? 'page' : undefined} className="flex h-full min-w-0 flex-1 items-center gap-2 text-left">
           {c.pinned && <Pin className="size-3 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-label="Pinned" />}
+          {c.mode === 'cowork' && <Code2 className="size-3 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-label="Task" />}
           <span className={cn('flex-1 truncate', surface === 'chat' && openId === c.id && 'font-medium text-fg')}>{c.title || 'Untitled chat'}</span>
           <span className="shrink-0 text-xs text-fg-subtle group-hover:hidden">{shortAge(c.updatedAt)}</span>
         </button>
