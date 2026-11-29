@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isHashCommand } from '../lib/entry-routes';
 
 // Five fixed surfaces (NEON plan §2). Hash routing keeps the Phase 1 shell independent of the
 // legacy client router and of the server's SPA fallback.
@@ -12,6 +13,7 @@ function read(): Surface {
 
 /** True when the address names something that is not a surface (an old bookmark such as `#/vault`). */
 export function hashIsUnknownSurface(): boolean {
+  if (isHashCommand(window.location.hash)) return false; // `#/settings/<page>` and `#/archived` are commands the shell handles, not places
   const id = window.location.hash.replace(/^#\/?/, '').split('/')[0];
   return id !== '' && !(SURFACES as readonly string[]).includes(id);
 }

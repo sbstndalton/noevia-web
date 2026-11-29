@@ -152,7 +152,7 @@ test('"Not you?" signs out and comes back to this page with the same code', asyn
 
 test('the page is wired into v2 behind the session gate, replaces the app only for /device, and the native-apps list stays gated by the same switch', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'v2', 'main.tsx'), 'utf8');
-  assert.match(main, /const devicePage = isDevicePath\(window\.location\.pathname\)/);
+  assert.match(main, /const devicePage = entry\.kind === 'device'/, 'the page decides it from the entry mapping (lib/entry-routes.ts), which never rewrites /device');
   assert.match(main, /devicePage \? <DeviceApprovalPage initialCode=\{deviceCode\} \/>/);
   assert.ok(main.indexOf('<SessionGate') < main.indexOf('<DeviceApprovalPage'), 'a signed-out visitor signs in first');
   const devices = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'v2', 'shell', 'DevicesPane.tsx'), 'utf8');

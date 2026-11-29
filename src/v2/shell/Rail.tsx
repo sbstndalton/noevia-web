@@ -30,6 +30,7 @@ import { NoeviaMark } from '../components/NoeviaMark';
 import { visibleRailSections, type RailEntry } from './layout-model';
 import { quickActionVisible, surfaceVisible, type QuickActionId } from '../lib/unfinished-model';
 import { useNavFacts } from './nav-facts';
+import { ARCHIVED_EVENT, takeArchivedRequest } from '../lib/entry-routes';
 
 export const SURFACE_META: Record<Surface, { label: string; icon: LucideIcon }> = {
   chat: { label: 'Chat', icon: MessageCircle },
@@ -231,7 +232,13 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   const surface = useSurface();
   const openId = useSubroute();
   const [activeOnly, setActiveOnly] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  // `#/archived` (an old link to the archived chats) asks for the archived list; read once, whether the list was already on screen or appears later.
+  const [showArchived, setShowArchived] = useState(() => takeArchivedRequest());
+  useEffect(() => {
+    const on = () => { if (takeArchivedRequest()) setShowArchived(true); };
+    window.addEventListener(ARCHIVED_EVENT, on);
+    return () => window.removeEventListener(ARCHIVED_EVENT, on);
+  }, []);
   const [query, setQuery] = useState<string | null>(null);
   const [textHits, setTextHits] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);

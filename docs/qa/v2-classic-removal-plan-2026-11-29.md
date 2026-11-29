@@ -51,28 +51,27 @@ Proposed mechanism, no change to classic code at all:
 
 ### Old addresses and bookmarks
 
-The server answers every old path with the v2 page (so nothing 404s). A small pure function in v2, `legacyPathToHash(pathname, search)`, runs before React starts, rewrites the address with `history.replaceState`, and keeps `?invite=` and `?recovery=` (needed by matrix B5, B6). It must be a module, not an inline script, because the server's content-security policy is not known (section C, check 4). Proposed map:
+**Built 2026-11-29 (G10).** The server answers every old path with the v2 page (so nothing 404s). `src/v2/lib/entry-routes.ts` `entryAction(location)` is the pure function the plan asked for (named `entryAction`, not `legacyPathToHash`: it also decides `/device`, the preview address and the notice). `src/v2/main.tsx` runs it once before anything renders and rewrites the address with `history.replaceState`; it is a module, not an inline script, because the server's content-security policy is not known (section C, check 4). It keeps `?invite=` and `?recovery=` (matrix B5, B6) and drops every other query item. Because the address is rewritten before the sign-in screen, a signed-out visitor signs in and then lands where the link pointed (no separate return-path code is needed). Tested in `tests/client/v2-entry-routes.test.cjs` (11: the whole table row by row, junk and hostile paths, the query rules, parity with classic's own `matchPath` while it still exists, and through the shell). Real Chrome (`scratch-v2-qa/sonnet-g10/entry.cjs`, QA stub, which answers old addresses with the page): every row below at 1280 px.
 
 | Old address | New address | Note |
 |---|---|---|
-| `/`, `/index.html`, `/chat` | `/` (v2 chat home) | |
+| `/`, `/index.html`, `/chat` | `/` (v2 chat home) | `/` itself is kept as it is |
 | `/c/<id>` | `/#/chat/<id>` | |
-| `/p/<id>`, `/p/<id>/chats` | `/#/projects/<id>` | |
-| `/p/<id>/new` | `/#/projects/<id>` | its composer starts a chat in that project |
-| `/p/<id>/sources` | `/#/projects/<id>` | the Context card |
-| `/p/<id>/code`, `/p/<id>/research`, `/p/<id>/browser` | `/#/agents/tasks` for code; project home for the other two | until D8, D10 exist |
+| `/p/<id>`, `/p/<id>/chats`, `/p/<id>/new`, `/p/<id>/sources` | `/#/projects/<id>` | project page: its chat box starts a chat there, the Context card holds the sources |
+| `/p/<id>/research`, `/p/<id>/browser` | `/#/projects/<id>` | until D8, D10 exist |
+| `/p/<id>/code`, `/code` | `/#/agents/tasks` | until D9, H3 exist |
 | `/projects` | `/#/projects` | |
-| `/models`, `/models/<model>` | `/#/engine` | per-model deep link is lost (A1) unless v2 adds one |
+| `/models`, `/models/<model>` | `/#/engine` | the per-model deep link is lost (A1) |
 | `/diary` | `/#/diary` | |
-| `/archived` | `/#/chat` with the archived list open | needs a hash flag (S) |
-| `/code` | `/#/agents/tasks` | |
-| `/settings/<section>` | `/#/settings/<category>` (new v2 hash that opens the dialog) | `appearance, keyboard, personalization, memory, notifications, data, usage, profile, security, diary, connectors, providers, users, models, machines, address, features, backups, status, capabilities` map to v2 categories; the old aliases in `SETTINGS_SECTION_ALIASES` (`src/routes.ts:46`) apply first |
-| `/customise/<tab>` | Settings, Integrations (or the v2 Customise page if G11 is built) | |
-| `/spaces...`, `/coworkers...` | `/#/chat` plus a one-line notice | if the owner drops them |
-| `/device?code=...` | stays a real page (v2 must render it, matrix A6) | only if native sign-in is on |
-| `/ui-v2.html[#...]` | `/` with the same hash | the preview link testers use today; keep one release |
+| `/archived` | `/#/archived` | a one-shot command: opens chat home with the archived list, then the address becomes `/#/chat` |
+| `/settings`, `/settings/<section>` | `/#/settings/<page>` | a one-shot command: opens that Settings page (`appearance, keyboard, notifications, profile, security` go to Appearance or Account as listed in `entry-routes.ts` `SETTINGS`; `personalization` to Assistant; `memory`; `data` to Your data; `diary, connectors, providers` to Integrations; `users` to Members; `address` to Web address; `features, experimental`; `backups`), then the address becomes `/#/chat`. `usage` goes to `/#/engine/usage`, `machines` to `/#/engine/machines`, `models, status, capabilities` to `/#/engine`. Classic's own aliases (`general, language, shortcuts, instructions, account, archived`) apply first. A page an account is not offered (an administrator page for a member) opens the first page |
+| `/customise`, `/customise/<tab>`, `/customize`, `/plugins` | `/#/settings/integrations` | |
+| `/spaces...`, `/coworkers...` | `/#/chat` plus a one-line dismissable notice | the owner decides those (matrix H1, H2); the group that builds them changes one line in `entry-routes.ts` |
+| `/device?code=...` | stays a real page: v2 renders the approval page (matrix A6) | only while native sign-in is on |
+| `/ui-v2.html[#...]` | kept as it is today; `/` with the same hash once the server serves this page at `/` (`servedAtRoot`, off until stage 1b; keep one release) | the preview link testers use today |
+| any other path | `/` | classic reads any junk path as a new chat |
 
-Signed-out visitors to an old path return to the mapped place after signing in (classic does this with `safeReturnPath`, `src/routes.ts:157`; v2 needs the same, S).
+Not done: Settings pages have no address of their own after they are opened (matrix G18); the `#/settings/<page>` and `#/archived` addresses are commands that put the address back to chat home.
 
 ### Rollback: keep a tagged release
 

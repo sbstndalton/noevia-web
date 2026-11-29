@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Cpu, MoreHorizontal, Settings } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { Button } from '../components/ui/button';
 import { useIsMobile, useIsTablet } from '../lib/use-mobile';
 import { useKeyboardOpen } from '../lib/use-keyboard-open';
 import { usePref } from '../lib/persist';
@@ -9,6 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../components
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '../components/ui/drawer';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { AccountRow, RAIL_SEARCH_EVENT, Rail, RailSections, SURFACE_META } from './Rail';
+import { hashCommand, requestArchivedList, entryNotice, setEntryNotice, subscribeEntryNotice } from '../lib/entry-routes';
 import { go, hashIsUnknownSurface, useSurface, type Surface } from './routes';
 import { resolveSurface, surfaceVisible } from '../lib/unfinished-model';
 import { useNavFacts } from './nav-facts';
@@ -55,6 +57,7 @@ export function AppShell() {
   }, []);
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
+  const notice = useSyncExternalStore(subscribeEntryNotice, entryNotice, () => '');
   const keyboardOpen = useKeyboardOpen();
   const themeState = useTheme();
   const [railCollapsed, setRailCollapsed] = usePref('railCollapsed', false);
@@ -71,6 +74,21 @@ export function AppShell() {
     if (layout.inspector === 'pinned') setInspectorOpen(true);
     else if (layout.inspector === 'collapsed') setInspectorOpen(false);
   }, [layout.inspector, setInspectorOpen]);
+
+  // An old link to a Settings page (`#/settings/<page>`) or to the archived chats (`#/archived`) is a command, not a place: do it once, then put the address back
+  // to chat home so Back and reload do not repeat it. It runs when the shell first appears (after a sign-in) and when such an address is typed into an open tab.
+  useEffect(() => {
+    const run = () => {
+      const cmd = hashCommand(window.location.hash);
+      if (!cmd) return;
+      window.location.replace('#/chat');
+      if (cmd.kind === 'settings') { setSettingsCategory(cmd.category); setSettingsOpen(true); }
+      else { setRailCollapsed(false); requestArchivedList(); if (isMobile) setHistoryOpen(true); }
+    };
+    run();
+    window.addEventListener('hashchange', run);
+    return () => window.removeEventListener('hashchange', run);
+  }, [isMobile, setRailCollapsed]);
 
   // Global shortcuts (legacy parity): ⌘K search chats, ⌘, settings, ⌘⇧O new chat.
   useEffect(() => {
@@ -138,6 +156,12 @@ export function AppShell() {
             />
           )}
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {notice && (
+              <div role="status" className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-4 py-2 text-sm text-fg-muted">
+                <span className="min-w-0 flex-1">{notice}</span>
+                <Button size="sm" variant="ghost" onClick={() => setEntryNotice('')}>Dismiss</Button>
+              </div>
+            )}
             {/* A hidden surface's deep link waits for the Agents probe instead of flashing Chat with that link's sub-route. */}
             {urlSurface === surface || probed ? <SurfaceView key={surface} surface={surface} /> : null}
           </main>
