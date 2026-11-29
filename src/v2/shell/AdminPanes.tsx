@@ -138,9 +138,14 @@ function Members({ selfId }: { selfId: string }) {
         {people && people.length === 0 && <p className="text-xs text-fg-subtle">Nobody else has an account yet.</p>}
         <ul aria-label="People" className="flex flex-col gap-2">
           {(people ?? []).map((p) => (
-            <li key={p.id}>
-              <Row label={p.displayName || p.username} hint={`@${p.username}`}>
-                <span className="flex flex-wrap items-center justify-end gap-1.5">
+            <li key={p.id} className="flex min-h-touch flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-surface p-3">
+              {/* The name keeps one line (the full name is in the tooltip); the badges and buttons sit beside it when
+                  there is room and drop to their own line when there is not, so nothing overlaps at any width. */}
+              <span className="flex min-w-0 flex-1 basis-32 flex-col">
+                <span className="truncate text-sm text-fg" title={p.displayName || p.username}>{p.displayName || p.username}</span>
+                <span className="truncate text-xs text-fg-subtle" title={`@${p.username}`}>@{p.username}</span>
+              </span>
+              <span className="flex w-full flex-wrap items-center justify-start gap-1.5 sm:w-auto sm:justify-end">
                   <Badge variant="outline">{p.role === 'admin' ? 'Administrator' : 'Member'}</Badge>
                   {p.disabled && <Badge variant="warning">Switched off</Badge>}
                   {p.id === selfId && <Badge variant="default">You</Badge>}
@@ -153,8 +158,7 @@ function Members({ selfId }: { selfId: string }) {
                       <Button size="sm" variant="outline" className="border-danger text-danger hover:bg-hover" disabled={busy} aria-label={`Remove ${p.displayName || p.username}`} onClick={() => { setTyped(''); setConfirm({ kind: 'remove', person: p }); }}>Remove</Button>
                     </>
                   )}
-                </span>
-              </Row>
+              </span>
             </li>
           ))}
         </ul>

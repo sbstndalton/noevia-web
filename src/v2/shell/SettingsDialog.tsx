@@ -438,7 +438,22 @@ export function SettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-sheet max-w-3xl gap-0 overflow-hidden p-0 h-dialog">
         <div className="flex min-h-0 flex-1 flex-col md:min-h-96 md:flex-row">
-          <div className="flex shrink-0 flex-row gap-0.5 overflow-x-auto bg-surface p-2 pr-12 md:w-48 md:flex-col md:pr-2">
+          {/* Phones: one labelled list of every page (native, so touch and keyboard both reach all of them) with room kept
+              on the right for the dialog's Close button. Wider screens: the vertical page list. */}
+          <div className="shrink-0 bg-surface p-2 pr-14 md:hidden">
+            <label className="flex flex-col gap-1 text-xs text-fg-subtle">
+              Settings page
+              <select
+                aria-label="Settings page"
+                value={cat}
+                onChange={(e) => setCat(e.target.value as (typeof CATEGORIES)[number])}
+                className="min-h-touch w-full rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand"
+              >
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          </div>
+          <nav aria-label="Settings pages" className="hidden shrink-0 flex-col gap-0.5 overflow-y-auto bg-surface p-2 md:flex md:w-48">
             {categories.map((c) => (
               <button
                 key={c}
@@ -450,7 +465,7 @@ export function SettingsDialog({
                 {c}
               </button>
             ))}
-          </div>
+          </nav>
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
             <DialogTitle>{cat}</DialogTitle>
             <DialogDescription className="sr-only">{cat} settings</DialogDescription>
