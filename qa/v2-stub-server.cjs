@@ -74,6 +74,19 @@ function body(req) {
 
 const MD_REPLY = '## Plan\n\nHere is **bold**, *italic* and `inline code`, plus a [link](https://example.com).\n\n- first item\n- second item\n  - nested item\n\n1. one\n2. two\n\n```js\nconst kv = "f16";\nconsole.log(kv);\n```\n\n| Card | VRAM |\n| --- | --- |\n| B50 | 16 GB |\n| B50 #2 | 16 GB |\n\n> a quoted note\n\nDone.';
 
+// Dev-only generative-UI fixtures: a message starting "/ui <kind>" streams a 'ui' event (render_ui preview).
+const UI_FIXTURES = {
+  choices: { v: 1, root: { type: 'choices', id: 'pick', mode: 'single', prompt: 'Which KV layout should I test first?', options: [{ id: 'a', label: 'f16 on card 2', description: 'Fastest, needs 12 GB' }, { id: 'b', label: 'Spill to RAM', description: 'Slower, fits anywhere' }, { id: 'c', label: 'Compaction' }] } },
+  form: { v: 1, root: { type: 'form', id: 'cfg', title: 'Run settings', submitLabel: 'Start run', fields: [{ id: 'name', kind: 'text', label: 'Run name', required: true }, { id: 'ctx', kind: 'number', label: 'Context (K tokens)', min: 8, max: 262, required: true }, { id: 'model', kind: 'select', label: 'Model', options: [{ id: 'q', label: 'Synthetic-27B' }, { id: 'f', label: 'Synthetic-Flash' }] }, { id: 'kv', kind: 'checkbox', label: 'Keep KV in f16' }] } },
+  table: { v: 1, root: { type: 'table', title: 'GPU memory', columns: [{ id: 'c', label: 'Card' }, { id: 'v', label: 'VRAM' }, { id: 'u', label: 'Used' }], rows: [['B50 #1', '16 GB', '12.4 GB'], ['B50 #2', '16 GB', '3.1 GB'], ['Link: https://example.com/x', '-', 'plain text only']] } },
+  chart: { v: 1, root: { type: 'chart', title: 'Tokens per second', kind: 'bar', xLabel: 'Quant', yLabel: 'tok/s', points: [{ label: 'Q8', value: 31 }, { label: 'Q6', value: 38 }, { label: 'Q5', value: 44 }, { label: 'Q4', value: 52 }, { label: 'Q3', value: 61 }] } },
+  diagram: { v: 1, root: { type: 'diagram', title: 'Request flow', nodes: [{ id: 'u', label: 'Browser' }, { id: 'w', label: 'Web server' }, { id: 'r', label: 'Router' }, { id: 'f', label: 'Fast model' }, { id: 's', label: 'Smart model' }, { id: 'o', label: 'Reply stream' }], edges: [{ from: 'u', to: 'w' }, { from: 'w', to: 'r' }, { from: 'r', to: 'f', label: 'simple' }, { from: 'r', to: 's', label: 'hard' }, { from: 'f', to: 'o' }, { from: 's', to: 'o' }] } },
+  approval: { v: 1, nodes: [{ type: 'approval', id: 'ap', title: 'Restart the worker container?', rows: [{ key: 'Action', value: 'docker restart qa-worker' }, { key: 'Reason', value: 'Health check failed twice' }, { key: 'Risk', value: 'Jobs in flight are retried' }] }, { type: 'code', title: 'Command', text: 'docker restart qa-worker # <safe as text>' }, { type: 'diff', title: 'Config change', text: '- restart: no\n+ restart: unless-stopped' }] },
+  progress: { v: 1, root: { type: 'progress', title: 'Release steps', steps: [{ label: 'Build web image', state: 'done' }, { label: 'Run tests', state: 'done' }, { label: 'Deploy to staging', state: 'active' }, { label: 'Switch traffic', state: 'pending' }, { label: 'Smoke test', state: 'failed' }] } },
+  explainer: { v: 1, nodes: [{ type: 'explainer', heading: 'What is KV cache?', blocks: ['The KV cache stores the attention keys and values of every token already read, so the model does not recompute them.', 'It grows with context length, which is why long chats need more memory.'], tryIt: { type: 'choices', id: 'try', mode: 'multi', prompt: 'Try it: what would you like to see?', options: [{ id: 'sz', label: 'Size for 128K context' }, { id: 'sp', label: 'How spilling to RAM works' }] } }, { type: 'checklist', id: 'todo', title: 'Next steps', items: [{ id: '1', label: 'Measure f16 speed', checked: true }, { id: '2', label: 'Measure compaction' }] }] },
+  bad: { v: 1, root: { type: 'form', id: 'x', fields: [{ id: 'a', kind: 'text', label: '<img src=x onerror=alert(1)>' }], injected: true } },
+};
+
 function streamReply(res, text, opts = {}) {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
   const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
@@ -89,6 +102,7 @@ function streamReply(res, text, opts = {}) {
     if (res.destroyed) { clearInterval(timer); return; }
     if (i < words.length) { send({ type: 'delta', text: (i ? ' ' : '') + words[i] }); i += 1; return; }
     clearInterval(timer);
+    if (opts.ui) send({ type: 'ui', uiId: opts.ui.uiId, spec: opts.ui.spec });
     if (opts.cut) { res.end(); return; } // connection ends before 'done' → the client marks it failed
     send({ type: 'usage', promptTokens: 120, completionTokens: words.length, totalTokens: 120 + words.length, tokensPerSecond: 38.5 });
     send({ type: 'done', model: 'Synthetic-27B' });
@@ -184,6 +198,8 @@ http.createServer(async (req, res) => {
     state.lastChat = b;
     if (ENGINE) return streamEngine(res, b);
     const msg = String(b.message || '');
+    const uiKind = /^\/ui (\w+)/.exec(msg);
+    if (uiKind && UI_FIXTURES[uiKind[1]]) return streamReply(res, `Here is the ${uiKind[1]} preview.`, { ui: { uiId: `ui-${state.chatCalls}-${uiKind[1]}`, spec: UI_FIXTURES[uiKind[1]] } });
     if (msg.includes('markdown')) return streamReply(res, MD_REPLY, { md: true, slow: true });
     if (msg.includes('cut')) return streamReply(res, 'This synthetic reply is cut off before', { cut: true });
     if (msg.includes('slow')) return streamReply(res, 'A slow synthetic reply that keeps going so Stop can be pressed while it streams word by word for a while yet', { slow: true });
