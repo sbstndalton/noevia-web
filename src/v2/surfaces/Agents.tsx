@@ -1156,13 +1156,13 @@ function DiffBlock({ diff }: { diff: { file: string; lines: { kind: 'same' | 'ad
         <span className="min-w-0 flex-1 truncate">{diff.file}</span>
         <span className="text-success">+{add}</span><span className="text-danger">−{del}</span>
       </figcaption>
-      <pre className="overflow-x-auto py-1 font-mono text-xs">
+      <pre className="overflow-x-auto py-1 font-mono text-xs"><div className="w-max min-w-full">
         {diff.lines.map((l, i) => (
           <div key={i} className={cn('px-2.5', l.kind === 'add' && 'bg-hover text-success', l.kind === 'del' && 'text-danger line-through decoration-danger', l.kind === 'same' && 'text-fg-subtle')}>
             {l.kind === 'add' ? '+ ' : l.kind === 'del' ? '− ' : '  '}{l.text}
           </div>
         ))}
-      </pre>
+      </div></pre>
     </figure>
   );
 }
