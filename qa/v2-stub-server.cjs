@@ -320,6 +320,16 @@ http.createServer(async (req, res) => {
     }
     return json({ memories: mine.memories, useProjectMemories: mine.useProjectMemories, updatedAt: now, maxItems: 50, maxItemChars: 300 });
   }
+  // G2 Assistant and style: the person's answer style, reply language and custom instructions.
+  const style = (mine.instructions = mine.instructions || { text: 'Prefer metric units.', style: 'concise', advanced: { length: 'auto', tone: 'auto', formatting: 'auto', emoji: 'none' }, language: '' });
+  if (p === '/api/account/instructions') {
+    if (req.method === 'PUT') {
+      if (process.env.QA_FAIL_ACCOUNT) return json({ error: 'The server could not save that.' }, 500);
+      if (typeof b.text !== 'string' || b.text.length > 4000) return json({ error: 'Custom instructions can be up to 4000 characters.' }, 400);
+      Object.assign(style, { text: b.text.trim(), style: ['concise', 'detailed'].includes(b.style) ? b.style : 'default', advanced: { ...style.advanced, ...(b.advanced || {}) }, language: String(b.language || '').trim() });
+    }
+    return json({ ...style, maxChars: 4000, updatedAt: now });
+  }
   if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); } return json({ ...state.prefs, updatedAt: null }); }
   const codeTask = /^\/api\/projects\/([^/]+)\/code\/([^/]+)(?:\/(approve|cancel))?$/.exec(p);
   if (codeTask) {

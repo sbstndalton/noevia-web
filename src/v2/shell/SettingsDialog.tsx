@@ -19,11 +19,12 @@ import {
 } from './theme';
 import { AccountPane, AdvancedPane, EnginePane, IntegrationsPane, PrivacyPane } from './SettingsPanes';
 import { FeaturesPane, MembersPane } from './AdminPanes';
+import { AssistantPane } from './AssistantPane';
 import { MemoryPane } from './MemoryPane';
 import { useSession } from '../data/session';
 import { useShowUnfinished } from '../lib/unfinished';
 
-const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Memory', 'Integrations', 'Privacy', 'Engine', 'Members', 'Features', 'Advanced'] as const;
+const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Engine', 'Members', 'Features', 'Advanced'] as const;
 /** Only an administrator is offered these (the panes also render nothing for anyone else). */
 const ADMIN_ONLY = ['Members', 'Features', 'Advanced'] as const;
 const COLOR_LABELS: Record<(typeof CUSTOM_KEYS)[number], string> = { bg: 'Background', surface: 'Surface', text: 'Text', accent: 'Accent' };
@@ -458,6 +459,7 @@ export function SettingsDialog({
                 <ResetUiButton onReset={onResetUi} />
               </>
             ) : cat === 'Account' ? <AccountPane />
+              : cat === 'Assistant' ? <AssistantPane />
               : cat === 'Memory' ? <MemoryPane />
               : cat === 'Integrations' ? <IntegrationsPane />
               : cat === 'Privacy' ? <PrivacyPane />

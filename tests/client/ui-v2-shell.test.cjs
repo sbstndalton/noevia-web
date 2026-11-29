@@ -302,7 +302,7 @@ test('Phase 2: v2 runs on the live API (session, chat lists, transcript, stream)
     assert.doesNotMatch(view, new RegExp(`\\b${mock}\\b`), `Chat uses no ${mock}`);
   }
   const settings = fs.readFileSync(path.join(V2, 'shell', 'SettingsDialog.tsx'), 'utf8');
-  assert.match(settings, /'Account', 'Memory', 'Integrations', 'Privacy', 'Engine'/);
+  assert.match(settings, /'Account', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Engine'/);
   assert.match(settings, /<AccountPane \/>[\s\S]*<IntegrationsPane \/>[\s\S]*<PrivacyPane \/>[\s\S]*<EnginePane \/>/);
 });
 
