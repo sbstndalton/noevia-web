@@ -1014,7 +1014,7 @@ function LiveTools() {
     <section aria-label="Tools this account can use" className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3">
       <header className="flex items-center gap-2 pb-1">
         <Wrench className="size-4 shrink-0 text-fg-muted" strokeWidth={1.75} />
-        <h3 className="flex-1 text-sm font-medium">Tools this account can use</h3>
+        <h2 className="flex-1 text-sm font-medium">Tools this account can use</h2>
         <Badge variant="success">Live</Badge>
       </header>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
