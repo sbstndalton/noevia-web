@@ -39,8 +39,8 @@ export function MemoryPane() {
     try {
       const m = await fetchAccountMemory();
       if (mine === asked.current) { setMemory(m); setLoadError(''); }
-    } catch (e) {
-      if (mine === asked.current) setLoadError(plainError(e, LOAD_FAILED));
+    } catch {
+      if (mine === asked.current) setLoadError(LOAD_FAILED);
     } finally {
       if (mine === asked.current) setLoading(false);
     }

@@ -47,8 +47,8 @@ export function AssistantPane() {
     try {
       const s = await fetchInstructions();
       if (mine === asked.current) { setSaved(s); setDraft(draftOf(s)); setLoadError(''); }
-    } catch (e) {
-      if (mine === asked.current) setLoadError(plainError(e, LOAD_FAILED));
+    } catch {
+      if (mine === asked.current) setLoadError(LOAD_FAILED);
     } finally {
       if (mine === asked.current) setLoading(false);
     }

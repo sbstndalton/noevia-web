@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, useContext } from 'react';
 import { LogOut } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { plainError } from '../lib/errors';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
@@ -28,7 +29,7 @@ import { notificationsEnabled, setNotificationsEnabled } from '../../components/
 function userFacingMessage(e: unknown): string | undefined {
   if (!(e instanceof Error)) return undefined;
   const own = (e as Error & { userMessage?: unknown }).userMessage;
-  return typeof own === 'string' && own ? own : e.message;
+  return plainError(typeof own === 'string' && own ? new Error(own) : e, '');
 }
 
 /** A long-lived account can hold hundreds of sign-ins; the list opens short. */
@@ -85,7 +86,7 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): [T | null, (v
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
-    load().then((v) => { if (live) setValue(v); }).catch((e) => { if (live) setError(e instanceof Error ? e.message : 'Could not load.'); });
+    load().then((v) => { if (live) setValue(v); }).catch(() => { if (live) setError('This could not be loaded right now. Try again.'); });
     return () => { live = false; };
   }, deps);
   return [value, setValue, error];
@@ -174,7 +175,7 @@ export function AccountPane() {
   const [showAllSessions, setShowAllSessions] = useState(false);
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setStatus('');
-    try { await fn(); setStatus(done); setTick((n) => n + 1); return true; } catch (e) { setStatus(userFacingMessage(e) ?? 'That did not save.'); return false; }
+    try { await fn(); setStatus(done); setTick((n) => n + 1); return true; } catch (e) { setStatus(userFacingMessage(e) || 'That did not save. Try again.'); return false; }
   };
   const sessions: SessionInfo[] = profile?.sessions ?? [];
   const passkeys: PasskeyInfo[] = profile?.passkeys ?? [];
@@ -282,7 +283,7 @@ export function PrivacyPane({ onOpenData }: { onOpenData?: () => void } = {}) {
   const [framing, setFraming] = useLoad<FramingPreferences>(fetchFramingPreferences);
   const [mirror, setMirror] = useLoad(fetchVaultMirrorPreferences);
   const [status, setStatus] = useState('');
-  const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : 'That did not save.');
+  const fail = (e: unknown) => setStatus(plainError(e, 'That did not save. Try again.'));
   const mode = (routing?.storedMode ?? routing?.mode ?? 'local') as 'local' | 'cloud' | 'hybrid';
   const allowed = routing?.allowed ?? ['local'];
   const saveRouting = (patch: Partial<Pick<RoutingModeSettings, 'mode' | 'whenSensitive'>>) => {
@@ -336,7 +337,7 @@ export function EnginePane() {
   const [tick, setTick] = useState(0);
   const [models] = useLoad<InstalledModel[]>(fetchInstalledModels, [tick]);
   const [status, setStatus] = useState('');
-  const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : 'That did not save.');
+  const fail = (e: unknown) => setStatus(plainError(e, 'That did not save. Try again.'));
   const put = async (url: string, body: unknown) => {
     const r = await apiFetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'That did not save.');

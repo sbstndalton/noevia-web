@@ -62,8 +62,8 @@ function Members({ selfId }: { selfId: string }) {
     try {
       const { users } = await fetchUsers();
       if (mine === asked.current) { setPeople(users); setLoadError(''); }
-    } catch (e) {
-      if (mine === asked.current) setLoadError(plainError(e, 'The list of people could not be loaded. Try again.'));
+    } catch {
+      if (mine === asked.current) setLoadError('The list of people could not be loaded. Try again.');
     } finally {
       if (mine === asked.current) setLoading(false);
     }
@@ -240,7 +240,7 @@ function Features() {
     const mine = ++asked.current;
     fetchFeatureSettings()
       .then((f) => { if (mine === asked.current) { setFeatures(f); setError(''); } })
-      .catch((e) => { if (mine === asked.current) setError(plainError(e, 'The feature list could not be loaded. Try again.')); });
+      .catch(() => { if (mine === asked.current) setError('The feature list could not be loaded. Try again.'); });
   }, []);
   useEffect(() => { load(); return () => { asked.current += 1; }; }, [load]);
 

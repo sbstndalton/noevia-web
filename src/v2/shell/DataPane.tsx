@@ -101,8 +101,8 @@ function RetentionSection() {
     try {
       const s = await fetchRetention();
       if (mine === asked.current) { setState(s); setLoadError(''); }
-    } catch (e) {
-      if (mine === asked.current) setLoadError(plainError(e, 'How long chats are kept could not be loaded. Try again.'));
+    } catch {
+      if (mine === asked.current) setLoadError('How long chats are kept could not be loaded. Try again.');
     } finally {
       if (mine === asked.current) setLoading(false);
     }

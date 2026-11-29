@@ -5,6 +5,7 @@ import {
   Sparkles, SquarePen, Sun, Trash2, UtensilsCrossed, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { plainError } from '../lib/errors';
 import { Button } from '../components/ui/button';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
@@ -265,7 +266,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
         onPin={() => patch(c, { pinned: !c.pinned })}
         onRename={() => setRenaming(c.id)}
         onMove={(projectId) => { void moveChat(c, projectId).catch(() => undefined); }}
-        onExport={() => { void downloadChatExport(c.id).catch((e) => window.alert(e instanceof Error ? e.message : 'Export failed')); }}
+        onExport={() => { void downloadChatExport(c.id).catch((e) => window.alert(plainError(e, 'That chat could not be exported. Try again.'))); }}
         onArchive={() => patch(c, c.archived ? restorePatch() : archivePatch())}
         onDelete={() => setConfirmDelete(c)}
       />
