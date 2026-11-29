@@ -131,3 +131,21 @@ test('a failed answer keeps the waiting line, because the question is still open
     assert.match(d.text(), /waiting for your answer/i);
   });
 });
+
+test('C6: a question whose arguments hold text from elsewhere says where it came from, and a call whose source could not be checked says that', async () => {
+  const withNote = { id: 'ap1', kind: 'write', card: { ...CARD, provenance: [{ source: 'a web page', field: 'body' }] } };
+  const { handler } = world({ pending: [withNote] });
+  await withDom(server, { hash: '#/chat/c1', handler }, async (d) => {
+    await chatScreen(d);
+    await d.settle(150);
+    const note = d.q('[data-testid="tool-approval-provenance"]');
+    assert.ok(note, 'the safety line shows');
+    assert.match(note.textContent, /Contains text from a web page in “body”\. Check it before allowing/);
+  });
+  const unchecked = { id: 'ap1', kind: 'write', card: { ...CARD, provenance: [{ unchecked: true }] } };
+  await withDom(server, { hash: '#/chat/c1', handler: world({ pending: [unchecked] }).handler }, async (d) => {
+    await chatScreen(d);
+    await d.settle(150);
+    assert.match(d.q('[data-testid="tool-approval-provenance"]').textContent, /could not be checked, so it is asked about on its own/);
+  });
+});

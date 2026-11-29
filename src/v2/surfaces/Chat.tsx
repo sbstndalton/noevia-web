@@ -14,6 +14,7 @@ import { ModeCaption, ModeToggle } from '../components/ModeSwitch';
 import { useTaskAccess } from '../data/task-access';
 import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, MODE_LABELS, type ChatMode } from '../../chat-mode';
 import { senderLabelText } from '../../chat-labels';
+import { showDirectionControls } from '../../visible-controls';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { FrameChips } from '../components/FrameChips';
 import { useChatFrame } from '../data/chat-frame';
@@ -32,6 +33,7 @@ import { go, useSubroute } from '../shell/routes';
 import { useShell } from '../shell/shell-context';
 import { SUGGESTIONS } from '../data/mock';
 import { useSession } from '../data/session';
+import { fetchInstalledModels } from '../../api';
 import { useShowUnfinished } from '../lib/unfinished';
 import { useWorkspace } from '../data/workspace';
 import { uid, useChat } from '../data/use-chat';
@@ -116,6 +118,11 @@ function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (appr
               {c.result && <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg">{c.result}</pre>}
             </CollapsibleContent>
           </Collapsible>
+          {c.status === 'pending' && c.provenance?.map((p, i) => (
+            <p key={i} role="note" data-testid="tool-approval-provenance" className="border-t border-border px-2.5 py-2 text-xs text-warning">
+              {p.unchecked ? t('chat.approval.provenanceUnchecked') : t('chat.approval.provenance', { source: showDirectionControls(p.source || ''), field: showDirectionControls(p.field || '') })}
+            </p>
+          ))}
           {c.status === 'pending' && c.approvalId && (
             <div className="flex flex-wrap items-center gap-2 border-t border-border px-2.5 py-2">
               <Button size="sm" variant="brand" onClick={() => onDecide(c.approvalId!, 'approve')}>Approve</Button>
@@ -378,6 +385,14 @@ export function ChatSurface() {
   };
 
   const empty = messages.length === 0 && !chat.loading;
+  // C31: a server with no model installed says why a first reply cannot start, once and plainly (a failed read says nothing).
+  const [noModel, setNoModel] = useState(false);
+  useEffect(() => {
+    if (!empty) return;
+    let live = true;
+    fetchInstalledModels().then((rows) => { if (live) setNoModel(Array.isArray(rows) && rows.length === 0); }).catch(() => { if (live) setNoModel(false); });
+    return () => { live = false; };
+  }, [empty]);
   const missing = !!sub && loaded && !row && !chat.loading && messages.length === 0;
   const transcript = () => messages.map((m) => `**${m.role === 'user' ? 'You' : `Noevia${m.senderLabel ? ` (${m.senderLabel})` : ''}`}**\n\n${m.content}`).join('\n\n');
   // Pin, rename, export and move live in the chat's rail menu; the header keeps only Copy chat.
@@ -399,6 +414,14 @@ export function ChatSurface() {
             <Column width="composer" className="relative flex flex-col items-center gap-5 px-0">
               <NoeviaMark className="size-9 text-fg" />
               <h1 className="-mt-2 text-center text-balance font-display font-display-greeting text-display text-fg">{greeting(user.displayName || user.username)}</h1>
+              {noModel && (
+                <p role="status" className="-mt-2 text-center text-sm text-fg-muted">
+                  No model is installed on this server yet, so replies cannot start.{' '}
+                  {user.role === 'admin'
+                    ? <button type="button" className="underline underline-offset-2 hover:text-fg" onClick={() => go('engine')}>Open Engine to add one</button>
+                    : 'Ask an administrator to add one.'}
+                </p>
+              )}
               <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
               {layout.suggestions === 'show' && <ul aria-label="Suggestions" className="flex w-full flex-col gap-0.5 px-1 pt-2">
