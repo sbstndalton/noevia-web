@@ -299,7 +299,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
             ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('button[aria-label="Search chats"]')?.focus()); } }}
+            onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-rail-search]')?.focus()); } }}
             placeholder="Search chats"
             aria-label="Search chats by title or project"
             className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
@@ -401,7 +401,7 @@ export function Rail({
           <>
             <NoeviaMark className="text-fg" />
             <span className="flex-1 text-base font-medium tracking-tight">Noevia</span>
-            <Button variant="ghost" size="icon-sm" aria-label="Search chats" title="Search chats (⌘K)" onClick={() => window.dispatchEvent(new Event(RAIL_SEARCH_EVENT))}><Search strokeWidth={1.75} /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Search chats" data-rail-search title="Search chats (⌘K)" onClick={() => window.dispatchEvent(new Event(RAIL_SEARCH_EVENT))}><Search strokeWidth={1.75} /></Button>
           </>
         )}
         <Button variant="ghost" size="icon-sm" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={onToggle}>
