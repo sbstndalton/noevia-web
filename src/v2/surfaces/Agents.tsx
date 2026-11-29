@@ -670,13 +670,27 @@ type TaskFilter = (typeof TASK_FILTERS)[number]['id'];
 
 function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md bg-surface p-0.5 text-sm">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex rounded-md bg-surface p-0.5 text-sm"
+      onKeyDown={(e) => {
+        // Radio-group keys: arrows move the choice and the focus, Home/End jump to the ends.
+        const i = options.findIndex((o) => o.id === value);
+        const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % options.length : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + options.length) % options.length : e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : -1;
+        if (to < 0) return;
+        e.preventDefault();
+        onChange(options[to].id);
+        (e.currentTarget.querySelectorAll('[role=radio]')[to] as HTMLElement | undefined)?.focus();
+      }}
+    >
       {options.map((o) => (
         <button
           key={o.id}
           type="button"
           role="radio"
           aria-checked={value === o.id}
+          tabIndex={value === o.id ? 0 : -1}
           onClick={() => onChange(o.id)}
           className={cn('h-7 rounded-sm px-3 text-fg-muted transition-colors duration-instant hover:text-fg', value === o.id && 'bg-selected font-medium text-fg')}
         >
