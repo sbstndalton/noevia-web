@@ -235,22 +235,25 @@ export function useAgentsBackend(): AgentsBackendState {
     }, pollDelayMs(fast, failuresRef.current));
   }, []);
 
+  const loadSeq = useRef(0);
   const loadAll = useCallback(async () => {
+    // A newer load started after this one: an older, slower response must not overwrite the newer list.
+    const seq = ++loadSeq.current;
     try {
       const s = await fetchAgentsSummary(sinceRef.current);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== loadSeq.current) return;
       if (s === null) { goUnavailable(); return; }
       const [feedRes, runsRes, settingsRes] = await Promise.all([
         fetchAgentsFeed({ limit: 50 }),
         fetchAgentsRuns({ archived: 'all', limit: 100 }),
         fetchAgentsSettings().catch(() => null),
       ]);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== loadSeq.current) return;
       if (feedRes === null || runsRes === null) { goUnavailable(); return; }
       availableRef.current = true;
       setAvailable(true);
       setSummary(s);
-      setSettings(settingsRes);
+      setSettings((prev) => settingsRes ?? prev);
       setFeed(feedRes.items);
       runsRef.current = runsRes.runs;
       failuresRef.current = 0;
@@ -312,8 +315,8 @@ export function useAgentsBackend(): AgentsBackendState {
     if (due.length === 0) return;
     due.forEach((id) => cache.set(id, { at: now, reason: cache.get(id)?.reason ?? null }));
     void Promise.all(due.map(async (id) => {
-      let reason: QueuedReason | null = null;
-      try { reason = await fetchRunReason(id); } catch { /* the reason is optional: the row just says Queued */ }
+      let reason: QueuedReason | null = cache.get(id)?.reason ?? null;
+      try { reason = await fetchRunReason(id); } catch { /* the reason is optional: keep the last known one */ }
       cache.set(id, { at: Date.now(), reason });
     })).then(() => { if (mountedRef.current) publish(); });
   }, [runs]);
