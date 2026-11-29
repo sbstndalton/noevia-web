@@ -1,0 +1,262 @@
+# Removing the classic UI: staged plan, 2026-11-29
+
+Branch `v2-novice`, tip `b29e5b2`. Docs only: nothing in the classic UI was changed or deleted, no code changed. Companion: `v2-parity-matrix-2026-11-29.md` (what v2 still lacks; row ids such as C7 refer to it).
+
+## In plain words
+
+The owner has ordered that the old (classic) screen be **removed** once the new (v2) screen does everything it did. This plan says how to do that without breaking anyone's day, in small steps, each with a test that must pass and a way back.
+
+The short version:
+
+1. First close the gaps listed in the matrix (46 of the 131 rows block removal; 7 more are the owner's decision). This plan does not do that work; it only says when it counts as done.
+2. Then make v2 the page people get at the normal address, while classic stays reachable by a switch for one release. This is the smallest safe first step, and it can be done to the owner's own browser first, before anyone else sees it.
+3. Wait and watch for a release. If nothing breaks and nobody uses the switch, ask the owner for a written yes.
+4. Only after the owner's yes: stop serving classic, then delete its code, then clean the server.
+
+Nothing is deleted until step 4, and the last release that still has classic stays on the server so it can be put back by moving one link.
+
+**Decisions the owner must make (nothing is assumed):**
+
+1. Ten languages or English only for v2 (matrix A11). Ten languages is several days of work.
+2. Which of these does he use: Spaces, Coworkers, Customise (skills and tool servers), Code tasks, Research, the browser tool, chat organising (suggested projects and tags). Each "no" removes a large piece from the blocker list.
+3. How long the "classic switch" stays after v2 becomes the default (proposed: one release, at least 14 days).
+4. The final yes to delete (stage 3). Agents must not infer it.
+
+---
+
+## (a) Preconditions
+
+All must hold before stage 1b (v2 becomes the default for everyone). Stage 1a (opt-in for the owner only) needs only P1 items A1, A3, A4 and a green CI, so the owner can start testing early.
+
+| # | Precondition | How it is checked |
+|---|---|---|
+| P1 | Every parity blocker in the matrix is DONE, or waived by the owner in writing (the waiver list is copied into the removal PR). Today: 34 firm and 12 conditional blockers, 7 owner decisions | Recount the matrix: zero rows with "YES" that are not DONE. The conditional ones (A6, B10, B11, C11, C13, C27, D6, D9, E6, E7, G12, H3) are checked against the live server first (section C, check 9) |
+| P2 | The 16 places where v2 sends people to classic are rewired (matrix section K) | `grep -rniE "classic" src/v2 --include='*.ts' --include='*.tsx'` returns only comments. Delete the four untracked `src/v2/*.conflict1` files first (Nextcloud sync leftovers; they would fail this grep) |
+| P3 | v2 has its own safety net. Today: 4 unit-test files and no browser tests for v2 in CI (the 2 `qa/` files named v2 are dev tools). Classic has 352 unit-test files and 385 browser scripts (163 of them run in CI; 222 are skipped there, `scripts/qa-ci/skip.txt`) | See "What replaces the tests" below. Gate: `qa/ci-dapc.sh <branch> --browser` green with the new v2 browser suite in it |
+| P4 | Old links keep working (see "Old addresses" below) | Unit test of the path map; browser test that opens each old path signed in and signed out |
+| P5 | The owner has used v2 for real work on his phone and on his computer, including every area he uses, for the soak period, and has said it is good enough | Written message from the owner. A QA-member click-through (the PB27 style, `scratch-v2-qa/live-pb27/REPORT.md`) is also done after each deploy, but it does not replace the owner |
+| P6 | Rollback is ready: tags and the last classic release kept (below) | Overseer confirms the folder and image exist |
+| P7 | The overseer's server checks in section C are done and their answers recorded | A short note in the handoff folder |
+| P8 | The owner's explicit yes to delete, in his own words, in the thread. Required only for stage 4 onward | Quote the message in the removal PR |
+
+### How v2 becomes the page at `/`
+
+Today the server answers `/` with the classic `index.html`, and v2 lives at `/ui-v2.html` with its own hash routes (`#/chat/<id>`, `#/projects/<id>`, `#/engine/<tab>`, `#/agents/<tab>`; `src/v2/shell/routes.ts`). Both builds already sit in the same `dist/` (`scripts/build.cjs:44`; classic assets in `/assets/`, v2 assets in `/v2-assets/`, so they never collide).
+
+Proposed mechanism, no change to classic code at all:
+
+- The server decides which HTML file to answer with, for `/`, `/index.html` and every path it already treats as "the app" (the list in `server/spa-routes.cjs`, per `src/routes.ts:6` and `docs/changelog.md:2786`): a per-browser **cookie** `noevia-ui` (`v2` or `classic`) wins; otherwise a server setting `UI_DEFAULT` (`classic` now, `v2` at stage 1b) decides.
+- `GET /ui/v2` and `GET /ui/classic` set the cookie and redirect to `/`. These are the "classic at `/classic`" switch asked for in the brief. It cannot be a true sub-path, because classic reads its place from the real address (`src/routes.ts` `parsePath`), so `/classic/c/<id>` would read as junk and open a new chat.
+- v2's account menu item "Classic Noevia" (`src/v2/shell/Rail.tsx:382`, today `window.location.href = '/'`, which becomes a loop when v2 owns `/`) is changed to `/ui/classic` for the soak period, then removed at stage 4.
+
+### Old addresses and bookmarks
+
+The server answers every old path with the v2 page (so nothing 404s). A small pure function in v2, `legacyPathToHash(pathname, search)`, runs before React starts, rewrites the address with `history.replaceState`, and keeps `?invite=` and `?recovery=` (needed by matrix B5, B6). It must be a module, not an inline script, because the server's content-security policy is not known (section C, check 4). Proposed map:
+
+| Old address | New address | Note |
+|---|---|---|
+| `/`, `/index.html`, `/chat` | `/` (v2 chat home) | |
+| `/c/<id>` | `/#/chat/<id>` | |
+| `/p/<id>`, `/p/<id>/chats` | `/#/projects/<id>` | |
+| `/p/<id>/new` | `/#/projects/<id>` | its composer starts a chat in that project |
+| `/p/<id>/sources` | `/#/projects/<id>` | the Context card |
+| `/p/<id>/code`, `/p/<id>/research`, `/p/<id>/browser` | `/#/agents/tasks` for code; project home for the other two | until D8, D10 exist |
+| `/projects` | `/#/projects` | |
+| `/models`, `/models/<model>` | `/#/engine` | per-model deep link is lost (A1) unless v2 adds one |
+| `/diary` | `/#/diary` | |
+| `/archived` | `/#/chat` with the archived list open | needs a hash flag (S) |
+| `/code` | `/#/agents/tasks` | |
+| `/settings/<section>` | `/#/settings/<category>` (new v2 hash that opens the dialog) | `appearance, keyboard, personalization, memory, notifications, data, usage, profile, security, diary, connectors, providers, users, models, machines, address, features, backups, status, capabilities` map to v2 categories; the old aliases in `SETTINGS_SECTION_ALIASES` (`src/routes.ts:46`) apply first |
+| `/customise/<tab>` | Settings, Integrations (or the v2 Customise page if G11 is built) | |
+| `/spaces...`, `/coworkers...` | `/#/chat` plus a one-line notice | if the owner drops them |
+| `/device?code=...` | stays a real page (v2 must render it, matrix A6) | only if native sign-in is on |
+| `/ui-v2.html[#...]` | `/` with the same hash | the preview link testers use today; keep one release |
+
+Signed-out visitors to an old path return to the mapped place after signing in (classic does this with `safeReturnPath`, `src/routes.ts:157`; v2 needs the same, S).
+
+### Rollback: keep a tagged release
+
+- Tag `classic-final` on the `noevia-web` commit and on the `noevia` integration commit of the **last release that still contains classic and v2 together**, before stage 1b.
+- Releases are folders `/mnt/docker/appdata/cowork/releases/<sha>/` with a `current` symlink (`noevia-application/docs/deployment.md:356,470,484`): putting classic back is `ln -sfn releases/<that sha> current` plus the guarded web recreate in that file. Keep that folder and its web image for at least two releases after stage 4. Never `docker prune` (the 2026-10-15 incident).
+- Cheaper, instant rollback during stages 1 to 3: set `UI_DEFAULT=classic` (or the browser's cookie) and restart web. No deploy.
+- After stage 5 (code deleted) the only rollback is the tagged release. That is why stage 4 (stop serving) comes a release before stage 5 (delete).
+
+---
+
+## (b) Inventory: what is classic-only and what stays
+
+Method: I followed every relative import from `src/v2/main.tsx` through the whole source tree (script, run at `b29e5b2`). Everything reached is shared; everything else under `src/` is classic-only. The server (`server/`) is not in this checkout.
+
+### B1. Delete after parity (classic-only)
+
+| What | Files | Size | Notes |
+|---|---|---|---|
+| `src/App.tsx` (router and shell), `src/main.tsx` (entry), `index.html`, `vite.config.ts` | 4 | 140 KB, 2 282 lines for App | `main.tsx` also renders `/device`; `vite.config.ts` has the build stamp `__NOEVIA_BUILD__` v2 does not yet have (matrix A3). `tsconfig.json` lists `vite.config.ts` |
+| `src/components/**` classic-only | 167 of 179 files | 1.60 MB | Whole folders: `models/` (26 files, 349 KB), `code/` (11), `spaces/`, `coworkers/`, `plugins/`, `research/`, `browser/`, `connectors/`, `machines/` (except `api.ts`), `offsite-backup/`, `personalization/`, `features/`, `data/`, `shortcuts/`, `device/`, `web-address/`, `notifications/` (except `notify.ts`), `diary-graph/`, plus 76 top-level components (`ChatView`, `Sidebar`, `ProjectView`, `DiaryView`, `SetupWizard`, ...) |
+| Top-level helper modules | 114 files | 475 KB | Named in the matrix, section I (`chat-frame`, `folder-import`, `diary-*`, `context-meter`, `open-approvals`, `sidebar-*`, `spaces-*`, ...) |
+| `src/styles/**` | 20 files | 891 KB, about 8 000 lines | v2 imports none of it (`src/v2/main.tsx`). **Keep** `src/styles/system/fonts/*.woff2` (3 files, 255 KB) and `fonts.css`: see B3 |
+| `src/motion/` | 2 files | 16 KB | Only user of the `motion` package |
+| `public/theme.js`, `layout-mode.js`, `viewport.js` | 3 | 8.5 KB | Loaded only by `index.html`. v2 would need an equivalent of `theme.js` (matrix A4) |
+| `scripts/lint-design.cjs`, `icon-tone-audit.cjs`, `logo-geometry.cjs` | 3 | 38 KB | Classic design lint and logo audits; their tests `lint-design.test.cjs`, `logo-geometry.test.cjs`, `icon-tones.test.cjs` go with them. `npm run lint:design` goes |
+| Tests `tests/client/*` | about 172 delete, about 45 keep, about 135 need a per-test look (of 352) | 2.2 MB in total | See "What replaces the tests" |
+| Browser scripts `qa/*.cjs` | 383 of 385 retire (2 dev tools stay) | 13 MB with `qa/shots` (97 tracked screenshots, 9 MB) | Keep `qa/ci-dapc.sh`, `qa/v2-stub-server.cjs`, `qa/live-proxy.cjs`, and whichever scripts are ported |
+| `scripts/qa-ci/skip.txt` | 1 | 222 entries | Rewritten for the new suite; its own rule fails any entry whose script is gone |
+| Dependency `motion` in `package.json` | | | Remove with `src/motion/`. Keep `@simplewebauthn/browser` (needed by matrix B2, B8) and `katex` (math in chat, via `MathSpan`) |
+| `package.json` scripts `dev`, `build`, `lint:design` | | | `build` becomes the v2 build; `dev:v2`, `build:v2`, `preview:v2` are renamed. `scripts/build.cjs` is rewritten (its `NOEVIA_SKIP_V2` switch goes) |
+| `src/i18n/**` | 88 files | 3.19 MB, 42 553 lines | Not deletable yet: `src/api.ts:28` and `user-preferences.ts` import `t`. After removal v2 references 5 keys (`Chat.tsx:191-193,345`, `use-chat.ts:227`). Decision A11 decides: keep and extend for v2, or reduce to a small base catalogue |
+| Docs | | | `README.md` (classic dev instructions), `docs/design/*` where it describes classic; the v2 docs in `docs/qa/` stay |
+
+Total classic-only code: **323 files, 3.08 MB, about 41 000 lines** of TypeScript, TSX and CSS (167 components, 114 helpers, 20 stylesheets, `App.tsx`, `main.tsx`, 20 i18n files), plus the test and QA files above and up to 3 MB more of translations.
+
+### B2. Shared: must stay (or move) because v2 imports it
+
+v2 imports 29 modules from outside `src/v2` directly (116 files once their own imports are followed: 3.4 MB, of which 3.1 MB is translations pulled in by `i18n`). A grep gate for the move: `grep -rn "from '\.\./\.\./" src/v2` shows them.
+
+| Shared module | Used by (v2 file) | Plan |
+|---|---|---|
+| `api.ts` (59 KB), `types.ts` | most of v2 | Stay. Move to `src/shared/` in stage 5a. `api.ts` also holds the classic-only functions listed under (c); delete those with their last caller |
+| `request-cache.ts`, `model-reads.ts`, `settings-data.ts`, `account-session.ts`, `account-device-state.ts`, `api-contract.ts`, `last-view.ts`, `chat-drafts.ts`, `page-drafts.ts`, `model-system.ts`, `toolbox-copy.ts`, `variant-cap.ts` | pulled in by `api.ts` | Stay with it. `last-view.ts`, `chat-drafts.ts`, `page-drafts.ts` are pulled only through `api.ts`/`account-device-state.ts` clean-up; v2 does not use them yet (matrix A2, C23 would) |
+| `user-preferences.ts` | `Composer.tsx`, `SettingsPanes.tsx` | Stay (account preferences: send key, notifications, locale) |
+| `chat-archive.ts`, `chat-export.ts`, `chat-move.ts` | `Rail.tsx` | Stay |
+| `chat-save.ts`, `list-save.ts`, `request-cache.ts` | `data/workspace.tsx` | Stay |
+| `applied-writes.ts`, `chat-labels.ts`, `chat-title.ts`, `failure-copy.ts`, `regenerate.ts`, `tool-call-state.ts`, `tool-catalogue.ts`, `transcript-merge.ts`, `transcript-variants.ts`, `interrupted-reply.ts` (via `api.ts`) | `data/use-chat.ts` | Stay (the chat engine v2 is built on) |
+| `source-chips.ts` | `Chat.tsx` | Stay |
+| `model-display-name.ts`, `model-kind.ts` | `ModelPicker.tsx`, `SettingsPanes.tsx` | Stay |
+| `diary-data.ts`, `diary-markdown.ts` | `Diary.tsx` (and `DiaryModal`) | Stay |
+| `markdown-image.ts` | via `DiaryModal` | Stay |
+| `i18n/**` | `use-chat.ts`, `Chat.tsx`, and `api.ts` | Stay until decision A11 |
+| `components/DiaryModal.tsx` (24 KB) | `Chat.tsx:23`, `Diary.tsx` for `MarkdownPreview` | **Move** `MarkdownPreview` (and its helpers) to `src/shared/markdown.tsx`. The rest of `DiaryModal` is classic-only |
+| `components/MathSpan.tsx`, `CloseButton.tsx`, `ShellIcon.tsx`, `icons/Icon.tsx`, `icons/accents.ts`, `icons/lucide.ts` | via `DiaryModal` | `MathSpan` moves with the markdown. The other four exist only because `DiaryModal` imports them; they can go once it is split |
+| `components/RouteControls.tsx` | via `transcript-variants.ts:16` (`isRouteTarget`) | **Move** `isRouteTarget` into `transcript-variants.ts` or a shared file; the rest of `RouteControls` (classic buttons) goes. A shared helper must not import a classic component |
+| `components/code/api.ts`, `components/code/active-tasks.ts` | `Agents.tsx:43`, `data/active-tasks.tsx` | Move to `src/shared/code/` |
+| `components/machines/api.ts` | `Engine.tsx:21` | Move to `src/shared/machines-api.ts` |
+| `components/notifications/notify.ts` | `use-chat.ts`, `SettingsPanes.tsx` | Move to `src/shared/` |
+| `contracts/*.json` (`folder-import`, `project-icons`, `project-limits`, `egress-grant`) | read by the server and by classic helpers | Stay (the server reads them). Not classic-only |
+
+### B3. Things v2 needs that live in classic-only places
+
+- **Fonts.** `src/v2/tokens.css:314` names `"Inter Variable"`, but nothing in `src/v2` loads it (`grep -rn "font-face" src/v2` = 0); the font files and their `@font-face` rules are in classic's `src/styles/system/fonts.css`. In a v2-only browser session v2 probably falls back to Inter if installed or the system font. Check with a screenshot, then move `fonts.css` and the three `.woff2` files into `src/v2/assets/` (or load them from `ui-v2.html`). Not doing so loses the typeface when the classic CSS is deleted.
+- **Icons, manifest, theme colour.** `public/icon*.png/svg`, `apple-touch-icon.png`, `manifest.webmanifest` are shared by design; `ui-v2.html` does not link them yet (matrix A4).
+- **Build stamp and stale guard.** `vite.config.ts` defines `__NOEVIA_BUILD__` and `scripts/stamp-icons.cjs` writes `dist/version.json` and stamps `index.html`; v2 gets neither (matrix A3).
+
+### What replaces the tests
+
+| Today | Count | After |
+|---|---|---|
+| `tests/client` that load only files v2 also uses (chat engine, preferences, request cache, tool calls, transcript merge, i18n catalogue, v2 tests) | about 45 (including the 3 v2 files; method: each test's `src/...` references are checked against the shared list) | **Keep.** They test code that survives |
+| `tests/client` that load only classic-only files (components, styles, classic helpers) | about 172 | **Delete** with the code. Each deleted one is recorded in the removal PR with the area it covered |
+| `tests/client` that touch both | about 46 (list in the working notes: `chat-export-1471`, `source-chips`, `regenerate`, `transcript-fold-1515`, `folder-import-1805`, ...) | Per-test look: keep the half that tests shared code, delete the rest |
+| `tests/client` that load code through the Vite helper `tests/client/vite-ssr-server.cjs`, so the file reference is hidden | about 89 | Per-test look (same rule). Many are copy and language checks for classic screens (`*-copy-*`, `locale-*`) and go |
+| `tests/client/ui-v2-shell.test.cjs` | 1 | Update: it asserts "the legacy client build is isolated from the v2 shell" (line 83), which stops being true by design |
+| `qa/*.cjs` browser scripts, 163 run in CI | 163 | Retire. Replace with a **v2 browser suite** (new, before any deletion): sign in; send, stop, retry, regenerate, edit; project create, edit, file upload; diary write and save; settings round trips; passkey (virtual authenticator); mobile 390 px and desktop 1280 px; old-address redirects. Built on `qa/v2-stub-server.cjs` (374 lines, serves a v2 build with synthetic data) plus one live pass through `qa/live-proxy.cjs` |
+| `qa/*.cjs` browser scripts, 222 skipped in CI (they need the real server, a model or an account) | 222 | Retire. Anything the owner still cares about is rewritten as a live click-through item for the QA member (the `noevia-ui-review` skill) |
+| `tests/workflow/*`, `scripts/check-boundaries.cjs`, `lint:v2` | | Keep |
+
+### Size of the delete
+
+About 4 files in the root, 167 components, 114 helpers, 20 styles, 2 motion files, 3 scripts, 3 public scripts, about 172 test files (plus about 135 to triage) and 383 browser scripts: roughly 900 files, 41 000 lines of code and CSS, and up to 3 MB of translations. Almost all of it is deletion; the risky part is the moves in B2 (about 12 files).
+
+---
+
+## (c) Server-side bits for the overseer to verify (Rust repo, not in this checkout)
+
+I could not read the server, so every line below is a check, not a finding. The evidence that the thing exists is from the web repo; where I rely on older docs I say so.
+
+| # | Check | Why / evidence |
+|---|---|---|
+| 1 | The list of paths the server answers with the web page (historically `server/spa-routes.cjs`: `docs/changelog.md:2786,2926`; named in `src/routes.ts:6`). Which HTML file it serves (`index.html`), how it is cached (the stale-page guard says `no-cache` plus ETag for the page and immutable hashed `/assets/*`: `src/stale-shell-guard.ts:1-12`), and whether `/ui-v2.html` and `/v2-assets/*` get the same headers | v2 must be answered at all those paths at stage 1 |
+| 2 | A test in the server repo that "keeps the two in step" with `src/routes.ts` (`src/routes.ts:6-7` names `tests/server/routes.test.cjs`) | Deleting `routes.ts` (stage 5) would break that test; it needs updating in the same cycle |
+| 3 | `/version.json` served `no-store`; `/api/ready` reads `dist/version.json` (`build/web.Dockerfile` comment `#337`) | v2 needs the same stale guard (matrix A3) |
+| 4 | Content-Security-Policy and other headers: `script-src` (classic loads `/theme.js`, `/layout-mode.js`, `/viewport.js?v=3` from `index.html:15-18`), `style-src`, `font-src`, `img-src`, `connect-src`. Live QA already saw the policy block a third-party analytics beacon on every load (`scratch-v2-qa/live-pb27/REPORT.md`, B1) | Decides whether a legacy-address script may be inline (proposal: no, use a module) and whether the manifest and fonts load under v2 |
+| 5 | Service worker: none exists in this checkout (`grep -rn "serviceWorker\|sw\.js" src public index.html` = 0). Confirm none is injected by the server or the tunnel/CDN | If one exists it caches the old page and defeats stage 1 |
+| 6 | `manifest.webmanifest` (`start_url "/"`, icons) and icon files keep their URLs and MIME types | Installed home-screen apps keep working |
+| 7 | `/device` (native app sign-in approval page): served only when `nativeClientAuth` is on, else 404 (`src/main.tsx:35-40`) | Matrix A6, B10 |
+| 8 | Endpoints only the classic UI calls. A static scan found **108 of 147** `/api/...` paths in classic that v2 does not reference yet; **47 of 92** exports of `src/api.ts` are classic-only (list below). Do **not** remove any yet: almost all are needed by the parity blockers. Other clients (native apps, WebDAV and Obsidian, MCP clients) may use them too, so a route is only removable when the owner has dropped its feature and the server's own logs show no other caller | See "Endpoints" below |
+| 9 | Feature switches on the live server and per account: `nativeClientAuth`, `codeHarness`, `chatFraming`, `routingModes`, `previews` (`src/App.tsx:257-264,1038,2018`; `src/components/features/api.ts`), whether `/api/spaces` and `/api/specialists` answer for the owner's account (`App.tsx:857`), research and browser access (`ProjectView.tsx:132`), `diaryEnabled` | Decides which conditional blockers (matrix) are real |
+| 10 | Redirect behaviour for `?invite=` and `?recovery=` (the query must survive the page change) and cookies: any existing cookie named `noevia-ui` | Stage 1 design |
+| 11 | A counter or log line for how often the classic page and the old paths are served | The soak gate (stage 2) needs a number, not a guess |
+| 12 | After stage 5, the static files the server still mentions for classic (`theme.js`, `layout-mode.js`, `viewport.js`) and any header rules tied to them | Cleanup (stage 6) |
+
+**Endpoints only classic calls** (static scan; the first group is what v2 will need for the blockers, so these stay):
+
+- Sign-in and accounts: `/api/setup/status`, `/api/setup/complete`, `/api/auth/login/passkey/{options,verify}`, `/api/auth/passkeys/register/{options,verify}`, `/api/auth/invitations/accept`, `/api/auth/recovery/complete`, `/api/auth/devices*`, `/api/auth/device/{approve,lookup}`, `/api/profile/{app-passwords,sharing,onboarding,appearance}`, `/api/admin/{users,invitations}`.
+- Your data: `/api/account/{instructions,memory,retention,preferences}`, `/api/export/conversations`, `/api/import/conversations`.
+- Diary: `/api/diary/{context,exchanges,storage-status,storage-import,workspace-export,workspace-import}`, `/api/diary-connector`, `/api/profile/diary-connectors`.
+- Storage and connections: `/api/integrations/storage/{test,file,files,folder,nextcloud/*}`, `/api/connectors/{gdrive/*,nextcloud/policy}`, `/api/providers/*`, `/api/providers/chatgpt/*`, `/api/toolboxes`, `/api/tool-approvals`.
+- Admin and models: `/api/admin/{features,decision-settings,offsite-backup/*,web-address*}`, `/api/models/{assignments,autotune/{cancel,resume,settings,untuned},calibration*,capabilities,delete,estimate,evidence*,hardware,idle-unload,inference-budget,presets/reload,prune-missing,reranker}`, `/api/embedding`, `/api/model-manager/*`, `/api/routing-mode/allowed`, `/api/health`, `/api/features`.
+- Candidates that disappear only if the owner drops the feature: `/api/spaces*`, `/api/specialists*`, `/api/chat-framing/suggest`, `/api/mcp-keys*`, `/api/mcp-oauth*`, `/api/admin/mcp-directory*`, `/api/plugins/directory`, `/api/projects/:id/{research,browser}` (and `/code` if code is dropped), `/api/auth/device*`, `/api/diary-connector`, `/api/models/{calibration*,evidence*}`.
+
+`src/api.ts` functions only classic calls today (they go with their last caller): `setupStatus completeSetup fetchSession passkeyLoginOptions passkeyLoginVerify passkeyRegistrationOptions passkeyRegistrationVerify acceptInvitation fetchUsers createInvitation setUserDisabled createRecovery deleteUser saveStorage testStorage startNextcloud cancelNextcloud pollNextcloud browseStorage deleteProjectImage projectImageUrl planFolderImport uploadProjectFile deleteProjectFile syncProjectSources createStorageFolder readStorageFile completeRecovery createProvider updateProvider testProvider startChatGptLogin pollChatGptLogin cancelChatGptLogin fetchChatGptModels refreshChatGptModels deleteProvider fetchProviderModels saveAllowedRoutingModes fetchToolboxes setAutoRoles fetchHealth suggestChatFrame startCowork`. Note that nearly every one is also a blocker row, so v2 will start calling them; this list shrinks as the matrix closes.
+
+---
+
+## (d) Flags and environment that gate classic versus v2
+
+| Where | Name | What it does today | In this plan |
+|---|---|---|---|
+| build | `NOEVIA_SKIP_V2=1` (`scripts/build.cjs:44`) | Skips the v2 build; classic only | Deleted at stage 5 (nothing left to skip). Before that, never set it in a release |
+| build | `STAMP_VERSION` (`scripts/build.cjs:29`, `vite.config.ts` `define`, `scripts/stamp-icons.cjs`, `build/web.Dockerfile`) | Build id baked into the page and `dist/version.json` | v2 must use it (matrix A3) |
+| build | `UI_PROXY_TARGET` (`vite.config.ts`, `vite.v2.config.ts`) | Dev server proxy to a deployed instance | Keep |
+| v2, per browser | `noevia.v2.showUnfinished` (localStorage; administrators only; `src/v2/lib/unfinished-model.ts`) | Shows the sample screens | Removed with the sample code (matrix section L) |
+| classic, per browser | `cowork-layout-mode`, `noevia:feature-flags`, `cowork-palette` | Layout override, cached flags, palette | Die with classic |
+| server, feature switches | `nativeClientAuth`, `codeHarness`, `chatFraming`, `routingModes`, `previews`, and route presence for Spaces and Coworkers | Classic shows or hides pages by these | v2 must read the same flags (`GET /api/features`) where it builds the page; the live state is check 9 |
+| server, Agents | `NOEVIA_AGENTS_FEED` (noevia#3423, #3424) | v2-only Agents backend | Unchanged |
+| **new, server** | `UI_DEFAULT` = `classic` or `v2` | Which page `/` answers with | Added at stage 1b. Removed at stage 5 |
+| **new, browser** | cookie `noevia-ui` = `classic` or `v2`, set by `GET /ui/classic` and `GET /ui/v2` | Per-browser override of `UI_DEFAULT` | Added at stage 1a. Removed at stage 5 |
+
+---
+
+## (e) Stages, gates, sizes
+
+Every stage ends with the same three checks, plus its own: **CI green on DaPC** (`qa/ci-dapc.sh <branch>` and `qa/ci-dapc.sh <branch> --browser`; the typecheck, `check:boundaries`, `test:client`, `lint:v2` and the build all pass), **browser QA** (the new v2 suite on the stub server), and a **live click-through as the QA member** (sign in, send a message, stop one, create and delete a project, open the Diary, Settings, Engine; at 1280 px and 390 px), as in `scratch-v2-qa/live-pb27/REPORT.md`. Builds and runs go through CI or `n5run`, never the Mac.
+
+| Stage | What happens | Gate (in addition to the three) | Rollback | Size |
+|---|---|---|---|---|
+| 0 Prepare | Close the matrix blockers by area (several PRs). Add the v2 browser suite. Rewire the 16 hand-offs (matrix K). Extract the shared modules (B2) into `src/shared/` as a pure refactor: both UIs still build. Delete the four `*.conflict1` files. Move the fonts. Add A1, A3, A4 to v2 | Matrix recount: no firm blocker open (or each waived by the owner in writing). `grep -rniE classic src/v2` clean. Tag `classic-final` set on the build you intend to keep rolling back to | Nothing shipped yet | About 30 agent-days of blockers (matrix), 5 more for the v2 browser suite, 1 for the shared-module refactor |
+| 1a Opt-in | Server: cookie and the two `/ui/*` switches; `UI_DEFAULT` stays `classic`. v2 serves at `/` for browsers with `noevia-ui=v2` | The owner opens `/ui/v2` on his phone and computer and uses it for his real work. QA-member click-through passes at `/` (not only `/ui-v2.html`) | Delete the cookie (or `GET /ui/classic`) | M (server about half a day, v2 small) |
+| 1b Default flip | `UI_DEFAULT=v2`. "Classic Noevia" menu item points at `/ui/classic`. Classic is unchanged and still shipped | Owner says go (message). Old-address test passes for every row of the map. Overseer checks 1 to 12 recorded | `UI_DEFAULT=classic` and restart web (minutes, no deploy) | S |
+| 2 Soak | One release, at least 14 days. Watch the classic-page counter (check 11), the old-path counter, errors, the owner's and members' complaints (file as labelled issues) | Classic counter zero for 7 days (or the owner says continue), no open "blocker" issue against v2. Then ask the owner | Same as 1b | Calendar time; S of work |
+| 3 Owner's yes | The owner writes that classic may be deleted | The message, quoted in the removal PR. Agents may not infer this from silence | n/a | S |
+| 4 Stop serving classic | Server: remove `/ui/classic` and `UI_DEFAULT`; `/` always v2; remove the "Classic Noevia" menu item and the switch. Classic files still in the image for one more release | Live click-through. Old-address test. `classic-final` release folder and image confirmed present | Point `current` at the `classic-final` release (`deployment.md:470`) | S client, S server |
+| 5a Move shared | If not done in stage 0: move the B2 modules to `src/shared/`, split `DiaryModal` and `RouteControls` | CI green; no behaviour change | Revert the PR | M |
+| 5b Delete classic code | One branch per area, merged in order (the owner wants areas, not tiny PRs): (1) tests and qa for classic areas, (2) `src/App.tsx` and `components/**`, (3) classic helpers and `api.ts` functions with no caller, (4) `src/styles/**` (after the fonts move), `src/motion`, `public/*.js`, classic scripts and the `lint:design` script, (5) `vite.config.ts`, `index.html`, `src/main.tsx`; `scripts/build.cjs` and `package.json` (drop `motion`, the `dev` and `build` scripts, `NOEVIA_SKIP_V2`); `tsconfig.json`; `README.md`; (6) `ui-v2.html` becomes `index.html` with `/ui-v2.html` kept as an alias for one release | At each branch: CI client job and browser suite, `check:boundaries`, `lint:v2`, the build output has no `index-*.js` classic chunk. At the end: `grep -rn "src/components" src` and the cross-import check show no dangling import. Dist size recorded | Revert the branch; or the tagged release | L (about 3 days; mostly deletion and test triage of the 135 mixed tests) |
+| 6 Server clean-up | In the Rust repo: remove classic-only static files and header rules, update or remove the route test tied to `src/routes.ts` (check 2), trim the SPA path list, remove routes whose features the owner dropped and whose logs show no caller (check 8) | Server tests green; QA-member click-through; owner is told what was removed | Previous server release | M |
+| 7 Record | Changelog entry, delete merged branches (only main stays), remove the `classic-final` image after two clean releases, update `AGENTS.md` and the README | | n/a | S |
+
+### Smallest safe first step
+
+Stage 1a: add the cookie and the `/ui/v2` and `/ui/classic` switches on the server, and make v2 able to live at `/` (matrix A1, A3, A4). Nothing changes for anyone who does not open `/ui/v2`. It gives the owner the real test he must do anyway, on his own devices, at the real address, with classic one click away. The brief's example ("make v2 the default while classic stays reachable at `/classic` for one release") is stage 1b; 1a only adds a safe step in front of it.
+
+### Total effort (rough, agent time)
+
+- Blockers (matrix): about 30 agent-days firm, up to about 60 with every conditional and owner item.
+- Stage 0 extras (v2 browser suite, shared-module refactor, hand-off rewiring): about 6 agent-days.
+- Stages 1a to 4 (client and server plumbing, soak work): about 2 agent-days plus the soak calendar time.
+- Stage 5 (delete) and 6 (server): about 4 agent-days.
+- Calendar: the soak (14 days or more) and the owner's testing dominate.
+
+---
+
+## `ui-backend:` asks for the overseer (exact routes and files, all in the Rust repo)
+
+1. `ui-backend:` Serve `ui-v2.html` (and `/v2-assets/*` with immutable caching, as `/assets/*` is served today) for `/`, `/index.html` and every path in the SPA-path list (`spa-routes`), when the browser has cookie `noevia-ui=v2` or the setting `UI_DEFAULT=v2` is on and the cookie is not `classic`. Same `no-cache` plus ETag headers as `index.html`. (Stage 1a and 1b.)
+2. `ui-backend:` `GET /ui/v2` and `GET /ui/classic`: set cookie `noevia-ui` (`Path=/`, one year, `SameSite=Lax`, `Secure` on https) and answer `302 /`. (Stage 1a.)
+3. `ui-backend:` Keep `GET /ui-v2.html` working for one release after stage 1b (testers and QA scripts use it), redirecting to `/` with the hash kept. (Stage 1b.)
+4. `ui-backend:` Report the content-security policy and every other response header on `/` and `/ui-v2.html`; allow v2's page (no inline script, the Tailwind CSS file, the three font files, manifest and icons). (Checks 4 and 6.)
+5. `ui-backend:` Confirm `/version.json` is `no-store` and that `/api/ready` follows the v2 build stamp too. (Check 3.)
+6. `ui-backend:` Add a counter or log line for "classic page served" and "old path served", readable by the overseer. (Check 11; stage 2 gate.)
+7. `ui-backend:` Serve `/device` with the v2 page when `nativeClientAuth` is on, 404 otherwise. (Matrix A6.)
+8. `ui-backend:` Answer: are `nativeClientAuth`, `codeHarness`, `chatFraming`, `routingModes`, `previews` on; do `/api/spaces`, `/api/specialists`, `/api/projects/:id/research` and `/api/projects/:id/browser` answer for the owner's account? (Check 9; turns the conditional blockers into yes or no.)
+9. `ui-backend:` Confirm there is no service worker and that nothing else (tunnel, CDN) caches `/` for longer than the page headers say. (Check 5.)
+10. `ui-backend:` Stage 5 coordination: update or remove the server test tied to `src/routes.ts` (`tests/server/routes.test.cjs`) in the same cycle as deleting `routes.ts`. (Check 2.)
+11. `ui-backend:` Stage 6: remove `UI_DEFAULT`, the `/ui/*` switches, `/ui-v2.html` alias, the classic static files, and (only with the owner's dropped-feature list and log evidence) the routes in check 8.
+12. `ui-backend:` Keep the rollback target: do not delete the `classic-final` release folder or its `cowork-web:<sha>` image, and do not run `docker prune`.
+
+## Risks to watch
+
+- **A rushed language decision.** Ten languages cost the most of any single item; deciding "English only" late would waste work on the shared catalogues. Ask the owner first.
+- **Classic dependence hidden in shared code.** Two found: `transcript-variants.ts` imports `isRouteTarget` from a classic component, and `Chat.tsx` and `Diary.tsx` import `MarkdownPreview` from `DiaryModal.tsx`. A deleted classic file that a shared file imports breaks the v2 build; the cross-import check in stage 5b exists for that.
+- **Passkeys are tied to the host name, not the path.** They keep working when v2 is served at the same address; they will not if v2 is ever put on another host name.
+- **Home-screen apps cache the old page.** Without the stale-page guard in v2 (matrix A3) a phone can keep showing an old v2 for days. This is why A3 is in stage 0.
+- **A deleted test is a deleted promise.** Each retired classic test is a behaviour someone once found broken. The removal PR lists them by area so the owner can say which still matter.
+- **The sandbox and builds.** Heavy builds and test runs go to DaPC through `qa/ci-dapc.sh` or to N5, never the Mac (owner rule); this plan does not run any.
