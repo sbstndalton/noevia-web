@@ -228,3 +228,5 @@ project-cards-1542-1626.cjs slow (82 s in a full run): the default set must fit 
 sidebar-focus-strip-1721.cjs slow (77 s in a full run): the default set must fit 15 minutes; run it with the manual run
 two-tabs-restored-chat-2691.cjs slow (over 67 s in a full run): the default set must fit 15 minutes; run it with the manual run
 locale-617-619.cjs passes alone (manual run 43667449147) but failed once in a full run: "#618 German: Settings > features is translated" got 'Features' (order or load dependent: look)
+live-proxy.cjs dev tool, not a test: it proxies the live site over ssh to ms02 (needs ssh and QA credentials)
+v2-stub-server.cjs dev server for manual QA, never exits: not a test
