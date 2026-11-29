@@ -76,6 +76,7 @@ function DiaryReader() {
     if (!open) { setDays(null); return; }
     let live = true;
     setDays(null);
+    setError('');
     fetchDiaryMonth(open)
       .then((c) => { if (live) setDays(Object.entries(splitDays(c.todayLog ?? '')).sort((a, b) => b[0].localeCompare(a[0]))); })
       .catch((e: unknown) => { if (live) setError(plainError(e, 'Could not read that month right now.')); });

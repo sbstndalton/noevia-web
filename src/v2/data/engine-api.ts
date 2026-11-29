@@ -1,4 +1,5 @@
 import { apiFetch } from '../../api';
+import { parseAutotune, type TuneStatus } from './autotune-parse';
 
 // Engine tabs on the existing routes (the classic Models page proves them): download jobs
 // (/api/model-manager/downloads, administrators), auto-tune status (/api/models/autotune) and the
@@ -32,22 +33,8 @@ export async function cancelDownloadJob(id: string): Promise<void> {
   await readJson(`/api/model-manager/downloads/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
 }
 
-export interface TuneStep { id: string; label: string; status: string }
-export interface TuneStatus {
-  job: { model: string; status: string; phase: string; error: string; steps: TuneStep[] } | null;
-  history: { at: number; specLabel: string; generation: number | null }[];
-}
+export type { TuneStep, TuneStatus } from './autotune-parse';
 
 export async function fetchAutotuneStatus(model: string): Promise<TuneStatus> {
-  const v = await readJson(`/api/models/autotune?model=${encodeURIComponent(model)}`);
-  const j = v.job && typeof v.job === 'object' ? (v.job as Record<string, unknown>) : null;
-  const steps = j && Array.isArray(j.steps) ? (j.steps as Record<string, unknown>[]) : [];
-  const history = Array.isArray(v.history) ? (v.history as Record<string, unknown>[]) : [];
-  return {
-    job: j ? {
-      model: String(j.model ?? ''), status: String(j.status ?? ''), phase: String(j.phase ?? ''), error: typeof j.error === 'string' ? j.error : '',
-      steps: steps.map((s) => ({ id: String(s.id ?? s.label ?? ''), label: String(s.label ?? ''), status: String(s.status ?? '') })).filter((s) => s.label),
-    } : null,
-    history: history.map((h) => ({ at: typeof h.at === 'number' ? h.at : 0, specLabel: String(h.specLabel ?? ''), generation: typeof h.generation === 'number' ? h.generation : null })),
-  };
+  return parseAutotune(await readJson(`/api/models/autotune?model=${encodeURIComponent(model)}`));
 }

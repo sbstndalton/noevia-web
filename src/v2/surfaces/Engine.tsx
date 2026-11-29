@@ -21,7 +21,7 @@ import { fetchInstalledModels, fetchUsage } from '../../api';
 import { fetchMachines, type MachineServiceId, type MachinesView } from '../../components/machines/api';
 import type { InstalledModel, UsageSummary } from '../../types';
 import { useShowUnfinished } from '../lib/unfinished';
-import { cancelDownloadJob, fetchAutotuneStatus, fetchDownloadJobs, type DownloadJob, type TuneStatus } from '../data/engine-api';
+import { EngineAccessError, cancelDownloadJob, fetchAutotuneStatus, fetchDownloadJobs, type DownloadJob, type TuneStatus } from '../data/engine-api';
 import { compactCount, usageGrid } from '../data/usage-grid';
 import { useEngineStats } from '../data/engine-status';
 import {
@@ -281,11 +281,20 @@ function usePolled<T>(load: () => Promise<T>, pollMs: number, keepPolling: (v: T
   useEffect(() => {
     let live = true;
     let timer = 0;
+    let failures = 0;
     const run = () => load().then((v) => {
       if (!live) return;
+      failures = 0;
       setData(v); setError('');
       if (keepPolling(v)) timer = window.setTimeout(run, pollMs);
-    }).catch((e: unknown) => { if (live) setError(plainError(e, 'Could not read this right now. Try again in a moment.')); });
+    }).catch((e: unknown) => {
+      if (!live) return;
+      setError(plainError(e, 'Could not read this right now. Try again in a moment.'));
+      // A dropped connection or restart must not freeze the list: keep the last good data and try again a few times.
+      failures += 1;
+      if (e instanceof EngineAccessError && (e.status === 401 || e.status === 403)) return;
+      if (failures <= 5) timer = window.setTimeout(run, Math.min(30_000, 4000 * failures));
+    });
     void run();
     return () => { live = false; window.clearTimeout(timer); };
     // `load` is a stable module function; `tick` re-reads after a change.
@@ -313,11 +322,12 @@ const JOB_STATUS: Record<string, string> = { queued: 'Queued', done: 'Done', can
 function RealDownloads() {
   const { data: jobs, error, reload } = usePolled(fetchDownloadJobs, 3000, (v) => v.some((j) => j.status === 'queued' || j.status === 'downloading'));
   const [failure, setFailure] = useState('');
-  if (error) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  if (error && !jobs) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
   if (!jobs) return <p className="px-1 py-4 text-sm text-fg-subtle">Reading downloads…</p>;
   const running = (j: DownloadJob) => j.status === 'queued' || j.status === 'downloading';
   const shown = [...jobs.filter(running), ...jobs.filter((j) => !running(j)).slice(0, 5)];
-  const cancel = (id: string) => { setFailure(''); void cancelDownloadJob(id).then(reload).catch((e: unknown) => setFailure(plainError(e, 'Could not cancel.'))); };
+  const cancel = (id: string) => { if (cancelling) return; setFailure(''); setCancelling(id); void cancelDownloadJob(id).then(reload).catch((e: unknown) => setFailure(plainError(e, 'Could not cancel.'))).finally(() => setCancelling(null)); };
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-sm font-medium">Downloads</h2>
@@ -328,9 +338,9 @@ function RealDownloads() {
           <div className="flex items-center gap-2 text-sm">
             <span className="flex-1 truncate" title={j.repo}>{j.filename || j.repo}</span>
             <span className="text-xs text-fg-subtle">
-              {j.status === 'downloading' ? `${Math.round(j.pct)}%${j.etaH ? ` · ${j.etaH}` : ''}` : j.status === 'error' ? `Failed${j.error ? `: ${j.error}` : ''}` : JOB_STATUS[j.status] ?? j.status}
+              {j.status === 'downloading' ? `${Math.round(j.pct)}%${j.etaH ? ` · ${j.etaH}` : ''}` : j.status === 'error' ? `Failed${j.error ? `: ${plainError(new Error(j.error), 'see the classic Models page')}` : ''}` : JOB_STATUS[j.status] ?? j.status}
             </span>
-            {running(j) && <Button size="icon-sm" variant="ghost" aria-label={`Cancel ${j.filename || j.repo}`} onClick={() => cancel(j.id)}><X /></Button>}
+            {running(j) && <Button size="icon-sm" variant="ghost" disabled={cancelling !== null} aria-label={`Cancel ${j.filename || j.repo}`} onClick={() => cancel(j.id)}><X /></Button>}
           </div>
           {j.status === 'downloading' && <Progress value={j.pct} aria-label={`${j.filename} progress`} />}
         </div>
@@ -342,21 +352,24 @@ function RealDownloads() {
 
 function RealAutoTune({ model }: { model: string }) {
   const { data, error } = usePolled<TuneStatus>(() => fetchAutotuneStatus(model), 3000, (v) => v.job?.status === 'running');
-  if (error) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">Reading auto-tune status…</p>;
-  const { job, history } = data;
+  const { history } = data;
+  // A tune for another model is not this model's: the same ownership rule the classic Models page uses.
+  const job = data.job && (!model || data.job.models.some((m) => m.model === model || m.base === model) || (data.job.models.length === 0 && data.job.model === model)) ? data.job : null;
+  const otherRunning = !job && !!data.job && data.job.status === 'running';
   const running = job?.status === 'running';
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-sm font-medium">Auto-tune{model ? ` · ${model}` : ''}</h2>
-      {!job && <p className="text-sm text-fg-subtle">No auto-tune is running.</p>}
+      {!job && <p className="text-sm text-fg-subtle">{otherRunning ? 'An auto-tune is running for another model.' : 'No auto-tune is running.'}</p>}
       {job && (
         <>
-          <p className="text-sm text-fg-muted">{running ? 'Running' : job.status === 'done' ? 'Finished' : job.status === 'failed' ? 'Failed' : job.status === 'cancelled' || job.status === 'canceled' ? 'Cancelled' : job.status}{job.phase ? ` · ${job.phase}` : ''}</p>
-          {job.error && <p role="alert" className="text-sm text-danger">{job.error}</p>}
+          <p className="text-sm text-fg-muted">{running ? 'Running' : job.status === 'passed' || job.status === 'done' ? 'Finished' : job.status === 'failed' ? 'Failed' : job.status === 'interrupted' ? 'Interrupted' : job.status === 'cancelled' || job.status === 'canceled' ? 'Cancelled' : 'Unknown'}{job.phase ? ` · ${job.phase}` : ''}</p>
+          {job.error && <p role="alert" className="text-sm text-danger">{plainError(new Error(job.error), 'The auto-tune hit a problem. See the classic Models page.')}</p>}
           <div className="flex flex-col gap-2">
-            {job.steps.map((st) => (
-              <div key={st.id} className="flex items-center gap-2 text-sm">
+            {job.steps.map((st, i) => (
+              <div key={`${i}-${st.id}`} className="flex items-center gap-2 text-sm">
                 {st.status === 'done' ? <CheckCircle2 className="size-4 shrink-0 text-success" />
                   : st.status === 'running' ? <Loader2 className="size-4 shrink-0 animate-spin text-brand" />
                   : <Circle className="size-4 shrink-0 text-fg-subtle" />}
@@ -466,7 +479,7 @@ function RealUsage() {
 }
 
 export function Downloads() { return useShowUnfinished() ? <SampleDownloads /> : <RealDownloads />; }
-export function AutoTune({ model }: { model: string }) { return useShowUnfinished() ? <SampleAutoTune /> : <RealAutoTune model={model} />; }
+export function AutoTune({ model }: { model: string }) { return useShowUnfinished() ? <SampleAutoTune /> : <RealAutoTune key={model} model={model} />; }
 export function Machines() { return useShowUnfinished() ? <SampleMachines /> : <RealMachines />; }
 export function Usage() { return useShowUnfinished() ? <SampleUsage /> : <RealUsage />; }
 export function ModelCard({ model }: { model: EngineModel }) { return useShowUnfinished() ? <SampleModelCard model={model} /> : <RealModelCard model={model} />; }

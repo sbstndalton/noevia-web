@@ -47,6 +47,12 @@ export function AppShell() {
   useEffect(() => {
     if ((urlSurface !== surface && (urlSurface !== 'agents' || probed)) || hashIsUnknownSurface()) window.location.replace('#/chat');
   }, [urlSurface, surface, probed]);
+  // Pasting an unknown address (#/vault) into an open tab changes the hash without changing the surface.
+  useEffect(() => {
+    const fix = () => { if (hashIsUnknownSurface()) window.location.replace('#/chat'); };
+    window.addEventListener('hashchange', fix);
+    return () => window.removeEventListener('hashchange', fix);
+  }, []);
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
   const keyboardOpen = useKeyboardOpen();

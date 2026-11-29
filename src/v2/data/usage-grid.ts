@@ -29,7 +29,7 @@ export function usageGrid(days: readonly UsageDayLike[], weeks = 20): number[][]
 /** 6 123 456 reads as "6.1 M", 12 345 as "12.3 K", smaller numbers as they are. */
 export function compactCount(n: number): string {
   if (!Number.isFinite(n)) return '0';
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)} M`;
+  if (n >= 999_950) return `${(n / 1_000_000).toFixed(1)} M`;
   if (n >= 10_000) return `${(n / 1_000).toFixed(1)} K`;
   return String(Math.round(n));
 }

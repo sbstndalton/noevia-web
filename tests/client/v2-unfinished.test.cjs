@@ -366,3 +366,59 @@ test('an address that names no surface (#/vault) is rewritten to #/chat', () => 
   assert.match(read('shell', 'routes.ts'), /export function hashIsUnknownSurface/);
   assert.match(read('shell', 'AppShell.tsx'), /hashIsUnknownSurface\(\)\) window\.location\.replace\('#\/chat'\)/);
 });
+
+// ── Review fixes: auto-tune contract, polling recovery, cancel guard ─────────────────────────
+
+test('parseAutotune reads the classic job shape: models, steps under phases, other-model job', () => {
+  const { parseAutotune } = require(path.join(V2, 'data', 'autotune-parse.ts'));
+  const v = parseAutotune({
+    job: { model: 'A', status: 'passed', phase: 'done', models: [
+      { model: 'A', status: 'passed', phases: [{ id: 'p1', label: 'Probe', status: 'done', steps: [{ id: 's1', label: 'Load', status: 'done' }, { id: 's2', label: 'Speed', status: 'done' }] }] },
+      { model: 'A-long', base: 'A', status: 'passed', phases: [{ id: 'p2', label: 'Long', status: 'done', steps: [{ id: 's3', label: 'Context', status: 'done' }] }] },
+    ] },
+    history: [{ at: 5, specLabel: 'Draft', generation: 31.5 }],
+  });
+  assert.equal(v.job.status, 'passed');
+  assert.deepEqual(v.job.models, [{ model: 'A', base: '' }, { model: 'A-long', base: 'A' }]);
+  assert.deepEqual(v.job.steps.map((s) => s.label), ['Load', 'Speed', 'Context']);
+  assert.equal(v.history[0].generation, 31.5);
+  // old shape: top-level steps, no models
+  const old = parseAutotune({ job: { model: 'B', status: 'running', steps: [{ label: 'One', status: 'running' }] } });
+  assert.equal(old.job.models.length, 0);
+  assert.equal(old.job.steps[0].label, 'One');
+  assert.equal(parseAutotune({}).job, null);
+  assert.equal(parseAutotune({ job: 'nope', history: 3 }).job, null);
+});
+
+test('Auto-tune status words: passed = Finished, interrupted = Interrupted; another model\'s job is not shown as this one', () => {
+  const src = read('surfaces', 'Engine.tsx');
+  assert.match(src, /job\.status === 'passed'[^?]*\? 'Finished'/);
+  assert.match(src, /'interrupted' \? 'Interrupted'/);
+  assert.match(src, /m\.model === model \|\| m\.base === model/);
+  assert.match(src, /An auto-tune is running for another model\./);
+  assert.match(src, /<RealAutoTune key=\{model\}/, 'a late model change re-reads');
+});
+
+test('a failed poll keeps the last good data and retries; an access error does not retry', () => {
+  const src = read('surfaces', 'Engine.tsx');
+  assert.match(src, /if \(error && !jobs\) return/);
+  assert.match(src, /if \(error && !data\) return/);
+  assert.match(src, /failures <= 5\) timer = window\.setTimeout\(run/);
+  assert.match(src, /e instanceof EngineAccessError && \(e\.status === 401 \|\| e\.status === 403\)\) return/);
+});
+
+test('Cancel download is disabled while a cancel is in flight; job errors go through plainError; Diary clears its error per month', () => {
+  const src = read('surfaces', 'Engine.tsx');
+  assert.match(src, /disabled=\{cancelling !== null\}/);
+  assert.match(src, /plainError\(new Error\(j\.error\)/);
+  assert.match(src, /plainError\(new Error\(job\.error\)/);
+  assert.match(read('surfaces', 'Diary.tsx'), /setDays\(null\);\s*setError\(''\);/);
+});
+
+test('compactCount never prints 1000.0 K and the shell fixes an unknown hash typed into an open tab', () => {
+  const { compactCount } = require(path.join(V2, 'data', 'usage-grid.ts'));
+  assert.equal(compactCount(999_999), '1.0 M');
+  assert.equal(compactCount(12_345), '12.3 K');
+  assert.equal(compactCount(9_999), '9999');
+  assert.match(read('shell', 'AppShell.tsx'), /addEventListener\('hashchange', fix\)/);
+});
