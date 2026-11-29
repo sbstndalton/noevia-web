@@ -76,7 +76,7 @@ function Models({ models, error, onPick, selected }: { models: InstalledModel[] 
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-fg-subtle">
           <tr className="border-b border-border">
-            {['Name', 'Size', 'Context', 'Roles', 'Status'].map((h) => <th key={h} className="px-3 py-2 font-normal">{h}</th>)}
+            {['Name', 'Size', 'Context', 'Roles', 'Status'].map((h) => <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 font-normal">{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -85,14 +85,14 @@ function Models({ models, error, onPick, selected }: { models: InstalledModel[] 
               key={m.name}
               tabIndex={0}
               onClick={() => { onPick(m); setInspectorOpen(true); }}
-              onKeyDown={(e) => { if (e.key === 'Enter') { onPick(m); setInspectorOpen(true); } }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(m); setInspectorOpen(true); } }}
               className={cn('cursor-pointer border-b border-border last:border-b-0 hover:bg-hover', selected === m.name && 'bg-selected')}
             >
               <td className="px-3 py-2">{m.name}</td>
-              <td className="px-3 py-2 text-fg-muted">{gb(m.sizeGB)}</td>
-              <td className="px-3 py-2 text-fg-muted">{ctxLabel(m.maxContext)}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-fg-muted">{gb(m.sizeGB)}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-fg-muted">{ctxLabel(m.maxContext)}</td>
               <td className="px-3 py-2"><span className="flex flex-wrap gap-1">{m.labels.map((r) => <Badge key={r} variant="outline">{r}</Badge>)}{m.suggested && <Badge variant="outline">suggested</Badge>}</span></td>
-              <td className="px-3 py-2"><span className="flex items-center gap-1.5 text-fg-muted"><StatusDot state={m.failed ? 'disconnected' : m.loaded ? 'running' : 'idle'} />{m.failed ? 'failed' : m.loaded ? 'loaded' : 'ready'}</span></td>
+              <td className="whitespace-nowrap px-3 py-2"><span className="flex items-center gap-1.5 text-fg-muted"><StatusDot state={m.failed ? 'disconnected' : m.loaded ? 'running' : 'idle'} />{m.failed ? 'failed' : m.loaded ? 'loaded' : 'ready'}</span></td>
             </tr>
           ))}
         </tbody>
