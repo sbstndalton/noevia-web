@@ -157,7 +157,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
         </div>
       )}
       {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || 'Waiting for the model…'}</p>}
-      {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
+      {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div dir="auto" className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
       {m.ui && !m.error && <GenUi uiId={m.ui.uiId} spec={m.ui.spec} fallback={m.content ? undefined : 'The assistant sent an interactive component that could not be shown.'} onEvent={onUiEvent} />}
       {project && !m.error && m.sources && m.sources.length > 0 && (
         <div role="group" aria-label="Sources" className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
@@ -210,7 +210,7 @@ function UserMessage({ m, chat }: { m: Message; chat: ChatApi }) {
   }
   return (
     <div className="group ml-auto flex max-w-4/5 flex-col items-end gap-1" data-role="user">
-      <div className="animate-message-in whitespace-pre-wrap break-words rounded-lg bg-elevated px-4 py-2 text-base">{m.content}</div>
+      <div dir="auto" className="animate-message-in whitespace-pre-wrap break-words rounded-lg bg-elevated px-4 py-2 text-base">{m.content}</div>
       <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
         <Stepper label="Version" index={m.branch ?? 0} count={versions} onPick={(n) => chat.chooseVersion(m.id, n)} disabled={chat.streaming} />
         <CopyButton text={m.content} />
