@@ -1272,7 +1272,7 @@ export function AgentsSurface() {
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-display leading-none">Agents</h1>
         <p className="mt-1 flex items-center gap-1.5 text-xs text-fg-subtle">
-          <StatusDot state={running > 0 ? 'running' : 'idle'} /> {running} code {running === 1 ? 'task' : 'tasks'} running · {needsYou} {needsYou === 1 ? 'needs' : 'need'} you
+          <StatusDot state={running > 0 ? 'running' : 'idle'} /> {live.restricted ? 'Live code tasks are shown to administrators' : `${running} code ${running === 1 ? 'task' : 'tasks'} running · ${needsYou} ${needsYou === 1 ? 'needs' : 'need'} you`}
         </p>
       </div>
     </header>
