@@ -18,7 +18,8 @@ import { codeFromSearch, isDevicePath } from './device-model';
 //   /models  /models/<model>                      #/engine               (the per-model address is not kept)
 //   /settings/<section>                           #/settings/<page>      (opens that Settings page; see SETTINGS below; usage, models, machines and status go to Engine)
 //   /customise/<tab>  /customize  /plugins        #/settings/integrations
-//   /spaces...  /coworkers...                     #/chat with a one-line notice (not in this version)
+//   /spaces  /spaces/<space>  /spaces/<space>/<page>   #/spaces  #/spaces/<space>  #/spaces/<space>/<page>   (a server without Spaces lands on chat home with a notice)
+//   /coworkers  /coworkers/<id>                   #/coworkers  #/coworkers/<id>   (same)
 //   /device?code=...                              the approval page itself (shell/DeviceApprovalPage.tsx), never rewritten
 //   /ui-v2.html[#...]                             kept as it is now; rewritten to /[#...] once the server serves this page at / (`servedAtRoot`)
 //   anything else under a path                    /  (classic reads any junk path as a new chat)
@@ -45,9 +46,6 @@ export const SETTINGS: Record<string, { page: string } | { hash: string }> = {
   users: { page: 'members' }, address: { page: 'web-address' }, features: { page: 'features' }, experimental: { page: 'features' }, backups: { page: 'backups' },
   usage: { hash: '#/engine/usage' }, models: { hash: '#/engine' }, machines: { hash: '#/engine/machines' }, status: { hash: '#/engine' }, capabilities: { hash: '#/engine' },
 };
-
-/** The notice shown where a Space or Coworker link lands. */
-export const SPACES_NOTICE = 'Spaces and Coworkers are not part of this version of Noevia. You are on the chat page instead.';
 
 /** The v2 category a `#/settings/<page>` hash names (a page slug such as `your-data`), or null for no page. */
 export const SETTINGS_PAGES: Record<string, string> = {
@@ -117,7 +115,8 @@ export function entryAction(loc: EntryLocation, opts: { servedAtRoot?: boolean }
       return withHash('hash' in target ? target.hash : `#/settings/${target.page}`);
     }
     case 'customise': case 'customize': case 'plugins': return s.length === 1 || (s.length === 2 && ['skills', 'connectors', 'plugins', 'mcp', 'connected'].includes(a)) ? withHash('#/settings/integrations') : to('');
-    case 'spaces': case 'coworkers': return to('#/chat', SPACES_NOTICE);
+    case 'spaces': return s.length <= 3 && (a === undefined || ID.test(a)) && (b === undefined || ID.test(b)) ? withHash(`#/spaces${a ? `/${encodeURIComponent(a)}` : ''}${b ? `/${encodeURIComponent(b)}` : ''}`) : to('');
+    case 'coworkers': return s.length <= 2 && (a === undefined || ID.test(a)) ? withHash(`#/coworkers${a ? `/${encodeURIComponent(a)}` : ''}`) : to('');
     default: return to('');
   }
 }

@@ -10,6 +10,7 @@ import { WorkspaceProvider } from './data/workspace';
 import { ActiveTasksProvider } from './data/active-tasks';
 import { UnfinishedProvider } from './lib/unfinished';
 import { AgentsAvailabilityProvider } from './data/agents-availability';
+import { AreasProvider } from './data/areas';
 import { DeviceApprovalPage } from './shell/DeviceApprovalPage';
 import { entryAction, setEntryNotice } from './lib/entry-routes';
 import { checkStaleShell } from '../stale-shell-guard';
@@ -45,7 +46,9 @@ createRoot(document.getElementById('root')!).render(
           <WorkspaceProvider>
             <ActiveTasksProvider>
               <AgentsAvailabilityProvider>
-                <AppShell />
+                <AreasProvider>
+                  <AppShell />
+                </AreasProvider>
               </AgentsAvailabilityProvider>
             </ActiveTasksProvider>
           </WorkspaceProvider>

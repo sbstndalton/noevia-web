@@ -100,13 +100,20 @@ test('only the one-time ?invite= and ?recovery= links survive the rewrite; every
   assert.equal((await act({ pathname: '/c/abc', search: '%%%bad' })).url, '/#/chat/abc', 'an unreadable query never throws');
 });
 
-test('Spaces and Coworkers links land on chat home with a one-line notice; every other old address has none', async () => {
+test('Spaces and Coworkers links land on their own v2 routes (no notice); a junk id falls back to chat home', async () => {
   const m = await load('/src/v2/lib/entry-routes.ts');
-  for (const old of ['/spaces', '/spaces/s1', '/spaces/s1/page-2', '/coworkers', '/coworkers/cw1']) {
+  const want = { '/spaces': '/#/spaces', '/spaces/s1': '/#/spaces/s1', '/spaces/s1/page-2': '/#/spaces/s1/page-2', '/coworkers': '/#/coworkers', '/coworkers/cw1': '/#/coworkers/cw1' };
+  for (const [old, url] of Object.entries(want)) {
     const r = m.entryAction({ pathname: old });
-    assert.deepEqual([r.kind, r.url, r.notice], ['replace', '/#/chat', m.SPACES_NOTICE], old);
+    assert.deepEqual([r.kind, r.url, r.notice], ['replace', url, undefined], old);
   }
-  assert.match(m.SPACES_NOTICE, /not part of this version/);
+  assert.equal(m.entryAction({ pathname: '/spaces/', search: '?utm=x' }).url, '/#/spaces', 'a trailing slash and tracking words are dropped');
+  assert.equal(m.entryAction({ pathname: '/spaces/s1', hash: '#/chat/abc' }).url, '/#/chat/abc', 'a typed hash wins over the old path');
+  for (const bad of ['/spaces/a b', '/spaces/s1/p/x', '/spaces/s1/a b', '/coworkers/a/b', '/coworkers/a%20b', '/spaces/' + 'x'.repeat(121)]) {
+    const r = m.entryAction({ pathname: bad });
+    assert.deepEqual([r.kind, r.url], ['replace', '/'], bad);
+  }
+  assert.equal(m.SPACES_NOTICE, undefined, 'the old "not part of this version" notice is gone');
 });
 
 test('junk, truncated and hostile paths fall back to the chat home, never throw, never leave the site', async () => {
@@ -206,11 +213,11 @@ test('through the shell: #/archived shows the archived chats, and a notice on ch
   });
   await withDom(server, { role: 'member', hash: '#/chat', handler }, async (d) => {
     const m = await d.ssr('/src/v2/lib/entry-routes.ts');
-    m.setEntryNotice(m.SPACES_NOTICE);
+    m.setEntryNotice('Some one-line notice for this test.');
     await shell(d);
-    assert.equal(d.q('[role="status"]').textContent.includes('not part of this version'), true);
+    assert.equal(d.q('[role="status"]').textContent.includes('one-line notice'), true);
     await d.click(d.byText('button', 'Dismiss'));
-    assert.equal(d.text().includes('not part of this version'), false);
+    assert.equal(d.text().includes('one-line notice'), false);
     m.setEntryNotice('');
   });
 });

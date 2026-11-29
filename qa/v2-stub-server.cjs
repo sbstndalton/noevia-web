@@ -8,6 +8,7 @@
 //   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
 //   QA_CONNECT=drive|nextcloud sets how Settings > Integrations starts (drive: Drive connected with a backup copy switch; default: Drive not connected, Nextcloud sign-in needs repair); QA_CHATGPT=1 turns Sign in with ChatGPT on (device code QA-CHATGPT-1234, approved on the third check); QA_FAIL_CONNECT=1 makes every connection write answer 500.
 //   QA_VERSION=<id> makes /version.json report that build (a page built with another STAMP_VERSION then reloads once, as a phone home-screen app does after a deploy); old addresses such as /c/<chat> answer with the page.
+//   QA_SPACES=off|fail and QA_COWORKERS=off|fail: Spaces and Coworkers are on by default (two Spaces with pages, one coworker); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
@@ -153,8 +154,32 @@ const state = {
   // Diary (synthetic days only). Each file is { content, version }; a save must carry the version it read (409 otherwise).
   // POST /api/qa-diary {failNext:'unavailable'|'unavailable-unsure'|'storage-login', externalEdit:{path,content}} sets a one-shot failure
   // or changes a day behind the editor's back (so the 409 path can be clicked).
+  // H1/H2: Spaces (folders of pages; a page write carries the version it is based on and a stale one is a 409) and Coworkers. Synthetic text only.
+  spaces: {
+    revision: 1, counter: 10, failNext: null,
+    list: [
+      { id: 'sp-notes', name: 'Meeting notes', createdAt: now - 20 * 86400000, updatedAt: now - 3600000 },
+      { id: 'sp-recipes', name: 'Family recipes with a deliberately long name that has to wrap on a narrow phone screen', createdAt: now - 9 * 86400000, updatedAt: now - 2 * 86400000 },
+      { id: 'sp-empty', name: 'Empty ideas', createdAt: now - 86400000, updatedAt: now - 86400000 },
+    ],
+    pages: {
+      'sp-notes': [
+        { id: 'pg-sync', title: 'Weekly sync', content: '# Weekly sync\n\nSynthetic notes.\n\n- Check the backups\n- Plan the garden\n', version: 'v1', savedBy: 'you', createdAt: now - 5 * 86400000, updatedAt: now - 3600000 },
+        { id: 'pg-ideas', title: 'Ideas from the writer', content: 'A page a coworker wrote.', version: 'v1', savedBy: 'coworker', createdAt: now - 86400000, updatedAt: now - 7200000 },
+      ],
+      'sp-recipes': [{ id: 'pg-soup', title: 'Tomato soup', content: 'Tomatoes, salt, patience.', version: 'v1', savedBy: 'you', createdAt: now - 9 * 86400000, updatedAt: now - 2 * 86400000 }],
+      'sp-empty': [],
+    },
+  },
+  specialists: {
+    revision: 1,
+    list: [{ id: 'cw-writer', name: 'Writer', glyph: '✎', tint: 'primary', brief: 'You help me draft and tidy notes. Keep a calm, plain tone.', projectId: 'proj-cw-writer', chatId: 'qa-cw-chat', spaces: ['sp-notes'], defaultSpace: 'sp-notes', toolboxes: ['web-search'], createdAt: now - 3 * 86400000, updatedAt: now - 3 * 86400000 }],
+  },
   diary: { files: { 'Entries/2026-11-20.md': { content: '# 2026-11-20\n\nSynthetic entry about a walk by the river.\n', version: 'v1' }, 'Entries/2026-10-31.md': { content: '# 2026-10-31\n\nSynthetic entry from the end of October.\n', version: 'v1' } }, counter: 1, failNext: null },
 };
+// The coworker's backing project (the server makes one per coworker); added last so the projects the other QA scripts count come first.
+state.projects.push({ id: 'proj-cw-writer', name: 'Writer (coworker)', goal: '', instructions: 'You help me draft and tidy notes.', memories: [], files: [], routing: 'auto', chats: [{ id: 'qa-cw-chat', title: 'Notes tidy-up', preview: 'notes', updatedAt: now - 7200000 }] });
+state.history['qa-cw-chat'] = [{ role: 'user', content: 'QA: please tidy my notes.' }, { role: 'assistant', content: 'Synthetic answer: done, the notes are tidier now.', model: 'Synthetic-27B' }];
 
 // QA_FRAMING=1: two chats carry tags and one links to the other, so the Tags tree, the #tag filter and the Links panel have something to show.
 if (process.env.QA_FRAMING === '1') {
@@ -621,6 +646,94 @@ http.createServer(async (req, res) => {
   if ((m = /^\/api\/providers\/([^/]+)$/.exec(p)) && req.method === 'PUT') { state.providers = state.providers.map((x) => (x.id === m[1] ? { ...x, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel } : x)); return json(state.providers.find((x) => x.id === m[1])); }
   if (p === '/api/providers' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 500); const row = { id: `qa-prov-${state.providers.length + 1}`, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel || '', shared: !!b.shared, apiKeyMasked: b.apiKey ? 'sk-…new1' : null }; state.providers = [...state.providers, row]; return json(row); }
   if (p === '/api/providers') return json({ providers: process.env.QA_CHATGPT === '1' ? [...state.providers, { id: 'qa-gpt', label: 'ChatGPT', baseUrl: 'https://chatgpt.invalid', kind: 'chatgpt-oauth' }] : state.providers });
+  // ── H1 Spaces and H2 Coworkers (QA_SPACES / QA_COWORKERS: off = 404 like an older server, fail = 500) ──────────────────────────────────────────────
+  const SP = state.spaces, CW = state.specialists;
+  const pageRow = (pg) => ({ id: pg.id, title: pg.title, version: pg.version, bytes: Buffer.byteLength(pg.content), createdAt: pg.createdAt, updatedAt: pg.updatedAt, savedBy: pg.savedBy });
+  const stale = (version) => json({ error: 'This page changed somewhere else.', code: 'stale_revision', version }, 409);
+  if (p === '/api/qa-spaces' && req.method === 'POST') {
+    if (b.failNext !== undefined) SP.failNext = b.failNext;
+    if (b.externalEdit) { const pg = (SP.pages[b.externalEdit.space] || []).find((x) => x.id === b.externalEdit.page); if (pg) { SP.counter += 1; pg.version = `v${SP.counter}`; if (b.externalEdit.title !== undefined) pg.title = b.externalEdit.title; if (b.externalEdit.content !== undefined) pg.content = b.externalEdit.content; pg.updatedAt = Date.now(); pg.savedBy = 'you'; } }
+    if (b.deletePage) SP.pages[b.deletePage.space] = (SP.pages[b.deletePage.space] || []).filter((x) => x.id !== b.deletePage.page);
+    return json({ ok: true });
+  }
+  if (p === '/api/spaces' || p.startsWith('/api/spaces/')) {
+    if (process.env.QA_SPACES === 'off') return json({ error: 'not found' }, 404);
+    if (process.env.QA_SPACES === 'fail') return json({ error: 'boom' }, 500);
+    if (p === '/api/spaces' && req.method === 'GET') return json({ revision: SP.revision, spaces: SP.list });
+    if (p === '/api/spaces' && req.method === 'POST') {
+      const name = String(b.name || '').trim();
+      if (!name || [...name].length > 80) return json({ error: 'bad name', code: 'bad_name' }, 400);
+      SP.revision += 1; const space = { id: `sp-${SP.counter += 1}`, name, createdAt: Date.now(), updatedAt: Date.now() };
+      SP.list.push(space); SP.pages[space.id] = []; return json({ revision: SP.revision, space }, 201);
+    }
+    let sm = /^\/api\/spaces\/([^/]+)$/.exec(p);
+    if (sm) {
+      const space = SP.list.find((x) => x.id === sm[1]);
+      if (!space) return json({ error: 'not found', code: 'not_found' }, 404);
+      if (b.revision !== undefined && b.revision !== SP.revision) return json({ error: 'stale', code: 'stale_revision', revision: SP.revision }, 409);
+      if (req.method === 'PATCH') { space.name = String(b.name || '').trim() || space.name; space.updatedAt = Date.now(); SP.revision += 1; return json({ revision: SP.revision, space }); }
+      if (req.method === 'DELETE') {
+        if ((SP.pages[space.id] || []).length && !b.withPages) return json({ error: 'not empty', code: 'space_not_empty' }, 409);
+        SP.list = SP.list.filter((x) => x.id !== space.id); delete SP.pages[space.id]; SP.revision += 1; return json({ revision: SP.revision });
+      }
+    }
+    sm = /^\/api\/spaces\/([^/]+)\/pages$/.exec(p);
+    if (sm) {
+      if (!SP.list.find((x) => x.id === sm[1])) return json({ error: 'not found', code: 'not_found' }, 404);
+      const pages = SP.pages[sm[1]] || [];
+      if (req.method === 'GET') {
+        const q = (url.searchParams.get('q') || '').toLowerCase(), limit = Number(url.searchParams.get('limit') || 100);
+        const hits = pages.filter((x) => !q || x.title.toLowerCase().includes(q) || x.content.toLowerCase().includes(q)).sort((a, c) => c.updatedAt - a.updatedAt);
+        return json({ pages: hits.slice(0, limit).map(pageRow), truncated: hits.length > limit });
+      }
+      if (req.method === 'POST') {
+        const pg = { id: `pg-${SP.counter += 1}`, title: String(b.title || 'Untitled page'), content: String(b.content || ''), version: `v${SP.counter}`, savedBy: 'you', createdAt: Date.now(), updatedAt: Date.now() };
+        pages.push(pg); SP.pages[sm[1]] = pages; return json({ page: pageRow(pg) }, 201);
+      }
+    }
+    sm = /^\/api\/spaces\/([^/]+)\/pages\/([^/]+)$/.exec(p);
+    if (sm) {
+      const pages = SP.pages[sm[1]] || [], pg = pages.find((x) => x.id === sm[2]);
+      if (!pg) return json({ error: 'not found', code: 'not_found' }, 404);
+      if (req.method === 'GET') return json({ page: pageRow(pg), content: pg.content });
+      if (req.method === 'DELETE') { SP.pages[sm[1]] = pages.filter((x) => x.id !== pg.id); return json({ ok: true }); }
+      if (req.method === 'PUT') {
+        const fail = SP.failNext; SP.failNext = null;
+        if (fail === 'save') return json({ error: 'boom' }, 500);
+        if (fail === 'save-409') { SP.counter += 1; pg.version = `v${SP.counter}`; pg.content = 'Written somewhere else while you were typing.'; return stale(pg.version); }
+        if (b.version !== pg.version) return stale(pg.version);
+        if (Buffer.byteLength(String(b.content || '')) > 512 * 1024) return json({ error: 'too large', code: 'page_too_large' }, 413);
+        SP.counter += 1; pg.title = String(b.title); pg.content = String(b.content); pg.version = `v${SP.counter}`; pg.updatedAt = Date.now(); pg.savedBy = 'you';
+        return json({ page: pageRow(pg), changed: true });
+      }
+    }
+    return json({ error: 'not found' }, 404);
+  }
+  if (p === '/api/specialists' || p.startsWith('/api/specialists/')) {
+    if (process.env.QA_COWORKERS === 'off') return json({ error: 'not found' }, 404);
+    if (process.env.QA_COWORKERS === 'fail') return json({ error: 'boom' }, 500);
+    if (p === '/api/specialists' && req.method === 'GET') return json({ revision: CW.revision, specialists: CW.list });
+    if (p === '/api/specialists' && req.method === 'POST') {
+      const name = String(b.name || '').trim();
+      if (!name) return json({ error: 'bad name', code: 'bad_name' }, 400);
+      CW.revision += 1; SP.counter += 1;
+      const id = `cw-${SP.counter}`, projectId = `proj-${id}`;
+      state.projects.push({ id: projectId, name: `${name} (coworker)`, goal: '', instructions: String(b.brief || ''), memories: [], files: [], routing: 'auto', chats: [] });
+      const specialist = { id, name, glyph: String(b.glyph || ''), tint: String(b.tint || ''), brief: String(b.brief || ''), projectId, chatId: null, spaces: b.spaces || [], defaultSpace: b.defaultSpace || null, toolboxes: [], createdAt: Date.now(), updatedAt: Date.now() };
+      CW.list.push(specialist); return json({ revision: CW.revision, specialist }, 201);
+    }
+    const cm = /^\/api\/specialists\/([^/]+)$/.exec(p);
+    if (cm) {
+      const cw = CW.list.find((x) => x.id === cm[1]);
+      if (!cw) return json({ error: 'not found', code: 'not_found' }, 404);
+      if (req.method === 'GET') return json({ revision: CW.revision, specialist: cw });
+      if (b.revision !== undefined && b.revision !== CW.revision) return json({ error: 'stale', code: 'stale_revision', revision: CW.revision }, 409);
+      if (req.method === 'PATCH') { const { revision: _r, ...changes } = b; Object.assign(cw, changes, { updatedAt: Date.now() }); CW.revision += 1; return json({ revision: CW.revision, specialist: cw }); }
+      if (req.method === 'DELETE') { CW.list = CW.list.filter((x) => x.id !== cw.id); CW.revision += 1; return json({ revision: CW.revision }); }
+    }
+    return json({ error: 'not found' }, 404);
+  }
+  if (p === '/api/toolboxes' && req.method === 'GET') return json({ toolboxes: [{ id: 'web-search', label: 'Web search', description: 'Search the web', source: 'builtin', inApp: true, toolCount: 1, estTokens: 200 }, { id: 'nextcloud-files', label: 'Nextcloud files', description: 'Read and write files', source: 'builtin', inApp: true, toolCount: 3, estTokens: 600 }], mcp: { enabled: false } });
   if (p === '/api/diary/source' && req.method === 'GET') {
     const ids = [...new Set(Object.keys(state.diary.files).map((f) => /^Entries\/(\d{4}-\d{2})-\d{2}\.md$/.exec(f)).filter(Boolean).map((m) => m[1]))].sort().reverse();
     return json({ source: 'synthetic', months: ids.map((id) => ({ id, label: new Date(`${id}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) })) });

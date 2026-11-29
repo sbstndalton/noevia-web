@@ -89,9 +89,9 @@ test('the legacy client build is isolated from the v2 shell', () => {
   }
 });
 
-test('the five surfaces and the mobile tab bar are fixed', () => {
+test('the five core surfaces, the two the server may add (Spaces, Coworkers), and the mobile tab bar are fixed', () => {
   const routes = fs.readFileSync(path.join(V2, 'shell', 'routes.ts'), 'utf8');
-  assert.match(routes, /\['chat', 'agents', 'projects', 'diary', 'engine'\]/);
+  assert.match(routes, /\['chat', 'agents', 'projects', 'diary', 'engine', 'spaces', 'coworkers'\]/);
   const shell = fs.readFileSync(path.join(V2, 'shell', 'AppShell.tsx'), 'utf8');
   assert.match(shell, /const TABS: Surface\[\] = \['chat', 'agents', 'projects', 'diary'\]/);
   assert.match(shell, /More/);

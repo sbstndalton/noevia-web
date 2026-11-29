@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Cpu, MoreHorizontal, Settings } from 'lucide-react';
+import { Cpu, Library, MoreHorizontal, Settings, Users } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
 import { useIsMobile, useIsTablet } from '../lib/use-mobile';
@@ -15,6 +15,7 @@ import { go, hashIsUnknownSurface, useSurface, type Surface } from './routes';
 import { resolveSurface, surfaceVisible } from '../lib/unfinished-model';
 import { useNavFacts } from './nav-facts';
 import { useAgentsProbeSettled } from '../data/agents-availability';
+import { useAreas } from '../data/areas';
 import { ShellContext, type ShellState } from './shell-context';
 import { SettingsDialog } from './SettingsDialog';
 import { DEFAULT_APPEARANCE, useTheme } from './theme';
@@ -24,9 +25,13 @@ import { AgentsSurface } from '../surfaces/Agents';
 import { ProjectsSurface } from '../surfaces/Projects';
 import { DiarySurface } from '../surfaces/Diary';
 import { EngineSurface } from '../surfaces/Engine';
+import { SpacesSurface } from '../surfaces/Spaces';
+import { CoworkersSurface } from '../surfaces/Coworkers';
 import { useRadioGroupKeys } from '../lib/radio-keys';
 
 const TABS: Surface[] = ['chat', 'agents', 'projects', 'diary'];
+/** Surfaces the phone's More button holds (the tab bar has no room for them). */
+const MORE_SURFACES: Surface[] = ['engine', 'spaces', 'coworkers'];
 
 function SurfaceView({ surface }: { surface: Surface }) {
   switch (surface) {
@@ -34,6 +39,8 @@ function SurfaceView({ surface }: { surface: Surface }) {
     case 'projects': return <ProjectsSurface />;
     case 'diary': return <DiarySurface />;
     case 'engine': return <EngineSurface />;
+    case 'spaces': return <SpacesSurface />;
+    case 'coworkers': return <CoworkersSurface />;
     default: return <ChatSurface />;
   }
 }
@@ -44,10 +51,16 @@ export function AppShell() {
   // A surface with nothing real behind it (deep link, old bookmark, switch turned off) falls back to Chat.
   const urlSurface = useSurface();
   const surface = resolveSurface(urlSurface, facts);
-  const probed = useAgentsProbeSettled();
+  const agentsProbed = useAgentsProbeSettled();
+  const areasSettled = useAreas().settled;
+  // A deep link to a surface the server may not have (Agents, Spaces, Coworkers) waits for that surface's probe instead of flashing Chat.
+  const probed = urlSurface === 'agents' ? agentsProbed : urlSurface === 'spaces' || urlSurface === 'coworkers' ? areasSettled : true;
   // Keep the address honest too: `#/agents/tasks` would otherwise open Chat with a chat id of "tasks".
   useEffect(() => {
-    if ((urlSurface !== surface && (urlSurface !== 'agents' || probed)) || hashIsUnknownSurface()) window.location.replace('#/chat');
+    if ((urlSurface !== surface && probed) || hashIsUnknownSurface()) {
+      if (urlSurface !== surface && probed && (urlSurface === 'spaces' || urlSurface === 'coworkers')) setEntryNotice(`${urlSurface === 'spaces' ? 'Spaces are' : 'Coworkers are'} not available on this Noevia. You are on the chat page instead.`);
+      window.location.replace('#/chat');
+    }
   }, [urlSurface, surface, probed]);
   // Pasting an unknown address (#/vault) into an open tab changes the hash without changing the surface.
   useEffect(() => {
@@ -185,8 +198,8 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setMoreOpen(true)}
-                aria-current={surface === 'engine' ? 'page' : undefined}
-                className={cn('flex flex-1 flex-col items-center justify-center gap-0.5 text-xs text-fg-subtle', surface === 'engine' && 'text-fg')}
+                aria-current={MORE_SURFACES.includes(surface) ? 'page' : undefined}
+                className={cn('flex flex-1 flex-col items-center justify-center gap-0.5 text-xs text-fg-subtle', MORE_SURFACES.includes(surface) && 'text-fg')}
               >
                 <MoreHorizontal className="size-5" strokeWidth={1.75} />
                 More
@@ -209,8 +222,18 @@ export function AppShell() {
             <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
               <DrawerContent>
                 <DrawerTitle>More</DrawerTitle>
-                <DrawerDescription>Engine, settings and account</DrawerDescription>
+                <DrawerDescription>Spaces, coworkers, engine, settings and account</DrawerDescription>
                 <div className="flex flex-col gap-1 p-2">
+                  {surfaceVisible('spaces', facts) && (
+                    <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('spaces'); setMoreOpen(false); }}>
+                      <Library className="size-5 text-fg-muted" strokeWidth={1.75} /> Spaces
+                    </button>
+                  )}
+                  {surfaceVisible('coworkers', facts) && (
+                    <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('coworkers'); setMoreOpen(false); }}>
+                      <Users className="size-5 text-fg-muted" strokeWidth={1.75} /> Coworkers
+                    </button>
+                  )}
                   <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('engine'); setMoreOpen(false); }}>
                     <Cpu className="size-5 text-fg-muted" strokeWidth={1.75} /> Engine
                   </button>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Archive, ArchiveRestore, ArrowLeft, Bot, BookOpen, Clock, LogOut, Cpu, Download, FolderInput, FolderKanban, ListFilter,
   MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Server, Settings,
-  Sparkles, SquarePen, Sun, Trash2, UtensilsCrossed, ChevronRight, Code2, Hash, type LucideIcon,
+  Sparkles, SquarePen, Sun, Trash2, UtensilsCrossed, ChevronRight, Code2, Hash, Library, Users, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { plainError } from '../lib/errors';
@@ -41,9 +41,11 @@ export const SURFACE_META: Record<Surface, { label: string; icon: LucideIcon }> 
   projects: { label: 'Projects', icon: FolderKanban },
   diary: { label: 'Diary', icon: BookOpen },
   engine: { label: 'Engine', icon: Cpu },
+  spaces: { label: 'Spaces', icon: Library },
+  coworkers: { label: 'Coworkers', icon: Users },
 };
 
-const ORDER: Surface[] = ['chat', 'agents', 'projects', 'diary', 'engine'];
+const ORDER: Surface[] = ['chat', 'agents', 'projects', 'diary', 'spaces', 'coworkers', 'engine'];
 
 type Nav = (s: Surface, sub?: string) => void;
 
