@@ -19,15 +19,17 @@ import {
 } from './theme';
 import { AccountPane, AdvancedPane, EnginePane, IntegrationsPane, PrivacyPane } from './SettingsPanes';
 import { FeaturesPane, MembersPane } from './AdminPanes';
+import { BackupsPane } from './BackupsPane';
+import { WebAddressPane } from './WebAddressPane';
 import { AssistantPane } from './AssistantPane';
 import { DataPane } from './DataPane';
 import { MemoryPane } from './MemoryPane';
 import { useSession } from '../data/session';
 import { useShowUnfinished } from '../lib/unfinished';
 
-const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Your data', 'Engine', 'Members', 'Features', 'Advanced'] as const;
+const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Your data', 'Engine', 'Members', 'Features', 'Backups', 'Web address', 'Advanced'] as const;
 /** Only an administrator is offered these (the panes also render nothing for anyone else). */
-const ADMIN_ONLY = ['Members', 'Features', 'Advanced'] as const;
+const ADMIN_ONLY = ['Members', 'Features', 'Backups', 'Web address', 'Advanced'] as const;
 const COLOR_LABELS: Record<(typeof CUSTOM_KEYS)[number], string> = { bg: 'Background', surface: 'Surface', text: 'Text', accent: 'Accent' };
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -429,7 +431,7 @@ export function SettingsDialog({
   const [chosen, setCat] = useState<(typeof CATEGORIES)[number]>('Appearance');
   // Something outside Settings can open it on a named category (the composer's "Tools and connections").
   useEffect(() => { if (open && category && (CATEGORIES as readonly string[]).includes(category)) setCat(category as (typeof CATEGORIES)[number]); }, [open, category]);
-  // Members, Features and Advanced (the unfinished-features switch) are for administrators only.
+  // Members, Features, Backups, Web address and Advanced (the unfinished-features switch) are for administrators only.
   const isAdmin = useSession().user.role === 'admin';
   const categories = CATEGORIES.filter((c) => isAdmin || !(ADMIN_ONLY as readonly string[]).includes(c));
   // A page that is not offered to this person (a stored or requested administrator page) falls back to the first one.
@@ -482,6 +484,8 @@ export function SettingsDialog({
               : cat === 'Your data' ? <DataPane />
               : cat === 'Members' ? <MembersPane />
               : cat === 'Features' ? <FeaturesPane />
+              : cat === 'Backups' ? <BackupsPane />
+              : cat === 'Web address' ? <WebAddressPane />
               : cat === 'Advanced' ? <AdvancedPane />
               : <EnginePane />}
           </div>

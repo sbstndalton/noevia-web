@@ -63,6 +63,16 @@ const state = {
     { id: 'kiwix', name: 'kiwix', label: 'Offline encyclopedia', description: 'Search an offline encyclopedia.', enabled: false, source: 'env', locked: true, env: 'QA_KIWIX' },
     { id: 'toolRouter', name: 'toolRouter', label: 'Tool router test', description: 'Try a new way to pick tools.', enabled: false, source: 'default', locked: false, env: 'QA_TOOL_ROUTER', experimental: true },
   ],
+  // G16 Backups and G15 Web address (administrator only; synthetic). State lives in memory, so Back up now, Check, Connect and the
+  // address changes survive a reload. QA_FAIL_BACKUP=1 makes every backup action answer 500 so the failure wording can be seen.
+  backup: {
+    enabled: true, ready: true, reason: null, busy: null, schedule: 'daily', retention: '', destination: 'Synthetic S3 bucket qa-backups', paths: 3,
+    scheduleHour: 3, retentionPolicy: { daily: 7, weekly: 4, monthly: 6 },
+    lastBackup: { at: now - 20 * 3600000, id: 'qa-b1', files: 1234, uploadedBytes: 5 * 1024 * 1024 },
+    lastVerify: { at: now - 3 * 86400000, verifiedAt: now - 3 * 86400000, id: 'qa-b1', files: 40 }, lastError: null, snapshots: 12,
+    google: { configured: true, state: 'disconnected' },
+  },
+  webAddress: { origin: 'https://noevia.qa.invalid', source: 'settings', previous: ['https://cowork.qa.invalid'], rpId: 'noevia.qa.invalid' },
   approvals: [{ chat: 'qa-c2', id: 'qa-ap1', kind: 'write', card: { id: 'qa-ap1', name: 'write_file', args: '{"path":"Plans/groceries.md"}', target: 'Plans/groceries.md', targetKind: 'drive' } }],
   reasoningDefault: 'default',
   routingDefault: 'auto',
@@ -296,6 +306,29 @@ http.createServer(async (req, res) => {
       f.enabled = !!b.enabled; f.source = 'admin'; f.pendingRestart = f.name === 'deepResearch';
       return json(f);
     }
+    if (p.startsWith('/api/admin/offsite-backup')) {
+      const bk = state.backup;
+      if (p === '/api/admin/offsite-backup' && req.method === 'GET') return json(bk);
+      if (p === '/api/admin/offsite-backup/recovery-key' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/plain', 'content-disposition': 'attachment; filename="noevia-backup-key.txt"' }); return res.end('QA-SYNTHETIC-RECOVERY-KEY-0000-1111-2222-3333\n'); }
+      if (req.method === 'POST') {
+        if (process.env.QA_FAIL_BACKUP === '1' && !p.endsWith('/google/disconnect')) return json({ error: 'boom' }, 500);
+        if (p.endsWith('/run')) { await new Promise((r) => setTimeout(r, 600)); bk.lastBackup = { at: Date.now(), id: `qa-b${Date.now()}`, files: 1250, uploadedBytes: 2048 }; bk.snapshots += 1; return json({ ok: true }); }
+        if (p.endsWith('/verify')) { await new Promise((r) => setTimeout(r, 600)); bk.lastVerify = { at: Date.now(), verifiedAt: Date.now(), id: 'qa-b1', files: 50 }; return json({ ok: true }); }
+        if (p.endsWith('/new-store')) { bk.lastError = null; return json({ ok: true }); }
+        if (p.endsWith('/google/connect')) { bk.google = { configured: true, state: 'pending', userCode: 'QA-CODE-1234', verificationUrl: 'https://google.qa.invalid/device', expiresAt: Date.now() + 600000 }; return json(bk.google); }
+        if (p.endsWith('/google/disconnect')) { bk.google = { configured: true, state: 'disconnected' }; return json({ ok: true }); }
+        if (p.endsWith('/copy')) { if (bk.google.state === 'connected') bk.google.copy = { state: 'ok', at: Date.now(), message: '' }; return json({ ok: true }); }
+      }
+      return json({ error: 'Not found.' }, 404);
+    }
+    if (p === '/api/admin/web-address' && req.method === 'GET') return json(state.webAddress);
+    if (p === '/api/admin/web-address' && req.method === 'POST') {
+      let o; try { o = new URL(String(b.origin || '')); } catch { return json({ error: 'That is not a web address.' }, 400); }
+      if (/unreachable/.test(o.hostname) && !b.force) return json({ error: 'That address could not be reached from the server.', unreachable: true }, 400);
+      state.webAddress = { ...state.webAddress, previous: [...new Set([...state.webAddress.previous, state.webAddress.origin])].filter((x) => x !== o.origin), origin: o.origin, rpId: o.hostname };
+      return json(state.webAddress);
+    }
+    if (p === '/api/admin/web-address/remove' && req.method === 'POST') { state.webAddress.previous = state.webAddress.previous.filter((x) => x !== b.origin); return json(state.webAddress); }
     return json({ error: 'Not found.' }, 404);
   }
   // C7: GET ?chat= lists the account's open questions in that chat; a POST answers one and (stub) finishes the turn.
