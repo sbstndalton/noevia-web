@@ -56,7 +56,7 @@ function NewProjectDialog({ open, onOpenChange, onCreated }: { open: boolean; on
         <DialogHeader><DialogTitle>New project</DialogTitle><DialogDescription>A project groups chats, instructions and files.</DialogDescription></DialogHeader>
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <label className="flex flex-col gap-1 text-sm">Name<Input value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={80} aria-label="Project name" /></label>
-          <label className="flex flex-col gap-1 text-sm">What is it for? <span className="text-xs text-fg-subtle">optional</span><Textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={3} aria-label="Project goal" /></label>
+          <label className="flex flex-col gap-1 text-sm">What is it for? <span className="text-xs text-fg-subtle">optional</span><Textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={3} aria-label="Project goal" className="min-h-20 rounded-md border border-border px-3 py-2 text-sm focus-visible:border-brand" /></label>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
