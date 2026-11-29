@@ -394,18 +394,20 @@ export function ProjectsSurface() {
   );
 
   if (view === 'home') {
-    return <SurfaceLayout title={title} actions={switcher}><ProjectHome project={project} />{dialog}</SurfaceLayout>;
+    // On a phone the Home / Vault switch sits under the bar, so the project name is not squeezed to a few letters.
+    return <SurfaceLayout title={title} actions={isMobile ? undefined : switcher}>{isMobile && <div className="px-4 pt-3">{switcher}</div>}<ProjectHome project={project} />{dialog}</SurfaceLayout>;
   }
 
   return (
     <SurfaceLayout
       title={title}
-      actions={switcher}
+      actions={isMobile ? undefined : switcher}
       preview="The Vault shows sample notes and a sample proposed change. Your project's real files are listed under Context on the Home tab."
       inspectorTitle="Links and inbox"
       inspector={<VaultSide file={file} onPick={setFile} />}
       bare
     >
+      {isMobile && <div className="shrink-0 border-b border-border px-4 py-2">{switcher}</div>}
       {isMobile ? (
         <ScrollArea className="flex-1">
           <div className="border-b border-border"><FileTree current={file.path} onPick={setFile} /></div>
