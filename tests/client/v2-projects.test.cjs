@@ -52,6 +52,9 @@ async function withDom(fn, { projects = [project()], onRequest } = {}) {
     if ((m = /^\/api\/projects\/([^/]+)\/files$/.exec(rel)) && method === 'DELETE') {
       const p = world.projects.find((x) => x.id === m[1]); p.files = p.files.filter((f) => f.name !== body.path); return json({ ok: true });
     }
+    if ((m = /^\/api\/projects\/([^/]+)\/assets\/([^/]+)$/.exec(rel)) && method === 'DELETE') {
+      const p = world.projects.find((x) => x.id === m[1]); p.assets = (p.assets || []).filter((a) => a.id !== m[2]); return json({ ok: true });
+    }
     return json({ error: 'not found' }, 404);
   };
   const React = require('react');
@@ -324,5 +327,268 @@ test('archived project page says so and offers Restore; an active one offers Arc
     assert.equal(world.projects[0].archived, false);
     assert.doesNotMatch(q('body').textContent, /This project is archived/);
     assert.ok(q('button[aria-label="Project actions"]'));
+  });
+});
+
+// ── 4. Files ─────────────────────────────────────────────────────────────────────────────────
+
+const stored = (name, extra = {}) => ({ name: `Cowork/Projects/Kitchen/Text/${name}`, source: 'Cowork/Projects/Kitchen', projectFolder: undefined, attachment: { id: `a-${name}`, bytes: 2048, group: 'Text', state: 'extracted' }, ...extra });
+
+test('limits are classic\'s: 25 MB a file, 60 MB for a PDF, said in plain words with the file name', async () => {
+  const { fileProblem, sizeText, UPLOAD_LIMITS_NOTE } = await model();
+  assert.equal(fileProblem({ name: 'a.md', size: 25 * 1024 * 1024 }), null);
+  assert.match(fileProblem({ name: 'big.md', size: 25 * 1024 * 1024 + 1 }), /^big\.md is 25 MB, over the 25 MB limit/);
+  assert.equal(fileProblem({ name: 'book.PDF', size: 60 * 1024 * 1024 }), null);
+  assert.match(fileProblem({ name: 'book.pdf', size: 61 * 1024 * 1024 }), /book\.pdf is 61 MB, over the 60 MB limit/);
+  assert.match(sizeText(2048), /^2 [kK]B$/);
+  assert.match(UPLOAD_LIMITS_NOTE, /25 MB per file, 60 MB for a PDF/);
+});
+
+test('upload words: stages, saved-as-copy, unreadable originals and server errors in plain language', async () => {
+  const { stageText, uploadOutcome, uploadFailureMessage } = await model();
+  assert.equal(stageText({ stage: 'Sending file', stageKey: 'sending' }), 'Sending');
+  assert.equal(stageText({ stage: 'x', stageKey: 'received' }), 'Received, now reading it');
+  assert.equal(stageText({ stage: 'Reading page 3 of 9' }), 'Reading page 3 of 9', 'a server stage is shown as it came');
+  assert.deepEqual(uploadOutcome({}, 'a.md', 'a.md'), { text: 'Saved', failed: false });
+  assert.match(uploadOutcome({}, 'a (2).md', 'a.md').text, /Saved as a \(2\)\.md, because a file called a\.md is already here/);
+  const unreadable = uploadOutcome({ attachment: { state: 'stored', group: 'Documents' } }, 'a.pdf', 'a.pdf');
+  assert.equal(unreadable.failed, true);
+  assert.match(unreadable.text, /^Kept, but could not be read/);
+  assert.match(uploadFailureMessage(Object.assign(new Error('storage returned 401'), { code: 'storageLoginRejected' })), /Storage login rejected/);
+  assert.equal(uploadFailureMessage(new Error('HTTP 500'), 'fallback'), 'fallback');
+  assert.equal(uploadFailureMessage(new Error('Upload timed out; retry.')), 'Upload timed out; retry.');
+});
+
+test('file rows: who may delete what follows classic (stored copy deletes, pasted file is removed from the project, nested linked-folder file is read-only)', async () => {
+  const { fileRows, fileAction, deleteCopy } = await model();
+  const p = project({
+    sourceFolders: ['Notes'],
+    projectFolder: 'Cowork/Projects/Kitchen',
+    files: [
+      stored('menu.md'),
+      { name: 'pasted.txt', content: 'hi' },
+      { name: 'Notes/week.md', source: 'Notes' },
+      { name: 'Notes/deep/old.md', source: 'Notes' },
+      { name: 'Cowork/Projects/Kitchen/Documents/scan.pdf', source: 'Cowork/Projects/Kitchen', attachment: { id: 'x', bytes: 10, group: 'Documents', state: 'stored' } },
+    ],
+    assets: [{ id: 'img1', name: 'old photo.png', mime: 'image/png', bytes: 5 }],
+  });
+  const { rows, readable, unreadable } = fileRows(p);
+  const by = (n) => rows.find((r) => r.name === n);
+  assert.equal(by('menu.md').action, 'delete');
+  assert.equal(by('pasted.txt').action, 'remove');
+  assert.equal(by('week.md') ? by('week.md').action : by('Notes/week.md').action, 'delete');
+  assert.equal(fileAction(p, p.files[3]), 'none');
+  assert.equal(by('old photo.png').kind, 'image');
+  assert.equal(by('old photo.png').action, 'remove');
+  assert.equal(by('old photo.png').path, 'img1');
+  assert.equal(rows.find((r) => r.name === 'scan.pdf').unreadable, true);
+  assert.equal(unreadable, 1);
+  assert.equal(readable, 5, 'the unreadable original is not counted');
+  assert.match(by('menu.md').originalHref, /^\/api\/projects\/p1\/uploads\/original\?name=/);
+  assert.match(deleteCopy({ label: 'menu.md', action: 'delete' }).body, /from Noevia and from your storage/);
+  assert.match(deleteCopy({ label: 'pasted.txt', action: 'remove' }).body, /Nothing else is deleted/);
+});
+
+const note = (w, name, text = 'hello', type = 'text/markdown') => new w.File([text], name, { type });
+const fakeApi = (world, over = {}) => ({
+  plan: async () => { throw new Error('no plan expected'); },
+  upload: async (id, body, progress) => {
+    progress({ stage: 'Sending file', stageKey: 'sending', percent: 50 });
+    const p = world.projects.find((x) => x.id === id);
+    p.projectFolder = 'Cowork/Projects/Kitchen';
+    p.files.push(stored(body.name));
+    return { name: body.name, path: body.name, bytes: 5, attachment: { state: 'extracted', group: 'Text' } };
+  },
+  ...over,
+});
+const choose = (act, input, files) => act(async () => { Object.defineProperty(input, 'files', { value: files, configurable: true }); input.dispatchEvent(new input.ownerDocument.defaultView.Event('change', { bubbles: true })); });
+
+test('files card: Add files sends each file, shows progress and the saved state, and the list reads it back', async () => {
+  await withDom(async ({ React, load, mount, live, settle, act, q, qa, w, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    const sent = [];
+    const api = fakeApi(world, { upload: async (id, body, progress) => { sent.push(body); return fakeApi(world).upload(id, body, progress); } });
+    await mount(React.createElement(live(FilesCard, 'p1', { api })));
+    await settle();
+    assert.match(q('[data-slot=card]').textContent, /No files yet/);
+    assert.doesNotMatch(q('[data-slot=card]').textContent, /classic/i);
+    assert.match(q('[data-slot=card]').textContent, /Up to 25 MB per file, 60 MB for a PDF/);
+    await choose(act, q('input[type=file]'), [note(w, 'menu.md'), note(w, 'plan.txt', 'x', 'text/plain')]);
+    await settle(80);
+    assert.deepEqual(sent.map((b) => b.name), ['menu.md', 'plan.txt']);
+    assert.equal(Buffer.from(sent[0].dataBase64, 'base64').toString(), 'hello', 'the file body is sent as base64');
+    assert.deepEqual(qa('[aria-label="Project files"] li').map((li) => li.querySelector('.truncate').textContent), ['menu.md', 'plan.txt']);
+    assert.match(q('[aria-label="Adding files"]').textContent, /Saved/);
+    assert.match(q('[data-slot=card]').textContent, /Dismiss/);
+  });
+});
+
+test('files card: a name already used is saved as a numbered copy and the screen says so; a too-big file is refused with its size', async () => {
+  await withDom(async ({ React, load, mount, live, settle, act, q, w, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    world.projects[0].files = [{ name: 'menu.md' }];
+    const names = [];
+    const api = fakeApi(world, { upload: async (id, body, progress) => { names.push(body.name); return fakeApi(world).upload(id, body, progress); } });
+    await mount(React.createElement(live(FilesCard, 'p1', { api })));
+    await settle();
+    const huge = note(w, 'huge.pdf', 'x');
+    Object.defineProperty(huge, 'size', { value: 61 * 1024 * 1024 });
+    await choose(act, q('input[type=file]'), [note(w, 'menu.md'), huge]);
+    await settle(80);
+    assert.deepEqual(names, ['menu (2).md'], 'the big file never reaches the server');
+    const text = q('[aria-label="Adding files"]').textContent;
+    assert.match(text, /Saved as menu \(2\)\.md, because a file called menu\.md is already here/);
+    assert.match(text, /huge\.pdf is 61 MB, over the 60 MB limit/);
+    assert.ok(q('[aria-label="Adding files"] [role=alert]'), 'the refused file is an alert');
+  });
+});
+
+test('files card: a failed upload says it in plain words and the next file still goes', async () => {
+  await withDom(async ({ React, load, mount, live, settle, act, q, w, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    let calls = 0;
+    const api = fakeApi(world, { upload: async (id, body, progress) => { calls += 1; if (calls === 1) throw new Error('POST /api/projects/p1/upload failed: HTTP 503'); return fakeApi(world).upload(id, body, progress); } });
+    await mount(React.createElement(live(FilesCard, 'p1', { api })));
+    await settle();
+    await choose(act, q('input[type=file]'), [note(w, 'a.md'), note(w, 'b.md')]);
+    await settle(80);
+    const lines = [...w.document.querySelectorAll('[aria-label="Adding files"] > div')].map((d) => d.textContent);
+    assert.match(lines[0], /This file could not be added\. Try again\./);
+    assert.doesNotMatch(lines[0], /api|503/);
+    assert.match(lines[1], /Saved/);
+    assert.equal(calls, 2);
+  });
+});
+
+test('files card: dropping files adds them; dragging over shows the drop hint; a drag with no files is ignored', async () => {
+  await withDom(async ({ React, load, mount, live, settle, act, q, w, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    const names = [];
+    const api = fakeApi(world, { upload: async (id, body, progress) => { names.push(body.name); return fakeApi(world).upload(id, body, progress); } });
+    await mount(React.createElement(live(FilesCard, 'p1', { api })));
+    await settle();
+    const card = q('[data-slot=card]');
+    const drag = (type, data) => act(async () => { const e = new w.Event(type, { bubbles: true, cancelable: true }); e.dataTransfer = data; card.dispatchEvent(e); return e; });
+    await drag('dragover', { types: ['text/plain'], files: [] });
+    assert.doesNotMatch(card.textContent, /Drop the files to add/);
+    await drag('dragover', { types: ['Files'], files: [], dropEffect: '' });
+    assert.match(card.textContent, /Drop the files to add them to this project/);
+    await drag('drop', { types: ['Files'], files: [note(w, 'dropped.md')] });
+    await settle(80);
+    assert.deepEqual(names, ['dropped.md']);
+    assert.doesNotMatch(card.textContent, /Drop the files to add/);
+  });
+});
+
+test('files card: Delete asks first; deleting a stored file removes it from storage, removing a pasted one only edits the project, an old image has its own call', async () => {
+  await withDom(async ({ React, load, mount, live, settle, click, q, byText, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    world.projects[0].projectFolder = 'Cowork/Projects/Kitchen';
+    world.projects[0].files = [stored('menu.md'), { name: 'pasted.txt', content: 'hi' }];
+    world.projects[0].assets = [{ id: 'img1', name: 'old photo.png', mime: 'image/png', bytes: 5 }];
+    await mount(React.createElement(live(FilesCard, 'p1', { api: fakeApi(world) })));
+    await settle();
+    // Cancel changes nothing.
+    await click(q('button[aria-label="Delete menu.md"]'));
+    assert.match(q('[role=alertdialog]').textContent, /Delete “menu\.md”\?[\s\S]*from Noevia and from your storage/);
+    await click(byText('[role=alertdialog] button', 'Cancel'));
+    assert.equal(world.projects[0].files.length, 2);
+    assert.equal(world.requests.filter((r) => r.method === 'DELETE').length, 0);
+    // Confirm: storage delete.
+    await click(q('button[aria-label="Delete menu.md"]'));
+    await click(byText('[role=alertdialog] button', 'Delete file'));
+    await settle();
+    const del = world.requests.find((r) => r.method === 'DELETE');
+    assert.match(del.url, /\/api\/projects\/p1\/files$/);
+    assert.equal(del.body.path, 'Cowork/Projects/Kitchen/Text/menu.md');
+    assert.deepEqual(world.projects[0].files.map((f) => f.name), ['pasted.txt']);
+    assert.equal(q('button[aria-label="Delete menu.md"]'), null);
+    // A pasted file is removed from the project by a settings change.
+    await click(q('button[aria-label="Remove pasted.txt"]'));
+    assert.match(q('[role=alertdialog]').textContent, /Nothing else is deleted/);
+    await click(byText('[role=alertdialog] button', 'Remove file'));
+    await settle();
+    assert.deepEqual(world.projects[0].files, []);
+    // An earlier image upload.
+    await click(q('button[aria-label="Remove old photo.png"]'));
+    await click(byText('[role=alertdialog] button', 'Remove file'));
+    await settle();
+    assert.deepEqual(world.projects[0].assets, []);
+    assert.match(q('[data-slot=card]').textContent, /No files yet/);
+  });
+});
+
+test('files card: a failed delete says so in plain words and the file stays listed', async () => {
+  await withDom(async ({ React, load, mount, live, settle, click, q, byText, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    world.projects[0].files = [stored('menu.md')];
+    await mount(React.createElement(live(FilesCard, 'p1', { api: fakeApi(world) })));
+    await settle();
+    world.failNext.add('/files');
+    await click(q('button[aria-label="Delete menu.md"]'));
+    await click(byText('[role=alertdialog] button', 'Delete file'));
+    await settle();
+    assert.match(q('[role=alert]').textContent, /Could not/);
+    assert.equal(world.projects[0].files.length, 1);
+    assert.equal(q('[role=alertdialog]'), null, 'the dialog closes and the error stays on the card');
+  });
+});
+
+test('files card: statuses are plain (ready, waiting, could not be read) and a kept original sits in its own list with its reason', async () => {
+  await withDom(async ({ React, load, mount, live, settle, q, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    world.projects[0].files = [
+      stored('ok.md'),
+      { name: 'queued.pdf', source: 'Notes', document: { state: 'queued' } },
+      { name: 'scan.pdf', source: 'Cowork/Projects/Kitchen', attachment: { id: 's', bytes: 9, group: 'Documents', state: 'stored', reasonId: 'noOcrText' } },
+      { name: 'gone.md', textMissing: true },
+    ];
+    await mount(React.createElement(live(FilesCard, 'p1', { api: fakeApi(world) })));
+    await settle();
+    const text = q('[data-slot=card]').textContent;
+    assert.match(text, /Ready/);
+    assert.match(text, /Waiting to be read/);
+    assert.match(text, /Its text is missing/);
+    assert.match(text, /Kept but not readable \(1\)/);
+    assert.match(q('[aria-label="Files that could not be read"]').textContent, /scan\.pdf/);
+    assert.doesNotMatch(text, /Native text ready|HTTP|undefined/);
+  });
+});
+
+// ── 4b. The composer's Add menu ──────────────────────────────────────────────────────────────
+
+test('composer Add menu: in a project, "Add files" and "Project files" are real; with the switch off a free chat shows no dead items', async () => {
+  await withDom(async ({ React, load, mount, settle, click, key, act, q, qa, byText, w, world }) => {
+    const { Composer } = await load('/src/v2/components/Composer.tsx');
+    const menuItems = async () => { await key(q('button[aria-label="Add"]'), 'Enter'); const items = qa('[role=menuitem]'); return items; };
+    // A free chat, switch off: only what works.
+    await mount(React.createElement(Composer, { project: null, showModel: false }));
+    await settle();
+    let items = await menuItems();
+    assert.deepEqual(items.map((i) => i.textContent.trim()), ['Tools and connections']);
+    assert.equal(items.filter((i) => i.hasAttribute('data-disabled')).length, 0);
+    await key(q('[role=menu]'), 'Escape');
+    // Inside a project.
+    await mount(React.createElement(Composer, { project: world.projects[0], showModel: false }));
+    await settle();
+    items = await menuItems();
+    const labels = items.map((i) => i.textContent.trim());
+    assert.ok(labels.includes('Add files to this project'));
+    assert.ok(labels.includes('Project files and instructions'));
+    assert.equal(items.filter((i) => i.hasAttribute('data-disabled')).length, 0, 'nothing disabled in the normal view');
+    // The menu item opens the file picker.
+    const picker = q('input[aria-label="Choose files to add to this project"]');
+    let opened = 0;
+    picker.click = () => { opened += 1; };
+    await click(byText('[role=menuitem]', 'Add files to this project'));
+    assert.equal(opened, 1);
+    // A file over the limit is refused on the spot, in words, before anything is sent.
+    const huge = new w.File(['x'], 'huge.pdf', { type: 'application/pdf' });
+    Object.defineProperty(huge, 'size', { value: 61 * 1024 * 1024 });
+    await act(async () => { Object.defineProperty(picker, 'files', { value: [huge], configurable: true }); picker.dispatchEvent(new w.Event('change', { bubbles: true })); });
+    await settle();
+    assert.match(q('[aria-label="Adding files"]').textContent, /huge\.pdf is 61 MB, over the 60 MB limit/);
+    assert.equal(world.requests.filter((r) => r.url.includes('/upload')).length, 0);
   });
 });

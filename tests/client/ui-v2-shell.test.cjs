@@ -382,7 +382,9 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   assert.doesNotMatch(projects, /PROJECTS\b/);
   // The Web chip adds the web-search toolbox to the turn; the + menu has no inert items.
   assert.match(read('data', 'use-chat.ts'), /readPref\('webSearch'[\s\S]*turnBoxesFor\(text,[\s\S]*\['web-search'\]/);
-  assert.match(read('components', 'Composer.tsx'), /disabled title="Attach files in the classic chat for now"/);
+  // "Add files" is real inside a project (it uploads into the project); the disabled entries remain only for the unfinished switch.
+  assert.match(read('components', 'Composer.tsx'), /Add files to this project/);
+  assert.doesNotMatch(read('components', 'Composer.tsx'), /Attach files in the classic chat for now/);
   assert.match(chat, /The reply ended without any answer text/);
   assert.match(read('surfaces', 'Agents.tsx'), /function LiveTools[\s\S]*fetchPermittedTools\(null, 'chat'\)/);
   assert.match(read('surfaces', 'Agents.tsx'), /decideTask\(task\.projectId, task\.id, approval\.id, decision\)/);

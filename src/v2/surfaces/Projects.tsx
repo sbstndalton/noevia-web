@@ -27,6 +27,7 @@ import { useShowUnfinished } from '../lib/unfinished';
 import { createProject, deleteProject } from '../../api';
 import type { Project } from '../../types';
 import { ArchiveDialog, InstructionsCard, MemoryCard, useSetArchived } from './ProjectCards';
+import { FilesCard } from './ProjectFiles';
 import { splitProjects } from '../lib/projects-model';
 
 const PROJECT_ICON: Record<string, LucideIcon> = {
@@ -174,13 +175,7 @@ function CardStack({ project }: { project: Project }) {
     <div className="flex flex-col gap-3">
       <InstructionsCard project={project} />
       <MemoryCard project={project} />
-      <Card>
-        <CardHeader><CardTitle>Context</CardTitle></CardHeader>
-        {(project.files || []).length === 0 && <span className="text-sm text-fg-subtle">No files or sources yet.</span>}
-        {(project.files || []).map((f) => (
-          <span key={f.name} className="flex items-center gap-2 text-sm text-fg-muted"><Folder className="size-4 shrink-0" /><span className="truncate">{f.name}</span></span>
-        ))}
-      </Card>
+      <FilesCard project={project} />
     </div>
   );
 }

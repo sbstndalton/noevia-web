@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ArrowUp, FileText, Square, FolderOpen, Globe, Paperclip, Plug, Plus, Wrench } from 'lucide-react';
 import { usePref } from '../lib/persist';
 import { go } from '../shell/routes';
@@ -11,6 +11,7 @@ import type { Project } from '../../types';
 import { composerKeyAction, sendHint, useAccountPreferences } from '../../user-preferences';
 import { useShowUnfinished } from '../lib/unfinished';
 import { useShell } from '../shell/shell-context';
+import { ProjectUploadStrip } from '../surfaces/ProjectFiles';
 
 interface Props {
   placeholder?: string;
@@ -39,6 +40,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
   const { sendKey } = useAccountPreferences();
   const unfinished = useShowUnfinished();
   const { openSettings } = useShell();
+  const fileInput = useRef<HTMLInputElement>(null);
   const send = () => {
     const t = text.trim();
     if (!t || streaming) return;
@@ -54,6 +56,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
       )}
       <div className="forced-outline flex flex-col gap-2.5 rounded-xl bg-elevated px-4 py-3 shadow-raised transition-shadow duration-fast focus-within:ring-1 focus-within:ring-border-strong">
         {inline}
+        {project && <ProjectUploadStrip project={project} inputRef={fileInput} />}
         <Textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -76,11 +79,19 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               <Button variant="ghost" size="icon-sm" aria-label="Add"><Plus strokeWidth={1.75} /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
+              {project && (
+                <>
+                  {/* In a project the files go into the project, where every chat in it can read them. */}
+                  <DropdownMenuItem onSelect={() => fileInput.current?.click()}><Paperclip /> Add files to this project</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => go('projects', project.id)}><FolderOpen /> Project files and instructions</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               {unfinished ? (
                 <>
-                  {/* Attachments are not wired in v2 yet: shown disabled so nothing here is a dead click. */}
-                  <DropdownMenuItem disabled title="Attach files in the classic chat for now"><Paperclip /> Add files</DropdownMenuItem>
-                  <DropdownMenuItem disabled title="Not available in v2 yet"><FolderOpen /> Project context</DropdownMenuItem>
+                  {/* Outside a project nothing can be attached yet: shown disabled (switch ON only) so nothing here is a dead click. */}
+                  {!project && <DropdownMenuItem disabled title="Open a project to add files"><Paperclip /> Add files</DropdownMenuItem>}
+                  {!project && <DropdownMenuItem disabled title="Not available in v2 yet"><FolderOpen /> Project context</DropdownMenuItem>}
                   <DropdownMenuItem disabled title="Not available in v2 yet"><FileText /> From the vault</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => go('agents', 'access')}><Wrench /> Tools</DropdownMenuItem>
                   <DropdownMenuSeparator />
