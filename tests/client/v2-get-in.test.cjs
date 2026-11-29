@@ -432,5 +432,5 @@ test('v2 no longer sends sign-in, invitation, recovery or add-a-passkey to the c
   assert.doesNotMatch(panes, /Add a passkey on the classic page/);
   assert.doesNotMatch(panes, /to="\/settings\/security"/);
   assert.match(read('main.tsx'), /<SignIn \{\.\.\.p\} \/>/);
-  assert.match(read('main.tsx'), /guided=\{\(p\) => <SetupWizard/);
+  assert.match(read('main.tsx'), /guided=\{[\s\S]*<PasskeyOffer[\s\S]*<SetupWizard/);
 });
