@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Archive, ArchiveRestore, ArrowLeft, Bot, BookOpen, Clock, LogOut, Cpu, Download, FolderInput, FolderKanban, ListFilter,
   MessageCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Server, Settings,
-  Sparkles, SquarePen, Sun, Trash2, UtensilsCrossed, type LucideIcon,
+  Sparkles, SquarePen, Sun, Trash2, UtensilsCrossed, ChevronRight, Hash, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { plainError } from '../lib/errors';
@@ -21,6 +21,10 @@ import { searchChatText } from '../../api';
 import { downloadChatExport } from '../../chat-export';
 import { archivePatch, restorePatch } from '../../chat-archive';
 import { chatMoveTargets } from '../../chat-move';
+import { hasTag, tagTree, type TagNode } from '../../chat-organise';
+import { parseSidebarQuery } from '../../sidebar-search';
+import { useFeature } from '../data/features';
+import { FILTER_TAG_EVENT } from '../components/ChatLinks';
 import { go, useSubroute, useSurface, type Surface } from './routes';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { visibleRailSections, type RailEntry } from './layout-model';
@@ -199,6 +203,29 @@ function ChatRowMenu({
   );
 }
 
+/** C19: the tags on the person's chats as a tree ("work/clients" sits under "work"); choosing one filters the chat list by it. */
+function TagTree({ nodes, onPick, open, toggle }: { nodes: TagNode[]; onPick: (path: string) => void; open: Record<string, boolean>; toggle: (path: string) => void }) {
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {nodes.map((tag) => (
+        <li key={tag.path}>
+          <div className="flex items-center gap-0.5">
+            {tag.children.length > 0
+              ? <button type="button" aria-label={`${open[tag.path] ? 'Hide' : 'Show'} tags under #${tag.path}`} aria-expanded={!!open[tag.path]} onClick={() => toggle(tag.path)} className="flex size-6 shrink-0 items-center justify-center rounded-sm text-fg-subtle hover:bg-hover hover:text-fg"><ChevronRight className={cn('size-3.5 transition-transform duration-fast', open[tag.path] && 'rotate-90')} strokeWidth={1.75} /></button>
+              : <span aria-hidden className="size-6 shrink-0" />}
+            <button type="button" aria-label={`Show chats tagged #${tag.path}`} onClick={() => onPick(tag.path)} className={cn(LIST_ROW, 'h-7 flex-1 gap-1 px-1.5 text-fg-muted')}>
+              <Hash className="size-3.5 shrink-0 text-fg-subtle" strokeWidth={1.75} />
+              <span className="flex-1 truncate text-left">{tag.name}</span>
+              <span aria-hidden className="shrink-0 text-xs text-fg-subtle">{tag.count}</span>
+            </button>
+          </div>
+          {tag.children.length > 0 && open[tag.path] && <div className="pl-4"><TagTree nodes={tag.children} onPick={onPick} open={open} toggle={toggle} /></div>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   const { chats: rows, projects, loaded, error, patchChat, deleteChat, moveChat } = useWorkspace();
   const surface = useSurface();
@@ -209,6 +236,9 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   const [textHits, setTextHits] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ChatRow | null>(null);
+  const framing = useFeature('chatFraming').on;
+  const [openTags, setOpenTags] = useState<Record<string, boolean>>({});
+  const [tagsClosed, setTagsClosed] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const focusSearch = useRef(false);
 
@@ -217,28 +247,41 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
     window.addEventListener(RAIL_SEARCH_EVENT, open);
     return () => window.removeEventListener(RAIL_SEARCH_EVENT, open);
   }, []);
+  // A tag chosen in the chat's Links panel filters the list the same way (only while chat organising is on).
+  useEffect(() => {
+    if (!framing) return;
+    const onTag = (e: Event) => { const tag = (e as CustomEvent<{ tag?: string }>).detail?.tag; if (typeof tag === 'string' && tag) { focusSearch.current = false; setQuery(`#${tag}`); } };
+    window.addEventListener(FILTER_TAG_EVENT, onTag);
+    return () => window.removeEventListener(FILTER_TAG_EVENT, onTag);
+  }, [framing]);
   // The field mounts on the render after the event: focus it then, not on a timer that can fire first.
   useEffect(() => { if (query !== null && focusSearch.current) { searchRef.current?.focus(); focusSearch.current = false; } }, [query]);
 
   const patch = (c: ChatRow, p: Partial<ChatRow>) => { void patchChat(c, p).catch(() => undefined); };
   const q = query?.trim().toLowerCase() ?? '';
+  // C19: with chat organising on, `#tag` words filter by the chat's tags (a parent tag also matches the tags under it); the rest is the usual text match.
+  const parsed = framing ? parseSidebarQuery(query ?? '') : { tags: [] as string[], text: q };
+  const tagQuery = parsed.tags.length > 0;
+  const textQuery = (tagQuery ? parsed.text : q).toLowerCase();
   // #1450 parity: titles match here, message text on the server (debounced).
   useEffect(() => {
-    if (q.length < 2) { setTextHits(new Set()); return; }
+    if (tagQuery || q.length < 2) { setTextHits(new Set()); return; }
     let live = true;
     const id = window.setTimeout(() => { searchChatText(q).then((r) => { if (live) setTextHits(new Set(r.chats)); }).catch(() => undefined); }, 250);
     return () => { live = false; window.clearTimeout(id); };
-  }, [q]);
+  }, [q, tagQuery]);
   const projectName = (c: ChatRow) => projects.find((p) => p.id === c.projectId)?.name;
   // "Active" = touched in the last day (the server keeps no unread state yet).
   const isActive = (c: ChatRow) => Date.now() - (c.updatedAt || 0) < 86400000;
   const visible = rows
     .filter((c) => !!c.archived === showArchived)
     .filter((c) => !activeOnly || isActive(c))
-    .filter((c) => !q || c.title.toLowerCase().includes(q) || projectName(c)?.toLowerCase().includes(q) || textHits.has(c.id));
+    .filter((c) => !tagQuery || parsed.tags.every((tag) => hasTag(c, tag)))
+    .filter((c) => !textQuery || c.title.toLowerCase().includes(textQuery) || projectName(c)?.toLowerCase().includes(textQuery) || (!tagQuery && textHits.has(c.id)));
   const pinned = visible.filter((c) => c.pinned);
   const rest = visible.filter((c) => !c.pinned);
   const archivedCount = rows.filter((c) => c.archived).length;
+  const tags = framing ? tagTree(rows) : [];
 
   const row = (c: ChatRow) => (
     <div key={c.id} className={cn(LIST_ROW, 'pr-1 text-fg-muted')}>
@@ -305,11 +348,19 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-rail-search]')?.focus()); } }}
-            placeholder="Search chats"
-            aria-label="Search chats by title or project"
+            placeholder={framing ? 'Search chats or #tag' : 'Search chats'}
+            aria-label={framing ? 'Search chats by title, project or #tag' : 'Search chats by title or project'}
             className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
           />
         </label>
+      )}
+      {framing && !q && tags.length > 0 && (
+        <div role="group" aria-label="Tags" className="flex flex-col gap-0.5 pb-1">
+          <button type="button" aria-expanded={!tagsClosed} onClick={() => setTagsClosed(!tagsClosed)} className="flex h-6 items-center gap-1 px-2 text-xs text-fg-subtle hover:text-fg">
+            <ChevronRight className={cn('size-3 transition-transform duration-fast', tagsClosed ? '' : 'rotate-90')} strokeWidth={1.75} /> Tags
+          </button>
+          {!tagsClosed && <TagTree nodes={tags} onPick={(path) => setQuery(`#${path}`)} open={openTags} toggle={(path) => setOpenTags((o) => ({ ...o, [path]: !o[path] }))} />}
+        </div>
       )}
       {pinned.length > 0 && <span className="px-2 pt-1 text-xs text-fg-subtle">Pinned</span>}
       {pinned.map(row)}

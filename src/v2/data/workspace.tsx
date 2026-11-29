@@ -5,7 +5,7 @@ import {
 import { invalidateCached } from '../../request-cache';
 import { enqueueKeyed, upsertChatMeta } from '../../chat-save';
 import { skippedChatIds, withoutSkipped } from '../../list-save';
-import type { ChatMeta, Project } from '../../types';
+import type { ChatFrame, ChatMeta, Project } from '../../types';
 
 // Phase 2: the person's real chat lists and projects from GET /api/workspace. Every list write is
 // the legacy whole-list save (POST /api/freechats, POST /api/projects/:id/chats), queued per list
@@ -25,6 +25,8 @@ interface WorkspaceState {
   upsertChat: (projectId: string | null, chatId: string, make: (existing: ChatMeta | undefined) => ChatMeta) => Promise<void>;
   deleteChat: (chat: ChatRow) => Promise<void>;
   moveChat: (chat: ChatRow, projectId: string | null) => Promise<void>;
+  /** C17: save an accepted chat frame (and move the chat into the framed project when it names another). Queued after the chat's own list saves; rejects when the save fails. */
+  acceptFrame: (chat: { id: string; projectId: string | null }, frame: ChatFrame, targetProjectId: string | null) => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceState | null>(null);
@@ -122,6 +124,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     await refresh();
   }), [refresh]);
 
+  const acceptFrame = useCallback((chat: { id: string; projectId: string | null }, frame: ChatFrame, targetProjectId: string | null) => enqueueKeyed(queue.current, listKey(chat.projectId), async () => {
+    await moveChatToProject(chat.id, targetProjectId, frame);
+    await refresh();
+  }), [refresh]);
+
   const chats = useMemo<ChatRow[]>(() => {
     const rows: ChatRow[] = [
       ...freeChats.map((c) => ({ ...c, projectId: null })),
@@ -130,8 +137,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return rows.filter((c) => c.mode !== 'cowork').sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }, [freeChats, projects]);
 
-  const value = useMemo(() => ({ loaded, error, projects, chats, refresh, patchChat, upsertChat, deleteChat, moveChat }),
-    [loaded, error, projects, chats, refresh, patchChat, upsertChat, deleteChat, moveChat]);
+  const value = useMemo(() => ({ loaded, error, projects, chats, refresh, patchChat, upsertChat, deleteChat, moveChat, acceptFrame }),
+    [loaded, error, projects, chats, refresh, patchChat, upsertChat, deleteChat, moveChat, acceptFrame]);
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
 

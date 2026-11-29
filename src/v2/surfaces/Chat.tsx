@@ -6,6 +6,11 @@ import { cn } from '../lib/utils';
 import { Composer } from '../components/Composer';
 import { AttachmentChips } from '../components/AttachmentChips';
 import { ContextMeter } from '../components/ContextMeter';
+import { ChatLinks } from '../components/ChatLinks';
+import { FrameChips } from '../components/FrameChips';
+import { useChatFrame } from '../data/chat-frame';
+import { useFeature } from '../data/features';
+import { chatDestinations } from '../../chat-frame';
 import { useContextMeter } from '../data/context-meter';
 import { useChatAttachments, useFileDrop } from '../data/chat-attachments';
 import { pastedName } from '../lib/chat-attach';
@@ -270,9 +275,14 @@ export function ChatSurface() {
   // A chat started from a project page is filed in that project from its first message.
   const [started] = useState(() => peekProjectChat(chatId));
   const chat = useChat(chatId, row, !!sub && !started, started?.projectId ?? null);
+  // C17: chat organising (suggested project and tags) is the server's switch; off means no request of its own.
+  const framing = useFeature('chatFraming').on;
+  const frame = useChatFrame(framing);
   const sendRef = useRef(chat.send);
   sendRef.current = chat.send;
-  useEffect(() => { const s = takeProjectChat(chatId); if (s) void sendRef.current(s.text); }, [chatId]);
+  const suggestRef = useRef(frame.suggest);
+  suggestRef.current = frame.suggest;
+  useEffect(() => { const s = takeProjectChat(chatId); if (s) { void suggestRef.current(chatId, s.text, s.projectId); void sendRef.current(s.text); } }, [chatId]);
   const project = projects.find((p) => p.id === row?.projectId) ?? null;
   // Files attached to a message: into the open project, or (free chat) the chat's own storage. A chat started from a project page is already in it.
   const attachProject = project ?? projects.find((p) => p.id === started?.projectId) ?? null;
@@ -309,6 +319,8 @@ export function ChatSurface() {
     // A new chat gets its address now, without a remount, so its reply keeps streaming.
     if (!sub) window.history.replaceState(null, '', `#/chat/${chatId}`);
     stick.current = true;
+    // C17: a new chat's first message also asks for a suggested project and tags; it never delays the reply.
+    if (messages.length === 0) void frame.suggest(chatId, text, project?.id ?? started?.projectId ?? null);
     void chat.send(text, undefined, turn);
   };
 
@@ -316,7 +328,7 @@ export function ChatSurface() {
   const missing = !!sub && loaded && !row && !chat.loading && messages.length === 0;
   const transcript = () => messages.map((m) => `**${m.role === 'user' ? 'You' : `Noevia${m.senderLabel ? ` (${m.senderLabel})` : ''}`}**\n\n${m.content}`).join('\n\n');
   // Pin, rename, export and move live in the chat's rail menu; the header keeps only Copy chat.
-  const chatActions = messages.length === 0 ? null : <CopyButton text={transcript()} label="Copy chat" />;
+  const chatActions = messages.length === 0 ? null : <>{framing && row && <ChatLinks chat={row} chats={chats} onOpen={(id) => go('chat', id)} />}<CopyButton text={transcript()} label="Copy chat" /></>;
   const title = row?.title || (empty ? 'New chat' : messages.find((m) => m.role === 'user')?.content.slice(0, 60) || 'Chat');
 
   return (
@@ -365,7 +377,13 @@ export function ChatSurface() {
               <Column className="flex flex-col gap-6 py-8">
                 {chat.loading && <p className="text-sm text-fg-subtle">Loading chat…</p>}
                 {messages.map((m, i) => m.role === 'user' ? (
-                  <UserMessage key={m.id} m={m} chat={chat} />
+                  <div key={m.id} className="flex flex-col gap-3">
+                    <UserMessage m={m} chat={chat} />
+                    {i === 0 && framing && frame.drafts[chatId] && (
+                      <FrameChips draft={frame.drafts[chatId]} projects={chatDestinations(projects).map((p) => ({ id: p.id, name: p.name }))}
+                        onAction={(a) => frame.act(chatId, a)} onAccept={(tagText) => { const d = frame.drafts[chatId]; if (d) void frame.accept(chatId, d, tagText); }} />
+                    )}
+                  </div>
                 ) : (
                   <AssistantMessage key={m.id} m={m} prev={messages[i - 1]?.role === 'user' ? messages[i - 1] : undefined} last={i === messages.length - 1} chat={chat} project={project} />
                 ))}
