@@ -454,7 +454,7 @@ export function deleteProject(projectId: string): Promise<{ ok: true }> {
 
 export function saveProjectConfig(
   projectId: string,
-  patch: Partial<Pick<Project, 'name' | 'goal' | 'instructions' | 'model' | 'memories' | 'files' | 'icon' | 'color'>> & {
+  patch: Partial<Pick<Project, 'name' | 'goal' | 'instructions' | 'model' | 'memories' | 'files' | 'icon' | 'color' | 'archived' | 'pinned'>> & {
     provider?: string;
     routing?: 'manual' | 'auto';
     reasoningEffort?: 'default' | 'low' | 'high' | null;

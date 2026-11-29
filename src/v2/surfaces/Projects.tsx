@@ -26,6 +26,7 @@ import { shortAge, useWorkspace } from '../data/workspace';
 import { useShowUnfinished } from '../lib/unfinished';
 import { createProject, deleteProject } from '../../api';
 import type { Project } from '../../types';
+import { InstructionsCard } from './ProjectCards';
 
 const PROJECT_ICON: Record<string, LucideIcon> = {
   server: Server,
@@ -149,10 +150,7 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
 function CardStack({ project }: { project: Project }) {
   return (
     <div className="flex flex-col gap-3">
-      <Card>
-        <CardHeader><CardTitle>Instructions</CardTitle></CardHeader>
-        <p className="whitespace-pre-wrap break-words text-sm text-fg-muted">{project.instructions?.trim() || 'No instructions yet. Add them in the classic project page.'}</p>
-      </Card>
+      <InstructionsCard project={project} />
       <Card>
         <CardHeader><CardTitle>Memory</CardTitle><Badge variant="outline"><Lock /> Only you</Badge></CardHeader>
         <CardContent>
