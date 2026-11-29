@@ -111,7 +111,7 @@ function Downloads() {
             <span className="flex-1 truncate text-sm">{r.name}</span>
             <span className="text-xs text-fg-subtle">{r.size}</span>
             <Badge variant={r.fit.startsWith('Spills') ? 'warning' : 'success'}>{r.fit}</Badge>
-            <Button size="icon-sm" variant="ghost" aria-label={`Download ${r.name}`}><Download /></Button>
+            <Button size="icon-sm" variant="ghost" aria-label={`Download ${r.name}`} disabled title="Sample: downloads are not wired yet"><Download /></Button>
           </div>
         ))}
       </div>
@@ -122,8 +122,8 @@ function Downloads() {
             <div className="flex items-center gap-2 text-sm">
               <span className="flex-1 truncate">{d.name}</span>
               <span className="text-xs text-fg-subtle">{d.progress}%</span>
-              <Button size="icon-sm" variant="ghost" aria-label="Pause"><Pause /></Button>
-              <Button size="icon-sm" variant="ghost" aria-label="Cancel"><X /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label="Pause" disabled title="Sample: downloads are not wired yet"><Pause /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label="Cancel" disabled title="Sample: downloads are not wired yet"><X /></Button>
             </div>
             <Progress value={d.progress} aria-label={`${d.name} progress`} />
           </div>
@@ -191,7 +191,7 @@ function AutoTune() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button variant="ghost">Revert to last config</Button>
+        <Button variant="ghost" disabled title="Sample: no previous config is stored yet">Revert to last config</Button>
       </div>
       {requested && <p className="text-sm text-fg-muted">Preview only: no run was started. Phase 2 wires this to the auto-tune script.</p>}
     </div>

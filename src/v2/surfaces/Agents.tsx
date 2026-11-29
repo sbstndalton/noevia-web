@@ -207,7 +207,7 @@ function RemoteDesktop() {
           <StatusDot state={control ? 'waiting' : 'running'} />
           <Globe className="size-3 shrink-0" />
           <span className="min-w-0 flex-1 truncate font-mono">searx.local/search?q=llama.cpp+--fit</span>
-          <Button variant="ghost" size="icon-sm" aria-label="Reload page" className="size-6">
+          <Button variant="ghost" size="icon-sm" aria-label="Reload page" className="size-6" disabled title="Sample: the remote browser is not connected yet">
             <RotateCw className="size-3" />
           </Button>
         </div>
@@ -270,7 +270,7 @@ function RunView({ harness, task }: { harness: string; task: string }) {
         </ol>
         {!started && (
           <div className="flex gap-2">
-            <Button size="sm" variant="ghost">Edit plan</Button>
+            <Button size="sm" variant="ghost" disabled title="Sample: plans cannot be edited yet">Edit plan</Button>
             <Button size="sm" onClick={() => setStarted(true)}>Start</Button>
           </div>
         )}
@@ -1071,7 +1071,7 @@ function AccessTab() {
               <span className="block text-sm">{p.name}</span>
               <span className="block text-xs text-fg-subtle">{p.note}</span>
             </span>
-            {p.state === 'disconnected' && <Button size="sm" variant="outline">Connect</Button>}
+            {p.state === 'disconnected' && <Button size="sm" variant="outline" disabled title="Sample: connecting is not wired yet">Connect</Button>}
           </div>
         ))}
       </section>
