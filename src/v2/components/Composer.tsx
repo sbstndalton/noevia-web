@@ -34,6 +34,8 @@ interface Props {
   /** While a reply streams, Send becomes Stop (legacy ChatView parity). */
   streaming?: boolean;
   onStop?: () => void;
+  /** Something else (a compaction) is working on the chat: sending waits. */
+  busy?: boolean;
   /** The open chat's project: the model picker saves to it (free chats follow the routing default). */
   project?: Project | null;
   /** C23: where the half-typed message is kept (a chat's id). Without it nothing is kept. */
@@ -42,7 +44,7 @@ interface Props {
 }
 
 /** C2 composer: 14px box, chip row underneath, quiet model text, G4 round send. No stub voice button (NEON §2 cut list). */
-export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, project = null, attachments, draftKey, className }: Props) {
+export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, busy = false, project = null, attachments, draftKey, className }: Props) {
   const { text, setText, clear: clearText } = useDraft(draftKey);
   const [web, setWeb] = usePref('webSearch', false);
   const { sendKey } = useAccountPreferences();
@@ -51,7 +53,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
   const fileInput = useRef<HTMLInputElement>(null);
   const send = () => {
     const t = text.trim();
-    if (!t || streaming || attachments?.busy) return;
+    if (!t || streaming || busy || attachments?.busy) return;
     onSend?.(t, attachments?.take());
     clearText();
   };
@@ -158,7 +160,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               <Square className="fill-current" strokeWidth={2} />
             </Button>
           ) : (
-            <Button variant="brand" size="round" aria-label="Send" onClick={send} disabled={!text.trim() || !!attachments?.busy}>
+            <Button variant="brand" size="round" aria-label="Send" onClick={send} disabled={!text.trim() || busy || !!attachments?.busy}>
               <ArrowUp strokeWidth={2} />
             </Button>
           )}

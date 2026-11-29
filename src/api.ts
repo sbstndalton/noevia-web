@@ -8,6 +8,7 @@ import type {
   ChatGptPoll,
   ChatGptStatus,
   ChatMeta,
+  ContextMeter,
   DiaryCorpus,
   HealthState,
   HistoryEntry,
@@ -653,6 +654,11 @@ export function fetchChatHistoryRevision(chatId: string): Promise<{ history: His
     history: withPartialTurn(Array.isArray(r.history) ? r.history : [], r.partial),
     revision: typeof r.revision === 'string' ? r.revision : null,
   }));
+}
+
+/** The server's measurement of how full a chat's model memory is (GET /api/chats/:id/context-window), or null when it has none. */
+export function fetchContextWindow(chatId: string): Promise<ContextMeter | null> {
+  return getJson<{ meter?: ContextMeter | null }>(`/api/chats/${encodeURIComponent(chatId)}/context-window`).then((r) => r.meter ?? null);
 }
 
 // ── Free (non-project) chats — server-side metas so they survive browsers ──

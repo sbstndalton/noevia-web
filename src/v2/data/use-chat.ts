@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 import { planRegenerate, resendOutcome, type ResendOutcome } from '../../regenerate';
 import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../tool-call-state';
 import { mergeTranscripts } from '../../transcript-merge';
+import { contextMeterFromEvent, utf8Bytes } from '../../context-meter';
 import {
   answersBeforeRegenerate, branchesBeforeEdit, entriesFor, messageFromEntry, selectAnswer, selectBranch, withStoredAnswers,
   type VariantSource,
@@ -171,6 +172,10 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
           const chip = finishedToolCall(done >= 0 ? tools[done] : undefined, { name: ev.name, text: ev.text, applied: ev.applied === true, target: ev.target, declined: ev.declined === true, notRun: ev.notRun === true, public: ev.public === true }, TOOL_RESULT_LIMIT);
           if (done >= 0) tools[done] = chip; else tools.push(chip);
           patchReply(replyId, { toolCalls: tools.filter(Boolean).map((c) => ({ ...c })) });
+        } else if (ev.type === 'context') {
+          // The server's measure of how full the chat's memory is, kept on this reply for the context meter (never saved).
+          const meter = contextMeterFromEvent(ev);
+          if (meter) patchReply(replyId, (m) => ({ ...m, contextMeter: { meter, replyBytes: utf8Bytes(m.content) } }));
         } else if (ev.type === 'ui' && typeof ev.uiId === 'string') patchReply(replyId, { ui: { uiId: ev.uiId, spec: ev.spec } });
         else if (ev.type === 'sources' && Array.isArray(ev.sources)) patchReply(replyId, { sources: ev.sources });
         else if (ev.type === 'usage') {

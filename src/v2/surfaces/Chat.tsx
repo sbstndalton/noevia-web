@@ -5,6 +5,8 @@ import {
 import { cn } from '../lib/utils';
 import { Composer } from '../components/Composer';
 import { AttachmentChips } from '../components/AttachmentChips';
+import { ContextMeter } from '../components/ContextMeter';
+import { useContextMeter } from '../data/context-meter';
 import { useChatAttachments, useFileDrop } from '../data/chat-attachments';
 import { pastedName } from '../lib/chat-attach';
 import { NoeviaMark } from '../components/NoeviaMark';
@@ -281,6 +283,7 @@ export function ChatSurface() {
   const unfinished = useShowUnfinished();
   const segmentInTopbar = unfinished && layout.modeSwitch === 'topbar' && !isMobile;
   const { messages } = chat;
+  const context = useContextMeter(chatId, project?.id ?? null, messages, chat.streaming);
 
   const viewport = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(true);
@@ -376,7 +379,7 @@ export function ChatSurface() {
             )}
           </div>
           {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
-          <Column width="composer" className="pb-4 print:hidden"><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} attachments={attachments} draftKey={draftKey} /></Column>
+          <Column width="composer" className="pb-4 print:hidden"><ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} attachments={attachments} draftKey={draftKey} /></Column>
         </>
       )}
       {drop.over && (
