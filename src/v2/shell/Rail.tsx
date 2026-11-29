@@ -299,7 +299,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
             ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Escape') setQuery(null); }}
+            onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('button[aria-label="Search chats"]')?.focus()); } }}
             placeholder="Search chats"
             aria-label="Search chats by title or project"
             className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
