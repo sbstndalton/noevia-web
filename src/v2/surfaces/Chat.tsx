@@ -6,6 +6,8 @@ import { cn } from '../lib/utils';
 import { Composer } from '../components/Composer';
 import { AttachmentChips } from '../components/AttachmentChips';
 import { ContextMeter } from '../components/ContextMeter';
+import { useSkillPinOptions } from '../../components/SkillPinPicker';
+import type { SkillPin } from '../../api-contract';
 import { ChatLinks } from '../components/ChatLinks';
 import { FrameChips } from '../components/FrameChips';
 import { useChatFrame } from '../data/chat-frame';
@@ -293,6 +295,11 @@ export function ChatSurface() {
   const unfinished = useShowUnfinished();
   const segmentInTopbar = unfinished && layout.modeSwitch === 'topbar' && !isMobile;
   const { messages } = chat;
+  // C28: a skill pinned to the next message. Reset when the chat or its project changes, after a send, and when the skill is no longer offered.
+  const [skillPin, setSkillPin] = useState('');
+  const skillOptions = useSkillPinOptions(project?.id ?? null, `${project?.updatedAt ?? ''}:${chat.streaming}`, true);
+  useEffect(() => { setSkillPin(''); }, [chatId, project?.id]);
+  useEffect(() => { if (skillPin && !skillOptions.some((o) => o.value === skillPin)) setSkillPin(''); }, [skillOptions, skillPin]);
   const context = useContextMeter(chatId, project?.id ?? null, messages, chat.streaming);
 
   const viewport = useRef<HTMLDivElement>(null);
@@ -321,7 +328,8 @@ export function ChatSurface() {
     stick.current = true;
     // C17: a new chat's first message also asks for a suggested project and tags; it never delays the reply.
     if (messages.length === 0) void frame.suggest(chatId, text, project?.id ?? started?.projectId ?? null);
-    void chat.send(text, undefined, turn);
+    void chat.send(text, undefined, { ...turn, ...(skillPin ? { skill: skillPin as SkillPin } : {}) });
+    setSkillPin('');
   };
 
   const empty = messages.length === 0 && !chat.loading;
@@ -346,7 +354,7 @@ export function ChatSurface() {
             <Column width="composer" className="relative flex flex-col items-center gap-5 px-0">
               <NoeviaMark className="size-9 text-fg" />
               <h1 className="-mt-2 text-center text-balance font-display font-display-greeting text-display text-fg">{greeting(user.displayName || user.username)}</h1>
-              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} draftKey={draftKey} />
+              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
               {layout.suggestions === 'show' && <ul aria-label="Suggestions" className="flex w-full flex-col gap-0.5 px-1 pt-2">
                 {(unfinished ? SUGGESTIONS : STARTERS).map((g) => {
@@ -397,7 +405,7 @@ export function ChatSurface() {
             )}
           </div>
           {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
-          <Column width="composer" className="pb-4 print:hidden"><ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} attachments={attachments} draftKey={draftKey} /></Column>
+          <Column width="composer" className="pb-4 print:hidden"><ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} /></Column>
         </>
       )}
       {drop.over && (

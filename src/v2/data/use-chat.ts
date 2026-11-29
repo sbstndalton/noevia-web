@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, streamChat } from '../../api';
 import { turnBoxesFor } from '../../tool-catalogue';
 import { turnImageIdsToSend } from '../../turn-images';
+import { storablePin } from '../../skill-pin-store';
+import type { SkillPin } from '../../api-contract';
 import { notifyIfAway } from '../../components/notifications/notify';
 import { readPref } from '../lib/persist';
 import { declinedNames, editBase, modelHistory, rerunBase } from '../../applied-writes';
@@ -30,12 +32,15 @@ export const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)
 const TOOL_RESULT_LIMIT = 4000;
 
 /** `files` and `turnImageIds` are the message's attachments (shown on it, and the pictures the model looks at). */
-interface Turn { resend?: ResendOutcome; variantOf?: VariantSource; files?: string[]; turnImageIds?: string[] }
+interface Turn { resend?: ResendOutcome; variantOf?: VariantSource; files?: string[]; turnImageIds?: string[]; /** C28: one reviewed skill version for this message (`skill_<id>@<sha256>`); Retry, Regenerate and Edit send the same one again. */ skill?: SkillPin }
 
 /** `chatId` is the open chat (a fresh id for a new one); `existing` says the server already has it. */
 // A reload or tab close aborts the in-flight request; that is not a network failure and must not be written into the chat as one.
 let pageUnloading = false;
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { pageUnloading = true; });
+
+/** The pin a sent message carried, in the shape `send` takes. */
+const pinOf = (m: Message): { skill?: SkillPin } => { const pin = storablePin(m.skill); return pin ? { skill: pin as SkillPin } : {}; };
 
 export function useChat(chatId: string, chat: ChatRow | null, existing: boolean, projectId: string | null) {
   const { upsertChat, patchChat } = useWorkspace();
@@ -109,7 +114,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       : turn.variantOf?.kind === 'branch' ? branchesBeforeEdit(turn.variantOf.user, turn.variantOf.tail) : {};
     const sentImages = turnImageIdsToSend(turn.turnImageIds);
     // The attachments stay on the message in this session, so Retry, Regenerate and Edit send them again.
-    const userMsg: Message = { id: uid(), role: 'user', content: text, ...(sentImages.length ? { turnImageIds: sentImages } : {}), ...(turn.files?.length ? { files: turn.files } : {}), ...variantFields };
+    const sentPin = storablePin(turn.skill);
+    const userMsg: Message = { id: uid(), role: 'user', content: text, ...(sentPin ? { skill: sentPin } : {}), ...(sentImages.length ? { turnImageIds: sentImages } : {}), ...(turn.files?.length ? { files: turn.files } : {}), ...variantFields };
     const history = modelHistory(before);
     const replyId = uid();
     loadedFor.current = chatId;
@@ -145,6 +151,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     try {
       for await (const ev of streamChat({ spaceId: home || 'free', message: text, history, projectId: home, chatId, mode: 'chat', turnImageIds: sentImages,
         ...(turnToolboxes.length ? { turnToolboxes } : {}),
+        ...(turn.skill ? { skill: turn.skill } : {}),
         ...(turn.resend ? { resend: turn.resend } : {}) }, controller.signal)) {
         if (settled && ev.type !== 'title') continue;
         if (ev.type === 'status' && ev.text) patchReply(replyId, { processingStatus: ev.text });
@@ -231,7 +238,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const index = msgs.findIndex((m) => m.id === messageId && (m.error || m.interrupted || m.stopped));
     if (streaming || index !== msgs.length - 1 || index < 1 || msgs[index - 1].role !== 'user') return;
     const prompt = msgs[index - 1];
-    void send(prompt.content, rerunBase(msgs, index), { resend: resendOutcome('retry', msgs[index]), files: prompt.files, turnImageIds: prompt.turnImageIds });
+    void send(prompt.content, rerunBase(msgs, index), { resend: resendOutcome('retry', msgs[index]), files: prompt.files, turnImageIds: prompt.turnImageIds, ...pinOf(prompt) });
   }, [send, streaming]);
 
   /** Continue a reply that was cut off (interrupted or stopped): the legacy "Continue" prompt. */
@@ -242,7 +249,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const msgs = ref.current;
     const plan = planRegenerate(msgs, messageId);
     if (streaming || !plan) return;
-    void send(plan.userText, plan.base, { files: msgs[msgs.length - 2].files, turnImageIds: plan.turnImageIds, resend: resendOutcome('regenerate', msgs[msgs.length - 1]), variantOf: { kind: 'answer', user: msgs[msgs.length - 2], reply: msgs[msgs.length - 1] } });
+    void send(plan.userText, plan.base, { files: msgs[msgs.length - 2].files, turnImageIds: plan.turnImageIds, ...(plan.skill ? { skill: plan.skill as SkillPin } : {}), resend: resendOutcome('regenerate', msgs[msgs.length - 1]), variantOf: { kind: 'answer', user: msgs[msgs.length - 2], reply: msgs[msgs.length - 1] } });
   }, [send, streaming]);
 
   /** Edit a sent message and re-run from there; the old version stays as a stored branch. */
@@ -251,7 +258,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const index = msgs.findIndex((m) => m.id === messageId);
     const text = nextText.trim();
     if (streaming || index < 0 || msgs[index].role !== 'user' || !text) return;
-    void send(text, editBase(msgs, index), { files: msgs[index].files, turnImageIds: msgs[index].turnImageIds, variantOf: { kind: 'branch', user: msgs[index], tail: msgs.slice(index + 1) } });
+    void send(text, editBase(msgs, index), { files: msgs[index].files, turnImageIds: msgs[index].turnImageIds, ...pinOf(msgs[index]), variantOf: { kind: 'branch', user: msgs[index], tail: msgs.slice(index + 1) } });
   }, [send, streaming]);
 
   const showVariant = useCallback((pick: (msgs: Message[]) => Message[] | null) => {

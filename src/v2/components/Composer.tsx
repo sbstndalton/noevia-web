@@ -16,6 +16,8 @@ import { ComposerChips } from './AttachmentChips';
 import type { ChatAttachments } from '../data/chat-attachments';
 import { attachWhere, clipboardFiles, pastedName, pictureCapNote } from '../lib/chat-attach';
 import { useDraft } from '../data/chat-draft';
+import { SkillPinSelect } from './SkillPin';
+import type { SkillPinOption } from '../../components/SkillPinPicker';
 
 interface Props {
   placeholder?: string;
@@ -38,13 +40,15 @@ interface Props {
   busy?: boolean;
   /** The open chat's project: the model picker saves to it (free chats follow the routing default). */
   project?: Project | null;
+  /** C28: pin one skill to the next message (a project chat with reviewed skills). Without options nothing shows. */
+  skillPin?: { options: SkillPinOption[]; value: string; onChange: (value: string) => void };
   /** C23: where the half-typed message is kept (a chat's id). Without it nothing is kept. */
   draftKey?: string;
   className?: string;
 }
 
 /** C2 composer: 14px box, chip row underneath, quiet model text, G4 round send. No stub voice button (NEON §2 cut list). */
-export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, busy = false, project = null, attachments, draftKey, className }: Props) {
+export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, busy = false, project = null, attachments, draftKey, skillPin, className }: Props) {
   const { text, setText, clear: clearText } = useDraft(draftKey);
   const [web, setWeb] = usePref('webSearch', false);
   const { sendKey } = useAccountPreferences();
@@ -152,6 +156,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               <span className="hidden sm:inline">Web</span>
             </button>
           )}
+          {skillPin && <SkillPinSelect options={skillPin.options} value={skillPin.value} onChange={skillPin.onChange} disabled={streaming || busy} />}
           {chips}
           <div className="flex-1" />
           {showModel && <ModelPicker project={project} />}
