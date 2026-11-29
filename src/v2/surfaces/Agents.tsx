@@ -1253,7 +1253,7 @@ function AwaySummary({
       <header className="flex items-center gap-2">
         <Coffee className="size-4 shrink-0 text-brand" strokeWidth={1.75} />
         <h2 className="flex-1 text-sm font-medium">
-          While you were away <span className="font-normal text-fg-subtle">· since {since}</span>
+          While you were away <span className="whitespace-nowrap font-normal text-fg-subtle">· since {since}</span>
           {!live && <> <Badge variant="outline">Sample</Badge></>}
         </h2>
         <Button size="sm" variant="ghost" onClick={onDismiss}>Caught up</Button>
