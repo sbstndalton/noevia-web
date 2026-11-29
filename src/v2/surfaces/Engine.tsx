@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { plainError } from '../lib/errors';
 import { CheckCircle2, Circle, Download, Loader2, Pause, RotateCcw, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
@@ -284,7 +285,7 @@ function usePolled<T>(load: () => Promise<T>, pollMs: number, keepPolling: (v: T
       if (!live) return;
       setData(v); setError('');
       if (keepPolling(v)) timer = window.setTimeout(run, pollMs);
-    }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : 'Could not read this from the server.'); });
+    }).catch((e: unknown) => { if (live) setError(plainError(e, 'Could not read this right now. Try again in a moment.')); });
     void run();
     return () => { live = false; window.clearTimeout(timer); };
     // `load` is a stable module function; `tick` re-reads after a change.
@@ -316,7 +317,7 @@ function RealDownloads() {
   if (!jobs) return <p className="px-1 py-4 text-sm text-fg-subtle">Reading downloads…</p>;
   const running = (j: DownloadJob) => j.status === 'queued' || j.status === 'downloading';
   const shown = [...jobs.filter(running), ...jobs.filter((j) => !running(j)).slice(0, 5)];
-  const cancel = (id: string) => { setFailure(''); void cancelDownloadJob(id).then(reload).catch((e: unknown) => setFailure(e instanceof Error ? e.message : 'Could not cancel.')); };
+  const cancel = (id: string) => { setFailure(''); void cancelDownloadJob(id).then(reload).catch((e: unknown) => setFailure(plainError(e, 'Could not cancel.'))); };
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-sm font-medium">Downloads</h2>
@@ -510,7 +511,7 @@ export function EngineSurface() {
   useEffect(() => {
     let live = true;
     fetchInstalledModels().then((rows) => { if (live) { setModels(rows); setModel((cur) => cur ?? rows.find((r) => r.loaded) ?? rows[0] ?? null); } })
-      .catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : 'Could not load the model list.'); });
+      .catch((e: unknown) => { if (live) setError(plainError(e, 'Could not load the model list right now.')); });
     return () => { live = false; };
   }, []);
   return (

@@ -341,3 +341,28 @@ test('whole shell, rendered: the rail offers only what is real, and the switch b
     for (const re of [/Scheduled/, /Daily brief/, /Agents/, /Diary/]) assert.match(on, re, `ON shows ${re}`);
   });
 });
+
+// ── Retest 4 fixes: plain error text, unknown deep links ─────────────────────────────────────
+
+test('plainError keeps a sentence for a person and hides route names and status text', () => {
+  const { plainError } = require(path.join(V2, 'lib', 'errors.ts'));
+  assert.equal(plainError(new Error('stub: /api/usage'), 'Fallback.'), 'Fallback.');
+  assert.equal(plainError(new Error('HTTP 404'), 'Fallback.'), 'Fallback.');
+  assert.equal(plainError(new Error('TypeError: x is undefined'), 'Fallback.'), 'Fallback.');
+  assert.equal(plainError(new Error('x'.repeat(200)), 'Fallback.'), 'Fallback.');
+  assert.equal(plainError('not an error', 'Fallback.'), 'Fallback.');
+  assert.equal(plainError(new Error('Only an administrator can do this.'), 'Fallback.'), 'Only an administrator can do this.');
+});
+
+test('Engine, Diary and Projects read errors go through plainError, never the raw message', () => {
+  for (const f of ['Engine.tsx', 'Diary.tsx', 'Projects.tsx']) {
+    const src = read('surfaces', f);
+    assert.match(src, /plainError\(/, f);
+    assert.doesNotMatch(src, /e instanceof Error \? e\.message/, `${f} still shows a raw message`);
+  }
+});
+
+test('an address that names no surface (#/vault) is rewritten to #/chat', () => {
+  assert.match(read('shell', 'routes.ts'), /export function hashIsUnknownSurface/);
+  assert.match(read('shell', 'AppShell.tsx'), /hashIsUnknownSurface\(\)\) window\.location\.replace\('#\/chat'\)/);
+});

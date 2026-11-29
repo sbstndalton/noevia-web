@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { plainError } from '../lib/errors';
 import { ArrowLeft, FileText, Folder, Link2, Lock, MoreHorizontal, Plus, Search, Server, Sparkles, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile } from '../lib/use-mobile';
@@ -48,7 +49,7 @@ function NewProjectDialog({ open, onOpenChange, onCreated }: { open: boolean; on
       onOpenChange(false);
       onCreated(p);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not create the project.');
+      setError(plainError(e, 'Could not create the project.'));
     } finally { setBusy(false); }
   };
   return (
@@ -81,7 +82,7 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
   }, [query, live]);
   const remove = async () => {
     if (!doomed) return;
-    try { await deleteProject(doomed.id); setDoomed(null); await refresh(); } catch (e) { setFailure(e instanceof Error ? e.message : 'Could not delete the project.'); setDoomed(null); }
+    try { await deleteProject(doomed.id); setDoomed(null); await refresh(); } catch (e) { setFailure(plainError(e, 'Could not delete the project.')); setDoomed(null); }
   };
   return (
     <Column width="page" className="flex flex-col gap-6 py-10">

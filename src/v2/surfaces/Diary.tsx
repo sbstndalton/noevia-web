@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { plainError } from '../lib/errors';
 import { CalendarDays, Lock } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
@@ -68,7 +69,7 @@ function DiaryReader() {
       const rows = [...new Map(r.months.map((m) => [m.id, m])).values()].sort((a, b) => b.id.localeCompare(a.id));
       setMonths(rows);
       setOpen((cur) => cur ?? rows[0]?.id ?? null);
-    }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : 'Could not read your Diary.'); });
+    }).catch((e: unknown) => { if (live) setError(plainError(e, 'Could not read your Diary right now.')); });
     return () => { live = false; };
   }, []);
   useEffect(() => {
@@ -77,7 +78,7 @@ function DiaryReader() {
     setDays(null);
     fetchDiaryMonth(open)
       .then((c) => { if (live) setDays(Object.entries(splitDays(c.todayLog ?? '')).sort((a, b) => b[0].localeCompare(a[0]))); })
-      .catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : 'Could not read that month.'); });
+      .catch((e: unknown) => { if (live) setError(plainError(e, 'Could not read that month right now.')); });
     return () => { live = false; };
   }, [open]);
   return (

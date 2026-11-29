@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../components
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '../components/ui/drawer';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { AccountRow, RAIL_SEARCH_EVENT, Rail, RailSections, SURFACE_META } from './Rail';
-import { go, useSurface, type Surface } from './routes';
+import { go, hashIsUnknownSurface, useSurface, type Surface } from './routes';
 import { resolveSurface, surfaceVisible } from '../lib/unfinished-model';
 import { useNavFacts } from './nav-facts';
 import { useAgentsProbeSettled } from '../data/agents-availability';
@@ -45,7 +45,7 @@ export function AppShell() {
   const probed = useAgentsProbeSettled();
   // Keep the address honest too: `#/agents/tasks` would otherwise open Chat with a chat id of "tasks".
   useEffect(() => {
-    if (urlSurface !== surface && (urlSurface !== 'agents' || probed)) window.location.replace('#/chat');
+    if ((urlSurface !== surface && (urlSurface !== 'agents' || probed)) || hashIsUnknownSurface()) window.location.replace('#/chat');
   }, [urlSurface, surface, probed]);
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
