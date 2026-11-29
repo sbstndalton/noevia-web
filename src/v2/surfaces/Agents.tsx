@@ -578,9 +578,10 @@ function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]
 
 /** Run a brief now, pause or resume the agents, and the Stop-all kill switch. Only shown when the backend answers (S1 routes). */
 function AgentControls({
-  settings, onRunBrief, onSetPaused, onStopAll, onOpenRun,
+  settings, onRunBrief, onSetPaused, onStopAll, onOpenRun, here = 'feed',
 }: {
   settings: AgentsSettings | null;
+  here?: 'feed' | 'tasks';
   onRunBrief: () => Promise<{ runId: string }>;
   onSetPaused: (paused: boolean) => Promise<void>;
   onStopAll: () => Promise<{ cancelled: number }>;
@@ -596,7 +597,7 @@ function AgentControls({
     setBusy('brief'); setNote(null);
     try {
       const { runId } = await onRunBrief();
-      setNote({ tone: 'ok', text: 'Brief started. It shows in Tasks.', runId });
+      setNote({ tone: 'ok', text: here === 'tasks' ? 'Brief started. It shows in the list below.' : 'Brief started. It shows in Tasks.', runId: here === 'tasks' ? undefined : runId });
     } catch (e) { fail(e); } finally { setBusy(null); }
   };
   const setPaused = async (next: boolean) => {
@@ -613,7 +614,7 @@ function AgentControls({
   };
 
   return (
-    <section aria-label="Agent controls" className="flex flex-col gap-2">
+    <section aria-label="Agent controls" data-agent-controls={here} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" data-run-brief disabled={busy !== null || paused} title={paused ? 'Agents are paused' : undefined} onClick={() => void runBrief()}>
           <Play /> Run brief now
@@ -917,9 +918,11 @@ function LiveCodeTasks() {
 }
 
 function TasksTab({
-  channels, focus, onOpenRun, live, liveRuns, onCancelRun, onArchiveRun,
+  channels, focus, onOpenRun, live, liveRuns, onCancelRun, onArchiveRun, backend, onFocusRun,
 }: {
   channels: string[];
+  backend?: AgentsBackendState;
+  onFocusRun?: (id: string) => void;
   focus: string | null;
   onOpenRun: () => void;
   live?: boolean;
@@ -997,7 +1000,12 @@ function TasksTab({
     <div className="flex flex-col gap-4">
       <LiveCodeTasks />
       {live ? (
-        <h2 className="text-sm font-medium">Agent runs</h2>
+        <>
+          <h2 className="text-sm font-medium">Agent runs</h2>
+          {backend && (
+            <AgentControls here="tasks" settings={backend.settings} onRunBrief={backend.startBrief} onSetPaused={backend.setPaused} onStopAll={backend.stopAll} onOpenRun={onFocusRun ?? (() => {})} />
+          )}
+        </>
       ) : (
         <h2 className="text-sm font-medium">Sample tasks <Badge variant="outline">Preview</Badge></h2>
       )}
@@ -1756,6 +1764,8 @@ export function AgentsSurface() {
           onArchiveRun={backend.archiveRun}
         />
       )}
+          backend={backend}
+          onFocusRun={onTask}
       {t === 'outputs' && <OutputsTab selected={output?.id ?? null} onOpen={(o) => { setOutput(o); openInspector('output'); }} />}
       {t === 'access' && <AccessTab />}
     </>
