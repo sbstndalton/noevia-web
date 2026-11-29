@@ -912,7 +912,7 @@ function TasksTab({
       <Collapsible>
         <CollapsibleTrigger className="group/rt flex min-h-8 w-full items-center gap-1.5 text-sm text-fg-muted hover:text-fg">
           <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/rt:rotate-90" />
-          Scheduled routines <span className="text-xs text-fg-subtle">· {ROUTINES.length}</span>
+          Scheduled routines <span className="text-xs text-fg-subtle">· {ROUTINES.length}</span> <Badge variant="outline">Sample</Badge>
           <span className="ml-auto text-xs text-fg-subtle">{AGENTS.length} agents</span>
         </CollapsibleTrigger>
         <CollapsibleContent className="flex flex-col pt-2">
@@ -955,6 +955,7 @@ function OutputsTab({ onOpen, selected }: { onOpen: (o: AgentOutput) => void; se
   const shown = kind === 'all' ? OUTPUTS : OUTPUTS.filter((o) => o.kind === kind);
   return (
     <div className="flex flex-col gap-4">
+      <p className="flex items-center gap-1.5 text-xs text-fg-muted"><Badge variant="outline">Sample</Badge> Example outputs; agents do not file real ones here yet.</p>
       <Segmented label="Output type" options={OUTPUT_FILTERS} value={kind} onChange={setKind} />
       <div className="grid gap-3 sm:grid-cols-2">
         {shown.map((o) => {
