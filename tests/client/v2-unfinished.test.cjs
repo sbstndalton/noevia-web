@@ -120,7 +120,7 @@ test('rail, mobile tabs and route use the same visibility rules, and a hidden de
   assert.match(shell, /window\.location\.replace\('#\/chat'\)/);
 });
 
-test('top-bar pills: OFF shows no Remote Browser pill and no Engine pill while the model is up; ON keeps both', async () => {
+test('top-bar pills: no Remote Browser pill anywhere; OFF shows no Engine pill while the model is up; ON keeps the Engine pill', async () => {
   await withV2(async ({ React, load, render }) => {
     const { QuickToggles } = await load('/src/v2/components/QuickToggles.tsx');
     const off = render(React.createElement(QuickToggles), false);
@@ -128,7 +128,7 @@ test('top-bar pills: OFF shows no Remote Browser pill and no Engine pill while t
     assert.doesNotMatch(off, /Engine/);
     assert.equal(off, '', 'engine state is not known yet, so nothing is drawn');
     const on = render(React.createElement(QuickToggles), true);
-    assert.match(on, /Remote Browser/);
+    assert.doesNotMatch(on, /Remote Browser/, 'the pill was a fake switch and a duplicate door');
     assert.match(on, /Engine/);
   });
 });
@@ -290,4 +290,28 @@ test('usage heat map: real days in, calendar-aligned levels out, no invented act
   assert.equal(grid[2][0], 0, 'Tuesday 24th had no replies');
   assert.equal(compactCount(6_123_456), '6.1 M');
   assert.equal(compactCount(123), '123');
+});
+
+// ── 5. Connectors in Settings, and the pure-removal dedupes ───────────────────────────────────
+
+test('Settings > Integrations lists Google Drive and Nextcloud from GET /api/connectors', async () => {
+  const panes = read('shell', 'SettingsPanes.tsx');
+  assert.match(panes, /apiFetch\('\/api\/connectors'\)/);
+  assert.match(panes, /<ConnectorsSection \/>\s*<Section title="ChatGPT subscription"/);
+  await withV2(async ({ React, load, render }) => {
+    const { ConnectorsSection } = await load('/src/v2/shell/SettingsPanes.tsx');
+    const html = render(React.createElement(ConnectorsSection), false);
+    assert.match(html, /Google Drive and Nextcloud/);
+    assert.match(html, /Loading…/, 'nothing is shown as connected before the server answers');
+    assert.doesNotMatch(html, /Connected/);
+  });
+});
+
+test('dedupe: the Chat row goes while New chat is in the rail, the Feed tab carries no second needs-you counter, and the Remote Browser pill is gone', () => {
+  const rail = read('shell', 'Rail.tsx');
+  assert.match(rail, /!\(hideChat && s === 'chat'\)/);
+  assert.match(rail, /const newChatShown = ids\.includes\('quick'\)/);
+  assert.match(rail, /hideChat=\{newChatShown\}/);
+  assert.match(read('surfaces', 'Agents.tsx'), /<TabsTrigger value="feed">Feed<\/TabsTrigger>/);
+  assert.doesNotMatch(read('components', 'QuickToggles.tsx'), /Remote Browser|Globe|quickRemoteBrowser/);
 });

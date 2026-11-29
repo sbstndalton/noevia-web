@@ -405,7 +405,7 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
       <Section title="Workspace">
         {unfinished && <Segmented label="Chat | Agent switcher" options={MODE_SWITCH} value={layout.modeSwitch} onChange={(v) => set('modeSwitch', v)} />}
         <Segmented label="Home suggestion prompts" options={SHOW_HIDE} value={layout.suggestions} onChange={(v) => set('suggestions', v)} />
-        <Segmented label={unfinished ? 'Top-right quick pills (Engine, Remote Browser)' : 'Top-right model status'} options={SHOW_HIDE} value={layout.quickPills} onChange={(v) => set('quickPills', v)} />
+        <Segmented label={unfinished ? 'Top-right Engine pill' : 'Top-right model status'} options={SHOW_HIDE} value={layout.quickPills} onChange={(v) => set('quickPills', v)} />
         <Segmented label="Right inspector default" options={INSPECTOR_DEFAULT} value={layout.inspector} onChange={(v) => set('inspector', v)} />
         <Segmented label="Interface density" options={DENSITY} value={layout.density} onChange={(v) => set('density', v)} />
       </Section>

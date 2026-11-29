@@ -1,6 +1,5 @@
-import { Cpu, Globe } from 'lucide-react';
+import { Cpu } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { usePref } from '../lib/persist';
 import { useShell } from '../shell/shell-context';
 import { go } from '../shell/routes';
 import { useEngineStats } from '../data/engine-status';
@@ -8,10 +7,9 @@ import { useShowUnfinished } from '../lib/unfinished';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 /**
- * Top-right quick toggles (Gemini home, 2026-11-28): two compact pills that read as floating
+ * Top-right engine pill (Gemini home, 2026-11-28): a compact pill that reads as floating
  * (raised shadow, full radius) without leaving the topbar's flex row, so there is no overlay or
- * stacking value. Phase 1 only remembers the state per device; Phase 2 wires them to the engine
- * and the remote-browser session.
+ * stacking value.
  */
 function TogglePill({ label, hint, icon: Icon, on, onChange, compact, plain }: {
   label: string; hint: string; icon: typeof Cpu; on: boolean; onChange: (v: boolean) => void; compact: boolean;
@@ -47,9 +45,8 @@ export function QuickToggles() {
   const { isMobile } = useShell();
   const stats = useEngineStats();
   const unfinished = useShowUnfinished();
-  const [browser, setBrowser] = usePref('quickRemoteBrowser', false);
-  // Normal view: no pills. The Remote Browser has no backend (it only remembered a choice), and the Engine page
-  // has its own rail entry, so the only thing worth the top bar is a notice when the model is really down.
+  // One pill: the engine's real state. (A second, browser pill only remembered a choice that nothing used.) In the normal view the engine pill also
+  // stays out of the way while the model is up (the Engine page has a rail entry) and shows as a notice when it is down.
   if (!unfinished) {
     if (!stats || stats.up) return null;
     return (
@@ -62,7 +59,6 @@ export function QuickToggles() {
     <div role="group" aria-label="Quick toggles" className="flex items-center gap-1.5">
       {/* The engine pill shows the server's real state and opens the Engine page; it cannot start or stop the engine from here. */}
       <TogglePill label="Engine" hint={stats ? (stats.up ? 'Local engine is up. Open the Engine page' : 'Local engine is down. Open the Engine page') : 'Open the Engine page'} icon={Cpu} on={!!stats?.up} onChange={() => go('engine')} compact={isMobile} />
-      <TogglePill label="Remote Browser" hint="Preview: remembered on this device only; agents do not use it yet" icon={Globe} on={browser} onChange={setBrowser} compact={isMobile} />
     </div>
   );
 }

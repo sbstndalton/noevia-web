@@ -89,14 +89,14 @@ function QuickActions({ collapsed, nav }: { collapsed: boolean; nav: Nav }) {
   );
 }
 
-function Surfaces({ surface, collapsed, nav, hideProjects }: { surface: Surface; collapsed: boolean; nav: Nav; hideProjects: boolean }) {
+function Surfaces({ surface, collapsed, nav, hideProjects, hideChat }: { surface: Surface; collapsed: boolean; nav: Nav; hideProjects: boolean; hideChat: boolean }) {
   const { needsYou } = useActiveTasks();
   const stats = useEngineStats();
   const busy = !!stats?.up && (stats.gpuPercent ?? 0) >= 20;
   const facts = useNavFacts();
   return (
     <section aria-label="Surfaces" className="flex flex-col gap-0.5">
-      {ORDER.filter((s) => !(hideProjects && s === 'projects') && surfaceVisible(s, facts)).map((s) => (
+      {ORDER.filter((s) => !(hideProjects && s === 'projects') && !(hideChat && s === 'chat') && surfaceVisible(s, facts)).map((s) => (
         <RailRow
           key={s}
           icon={SURFACE_META[s].icon}
@@ -348,12 +348,14 @@ export function RailSections({
   const nav: Nav = (s, sub) => { go(s, sub); onNavigate?.(); };
   const ids = visibleRailSections(rail, collapsed);
   const projectsShown = ids.includes('projects');
+  // "New chat" and the "Chat" row went to the same place: the row stays only when Quick actions is switched off.
+  const newChatShown = ids.includes('quick');
   return (
     <div className="flex flex-col gap-3 pb-3">
       {ids.map((id) => {
         switch (id) {
           case 'quick': return <QuickActions key={id} collapsed={collapsed} nav={nav} />;
-          case 'surfaces': return <Surfaces key={id} surface={surface} collapsed={collapsed} nav={nav} hideProjects={projectsShown} />;
+          case 'surfaces': return <Surfaces key={id} surface={surface} collapsed={collapsed} nav={nav} hideProjects={projectsShown} hideChat={newChatShown} />;
           case 'projects': return <ProjectsList key={id} nav={nav} active={surface === 'projects'} />;
           default: return <RecentsList key={id} onOpen={(chatId) => nav('chat', chatId)} />;
         }

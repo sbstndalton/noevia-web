@@ -1848,7 +1848,7 @@ export function AgentsSurface() {
         {header}
         <Tabs value={tab} onValueChange={(v) => go('agents', v)}>
           <TabsList>
-            {tabs.includes('feed') && <TabsTrigger value="feed">Feed {needsYou > 0 && <Badge>{needsYou}</Badge>}</TabsTrigger>}
+            {tabs.includes('feed') && <TabsTrigger value="feed">Feed</TabsTrigger>}
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
             {tabs.includes('outputs') && <TabsTrigger value="outputs">Outputs</TabsTrigger>}
             <TabsTrigger value="access">Access</TabsTrigger>
