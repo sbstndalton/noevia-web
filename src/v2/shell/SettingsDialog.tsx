@@ -325,8 +325,9 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
   const moveRail = (id: RailSectionId, dir: -1 | 1) => {
     set('rail', moveRailSection(layout.rail, id, dir));
     requestAnimationFrame(() => {
-      const a = document.activeElement;
-      if (a && a !== document.body && !(a instanceof HTMLButtonElement && a.disabled)) return;
+      // The dialog's focus scope may already have parked focus on a container, so test the pressed button, not activeElement.
+      const pressed = document.querySelector<HTMLButtonElement>(`[data-rail-move="${id}:${dir === -1 ? 'up' : 'down'}"]`);
+      if (pressed && !pressed.disabled) return;
       document.querySelector<HTMLButtonElement>(`[data-rail-move="${id}:${dir === -1 ? 'down' : 'up'}"]`)?.focus();
     });
   };
