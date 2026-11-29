@@ -895,7 +895,7 @@ function TasksTab({
         </form>
       )}
       <Collapsible>
-        <CollapsibleTrigger className="group/rt flex w-full items-center gap-1.5 text-sm text-fg-muted hover:text-fg">
+        <CollapsibleTrigger className="group/rt flex min-h-8 w-full items-center gap-1.5 text-sm text-fg-muted hover:text-fg">
           <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/rt:rotate-90" />
           Scheduled routines <span className="text-xs text-fg-subtle">· {ROUTINES.length}</span>
           <span className="ml-auto text-xs text-fg-subtle">{AGENTS.length} agents</span>
