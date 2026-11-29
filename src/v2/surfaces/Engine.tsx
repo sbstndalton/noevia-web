@@ -270,7 +270,7 @@ function TelemetryStrip() {
   if (!stats) return <p className="rounded-lg border border-border bg-surface p-3 text-sm text-fg-subtle">Reading engine status…</p>;
   const cell = (label: string, value: string, pct: number | null) => (
     <div className="flex flex-col justify-center gap-1.5">
-      <span className={cn('flex gap-x-3 text-xs tabular-nums', pct == null ? 'flex-col gap-y-1' : 'justify-between')}><span className="font-medium text-fg">{label}</span><span className="font-mono text-fg-muted">{value}</span></span>
+      <span className={cn('flex gap-x-3 text-xs tabular-nums', pct == null ? 'flex-col gap-y-1' : 'justify-between')}><span className="font-medium text-fg">{label}</span><span className="font-mono text-fg-muted">{value.split(' · ').map((v, i) => <span key={i} className="whitespace-nowrap">{i ? ' · ' : ''}{v}</span>)}</span></span>
       {pct != null && <Progress value={Math.min(100, Math.max(0, pct))} aria-label={label} />}
     </div>
   );
