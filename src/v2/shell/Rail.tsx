@@ -392,7 +392,7 @@ export function Rail({
     <nav
       aria-label="Main"
       className={cn(
-        'flex h-full shrink-0 flex-col border-r border-border bg-surface transition-width duration-sheet ease-snap',
+        'flex h-full shrink-0 flex-col border-r border-border bg-surface print:hidden transition-width duration-sheet ease-snap',
         collapsed ? 'w-rail-collapsed' : 'w-rail',
       )}
     >

@@ -40,7 +40,7 @@ export function SurfaceLayout({ title, actions, center, inspectorTitle, inspecto
   }, [title]);
 
   const topbar = (
-    <header className="flex h-topbar shrink-0 items-center gap-2 border-b border-border px-3">
+    <header className="flex h-topbar shrink-0 print:hidden items-center gap-2 border-b border-border px-3">
       {isMobile && (
         <Button variant="ghost" size="icon-sm" aria-label="Open history" onClick={openHistory}>
           <Menu strokeWidth={1.75} />
@@ -83,7 +83,7 @@ export function SurfaceLayout({ title, actions, center, inspectorTitle, inspecto
           </ResizablePanel>
           <ResizableHandle />
           <ResizablePanel id="inspector" defaultSize="360px" minSize="320px" maxSize="520px">
-            <aside aria-label={inspectorTitle} className="flex size-full min-h-0 flex-col bg-surface">
+            <aside aria-label={inspectorTitle} className="flex size-full print:hidden min-h-0 flex-col bg-surface">
               <div className="flex h-10 shrink-0 items-center px-4 text-sm font-medium">{inspectorTitle}</div>
               <ScrollArea className="flex-1"><div className="px-4 pb-6">{inspector}</div></ScrollArea>
             </aside>
