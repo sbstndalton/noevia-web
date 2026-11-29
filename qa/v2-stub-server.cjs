@@ -55,7 +55,7 @@ const state = {
     { id: '7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f', title: 'Older brief', channel: 'brief', state: 'done', elapsedMs: 3900, bucket: 'finished', trigger: 'schedule', kind: 'brief', createdAt: now - 86400000, archived: true },
   ],
   agentsSettings: { paused: false, fullAuto: false, dailyTokenCap: 300000, usedToday: 508, runTokenCap: 50000, maxRunSecs: 600 },
-  // QA switches, set with POST /__qa/agents {noModel,busy,cap,fail500}.
+  // QA switches, set with POST /api/qa-agents {noModel,busy,cap,fail500}.
   agentsFlags: { noModel: false, busy: false, cap: false, fail500: false },
 };
 
@@ -230,7 +230,14 @@ http.createServer(async (req, res) => {
   if (p === '/api/integrations/storage') return json({ kind: 'nextcloud', baseUrl: 'https://qa.invalid', username: 'qa', corpusRoot: 'QA' });
   if (p === '/api/providers/chatgpt') return json({ state: 'disconnected' });
   if (p === '/api/providers') return json({ providers: [{ id: 'qa-prov', label: 'QA endpoint', baseUrl: 'http://qa.invalid/v1', defaultModel: 'qa-model' }] });
-  if (p === '/__qa/agents' && req.method === 'POST') { Object.assign(state.agentsFlags, b); return json({ ok: true, flags: state.agentsFlags }); }
+  if (p === '/api/qa-agents' && req.method === 'POST') {
+    const { addApproval, setPaused, ...flags } = b;
+    Object.assign(state.agentsFlags, flags);
+    if (setPaused !== undefined) state.agentsSettings.paused = !!setPaused;
+    // S1 never emits approvals; this injects one so the "not available yet" path can be clicked (the approvals route 404s).
+    if (addApproval) state.agentsFeed.unshift({ id: 'abcdefabcdefabcdefabcdefabcdef12', kind: 'approval', channel: 'brief', title: 'QA approval', createdAt: Date.now(), readAt: null, dismissedAt: null, agent: 'Noevia agent', action: 'restart worker', detail: 'Injected by the stub.', approval: { id: 'qa-ap-1', state: 'open' } });
+    return json({ ok: true, flags: state.agentsFlags });
+  }
   if (p.startsWith('/api/agents/') || p === '/api/agents') {
     const mode = process.env.AGENTS_BACKEND || '';
     // Off or not allowed: every agents path is the same 404 as any unknown path (contract).
