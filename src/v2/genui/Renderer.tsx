@@ -34,7 +34,7 @@ function Choices({ n, done, emit }: { n: ChoicesNode; done?: Record<string, unkn
             </button>
           ) : (
             <label key={o.id} className={cn(base, 'cursor-pointer', locked && 'cursor-default')}>
-              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]" checked={on} disabled={locked} onChange={() => toggle(o.id)} />{text}
+              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={on} disabled={locked} onChange={() => toggle(o.id)} />{text}
             </label>
           );
         })}
@@ -76,7 +76,7 @@ function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; 
         return (
           <div key={f.id} className="flex flex-col gap-1">
             {f.kind === 'checkbox' ? (
-              <label className="flex min-h-11 items-center gap-3 text-sm text-fg"><input type="checkbox" className="size-4 accent-[var(--accent)]" {...common} checked={shown[f.id] === true} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.checked }))} />{f.label}{f.required && <span aria-hidden className="text-fg-subtle">*</span>}</label>
+              <label className="flex min-h-11 items-center gap-3 text-sm text-fg"><input type="checkbox" className="size-4 accent-brand" {...common} checked={shown[f.id] === true} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.checked }))} />{f.label}{f.required && <span aria-hidden className="text-fg-subtle">*</span>}</label>
             ) : (
               <>
                 <label htmlFor={fid} className="text-sm text-fg-muted">{f.label}{f.required && <span aria-hidden> *</span>}</label>
@@ -107,7 +107,7 @@ function Checklist({ n, emit }: { n: ChecklistNode; emit: Emit }) {
       {n.title && <legend className={heading}>{n.title}</legend>}
       {n.items.map((i) => (
         <label key={i.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg">
-          <input type="checkbox" className="size-4 shrink-0 accent-[var(--accent)]" checked={on[i.id]} onChange={(e) => { setOn((p) => ({ ...p, [i.id]: e.target.checked })); emit('toggle', { item: i.id, checked: e.target.checked }, n.id); }} />
+          <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={on[i.id]} onChange={(e) => { setOn((p) => ({ ...p, [i.id]: e.target.checked })); emit('toggle', { item: i.id, checked: e.target.checked }, n.id); }} />
           <span className={cn('break-words', on[i.id] && 'text-fg-muted line-through')}>{i.label}</span>
         </label>
       ))}
@@ -199,7 +199,7 @@ function Approval({ n, done, emit }: { n: ApprovalNode; done?: Record<string, un
   return (
     <section aria-label={n.title} className="flex flex-col gap-3">
       <h3 className={cn(heading, 'mb-0')}>{n.title}</h3>
-      <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+      <dl className="grid grid-cols-label-value gap-x-4 gap-y-1 text-sm">
         {n.rows.map((r, i) => <div key={i} className="contents"><dt className="text-fg-muted">{r.key}</dt><dd className="m-0 break-words text-fg">{r.value}</dd></div>)}
       </dl>
       {decision ? <p role="status" className={cn('flex items-center gap-1.5 text-sm', decision === 'approve' ? 'text-success' : 'text-danger')}>{decision === 'approve' ? <Check className="size-4" /> : <X className="size-4" />}{decision === 'approve' ? 'Approved' : 'Rejected'}</p> : (

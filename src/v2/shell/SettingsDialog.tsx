@@ -218,7 +218,7 @@ function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme
         <Segmented label="Corner radius" options={RADII} value={appearance.radius} onChange={(v) => set('radius', v)} />
       </Section>
 
-      <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-4 text-sm">
+      <label className="flex min-h-touch cursor-pointer items-center justify-between gap-4 text-sm">
         <span>
           Reduce motion
           <span className="block text-xs text-fg-subtle">Follows your system setting until changed</span>
@@ -346,7 +346,7 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
                 }}
                 onDragEnd={() => setDragFrom(null)}
                 className={cn(
-                  'flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-surface p-2 transition-colors duration-fast',
+                  'flex min-h-touch items-center gap-2 rounded-lg border border-border bg-surface p-2 transition-colors duration-fast',
                   dragFrom === i && 'border-brand',
                   entry.visible === false && 'text-fg-subtle',
                 )}
@@ -406,7 +406,7 @@ export function SettingsDialog({
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('Appearance');
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-sheet max-w-3xl gap-0 overflow-hidden p-0 h-[min(40rem,85dvh)]">
+      <DialogContent className="max-h-sheet max-w-3xl gap-0 overflow-hidden p-0 h-dialog">
         <div className="flex min-h-0 flex-1 flex-col md:min-h-96 md:flex-row">
           <div className="flex shrink-0 flex-row gap-0.5 overflow-x-auto bg-surface p-2 pr-12 md:w-48 md:flex-col md:pr-2">
             {CATEGORIES.map((c) => (

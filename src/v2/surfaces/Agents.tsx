@@ -114,7 +114,7 @@ function HarnessChooser({
           <span className="block text-sm font-medium">Run this with…</span>
           <span className="block truncate text-xs text-fg-subtle">“{task}”</span>
         </div>
-        <label className="flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 text-xs text-fg-muted">
+        <label className="flex min-h-touch shrink-0 cursor-pointer items-center gap-2 text-xs text-fg-muted">
           <Switch aria-label="Remember for this project" /> remember for this project
         </label>
       </div>
@@ -216,7 +216,7 @@ function RemoteDesktop() {
           <span className="font-mono text-xs text-fg-subtle">1280×720 · Chromium sandbox</span>
         </div>
       </div>
-      <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-md border border-border bg-bg px-3 py-2">
+      <div className="flex min-h-touch items-center justify-between gap-2 rounded-md border border-border bg-bg px-3 py-2">
         <label className="flex flex-1 cursor-pointer items-center justify-between gap-3 text-sm">
           <span className="flex items-center gap-2"><Hand className="size-4 text-fg-muted" strokeWidth={1.75} /> {control ? 'You have control' : 'Take control'}</span>
           <Switch checked={control} onCheckedChange={setControl} aria-label="You have control" />
@@ -916,7 +916,7 @@ function TasksTab({
         </CollapsibleTrigger>
         <CollapsibleContent className="flex flex-col pt-2">
           {ROUTINES.map((r) => (
-            <div key={r.id} className="flex min-h-[44px] items-center gap-3 border-b border-border py-2.5 last:border-b-0">
+            <div key={r.id} className="flex min-h-touch items-center gap-3 border-b border-border py-2.5 last:border-b-0">
               <span className="flex-1">
                 <span className="block text-sm font-medium">{r.name}</span>
                 <span className="block text-xs text-fg-subtle">{r.schedule} · to {r.target === 'Chat' ? 'Agents feed' : r.target}</span>
@@ -1062,7 +1062,7 @@ function AccessTab() {
             </header>
             {g.note && <p className="pb-1 text-xs text-fg-subtle">{g.note}</p>}
             {g.items.map((i) => (
-              <label key={i.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-md px-1 py-1.5 hover:bg-hover">
+              <label key={i.id} className="flex min-h-touch cursor-pointer items-center gap-3 rounded-md px-1 py-1.5 hover:bg-hover">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm">{i.name}</span>
                   <span className="block text-xs text-fg-subtle">{i.scope}</span>
