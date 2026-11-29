@@ -17,9 +17,10 @@ import {
   contrastIssues, parseHex, readPresetColors,
   type Appearance, type CustomColors, type ThemeChoice, type useTheme,
 } from './theme';
-import { AccountPane, EnginePane, IntegrationsPane, PrivacyPane } from './SettingsPanes';
+import { AccountPane, AdvancedPane, EnginePane, IntegrationsPane, PrivacyPane } from './SettingsPanes';
+import { useSession } from '../data/session';
 
-const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Integrations', 'Privacy', 'Engine'] as const;
+const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Integrations', 'Privacy', 'Engine', 'Advanced'] as const;
 const COLOR_LABELS: Record<(typeof CUSTOM_KEYS)[number], string> = { bg: 'Background', surface: 'Surface', text: 'Text', accent: 'Accent' };
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -416,12 +417,15 @@ export function SettingsDialog({
   layoutState: ReturnType<typeof useLayout>; onResetUi: () => void;
 }) {
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('Appearance');
+  // The Advanced group (the unfinished-features switch) is for administrators only.
+  const isAdmin = useSession().user.role === 'admin';
+  const categories = CATEGORIES.filter((c) => c !== 'Advanced' || isAdmin);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-sheet max-w-3xl gap-0 overflow-hidden p-0 h-dialog">
         <div className="flex min-h-0 flex-1 flex-col md:min-h-96 md:flex-row">
           <div className="flex shrink-0 flex-row gap-0.5 overflow-x-auto bg-surface p-2 pr-12 md:w-48 md:flex-col md:pr-2">
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <button
                 key={c}
                 type="button"
@@ -444,6 +448,7 @@ export function SettingsDialog({
             ) : cat === 'Account' ? <AccountPane />
               : cat === 'Integrations' ? <IntegrationsPane />
               : cat === 'Privacy' ? <PrivacyPane />
+              : cat === 'Advanced' ? <AdvancedPane />
               : <EnginePane />}
           </div>
         </div>

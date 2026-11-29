@@ -14,6 +14,7 @@ import { invalidateReasoningSettings } from '../../model-reads';
 import { modelDisplayName } from '../../model-display-name';
 import type { ChatGptStatus, InstalledModel, Provider } from '../../types';
 import { useSession } from '../data/session';
+import { useUnfinishedSetting } from '../lib/unfinished';
 import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../user-preferences';
 import { notificationsEnabled, setNotificationsEnabled } from '../../components/notifications/notify';
 
@@ -307,5 +308,17 @@ export function EnginePane() {
       </Section>
       {status && <p role="status" className="text-xs text-fg-muted">{status}</p>}
     </>
+  );
+}
+
+/** Advanced: the one switch that brings back the parts that are not connected yet (administrators only; off by default). */
+export function AdvancedPane() {
+  const [on, setOn] = useUnfinishedSetting();
+  return (
+    <Section title="Unfinished features" hint="For testing the parts of Noevia that are not connected yet.">
+      <Row label="Show unfinished features" hint="Shows previews with sample data (marked Sample or Preview): the Agents composer and access rules, the Diary preview, Vault notes and more. Off keeps only what works.">
+        <Switch aria-label="Show unfinished features" checked={on} onCheckedChange={setOn} />
+      </Row>
+    </Section>
   );
 }
