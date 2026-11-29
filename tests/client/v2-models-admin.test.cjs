@@ -345,8 +345,7 @@ test('Idle unload: shows the current time, saves the chosen one, says when it is
     await d.click(d.byText('button', 'Save idle time'));
     await d.settle(120);
     assert.deepEqual(d.requests.find((r) => r.url === '/api/models/idle-unload' && r.method === 'PUT').body, { seconds: 7200 });
-    assert.match(d.text(), /Saved\. It takes effect the next time the engine reloads/);
-    assert.match(d.text(), /has not picked it up yet/);
+    assert.match(d.text(), /Saved, but the engine has not picked it up yet\. It takes effect after the engine next reloads/);
     await d.click(d.byText('button', 'Apply now'));
     assert.match(d.text(), /Unload the loaded models and apply\?/);
     assert.match(d.text(), /stop part-way/);
@@ -365,7 +364,7 @@ test('Reload model settings: a loaded model is reported first; "Unload them and 
     await d.click(d.byText('button', 'Reload model settings'));
     await d.settle(120);
     assert.deepEqual(d.requests.find((r) => r.url === '/api/models/presets/reload').body, { unload: false });
-    assert.match(d.text(), /qwen-27b is loaded right now and keep the old settings until unloaded/);
+    assert.match(d.text(), /qwen-27b is loaded right now and keeps the old settings until unloaded/);
     await d.click(d.byText('button', 'Unload them and apply'));
     assert.equal(d.requests.filter((r) => r.url === '/api/models/presets/reload').length, 1, 'not sent before the confirm');
     await d.click(dialogButton(d, 'Unload and apply'));

@@ -74,7 +74,7 @@ export function ModelAdminControls({ model, onChanged, onNotice }: { model: Inst
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
         {engineControls && (
-          <Button variant="secondary" disabled={!!busy} aria-label={`${resident ? 'Unload' : 'Load'} ${model.name}`} onClick={() => void run(verb)}>
+          <Button variant="outline" disabled={!!busy} aria-label={`${resident ? 'Unload' : 'Load'} ${model.name}`} onClick={() => void run(verb)}>
             {busy ? 'Working…' : resident ? 'Unload' : 'Load'}
           </Button>
         )}
@@ -284,7 +284,7 @@ function BudgetSection() {
       {loadError && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-xs text-danger">{loadError}</p>
-          <Button size="sm" variant="secondary" onClick={load}>Try again</Button>
+          <Button size="sm" variant="outline" onClick={load}>Try again</Button>
         </div>
       )}
       {info && (
@@ -325,7 +325,7 @@ function useReloader(onApplied: () => void): Reloader {
     busyNow.current = true; setBusy(true); setMessage(null);
     try {
       const r = await reloadPresets(unload);
-      if (r.kind === 'loaded') { setLoaded(r.loaded); setMessage({ ok: true, text: `The settings are saved. ${r.loaded.join(', ')} ${r.loaded.length === 1 ? 'is' : 'are'} loaded right now and keep the old settings until unloaded.` }); return; }
+      if (r.kind === 'loaded') { setLoaded(r.loaded); setMessage({ ok: true, text: `The settings are saved. ${r.loaded.join(', ')} ${r.loaded.length === 1 ? 'is loaded right now and keeps' : 'are loaded right now and keep'} the old settings until unloaded.` }); return; }
       setLoaded(null);
       setMessage({ ok: true, text: unload && r.unloaded.length ? `Applied. ${r.unloaded.join(', ')} ${r.unloaded.length === 1 ? 'was' : 'were'} unloaded and will start again with the new settings on the next message.` : 'Applied. The engine has read the model settings again.' });
       notifyModelsChanged(); onApplied();
@@ -369,7 +369,7 @@ function IdleSection({ reloader }: { reloader: Reloader }) {
       {loadError && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-xs text-danger">{loadError}</p>
-          <Button size="sm" variant="secondary" onClick={load}>Try again</Button>
+          <Button size="sm" variant="outline" onClick={load}>Try again</Button>
         </div>
       )}
       {info && draft !== null && (
@@ -392,12 +392,12 @@ function IdleSection({ reloader }: { reloader: Reloader }) {
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy || draft === info.seconds} onClick={() => void send(draft)}>{busy ? 'Saving…' : 'Save idle time'}</Button>
             {info.source === 'setting' && <Button variant="ghost" disabled={busy} onClick={() => void send(null)}>Back to the server's value</Button>}
-            {pending && <Button variant="secondary" disabled={busy || reloader.busy} onClick={reloader.askUnload}>Apply now</Button>}
+            {pending && <Button variant="outline" disabled={busy || reloader.busy} onClick={reloader.askUnload}>Apply now</Button>}
           </div>
         </>
       )}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-      {status && <p role="status" className="text-xs text-fg-muted">{status}</p>}
+      {status && !pending && <p role="status" className="text-xs text-fg-muted">{status}</p>}
     </section>
   );
 }
@@ -417,7 +417,7 @@ export function MemoryAndIdle({ onChanged }: { onChanged: () => void }) {
         <h3 id="v2-reload-title" className="text-sm font-medium text-fg">Model settings</h3>
         <p className="text-xs text-fg-subtle">If you changed a model's settings or added a model file by hand, make the engine read them again. Models that are loaded keep running with their old settings until they are unloaded.</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={reloader.busy} onClick={() => void reloader.run(false)}>{reloader.busy ? 'Reloading…' : 'Reload model settings'}</Button>
+          <Button variant="outline" disabled={reloader.busy} onClick={() => void reloader.run(false)}>{reloader.busy ? 'Reloading…' : 'Reload model settings'}</Button>
           {reloader.loaded && <Button variant="outline" className="border-danger text-danger hover:bg-hover" disabled={reloader.busy} onClick={reloader.askUnload}>Unload them and apply</Button>}
         </div>
         {reloader.message && <p role={reloader.message.ok ? 'status' : 'alert'} className={reloader.message.ok ? 'text-xs text-fg-muted' : 'text-xs text-danger'}>{reloader.message.text}</p>}
