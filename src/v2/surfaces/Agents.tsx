@@ -168,7 +168,7 @@ function TreeNode({ node, depth = 0, selected, onSelect }: { node: RunNode; dept
     <Collapsible open={open} onOpenChange={setOpen}>
       <div className={cn('flex items-start gap-1.5 rounded-md px-1.5 py-1.5 transition-colors duration-instant hover:bg-hover', depth > 0 && 'border-l border-border pl-2.5', isSelected && 'bg-selected')}>
         {hasKids ? (
-          <CollapsibleTrigger aria-label={open ? 'Collapse' : 'Expand'} className="mt-1 shrink-0 text-fg-subtle hover:text-fg">
+          <CollapsibleTrigger aria-label={open ? 'Collapse' : 'Expand'} className="-m-1 mt-0 shrink-0 p-1 text-fg-subtle hover:text-fg">
             <ChevronRight className={cn('size-3.5 transition-transform duration-fast', open && 'rotate-90')} />
           </CollapsibleTrigger>
         ) : <span className="w-3.5 shrink-0" />}
@@ -176,10 +176,10 @@ function TreeNode({ node, depth = 0, selected, onSelect }: { node: RunNode; dept
           <span className="flex items-center gap-1.5 text-sm">
             <StatusDot state={node.status} />
             <span className="font-medium text-fg">{who}</span>
-            <span className="ml-auto shrink-0 font-mono text-xs text-fg-subtle tabular-nums">{node.elapsed}</span>
+            <span className="ml-auto shrink-0 font-mono text-xs text-fg-muted tabular-nums">{node.elapsed}</span>
           </span>
           {taskText && <span className="line-clamp-2 pl-3.5 text-xs text-fg-muted">{taskText}</span>}
-          <span className="pl-3.5 text-xs text-fg-subtle tabular-nums">{node.tools} {node.tools === 1 ? 'tool' : 'tools'}</span>
+          <span className="pl-3.5 text-xs text-fg-muted tabular-nums">{node.tools} {node.tools === 1 ? 'tool' : 'tools'}</span>
         </button>
       </div>
       {hasKids && (
@@ -1158,7 +1158,7 @@ function DiffBlock({ diff }: { diff: { file: string; lines: { kind: 'same' | 'ad
       </figcaption>
       <pre className="overflow-x-auto py-1 font-mono text-xs">
         {diff.lines.map((l, i) => (
-          <div key={i} className={cn('px-2.5', l.kind === 'add' && 'bg-selected text-success', l.kind === 'del' && 'text-danger line-through decoration-danger', l.kind === 'same' && 'text-fg-subtle')}>
+          <div key={i} className={cn('px-2.5', l.kind === 'add' && 'bg-hover text-success', l.kind === 'del' && 'text-danger line-through decoration-danger', l.kind === 'same' && 'text-fg-subtle')}>
             {l.kind === 'add' ? '+ ' : l.kind === 'del' ? '− ' : '  '}{l.text}
           </div>
         ))}
