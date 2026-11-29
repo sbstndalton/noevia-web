@@ -411,9 +411,9 @@ function FeedCardShell({ item, children, tone, live }: { item: FeedItem; childre
   const Icon = FEED_ICON[item.kind];
   return (
     <article className={cn('flex animate-message-in flex-col gap-2.5 rounded-lg border bg-surface p-4', tone === 'warning' ? 'border-warning' : 'border-border')}>
-      <header className="flex items-center gap-2">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Icon className={cn('size-4 shrink-0', item.kind === 'briefing' ? 'text-brand' : 'text-fg-muted')} strokeWidth={1.75} />
-        <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</h3>
+        <h3 className="min-w-0 flex-1 basis-40 text-sm font-medium sm:truncate">{item.title}</h3>
         {!live && <Badge variant="outline">Sample</Badge>}
         <ChannelTag channel={item.channel} />
         <span className="shrink-0 font-mono text-xs text-fg-subtle tabular-nums">{item.when}</span>
