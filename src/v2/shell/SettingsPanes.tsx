@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, useContext } from 'react';
 import { LogOut } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
@@ -13,7 +13,7 @@ import {
 import { invalidateReasoningSettings } from '../../model-reads';
 import { modelDisplayName } from '../../model-display-name';
 import type { ChatGptStatus, InstalledModel, Provider } from '../../types';
-import { useSession } from '../data/session';
+import { SessionContext, useSession } from '../data/session';
 import { addPasskey } from '../data/passkeys';
 import { cleanPasskeyName, currentPasskeySupport, defaultPasskeyName, PASSKEY_IP_NOTE, PASSKEY_NAME_MAX } from '../lib/get-in-model';
 import { useUnfinishedSetting } from '../lib/unfinished';
@@ -241,6 +241,8 @@ export function ConnectorsSection() {
 }
 
 export function IntegrationsPane() {
+  // Server addresses are for administrators; no session counts as a member (the safe side). #3480
+  const isAdmin = useContext(SessionContext)?.user.role === 'admin';
   const [storage, , storageError] = useLoad<StorageConnection>(fetchStorage);
   const [tick, setTick] = useState(0);
   const [chatgpt] = useLoad<ChatGptStatus>(fetchChatGptStatus, [tick]);
@@ -250,7 +252,7 @@ export function IntegrationsPane() {
   return (
     <>
       <Section title="Storage" hint="Where project files and the Diary live.">
-        <Row label={storage ? kind : storageError ? 'Not available' : 'Loading…'} hint={storage ? [storage.baseUrl, storage.corpusRoot].filter(Boolean).join(' · ') || undefined : storageError || undefined}>
+        <Row label={storage ? kind : storageError ? 'Not available' : 'Loading…'} hint={storage ? (isAdmin ? [storage.baseUrl, storage.corpusRoot].filter(Boolean).join(' · ') : '') || undefined : storageError || undefined}>
           {storage?.secretNeedsReauth && <span className="text-xs text-warning">Sign in again</span>}
         </Row>
         <ClassicLink to="/settings/diary">Change storage on the classic page</ClassicLink>
@@ -266,7 +268,7 @@ export function IntegrationsPane() {
       <Section title="Model providers" hint="OpenAI-compatible endpoints this account can use.">
         {providers?.providers.length === 0 && <p className="text-xs text-fg-subtle">Only the local engine.</p>}
         {providers?.providers.map((p) => (
-          <Row key={p.id} label={p.label} hint={p.baseUrl}>{p.defaultModel && <span className="truncate text-xs text-fg-subtle">{p.defaultModel}</span>}</Row>
+          <Row key={p.id} label={p.label} hint={isAdmin ? p.baseUrl : undefined}>{p.defaultModel && <span className="truncate text-xs text-fg-subtle">{p.defaultModel}</span>}</Row>
         ))}
         <ClassicLink to="/settings/providers">Add or edit providers on the classic page</ClassicLink>
       </Section>

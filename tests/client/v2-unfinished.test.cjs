@@ -413,7 +413,7 @@ test('Cancel download is disabled while a cancel is in flight; job errors go thr
   assert.match(src, /disabled=\{cancelling !== null\}/);
   assert.match(src, /plainError\(new Error\(j\.error\)/);
   assert.match(src, /plainError\(new Error\(job\.error\)/);
-  assert.match(read('surfaces', 'Diary.tsx'), /setDays\(null\);\s*setError\(''\);/);
+  assert.match(read('surfaces', 'Diary.tsx'), /setDays\(null\);\s*setMonthError\(''\);/, 'a month change clears only the month error, not the month-list error');
 });
 
 test('compactCount never prints 1000.0 K and the shell fixes an unknown hash typed into an open tab', () => {
@@ -431,5 +431,5 @@ test('members get a read-only Models page: only Models and Usage tabs, no change
   for (const t of ['downloads', 'autotune', 'machines']) assert.match(src, new RegExp(`\\{isAdmin && <TabsTrigger value="${t}">`), t);
   assert.match(src, /Only an administrator can add or change them\./);
   assert.match(src, /\{!readOnly && <ClassicModelsLink>Change this model/);
-  assert.match(src, /session \? session\.user\.role === 'admin' : true/);
+  assert.match(src, /session \? session\.user\.role === 'admin' : false/, 'no session = member, the safe side');
 });

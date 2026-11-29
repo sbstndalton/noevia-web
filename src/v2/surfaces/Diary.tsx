@@ -36,6 +36,7 @@ export function DiarySurface() {
   const [open, setOpen] = useState<string | null>(null);
   const [days, setDays] = useState<[string, string][] | null>(null);
   const [error, setError] = useState('');
+  const [monthError, setMonthError] = useState('');
   const [tick, setTick] = useState(0);
   const [notice, setNotice] = useState('');
   const justSaved = useRef<string | null>(null);
@@ -60,7 +61,7 @@ export function DiarySurface() {
     if (!open) { setDays(null); return; }
     let live = true;
     setDays(null);
-    setError('');
+    setMonthError('');
     fetchDiaryMonth(open)
       .then((c) => {
         if (!live) return;
@@ -71,7 +72,7 @@ export function DiarySurface() {
         justSaved.current = null;
         setNotice(day && day.startsWith(open) && !rows.some(([d]) => d === day) ? 'Saved. It is not in this month’s list yet; it can take a moment to appear.' : '');
       })
-      .catch((e: unknown) => { if (live) setError(plainError(e, 'Could not read that month right now.')); });
+      .catch((e: unknown) => { if (live) setMonthError(plainError(e, 'Could not read that month right now.')); });
     return () => { live = false; };
   }, [open, tick]);
 
@@ -126,6 +127,7 @@ export function DiarySurface() {
           <h2 className="text-sm font-medium text-fg">Your entries</h2>
           {notice && <p role="status" className="text-sm text-fg-muted">{notice}</p>}
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          {monthError && <p role="alert" className="text-sm text-danger">{monthError}</p>}
           {!error && months === null && <p className="text-sm text-fg-subtle">Reading your Diary…</p>}
           {months?.length === 0 && <p className="text-sm text-fg-subtle">No Diary entries yet.</p>}
           {months && months.length > 0 && (
@@ -138,7 +140,7 @@ export function DiarySurface() {
               ))}
             </div>
           )}
-          {open && days === null && !error && <p className="text-sm text-fg-subtle">Reading that month…</p>}
+          {open && days === null && !error && !monthError && <p className="text-sm text-fg-subtle">Reading that month…</p>}
           {days?.length === 0 && <p className="text-sm text-fg-subtle">Nothing written in this month.</p>}
           {days?.filter(([day]) => !(editorOpen && day === editing)).map(([day, text]) => (
             <article key={day} className="flex flex-col gap-1.5 border-t border-border pt-4">

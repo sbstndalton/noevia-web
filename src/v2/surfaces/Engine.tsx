@@ -403,7 +403,7 @@ const SERVICE_LABEL: Record<MachineServiceId, string> = {
 
 function RealMachines() {
   const { data, error } = usePolled<MachinesView>(() => fetchMachines(), 60_000, () => false);
-  if (error) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">Reading machines…</p>;
   if (data.machines.length === 0) return <p className="text-sm text-fg-subtle">No machines are set up.</p>;
   return (
@@ -435,7 +435,7 @@ function RealMachines() {
 
 function RealUsage() {
   const { data, error } = usePolled<UsageSummary>(() => fetchUsage(), 60_000, () => false);
-  if (error) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">Reading your usage…</p>;
   const tiles = [
     { label: 'Replies', value: compactCount(data.allTime.replies) },
@@ -522,9 +522,9 @@ export function EngineSurface() {
   const [model, setModel] = useState<EngineModel | null>(null);
   const sub = useSubroute();
   const unfinished = useShowUnfinished();
-  // No session around the screen (a test) counts as an administrator; the real app always has one.
+  // No session around the screen counts as a member (the safe side); the real app always has one.
   const session = useContext(SessionContext);
-  const isAdmin = session ? session.user.role === 'admin' : true;
+  const isAdmin = session ? session.user.role === 'admin' : false;
   const allowedTabs = isAdmin ? ENGINE_TABS : MEMBER_ENGINE_TABS;
   const tab = allowedTabs.includes(sub) ? sub : 'models';
   const setTab = (t: string) => go('engine', t === 'models' ? undefined : t);
