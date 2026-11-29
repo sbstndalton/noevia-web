@@ -22,6 +22,7 @@ import { Composer } from '../components/Composer';
 import { uid } from '../data/use-chat';
 import { queueProjectChat } from '../data/new-chat';
 import { shortAge, useWorkspace } from '../data/workspace';
+import { useShowUnfinished } from '../lib/unfinished';
 import { createProject, deleteProject } from '../../api';
 import type { Project } from '../../types';
 
@@ -368,7 +369,10 @@ export function ProjectsSurface() {
   const isMobile = useIsMobile();
   const sub = useSubroute();
   const { projects } = useWorkspace();
-  const [view, setView] = useState<'home' | 'vault'>('home');
+  const unfinished = useShowUnfinished();
+  const [pickedView, setView] = useState<'home' | 'vault'>('home');
+  // The Vault (sample notes, an editor that keeps nothing, a made-up proposed change) is an unfinished feature.
+  const view = unfinished ? pickedView : 'home';
   const [file, setFile] = useState<VaultFile>(VAULT[0]);
   const project = sub && sub !== 'new' ? projects.find((p) => p.id === sub) ?? null : null;
   const dialog = <NewProjectDialog open={sub === 'new'} onOpenChange={(o) => { if (!o) go('projects'); }} onCreated={(p) => go('projects', p.id)} />;
@@ -377,7 +381,7 @@ export function ProjectsSurface() {
     return <SurfaceLayout title="Projects"><Library onOpen={(p) => { setView('home'); go('projects', p.id); }} onNew={() => go('projects', 'new')} />{dialog}</SurfaceLayout>;
   }
 
-  const switcher = (
+  const switcher = !unfinished ? null : (
     <Tabs value={view} onValueChange={(v) => setView(v as 'home' | 'vault')} className="gap-0">
       <TabsList>
         <TabsTrigger value="home">Home</TabsTrigger>
@@ -395,19 +399,19 @@ export function ProjectsSurface() {
 
   if (view === 'home') {
     // On a phone the Home / Vault switch sits under the bar, so the project name is not squeezed to a few letters.
-    return <SurfaceLayout title={title} actions={isMobile ? undefined : switcher}>{isMobile && <div className="px-4 pt-3">{switcher}</div>}<ProjectHome project={project} />{dialog}</SurfaceLayout>;
+    return <SurfaceLayout title={title} actions={isMobile || !switcher ? undefined : switcher}>{isMobile && switcher && <div className="px-4 pt-3">{switcher}</div>}<ProjectHome project={project} />{dialog}</SurfaceLayout>;
   }
 
   return (
     <SurfaceLayout
       title={title}
-      actions={isMobile ? undefined : switcher}
+      actions={isMobile || !switcher ? undefined : switcher}
       preview="The Vault shows sample notes and a sample proposed change. Your project's real files are listed under Context on the Home tab."
       inspectorTitle="Links and inbox"
       inspector={<VaultSide file={file} onPick={setFile} />}
       bare
     >
-      {isMobile && <div className="shrink-0 border-b border-border px-4 py-2">{switcher}</div>}
+      {isMobile && switcher && <div className="shrink-0 border-b border-border px-4 py-2">{switcher}</div>}
       {isMobile ? (
         <ScrollArea className="flex-1">
           <div className="border-b border-border"><FileTree current={file.path} onPick={setFile} /></div>

@@ -221,3 +221,73 @@ test('Chat cards from the model stay out of the normal view (a click is not sent
   assert.match(chat, /m\.ui && !m\.error && unfinished && <GenUi/);
   assert.match(chat, /not available yet\.<\/p>/);
 });
+
+// ── 4. Diary, Projects, Engine ───────────────────────────────────────────────────────────────
+
+test('Diary: OFF drops the fake dots, months, privacy claims and the unsaveable box, and reads the real months; ON keeps the labelled preview', async () => {
+  await withV2(async ({ React, load, render }) => {
+    const { DiarySurface } = await load('/src/v2/surfaces/Diary.tsx');
+    const opts = { shell: { inspectorOpen: true } };
+    const off = render(React.createElement(DiarySurface), false, opts);
+    for (const re of [/Save entry/, /Not saved/, /Start writing/, /Agent read permission/, /Stored as/, /November 2026/, /entries<\/span>/, /has an entry/, /Reflect on this/]) assert.doesNotMatch(off, re, `OFF must not show ${re}`);
+    assert.match(off, /Open the Diary in classic Noevia/);
+    assert.match(off, /Reading your Diary/);
+    const on = render(React.createElement(DiarySurface), true, opts);
+    for (const re of [/Save entry/, /Not saved/, /Agent read permission/, /Stored as/]) assert.match(on, re, `ON shows ${re}`);
+  });
+  const diary = read('surfaces', 'Diary.tsx');
+  assert.match(diary, /fetchDiarySource\(\)/);
+  assert.match(diary, /fetchDiaryMonth\(open\)/);
+});
+
+test('Projects: the Vault tab, its sample notes and the made-up proposed change need the switch', () => {
+  const projects = read('surfaces', 'Projects.tsx');
+  assert.match(projects, /const view = unfinished \? pickedView : 'home'/);
+  assert.match(projects, /const switcher = !unfinished \? null : \(/);
+  assert.match(projects, /actions=\{isMobile \|\| !switcher \? undefined : switcher\}/);
+});
+
+test('Engine, normal view: usage, downloads, auto-tune and machines read the server (no sample numbers); ON keeps the sample tabs', async () => {
+  await withV2(async ({ React, load, render }) => {
+    const { Downloads, AutoTune, Machines, Usage } = await load('/src/v2/surfaces/Engine.tsx');
+    const sample = [/unsloth\/Flash-Next-GGUF/, /Cand 2/, /Start auto-tune/, /MS02/, /4,812/, /88%/, /93/];
+    const tabs = [[Downloads, {}, /Reading downloads/, /Search Hugging Face/], [AutoTune, { model: 'm' }, /Reading auto-tune status/, /Start auto-tune/], [Machines, {}, /Reading machines/, /MS02/], [Usage, {}, /Reading your usage/, /4,812|6\.1 M/]];
+    for (const [Tab, props, real, fake] of tabs) {
+      const off = render(React.createElement(Tab, props), false);
+      assert.match(off, real, `OFF reads the server: ${real}`);
+      assert.doesNotMatch(off, fake, `OFF hides ${fake}`);
+      for (const re of sample) assert.doesNotMatch(off, re, `OFF has no sample ${re}`);
+      const on = render(React.createElement(Tab, props), true);
+      assert.match(on, fake, `ON keeps ${fake}`);
+    }
+  });
+});
+
+test('Engine wiring: the routes the classic Models page already uses', () => {
+  const api = read('data', 'engine-api.ts');
+  assert.match(api, /\/api\/model-manager\/downloads/);
+  assert.match(api, /downloads\/\$\{encodeURIComponent\(id\)\}\/cancel/);
+  assert.match(api, /\/api\/models\/autotune\?model=/);
+  const engine = read('surfaces', 'Engine.tsx');
+  assert.match(engine, /fetchUsage\(\)/);
+  assert.match(engine, /fetchMachines\(\)/);
+  assert.match(engine, /No downloads right now\./);
+  assert.match(engine, /preview=\{unfinished && tab !== 'models'/);
+});
+
+test('usage heat map: real days in, calendar-aligned levels out, no invented activity', () => {
+  const { usageGrid, compactCount } = require(path.join(V2, 'data', 'usage-grid.ts'));
+  assert.deepEqual(usageGrid([]).map((r) => r.length), [0, 0, 0, 0, 0, 0, 0], 'no days, no cells');
+  // 2026-11-29 is a Sunday; the grid ends on it and later cells in that week stay empty (-1).
+  const days = [{ day: '2026-11-24', replies: 0 }, { day: '2026-11-25', replies: 2 }, { day: '2026-11-26', replies: 8 }, { day: '2026-11-29', replies: 4 }];
+  const grid = usageGrid(days, 2);
+  assert.equal(grid.length, 7);
+  assert.ok(grid.every((r) => r.length === 2));
+  assert.equal(grid[0][1], 2, 'Sunday 29th: 4 of max 8 is level 2');
+  assert.equal(grid[1][1], -1, 'Monday after the last day has no cell');
+  assert.equal(grid[3][0], 1, 'Wednesday 25th: 2 of 8 is level 1');
+  assert.equal(grid[4][0], 4, 'Thursday 26th is the busiest day');
+  assert.equal(grid[2][0], 0, 'Tuesday 24th had no replies');
+  assert.equal(compactCount(6_123_456), '6.1 M');
+  assert.equal(compactCount(123), '123');
+});
