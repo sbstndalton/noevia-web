@@ -245,20 +245,22 @@ From the audit (`v2-placeholder-audit-2026-11-29.md`). They do not block removal
 
 ## Counts (computed from the tables above)
 
-131 rows (A to H classic features: 123, plus 7 v2-only placeholders in L, plus 1 "n/a" row, H6). Only the F and G lines and the total were updated on 2026-11-29 for F3, F4, F10, G15 and G16 (the other sections were not recounted), except section C, which was recounted from its table on 2026-11-29 (G9: it had still carried the audit's 16 / 7 / 8, so C7 and C10 were already counted as open); the total moved by the same difference (DONE +8, PARTIAL 0, MISSING -8).
+131 rows (A to H classic features: 123, plus 7 v2-only placeholders in L, plus 1 "n/a" row, H6). **Recounted from the tables on 2026-11-29 (G10), every section** (the earlier counts for sections A, B, D to H had gone stale; section C had been recounted by G9).
 
 | Section | Rows | DONE | PARTIAL | MISSING | PLACEHOLDER |
 |---|---|---|---|---|---|
-| A Entry, routing, shell | 16 | 2 | 7 | 7 | 0 |
-| B Sign-in, accounts, devices | 13 | 4 | 1 | 8 | 0 |
-| C Chat | 31 | 24 | 7 | 0 | 0 |
+| A Entry, routing, shell | 16 | 8 | 7 | 1 | 0 |
+| B Sign-in, accounts, devices | 13 | 12 | 1 | 0 | 0 |
+| C Chat | 31 | 29 | 2 | 0 | 0 |
 | D Projects | 15 | 5 | 7 | 3 | 0 |
 | E Diary | 10 | 4 | 2 | 4 | 0 |
 | F Models and engine | 15 | 5 | 8 | 2 | 0 |
-| G Settings | 18 | 4 | 6 | 8 | 0 |
+| G Settings | 18 | 12 | 3 | 3 | 0 |
 | H Other views | 6 | 1 | 2 | 2 | 0 (1 n/a) |
 | L v2-only placeholders | 7 | 0 | 0 | 0 | 7 |
-| **Total** | **131** | **48** | **39** | **36** | **7** (+1 n/a) |
+| **Total** | **131** | **76** | **32** | **15** | **7** (+1 n/a) |
+
+Closed by G10 on 2026-11-29: A3, A4, A5, A6, A12, A16, C8, C11, C13, C16, C22, G3 (project lists), G9, G10, G12, and the old-link half of A1 (A1 stays PARTIAL). A row counts as DONE here when it is built and tested as the row says (jsdom, and real Chrome against the offline stub where the row says so); none is yet click-tested against the live server.
 
 Blocks removal today:
 
@@ -269,7 +271,7 @@ Blocks removal today:
 | OWNER (owner decides, counts as a blocker until then) | 7 | A11 languages, D8 research, D10 browser tasks, F11 decision service, G11 Customise, H1 Spaces, H2 Coworkers |
 | NO | 79 | Nice to have, or cosmetic, or already DONE |
 
-So **45 of 131 rows are blockers (33 firm, 12 conditional) and 7 more are the owner's call.** Of the 123 classic-feature rows, 33 are fully done in v2 (27 percent) and 38 are partly done.
+The table above was last recounted before G10 and still lists rows that are DONE since (B2 to B8, C7, D4, D5 and, from G10, A3, A4, G3, G9, G10 as firm; A6, C11, C13, G12 as conditional), so read it as an upper bound: **the rows still open that block removal are the ones whose own "Blocks?" cell above says YES** (a count from those cells, 2026-11-29: C27, D6, D9, F2 to F6, F8, G2, G5, G8, G14, G16, H3 and the owner's F11, plus the owner decisions A11, D8, D10, G11, H1, H2). Of the 123 classic-feature rows, 76 are fully done in v2 (62 percent) and 32 are partly done.
 
 Rough effort, sequential agent time (S about a quarter day, M half a day, L about three days; agents can work areas in parallel): the 33 firm blockers are about 30 agent-days (11 S, 14 M, 2 M-to-L, 6 L); the 12 conditional ones add about 15; the 7 owner items add about 15 if all are wanted. Plus the test replacement in the removal plan (stage 0).
 
