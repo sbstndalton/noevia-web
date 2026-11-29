@@ -106,7 +106,7 @@ export function AppShell() {
   }), [isMobile, isTablet, small, smallInspector, inspectorOpen, setInspectorOpen, layout, layoutState.setLayout]);
 
   return (
-    <TooltipProvider delayDuration={300}>
+    <TooltipProvider delayDuration={300} disableHoverableContent>
       <ShellContext.Provider value={shell}>
         <div className="flex h-dvh-shell w-full flex-col bg-bg text-fg md:flex-row">
           {!isMobile && (
