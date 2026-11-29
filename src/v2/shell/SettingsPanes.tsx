@@ -277,7 +277,7 @@ export function IntegrationsPane() {
   );
 }
 
-export function PrivacyPane() {
+export function PrivacyPane({ onOpenData }: { onOpenData?: () => void } = {}) {
   const [routing, setRouting, routingError] = useLoad<RoutingModeSettings>(fetchRoutingMode);
   const [framing, setFraming] = useLoad<FramingPreferences>(fetchFramingPreferences);
   const [mirror, setMirror] = useLoad(fetchVaultMirrorPreferences);
@@ -318,7 +318,9 @@ export function PrivacyPane() {
             onCheckedChange={(v) => void saveVaultMirrorPreferences({ enabled: v }).then((r) => setMirror(r)).catch(fail)} />
         </Row>
       </Section>
-      <ClassicLink to="/settings/data">Export or delete your data on the classic page</ClassicLink>
+      <Section title="Your data" hint="Export your chats, bring chats in, choose how long chats are kept, and restore archived chats.">
+        {onOpenData && <Button variant="secondary" className="self-start" onClick={onOpenData}>Open Your data</Button>}
+      </Section>
       {status && <p role="status" className="text-xs text-fg-muted">{status}</p>}
     </>
   );

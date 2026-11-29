@@ -9,6 +9,17 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// G5 Your data: a minimal stored ZIP holding one file, so the export can be downloaded and chosen again for the import (synthetic).
+function crc32(buf) { let c, crc = 0xffffffff; for (let n = 0; n < buf.length; n++) { c = (crc ^ buf[n]) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xffffffff) >>> 0; }
+function zipStored(name, content) {
+  const data = Buffer.from(content), nm = Buffer.from(name), crc = crc32(data);
+  const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt32LE(crc, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(nm.length, 26);
+  const cen = Buffer.alloc(46); cen.writeUInt32LE(0x02014b50, 0); cen.writeUInt16LE(20, 4); cen.writeUInt16LE(20, 6); cen.writeUInt32LE(crc, 16); cen.writeUInt32LE(data.length, 20); cen.writeUInt32LE(data.length, 24); cen.writeUInt16LE(nm.length, 28);
+  const centralAt = local.length + nm.length + data.length;
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(cen.length + nm.length, 12); end.writeUInt32LE(centralAt, 16);
+  return Buffer.concat([local, nm, data, cen, nm, end]);
+}
+
 const PORT = Number(process.argv[2] || process.env.QA_PORT || 31520);
 const DIST = path.resolve(process.env.QA_DIST || path.join(__dirname, '..', 'dist-v2'));
 // Two synthetic accounts, both with the password qa-v2-password: qa-v2 (administrator) and qa-member (a member, who must see no admin pages).
@@ -24,6 +35,8 @@ const state = {
     { id: 'qa-c1', title: 'QA V2 KV offload notes', preview: 'hello', updatedAt: now - 12 * 60000, pinned: true },
     { id: 'qa-c2', title: 'QA V2 grocery plan', preview: 'plan', updatedAt: now - 2 * 3600000 },
     { id: 'qa-c3', title: 'QA V2 archived chat', preview: 'old', updatedAt: now - 5 * 86400000, archived: true },
+    // G5: old enough for the retention preview to count it (the 30 and 90 day periods), so the confirmation has a real number to show.
+    { id: 'qa-c4', title: 'QA V2 old chat from last summer', preview: 'old', updatedAt: now - 120 * 86400000 },
   ],
   projects: [{ id: 'proj-qa1', name: 'QA HomeLab', goal: '', instructions: '', memories: [], files: [], routing: 'auto', chats: [
     { id: 'qa-p1', title: 'QA V2 Unraid shares', preview: 'shares', updatedAt: now - 86400000 },
@@ -329,6 +342,37 @@ http.createServer(async (req, res) => {
       Object.assign(style, { text: b.text.trim(), style: ['concise', 'detailed'].includes(b.style) ? b.style : 'default', advanced: { ...style.advanced, ...(b.advanced || {}) }, language: String(b.language || '').trim() });
     }
     return json({ ...style, maxChars: 4000, updatedAt: now });
+  }
+  // G5 Your data: retention (off by default; the server counts what would go and refuses a bigger sweep than the person confirmed), export (a ZIP) and import (adds chats, skips ones already here). Synthetic.
+  const oldChats = (days) => [...state.freeChats.map((c) => ({ c, list: null })), ...state.projects.flatMap((pr) => pr.chats.map((c) => ({ c, list: pr })))].filter(({ c }) => !c.pinned && now - (c.updatedAt || 0) > days * 86400000);
+  if (p === '/api/account/retention') {
+    if (req.method === 'PUT') {
+      if (process.env.QA_FAIL_ACCOUNT) return json({ error: 'The server could not save that.' }, 500);
+      const days = Number(b.days) || 0;
+      const going = days ? oldChats(days) : [];
+      if (going.length > (Number(b.confirmDeletes) || 0)) return json({ error: `${going.length} chats would be deleted, more than you confirmed. Check the count and try again.` }, 409);
+      for (const { c, list } of going) { if (list) list.chats = list.chats.filter((x) => x !== c); else state.freeChats = state.freeChats.filter((x) => x !== c); }
+      mine.retentionDays = days;
+      return json({ days, deleted: going.length });
+    }
+    return json({ days: mine.retentionDays || 0, periods: [30, 90, 365], preview: { 30: oldChats(30).length, 90: oldChats(90).length, 365: oldChats(365).length } });
+  }
+  if (p === '/api/export/conversations') {
+    const all = [...state.freeChats, ...state.projects.flatMap((pr) => pr.chats)].map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt, messages: state.history[c.id] || [] }));
+    res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="noevia-conversations-qa.zip"' });
+    return res.end(zipStored('conversations.json', JSON.stringify({ conversations: all })));
+  }
+  if (p === '/api/import/conversations' && req.method === 'POST') {
+    const list = Array.isArray(b) ? b : Array.isArray(b.conversations) ? b.conversations : null;
+    if (!list) return json({ error: 'That file is not a Noevia conversations export.' }, 400);
+    const have = new Set([...state.freeChats, ...state.projects.flatMap((pr) => pr.chats)].map((c) => c.id));
+    let imported = 0; const skipped = [];
+    for (const c of list) {
+      if (!c || typeof c.id !== 'string') { skipped.push({ reason: 'not a chat' }); continue; }
+      if (have.has(c.id)) { skipped.push({ id: c.id, reason: 'already in this account' }); continue; }
+      state.freeChats.unshift({ id: c.id, title: c.title || 'Imported chat', preview: '', updatedAt: c.updatedAt || now }); have.add(c.id); imported += 1;
+    }
+    return json({ imported, skipped, projectsCreated: 0 });
   }
   if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); } return json({ ...state.prefs, updatedAt: null }); }
   const codeTask = /^\/api\/projects\/([^/]+)\/code\/([^/]+)(?:\/(approve|cancel))?$/.exec(p);
