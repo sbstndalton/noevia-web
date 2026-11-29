@@ -19,6 +19,7 @@ import { AgentsSurface } from '../surfaces/Agents';
 import { ProjectsSurface } from '../surfaces/Projects';
 import { DiarySurface } from '../surfaces/Diary';
 import { EngineSurface } from '../surfaces/Engine';
+import { useRadioGroupKeys } from '../lib/radio-keys';
 
 const TABS: Surface[] = ['chat', 'agents', 'projects', 'diary'];
 
@@ -33,6 +34,7 @@ function SurfaceView({ surface }: { surface: Surface }) {
 }
 
 export function AppShell() {
+  useRadioGroupKeys();
   const surface = useSurface();
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
