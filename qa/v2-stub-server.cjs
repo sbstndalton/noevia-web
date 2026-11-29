@@ -310,6 +310,17 @@ http.createServer(async (req, res) => {
     return json({ id: made.id, password: 'qa-synthetic-app-password-7x2k9q' });
   }
   { const m = /^\/api\/profile\/app-passwords\/([^/]+)$/.exec(p); if (m && req.method === 'DELETE') { if (process.env.QA_FAIL_DEVICES === '1') return json({ error: 'boom' }, 500); state.appPasswords = state.appPasswords.filter((x) => x.id !== m[1]); return json({ ok: true }); } }
+  // A6 /device: with QA_NATIVE=1 the code BCDF-GHJK is a pending sign-in from "QA Noevia for Mac"; TOOMANY-X (any other code) is refused 404. Approving adds the app to the list.
+  if (p === '/api/auth/device/lookup' && req.method === 'POST') {
+    if (process.env.QA_NATIVE !== '1') return json({ error: 'Not found.' }, 404);
+    if (b.user_code !== 'BCDF-GHJK') return json({ error: 'No such code.' }, 404);
+    return json({ clientName: 'QA Noevia for Mac', userCode: 'BCDF-GHJK', requestedAt: now - 120000, expiresAt: now + 480000, ip: '10.69.0.50', userAgent: 'QA Mac app' });
+  }
+  if (p === '/api/auth/device/approve' && req.method === 'POST') {
+    if (process.env.QA_NATIVE !== '1') return json({ error: 'Not found.' }, 404);
+    if (process.env.QA_FAIL_DEVICES === '1') return json({ error: 'boom' }, 500);
+    return json({ ok: true, approved: !!b.approve, clientName: 'QA Noevia for Mac' });
+  }
   if (p === '/api/auth/devices' && req.method === 'GET') return process.env.QA_NATIVE === '1' ? json({ devices: state.nativeDevices }) : json({ error: 'Not found.' }, 404);
   { const m = /^\/api\/auth\/devices\/([^/]+)$/.exec(p); if (m && req.method === 'DELETE') { if (process.env.QA_FAIL_DEVICES === '1') return json({ error: 'boom' }, 500); state.nativeDevices = state.nativeDevices.filter((x) => x.id !== m[1]); return json({ ok: true }); } }
   if (p === '/api/profile/features') { USER.diaryEnabled = !!b.diaryEnabled; return json({ diaryEnabled: USER.diaryEnabled }); }
