@@ -35,3 +35,12 @@ password behind "Use a password instead"), invitation links (`?invite=<token>`) 
 The token is read once, taken off the address bar and kept only in memory (`data/session.tsx`). Rules and plain-words error
 mapping: `lib/get-in-model.ts`; passkey ceremonies: `data/passkeys.ts`; forms: `shell/GetIn.tsx`. Settings > Security adds a named
 passkey in place. First-run setup of a brand-new server still happens on the classic page. Tests: `tests/client/v2-get-in.test.cjs`.
+
+## Projects (2026-11-29)
+
+A project can be used fully without the classic screen: edit its instructions (`ProjectCards.tsx` `InstructionsCard`), see and fix its memory
+(`MemoryCard`), archive and restore it (Yours and Archived tabs, `ArchiveDialog`), add, see and delete its files (`ProjectFiles.tsx` `FilesCard`:
+button, drag and drop, a dropped or chosen folder) and, inside a project, add files from the composer's Add menu. Uploads use classic's own
+functions and limits (`uploadProjectFile`, `uploadUnderFreeName`, `sources.ts` `uploadLimit`, `folder-import.ts`); progress and refusals are in plain words
+(`lib/projects-model.ts`, pure and tested; `data/project-uploads.ts` keeps the progress rows). Every delete or forget asks first. Not done: linked
+storage folders and Refresh from storage, rename and icon, pin and sort. Tests: `tests/client/v2-projects.test.cjs`; `qa/v2-stub-server.cjs` answers the upload, file delete and folder plan routes.
