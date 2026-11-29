@@ -543,3 +543,9 @@
 @utility min-w-diagram { min-width: 31.25rem; }
 @utility accent-brand { accent-color: var(--accent); }
 @utility grid-cols-label-value { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+/* A12: the mark's spark takes the season's colour (src/v2/lib/season.ts sets --logo-spark); without one it is the accent. */
+@utility fill-spark { fill: var(--logo-spark, var(--accent)); }
+/* A5: a computer showing the phone layout (Settings > Appearance > Screen layout, public/layout-mode.js sets these attributes) shows it in a phone-wide column,
+   the same honest preview classic draws, while the shell's own phone chrome (src/v2/lib/use-mobile.ts) takes over. */
+:root[data-layout="mobile"][data-device="desktop"] body { display: flex; justify-content: center; background: var(--surface); }
+:root[data-layout="mobile"][data-device="desktop"] #root { width: min(100%, 430px); border-inline: 1px solid var(--border); overflow: hidden; }

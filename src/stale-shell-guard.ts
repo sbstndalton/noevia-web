@@ -32,7 +32,21 @@ function stripReloadParam(): void {
   } catch { /* no History API, or a non-browser sandbox running this module */ }
 }
 
-export async function checkStaleShell(): Promise<void> {
+/** The pure decision: the address to reload to, or null to keep running. A reload is wanted only when the server reports a version that is
+ *  not the one baked into this bundle, and only once per exact mismatch per tab (`already` is what the tab remembered). */
+export function shellReloadTarget(input: { build: string; serverVersion: unknown; already: string | null; href: string }): { url: string; guard: string } | null {
+  const { build, serverVersion, already, href } = input;
+  if (!build || typeof serverVersion !== 'string' || !serverVersion || serverVersion === build) return null;
+  const guard = `${build}->${serverVersion}`;
+  if (already === guard) return null; // already tried reloading for this exact mismatch
+  const url = new URL(href);
+  url.searchParams.set(RELOAD_PARAM, serverVersion);
+  return { url: url.toString(), guard };
+}
+
+/** `href` is the address to come back to when a reload is needed. UI v2 passes the address the page was opened with, so a one-time
+ *  `?invite=` or `?recovery=` that the page has already taken off the visible address is not lost by the reload. */
+export async function checkStaleShell(options: { href?: string } = {}): Promise<void> {
   stripReloadParam();
   const build = __NOEVIA_BUILD__;
   if (!build || typeof fetch !== 'function') return;
@@ -40,15 +54,12 @@ export async function checkStaleShell(): Promise<void> {
     const res = await fetch(`/version.json?_=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = (await res.json()) as { version?: string };
-    if (!data.version || data.version === build) return;
-    const guardValue = `${build}->${data.version}`;
     let already: string | null = null;
     try { already = sessionStorage.getItem(GUARD_KEY); } catch { /* private mode etc. */ }
-    if (already === guardValue) return; // already tried reloading for this exact mismatch
-    try { sessionStorage.setItem(GUARD_KEY, guardValue); } catch { /* ignore */ }
-    const url = new URL(location.href);
-    url.searchParams.set(RELOAD_PARAM, data.version);
-    location.replace(url.toString());
+    const target = shellReloadTarget({ build, serverVersion: data.version, already, href: options.href ?? location.href });
+    if (!target) return;
+    try { sessionStorage.setItem(GUARD_KEY, target.guard); } catch { /* ignore */ }
+    location.replace(target.url);
   } catch {
     // Offline, or the request failed: keep running the current shell rather
     // than risk a reload loop.

@@ -27,6 +27,10 @@ import { DataPane } from './DataPane';
 import { MemoryPane } from './MemoryPane';
 import { useSession } from '../data/session';
 import { useShowUnfinished } from '../lib/unfinished';
+import { searchSettings } from '../lib/settings-search';
+import { Search } from 'lucide-react';
+import { Input } from '../components/ui/input';
+import { LAYOUT_OPTIONS, layoutDescription, useLayoutMode } from '../lib/layout-mode';
 
 const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Devices', 'Assistant', 'Memory', 'Integrations', 'Privacy', 'Your data', 'Engine', 'Members', 'Features', 'Backups', 'Web address', 'Advanced'] as const;
 /** Only an administrator is offered these (the panes also render nothing for anyone else). */
@@ -131,6 +135,16 @@ function PresetCard({ id, label, mode, active, onPick }: { id: string; label: st
   );
 }
 
+/** A5: Automatic, Phone layout or Desktop layout, saved in this browser (the same choice classic keeps). */
+function ScreenLayout() {
+  const { mode, device, set } = useLayoutMode();
+  return (
+    <Section title="Screen layout" hint={layoutDescription(device)}>
+      <Segmented label="Screen layout" options={LAYOUT_OPTIONS.map(([id, label]) => ({ id, label: id === 'auto' ? `${label} · ${device === 'mobile' ? 'this is a phone' : 'this is a computer'}` : label }))} value={mode} onChange={set} />
+    </Section>
+  );
+}
+
 function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme> }) {
   const { theme, setTheme, appearance, setAppearance, mode } = themeState;
   const set = <K extends keyof Appearance>(key: K, v: Appearance[K]) => setAppearance({ ...appearance, [key]: v });
@@ -170,6 +184,8 @@ function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme
           ))}
         </div>
       </Section>
+
+      <ScreenLayout />
 
       <Section title="Theme" hint="Each preset has a light and a dark version, and follows the mode above.">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -437,13 +453,32 @@ export function SettingsDialog({
   const categories = CATEGORIES.filter((c) => isAdmin || !(ADMIN_ONLY as readonly string[]).includes(c));
   // A page that is not offered to this person (a stored or requested administrator page) falls back to the first one.
   const cat = categories.includes(chosen) ? chosen : categories[0];
+  // A16: find a page by what you want to do. The page you are on stays open whatever is typed.
+  const [query, setQuery] = useState('');
+  const matches = searchSettings(categories, query);
+  useEffect(() => { if (!open) setQuery(''); }, [open]);
+  const search = (
+    <div className="relative">
+      <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" strokeWidth={1.75} />
+      <Input
+        type="search"
+        aria-label="Search settings"
+        placeholder="Search settings"
+        value={query}
+        className="pl-8"
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && matches[0]) { e.preventDefault(); setCat(matches[0].id as (typeof CATEGORIES)[number]); } }}
+      />
+    </div>
+  );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-sheet max-w-3xl gap-0 overflow-hidden p-0 h-dialog">
         <div className="flex min-h-0 flex-1 flex-col md:min-h-96 md:flex-row">
           {/* Phones: one labelled list of every page (native, so touch and keyboard both reach all of them) with room kept
               on the right for the dialog's Close button. Wider screens: the vertical page list. */}
-          <div className="shrink-0 bg-surface p-2 pr-14 md:hidden">
+          <div className="flex shrink-0 flex-col gap-2 bg-surface p-2 pr-14 md:hidden">
+            {search}
             <label className="flex flex-col gap-1 text-xs text-fg-subtle">
               Settings page
               <select
@@ -452,22 +487,33 @@ export function SettingsDialog({
                 onChange={(e) => setCat(e.target.value as (typeof CATEGORIES)[number])}
                 className="min-h-touch w-full rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand"
               >
-                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                {matches.map((m) => <option key={m.id} value={m.id}>{m.id}</option>)}
+                {!matches.some((m) => m.id === cat) && <option value={cat}>{cat}</option>}
               </select>
             </label>
+            {query.trim() && matches.length === 0 && <p role="status" className="text-xs text-fg-subtle">No page matches that. Try another word, such as backup or password.</p>}
           </div>
           <nav aria-label="Settings pages" className="hidden shrink-0 flex-col gap-0.5 overflow-y-auto bg-surface p-2 md:flex md:w-48">
-            {categories.map((c) => (
+            <div className="pb-1.5">{search}</div>
+            {matches.map((m) => (
               <button
-                key={c}
+                key={m.id}
                 type="button"
-                onClick={() => setCat(c)}
-                aria-current={cat === c ? 'page' : undefined}
-                className={cn('flex h-row items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg', cat === c && 'bg-selected font-medium text-fg')}
+                onClick={() => setCat(m.id as (typeof CATEGORIES)[number])}
+                aria-current={cat === m.id ? 'page' : undefined}
+                aria-describedby={m.via ? `settings-match-${m.id}` : undefined}
+                className={cn('flex min-h-row flex-col justify-center rounded-md px-2 py-1 text-left text-sm text-fg-muted hover:bg-hover hover:text-fg', cat === m.id && 'bg-selected font-medium text-fg')}
               >
-                {c}
+                {m.id}
+                {m.via && <span id={`settings-match-${m.id}`} aria-hidden className="text-xs font-normal text-fg-subtle">matches “{m.via}”</span>}
               </button>
             ))}
+            {query.trim() && matches.length === 0 && (
+              <div role="status" className="flex flex-col gap-2 p-2 text-xs text-fg-subtle">
+                <span>No page matches that. Try another word, such as backup or password.</span>
+                <Button size="sm" variant="outline" className="self-start" onClick={() => setQuery('')}>Clear search</Button>
+              </div>
+            )}
           </nav>
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
             <DialogTitle>{cat}</DialogTitle>

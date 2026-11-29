@@ -126,7 +126,8 @@ export function AppShell() {
   return (
     <TooltipProvider delayDuration={300} disableHoverableContent>
       <ShellContext.Provider value={shell}>
-        <div className="flex h-dvh-shell w-full flex-col bg-bg text-fg md:flex-row">
+        {/* The shell is a column on a phone, including a computer showing the phone layout (A5), whatever the window width says. */}
+        <div className={cn('flex h-dvh-shell w-full flex-col bg-bg text-fg', isMobile ? '' : 'md:flex-row')}>
           {!isMobile && (
             <Rail
               surface={surface}

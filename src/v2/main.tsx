@@ -10,6 +10,15 @@ import { WorkspaceProvider } from './data/workspace';
 import { ActiveTasksProvider } from './data/active-tasks';
 import { UnfinishedProvider } from './lib/unfinished';
 import { AgentsAvailabilityProvider } from './data/agents-availability';
+import { checkStaleShell } from '../stale-shell-guard';
+import { startSeason } from './lib/season';
+
+// The address the page was opened with, before the session code takes a one-time ?invite= or ?recovery= off it: a reload for a newer build comes back to it.
+const openedWith = window.location.href;
+// A phone's home-screen app, or a tab left open over a deploy, reloads once when it runs an older build than the server serves (#311).
+void checkStaleShell({ href: openedWith });
+// The logo and the tab icon follow the season (shared calendar and hemisphere rules).
+startSeason();
 
 // Noevia UI v2: a separate entry (ui-v2.html) served beside the legacy client. Phase 2 signs in
 // with the same session as the legacy UI and reads and writes the same chats (see data/).

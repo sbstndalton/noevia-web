@@ -143,8 +143,8 @@ v2 imports 29 modules from outside `src/v2` directly (116 files once their own i
 ### B3. Things v2 needs that live in classic-only places
 
 - **Fonts.** `src/v2/tokens.css:314` names `"Inter Variable"`, but nothing in `src/v2` loads it (`grep -rn "font-face" src/v2` = 0); the font files and their `@font-face` rules are in classic's `src/styles/system/fonts.css`. In a v2-only browser session v2 probably falls back to Inter if installed or the system font. Check with a screenshot, then move `fonts.css` and the three `.woff2` files into `src/v2/assets/` (or load them from `ui-v2.html`). Not doing so loses the typeface when the classic CSS is deleted.
-- **Icons, manifest, theme colour.** `public/icon*.png/svg`, `apple-touch-icon.png`, `manifest.webmanifest` are shared by design; `ui-v2.html` does not link them yet (matrix A4).
-- **Build stamp and stale guard.** `vite.config.ts` defines `__NOEVIA_BUILD__` and `scripts/stamp-icons.cjs` writes `dist/version.json` and stamps `index.html`; v2 gets neither (matrix A3).
+- **Icons, manifest, theme colour.** `public/icon*.png/svg`, `apple-touch-icon.png`, `manifest.webmanifest` are shared by design. DONE 2026-11-29 (G10, matrix A4): `ui-v2.html` links them, `vite.v2.config.ts` copies `public/`, `public/v2-boot.js` paints the saved theme first, and `public/layout-mode.js` serves the layout choice. Still classic-only and loaded by nothing in v2: `public/theme.js` and `public/viewport.js` (delete with classic; `v2-boot.js`, `layout-mode.js`, the manifest and the icons stay).
+- **Build stamp and stale guard.** DONE 2026-11-29 (G10, matrix A3): `vite.v2.config.ts` defines `__NOEVIA_BUILD__` like `vite.config.ts`, `src/v2/main.tsx` runs the shared `checkStaleShell`, and `scripts/stamp-icons.cjs` stamps `ui-v2.html` as well as `index.html` and writes `dist/version.json`. Move `stale-shell-guard.ts` to `src/shared/` with the other shared modules.
 
 ### What replaces the tests
 

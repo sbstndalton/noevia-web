@@ -316,7 +316,7 @@ test('Phase 2: npm run build ships v2 beside the legacy client without touching 
   const build = fs.readFileSync(path.join(ROOT, 'scripts', 'build.cjs'), 'utf8');
   assert.match(build, /vite\.v2\.config\.ts[\s\S]*'--emptyOutDir', 'false'/);
   const cfg = fs.readFileSync(path.join(ROOT, 'vite.v2.config.ts'), 'utf8');
-  assert.match(cfg, /publicDir: false/);
+  assert.match(cfg, /publicDir: resolve\(import\.meta\.dirname, 'public'\)/, 'public/ is copied beside the page (A4): the same files the legacy build copies, so a merged dist/ holds one identical copy');
   assert.match(cfg, /assetsDir: 'v2-assets'/);
 });
 
@@ -381,7 +381,7 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   assert.match(projects, /deleteProject\(/);
   assert.doesNotMatch(projects, /PROJECTS\b/);
   // The Web chip adds the web-search toolbox to the turn; the + menu has no inert items.
-  assert.match(read('data', 'use-chat.ts'), /readPref\('webSearch'[\s\S]*turnBoxesFor\(text,[\s\S]*\['web-search'\]/);
+  assert.match(read('data', 'use-chat.ts'), /readPref\('webSearch'[\s\S]*'web-search'[\s\S]*turnBoxesFor\(text,[\s\S]*wanted/);
   // "Add files" is real inside a project (it uploads into the project); the disabled entries remain only for the unfinished switch.
   assert.match(read('components', 'Composer.tsx'), /Add files to this project/);
   assert.doesNotMatch(read('components', 'Composer.tsx'), /Attach files in the classic chat for now/);
