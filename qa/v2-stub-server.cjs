@@ -57,6 +57,8 @@ const state = {
   chatCalls: 0,
   prefs: { notifications: { replyFinished: true, approvalNeeded: true }, sendKey: 'enter', locale: 'system' },
   decisions: [],
+  // G2, G3, G5: each account's own records, kept per username (synthetic). QA_FAIL_ACCOUNT=1 makes every /api/account/{memory,instructions,retention} write answer 500 so the failure wording can be seen.
+  mine: {},
   lastChat: null,
   codeTasks: [{ id: 'qa-t1', projectId: 'proj-qa1', projectName: 'QA HomeLab', title: 'QA synthetic code task', status: 'waiting_approval', stage: 'edit', updatedAt: now - 60000, approvalAction: 'write file' }, { id: 'qa-t2', projectId: 'proj-qa1', projectName: 'QA HomeLab', title: 'QA second task', status: 'running', stage: 'test', updatedAt: now - 30000, approvalAction: null }],
   // Agents (noevia#3423, S1 real shapes). AGENTS_BACKEND=1 serves them, AGENTS_BACKEND=off404 404s every /api/agents/* path.
@@ -308,6 +310,16 @@ http.createServer(async (req, res) => {
   }
   if (p === '/api/toolboxes/permitted') return json({ mode: 'chat', boxes: [{ id: 'web-search', label: 'Web search', description: 'Search the web', source: 'builtin', inApp: true, state: 'available', reason: null, active: false, tools: [{ name: 'web_search', description: 'Search', write: false, permission: 'allowed', reason: null }] }, { id: 'nextcloud-files', label: 'Nextcloud files', description: 'Read and write files', source: 'builtin', inApp: true, state: 'available', reason: null, active: true, tools: [{ name: 'files_write', description: 'Write', write: true, permission: 'needs-approval', reason: null }] }, { id: 'drive', label: 'Google Drive', description: 'x', source: 'mcp', state: 'unavailable', reason: 'Not connected', active: false, tools: [] }] });
   if (p === '/api/qa-last-chat') return json(state.lastChat);
+  // G3 Memory: the signed-in person's own lines (both accounts, never an admin route).
+  const mine = (state.mine[USER.username] = state.mine[USER.username] || { memories: ['QA lives in Oslo', 'QA prefers metric units'], useProjectMemories: true });
+  if (p === '/api/account/memory') {
+    if (req.method === 'PUT') {
+      if (process.env.QA_FAIL_ACCOUNT) return json({ error: 'The server could not save that.' }, 500);
+      if (!Array.isArray(b.memories) || b.memories.length > 50 || b.memories.some((x) => typeof x !== 'string' || x.length > 300)) return json({ error: 'Memory holds up to 50 lines of 300 characters.' }, 400);
+      mine.memories = b.memories; mine.useProjectMemories = b.useProjectMemories !== false;
+    }
+    return json({ memories: mine.memories, useProjectMemories: mine.useProjectMemories, updatedAt: now, maxItems: 50, maxItemChars: 300 });
+  }
   if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); } return json({ ...state.prefs, updatedAt: null }); }
   const codeTask = /^\/api\/projects\/([^/]+)\/code\/([^/]+)(?:\/(approve|cancel))?$/.exec(p);
   if (codeTask) {
