@@ -63,6 +63,16 @@ const state = {
     { id: 'kiwix', name: 'kiwix', label: 'Offline encyclopedia', description: 'Search an offline encyclopedia.', enabled: false, source: 'env', locked: true, env: 'QA_KIWIX' },
     { id: 'toolRouter', name: 'toolRouter', label: 'Tool router test', description: 'Try a new way to pick tools.', enabled: false, source: 'default', locked: false, env: 'QA_TOOL_ROUTER', experimental: true },
   ],
+  // F3/F4/F10 Engine > Models admin (synthetic; state in memory so load, unload, delete and the budget survive a reload). QA_BUSY_UNLOAD=1 makes
+  // Synthetic-27B refuse a plain unload as "answering a request"; QA_FAIL_MODELS=1 makes load, unload and delete answer 500.
+  models: [
+    { name: 'Synthetic-27B', sizeGB: 17.1, loaded: true, labels: [], maxContext: 131072, suggested: true, mtp: { supported: true, enabled: false, reason: '' }, source: 'cache' },
+    { name: 'Synthetic-Flash', sizeGB: 9.4, loaded: false, labels: [], maxContext: 65536, suggested: false, source: 'cache' },
+    { name: 'Synthetic-Embed', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, sidecarProtected: true },
+    { name: 'Synthetic-Gone-3B', sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false },
+  ],
+  inferenceBudget: { budgetGib: 24, source: 'deployment', defaultGib: 24, minGib: 4, maxGib: 96 },
+  idleUnload: { seconds: 900, source: 'default', fallbackSeconds: null, defaultSeconds: 900, minSeconds: 60, maxSeconds: 86400, applied: true },
   // G16 Backups and G15 Web address (administrator only; synthetic). State lives in memory, so Back up now, Check, Connect and the
   // address changes survive a reload. QA_FAIL_BACKUP=1 makes every backup action answer 500 so the failure wording can be seen.
   backup: {
@@ -418,11 +428,54 @@ http.createServer(async (req, res) => {
   }
   if (p === '/api/stats') return json({ up: true, tokensPerSecond: 38.5, timeToFirstToken: 0.4, inputTokens: 120, outputTokens: 46, inputTokensTotal: 1200, outputTokensTotal: 460, requestCount: state.chatCalls, cpuPercent: 12, gpuPercent: 63, vramGb: 17.9, memoryGb: 21.4 });
   if (p === '/api/code/active') return json({ tasks: state.codeTasks, total: state.codeTasks.length });
-  if (p === '/api/models/installed') return json([
-    { name: 'Synthetic-27B', sizeGB: 17.1, loaded: true, labels: [], maxContext: 131072, suggested: true, mtp: { supported: true, enabled: false, reason: '' } },
-    { name: 'Synthetic-Flash', sizeGB: 9.4, loaded: false, labels: [], maxContext: 65536, suggested: false },
-  ]);
-  if (p === '/api/models/load') return json({ ok: true });
+  if (p === '/api/models/installed') return json(state.models);
+  if (p === '/api/models/load' || p === '/api/models/unload') {
+    if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    if (process.env.QA_FAIL_MODELS === '1') return json({ error: 'boom' }, 500);
+    const mdl = state.models.find((x) => x.name === b.name);
+    if (!mdl) return json({ error: 'No such model.' }, 404);
+    if (p.endsWith('/unload') && process.env.QA_BUSY_UNLOAD === '1' && !b.force && mdl.name === 'Synthetic-27B') return json({ error: 'busy', code: 'model_in_use', canForce: true }, 409);
+    await new Promise((r) => setTimeout(r, 400));
+    mdl.loaded = p.endsWith('/load');
+    return json({ ok: true });
+  }
+  if (p === '/api/models/delete' && req.method === 'POST') {
+    if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    if (process.env.QA_FAIL_MODELS === '1') return json({ error: 'boom' }, 500);
+    const mdl = state.models.find((x) => x.name === b.name);
+    if (!mdl) return json({ error: 'No such model.' }, 404);
+    if (mdl.sidecarProtected) return json({ error: 'in use', errorId: 'modelInUse' }, 409);
+    state.models = state.models.filter((x) => x !== mdl);
+    return json({ ok: true, rolesCleared: mdl.name === 'Synthetic-Flash' ? ['fast'] : [] });
+  }
+  if (p === '/api/model-manager/models' && req.method === 'GET') {
+    if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    return json({ models: [], unregistered: [] });
+  }
+  if (p === '/api/models/prune-missing' && req.method === 'POST') {
+    if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    const gone = state.models.filter((x) => x.missingFile).map((x) => x.name);
+    state.models = state.models.filter((x) => !x.missingFile);
+    return json({ removed: gone, kept: [] });
+  }
+  if (p === '/api/models/inference-budget') {
+    if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    if (req.method === 'PUT') { const v = Number(b.budgetGib); if (!(v >= state.inferenceBudget.minGib && v <= state.inferenceBudget.maxGib)) return json({ error: 'bad', errorId: 'invalidBudget', minGib: state.inferenceBudget.minGib, maxGib: state.inferenceBudget.maxGib }, 400); if (process.env.QA_FAIL_MODELS === '1') return json({ error: 'boom' }, 500); state.inferenceBudget = { ...state.inferenceBudget, budgetGib: v, source: 'admin' }; return json({ ok: true }); }
+    return json(state.inferenceBudget);
+  }
+  if (p === '/api/models/idle-unload') {
+    if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    if (req.method === 'PUT') { state.idleUnload = { ...state.idleUnload, seconds: b.seconds === null ? state.idleUnload.defaultSeconds : Number(b.seconds), source: b.seconds === null ? 'default' : 'setting', applied: false }; return json({ applied: false, apply: { state: 'pending' } }); }
+    return json(state.idleUnload);
+  }
+  if (p === '/api/models/presets/reload' && req.method === 'POST') {
+    if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    const resident = state.models.filter((x) => x.loaded && !x.sidecarProtected).map((x) => x.name);
+    if (!b.unload && resident.length) return json({ loaded: resident }, 409);
+    if (b.unload) state.models.forEach((x) => { if (!x.sidecarProtected) x.loaded = false; });
+    state.idleUnload.applied = true;
+    return json({ unloaded: b.unload ? resident : [] });
+  }
   if (p === '/api/reasoning-settings') { if (req.method === 'PUT') state.reasoningDefault = b.default; return json({ default: state.reasoningDefault, effort: 'default', mode: 'real', admin: true }); }
   if (p === '/api/routing-default') { if (req.method === 'PUT') state.routingDefault = b.routing; return json({ routing: state.routingDefault, updated: 0 }); }
   if (p === '/api/sampling-settings') { if (req.method === 'PUT') state.sampling = b.enabled; return json({ enabled: state.sampling, admin: true }); }
