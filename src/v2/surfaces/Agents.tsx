@@ -38,6 +38,7 @@ import {
   type ApiFeedItemBase,
   type ApprovalState,
 } from '../data/agents-api';
+import { describeQueuedReason } from '../data/agents-parse';
 import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval } from '../../components/code/api';
 import { shortAge } from '../data/workspace';
 import { fetchPermittedTools, ToolsPreparingError } from '../../api';
@@ -580,8 +581,8 @@ function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]
 function AgentControls({
   settings, onRunBrief, onSetPaused, onStopAll, onOpenRun, here = 'feed',
 }: {
-  settings: AgentsSettings | null;
   here?: 'feed' | 'tasks';
+  settings: AgentsSettings | null;
   onRunBrief: () => Promise<{ runId: string }>;
   onSetPaused: (paused: boolean) => Promise<void>;
   onStopAll: () => Promise<{ cancelled: number }>;
@@ -920,9 +921,9 @@ function LiveCodeTasks() {
 function TasksTab({
   channels, focus, onOpenRun, live, liveRuns, onCancelRun, onArchiveRun, backend, onFocusRun,
 }: {
-  channels: string[];
   backend?: AgentsBackendState;
   onFocusRun?: (id: string) => void;
+  channels: string[];
   focus: string | null;
   onOpenRun: () => void;
   live?: boolean;
@@ -1027,12 +1028,13 @@ function TasksTab({
             <TaskDot state={t.state} />
             <button type="button" onClick={onOpenRun} className="flex min-w-0 flex-1 flex-col text-left">
               <span className="truncate text-sm text-fg">{t.title}</span>
-              <span className="flex items-center gap-2 text-xs text-fg-subtle">
+              <span className="flex flex-wrap items-center gap-x-2 text-xs text-fg-subtle">
                 {t.state === 'failed' || t.state === 'cancelled' || t.state === 'interrupted' ? (
                   <Badge variant={t.state === 'failed' ? 'destructive' : 'outline'}>{TASK_LABEL[t.state]}</Badge>
                 ) : (
                   <span className={cn(t.state === 'needs-input' && 'text-warning')}>{TASK_LABEL[t.state]}</span>
                 )}
+                {t.state === 'queued' && t.reason && <span data-queued-reason={t.reason}>· {describeQueuedReason(t.reason)}</span>}
                 <ChannelTag channel={t.channel} />
               </span>
             </button>
@@ -1690,7 +1692,7 @@ export function AgentsSurface() {
   const backend = useAgentsBackend();
   const live = backend.available;
   const liveFeedItems = useMemo(() => backend.feed.map(apiFeedToUiFeed), [backend.feed]);
-  const liveRuns = useMemo(() => backend.runs.map(apiRunToUiTask), [backend.runs]);
+  const liveRuns = useMemo(() => backend.runs.map((r) => ({ ...apiRunToUiTask(r), reason: backend.queuedReasons[r.id] })), [backend.runs, backend.queuedReasons]);
 
   const channels = useMemo(() => {
     if (!live) return Array.from(new Set([...CHANNELS, ...customChannels]));
@@ -1762,10 +1764,10 @@ export function AgentsSurface() {
           liveRuns={liveRuns}
           onCancelRun={backend.cancelRun}
           onArchiveRun={backend.archiveRun}
-        />
-      )}
           backend={backend}
           onFocusRun={onTask}
+        />
+      )}
       {t === 'outputs' && <OutputsTab selected={output?.id ?? null} onOpen={(o) => { setOutput(o); openInspector('output'); }} />}
       {t === 'access' && <AccessTab />}
     </>
