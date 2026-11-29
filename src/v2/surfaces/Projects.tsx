@@ -115,7 +115,7 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </CardHeader>
-              <p className="line-clamp-2 text-sm text-fg-muted">{p.goal || 'No description yet.'}</p>
+              <p className="line-clamp-2 break-words text-sm text-fg-muted">{p.goal || 'No description yet.'}</p>
               <div className="flex items-center justify-between gap-2 pt-1 text-xs text-fg-subtle">
                 <span>{(p.chats || []).length} {(p.chats || []).length === 1 ? 'chat' : 'chats'} · {(p.files || []).length} {(p.files || []).length === 1 ? 'file' : 'files'}</span>
                 <span>{last ? shortAge(last) : ''}</span>
@@ -174,11 +174,11 @@ function CardStack({ project }: { project: Project }) {
 function ProjectHome({ project }: { project: Project }) {
   const chats = [...(project.chats || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 8);
   return (
-    <Column width="page" className="grid gap-8 py-10 lg:grid-cols-3">
-      <div className="flex flex-col gap-6 lg:col-span-2">
+    <Column width="page" className="grid grid-cols-1 gap-8 py-10 lg:grid-cols-3">
+      <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
         <div>
-          <h1 className="font-display text-display">{project.name}</h1>
-          <p className="text-sm text-fg-muted">{project.goal || 'No description yet.'}</p>
+          <h1 className="break-words font-display text-display">{project.name}</h1>
+          <p className="break-words text-sm text-fg-muted">{project.goal || 'No description yet.'}</p>
         </div>
         <Composer placeholder={`Ask about ${project.name}…`} project={project} onSend={(text) => { const id = uid(); queueProjectChat({ chatId: id, projectId: project.id, text }); go('chat', id); }} />
         <div className="flex flex-col">
