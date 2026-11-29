@@ -21,6 +21,7 @@ import { answerCount, branchCount } from '../../transcript-variants';
 import { t } from '../../i18n';
 import { MarkdownPreview } from '../../components/DiaryModal';
 import { sourceChips } from '../../source-chips';
+import { GenUi, type UiEvent } from '../genui/Renderer';
 import type { Message, Project, ToolCallView } from '../../types';
 
 const SUGGESTION_ICON: Record<(typeof SUGGESTIONS)[number]['icon'], LucideIcon> = { lab: Server, plan: UtensilsCrossed, fix: Wifi };
@@ -128,6 +129,9 @@ function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
   );
 }
 
+// Interactions will POST to /api/chat/ui-events once the backend exists; until then they are logged for QA only.
+const onUiEvent = (e: UiEvent) => { (window as unknown as { __uiEvents?: UiEvent[] }).__uiEvents?.push(e); };
+
 function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?: Message; last: boolean; chat: ChatApi; project?: Project | null }) {
   const live = last && chat.streaming;
   const cutOff = !live && last && (m.interrupted || m.stopped);
@@ -146,7 +150,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
           </span>
         </div>
       )}
-      {!live && !m.content && !m.error && !cutOff && !(m.toolCalls && m.toolCalls.length > 0) && !m.routePending && !m.paused && (
+      {!live && !m.content && !m.error && !cutOff && !(m.toolCalls && m.toolCalls.length > 0) && !m.routePending && !m.paused && !m.ui && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
           <span className="flex-1">The reply ended without any answer text{m.reasoning ? ' (it stopped while thinking)' : ''}.</span>
           {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> Retry</Button>}
@@ -154,6 +158,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       )}
       {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || 'Waiting for the model…'}</p>}
       {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
+      {m.ui && !m.error && <GenUi uiId={m.ui.uiId} spec={m.ui.spec} fallback={m.content ? undefined : 'The assistant sent an interactive component that could not be shown.'} onEvent={onUiEvent} />}
       {project && !m.error && m.sources && m.sources.length > 0 && (
         <div role="group" aria-label="Sources" className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
           <span aria-hidden>Sources</span>
