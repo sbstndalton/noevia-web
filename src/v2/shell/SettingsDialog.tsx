@@ -406,7 +406,7 @@ export function SettingsDialog({
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('Appearance');
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-sheet max-w-3xl gap-0 overflow-hidden p-0">
+      <DialogContent className="max-h-sheet max-w-3xl gap-0 overflow-hidden p-0 md:h-[min(40rem,85dvh)]">
         <div className="flex min-h-0 flex-1 flex-col md:min-h-96 md:flex-row">
           <div className="flex shrink-0 flex-row gap-0.5 overflow-x-auto bg-surface p-2 pr-12 md:w-48 md:flex-col md:pr-2">
             {CATEGORIES.map((c) => (
@@ -414,6 +414,7 @@ export function SettingsDialog({
                 key={c}
                 type="button"
                 onClick={() => setCat(c)}
+                aria-current={cat === c ? 'page' : undefined}
                 className={cn('flex h-row items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg', cat === c && 'bg-selected font-medium text-fg')}
               >
                 {c}
