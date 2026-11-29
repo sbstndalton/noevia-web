@@ -68,15 +68,20 @@ async function withDom(fn, { projects = [project()], onRequest } = {}) {
     });
   };
   const click = (el) => act(async () => { el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); });
+  // Radix opens a menu on Enter and switches a tab on mouse-down; jsdom has no pointer events to send.
+  const key = (el, k) => act(async () => { el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); });
+  const press = (el) => act(async () => { el.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); el.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true, button: 0 })); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
   const q = (sel) => w.document.querySelector(sel);
   const qa = (sel) => [...w.document.querySelectorAll(sel)];
   const byText = (tag, text) => qa(tag).find((n) => n.textContent.includes(text));
   const ws = await ssr('/src/v2/data/workspace.tsx');
-  const wrap = (el) => React.createElement(ws.WorkspaceProvider, null, el);
+  const { ShellContext } = await ssr('/src/v2/shell/shell-context.tsx');
+  const shell = { isMobile: false, isTablet: false, inspectorOpen: false, setInspectorOpen() {}, openHistory() {}, openSettings() {}, layout: {}, setLayout() {} };
+  const wrap = (el) => React.createElement(ShellContext.Provider, { value: shell }, React.createElement(ws.WorkspaceProvider, null, el));
   // A card shown the way the screen shows it: from the workspace list, so a save is visible only once it is read back.
   const live = (Card, id = 'p1', extra = {}) => function Live() { const { projects } = ws.useWorkspace(); const p = projects.find((x) => x.id === id); return p ? React.createElement(Card, { project: p, ...extra }) : null; };
   try {
-    return await fn({ React, load: ssr, mount: (el) => mount(wrap(el)), live, settle, setValue, click, q, qa, byText, w, world, act });
+    return await fn({ React, load: ssr, mount: (el) => mount(wrap(el)), live, settle, setValue, click, key, press, q, qa, byText, w, world, act });
   } finally {
     await act(async () => { root.unmount(); });
     for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(global, k, d); else delete global[k]; }
@@ -231,5 +236,93 @@ test('memory: a failed save says so in plain words and keeps the edit open', asy
     assert.match(q('[role=alert]').textContent, /Could not/);
     assert.equal(q('textarea').value, 'One\nTwo');
     assert.deepEqual(world.projects[0].memories, ['One']);
+  });
+});
+
+// ── 3. Archive and restore ───────────────────────────────────────────────────────────────────
+
+test('library lists: pinned first then newest, search matches name and description, archived kept apart', async () => {
+  const { splitProjects, archivePatch } = await model();
+  const list = [
+    project({ id: 'a', name: 'Alpha', updatedAt: 10 }),
+    project({ id: 'b', name: 'Beta', goal: 'tomato soup', updatedAt: 30 }),
+    project({ id: 'c', name: 'Gamma', pinned: true, updatedAt: 5 }),
+    project({ id: 'd', name: 'Old tomato notes', archived: true, updatedAt: 99 }),
+  ];
+  const all = splitProjects(list);
+  assert.deepEqual(all.active.map((p) => p.id), ['c', 'b', 'a']);
+  assert.deepEqual(all.archived.map((p) => p.id), ['d']);
+  const found = splitProjects(list, ' TOMATO ');
+  assert.deepEqual(found.active.map((p) => p.id), ['b']);
+  assert.deepEqual(found.archived.map((p) => p.id), ['d']);
+  assert.deepEqual(archivePatch(true), { archived: true });
+  assert.deepEqual(archivePatch(false), { archived: false });
+});
+
+test('archive: the menu asks first, nothing changes on Cancel, Archive hides the project and keeps it under Archived; Restore brings it back', async () => {
+  await withDom(async ({ React, load, mount, settle, click, key, press, q, qa, byText, world }) => {
+    const { Library } = await load('/src/v2/surfaces/Projects.tsx');
+    world.projects.push(project({ id: 'p2', name: 'Garden', archived: true }));
+    await mount(React.createElement(Library, { onOpen() {}, onNew() {} }));
+    await settle();
+    const names = () => qa('[data-slot=card-title]').map((n) => n.textContent);
+    assert.deepEqual(names(), ['Kitchen'], 'archived projects are not in Yours');
+    assert.match(q('[role=tablist]').textContent, /Archived \(1\)/);
+    // Archive Kitchen from its menu.
+    await key(q('button[aria-label="Kitchen actions"]'), 'Enter');
+    await click(byText('[role=menuitem]', 'Archive project'));
+    assert.match(q('[role=alertdialog]').textContent, /Archive “Kitchen”\?[\s\S]*Its chats, files and memory are kept/);
+    await click(byText('[role=alertdialog] button', 'Cancel'));
+    assert.equal(world.projects[0].archived, undefined, 'cancel changes nothing');
+    await key(q('button[aria-label="Kitchen actions"]'), 'Enter');
+    await click(byText('[role=menuitem]', 'Archive project'));
+    await click(byText('[role=alertdialog] button', 'Archive project'));
+    await settle();
+    assert.deepEqual(world.requests.filter((r) => r.url.endsWith('/p1/config')).map((r) => r.body), [{ archived: true }]);
+    assert.deepEqual(names(), [], 'gone from Yours');
+    assert.match(q('[role=tablist]').textContent, /Archived \(2\)/);
+    assert.match(q('body').textContent, /All your projects are archived/);
+    // The Archived tab lists both, each with a Restore button.
+    await press(byText('[role=tab]', 'Archived'));
+    assert.deepEqual(names().sort(), ['Garden', 'Kitchen']);
+    assert.equal(qa('button').filter((b) => b.textContent === 'Restore').length, 2);
+    await click(qa('button').filter((b) => b.textContent === 'Restore')[0]);
+    await settle();
+    assert.equal(world.projects.filter((p) => p.archived).length, 1);
+    assert.equal(world.requests.filter((r) => r.url.endsWith('/config')).at(-1).body.archived, false);
+    await press(byText('[role=tab]', 'Yours'));
+    assert.equal(names().length, 1, 'the restored project is back in Yours');
+  });
+});
+
+test('archive: a failed change shows plain words and leaves the project where it was', async () => {
+  await withDom(async ({ React, load, mount, settle, click, q, qa, press, byText, world }) => {
+    const { Library } = await load('/src/v2/surfaces/Projects.tsx');
+    world.projects[0].archived = true;
+    await mount(React.createElement(Library, { onOpen() {}, onNew() {} }));
+    await settle();
+    await press(byText('[role=tab]', 'Archived'));
+    world.failNext.add('/config');
+    await click(qa('button').find((b) => b.textContent === 'Restore'));
+    await settle();
+    assert.match(q('[role=alert]').textContent, /Could not/);
+    assert.equal(world.projects[0].archived, true);
+  });
+});
+
+test('archived project page says so and offers Restore; an active one offers Archive in its menu', async () => {
+  await withDom(async ({ React, load, mount, live, settle, click, q, byText, world }) => {
+    const { ProjectHome } = await load('/src/v2/surfaces/Projects.tsx');
+    world.projects[0].archived = true;
+    const Home = live(ProjectHome);
+    await mount(React.createElement(Home));
+    await settle();
+    assert.match(q('body').textContent, /This project is archived/);
+    assert.equal(q('button[aria-label="Project actions"]'), null, 'no Archive for an archived project');
+    await click(byText('button', 'Restore project'));
+    await settle();
+    assert.equal(world.projects[0].archived, false);
+    assert.doesNotMatch(q('body').textContent, /This project is archived/);
+    assert.ok(q('button[aria-label="Project actions"]'));
   });
 });

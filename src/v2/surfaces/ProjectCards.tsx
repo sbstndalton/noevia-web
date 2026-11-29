@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Lock, Pencil, Trash2 } from 'lucide-react';
 import { plainError } from '../lib/errors';
-import { isDirty, memoryText, memoryWithout, parseMemory } from '../lib/projects-model';
+import { archivePatch, isDirty, memoryText, memoryWithout, parseMemory } from '../lib/projects-model';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -140,5 +140,31 @@ export function MemoryCard({ project }: { project: Project }) {
         </AlertDialogContent>
       </AlertDialog>
     </Card>
+  );
+}
+
+/** Archive moves a project out of the way and keeps everything in it; Restore brings it back. Both are one saved change. */
+export function useSetArchived() {
+  const { busy, error, run, clearError } = useProjectSave();
+  const set = (project: Project, archived: boolean) =>
+    run(project.id, archivePatch(archived), archived ? 'Could not archive the project. Try again.' : 'Could not restore the project. Try again.');
+  return { busy, error, set, clearError };
+}
+
+/** The confirm before a project is archived. Nothing is deleted; the copy says where to find it again. */
+export function ArchiveDialog({ project, onClose, onArchive }: { project: Project | null; onClose: () => void; onArchive: (p: Project) => void }) {
+  return (
+    <AlertDialog open={!!project} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Archive “{project?.name}”?</AlertDialogTitle>
+          <AlertDialogDescription>It moves out of your list and the sidebar. Its chats, files and memory are kept, and you can restore it any time from Projects, under Archived.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => { if (project) onArchive(project); }}>Archive project</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

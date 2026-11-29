@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { plainError } from '../lib/errors';
-import { ArrowLeft, FileText, Folder, Link2, MoreHorizontal, Plus, Search, Server, Sparkles, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, FileText, Folder, Link2, MoreHorizontal, Plus, Search, Server, Sparkles, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile } from '../lib/use-mobile';
 import { Button } from '../components/ui/button';
@@ -26,7 +26,8 @@ import { shortAge, useWorkspace } from '../data/workspace';
 import { useShowUnfinished } from '../lib/unfinished';
 import { createProject, deleteProject } from '../../api';
 import type { Project } from '../../types';
-import { InstructionsCard, MemoryCard } from './ProjectCards';
+import { ArchiveDialog, InstructionsCard, MemoryCard, useSetArchived } from './ProjectCards';
+import { splitProjects } from '../lib/projects-model';
 
 const PROJECT_ICON: Record<string, LucideIcon> = {
   server: Server,
@@ -71,16 +72,19 @@ function NewProjectDialog({ open, onOpenChange, onCreated }: { open: boolean; on
   );
 }
 
-function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () => void }) {
+export function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () => void }) {
   const { projects, loaded, error, refresh } = useWorkspace();
   const [query, setQuery] = useState('');
   const [doomed, setDoomed] = useState<Project | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const live = useMemo(() => projects.filter((p) => !p.archived).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)), [projects]);
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? live.filter((p) => p.name.toLowerCase().includes(q) || (p.goal || '').toLowerCase().includes(q)) : live;
-  }, [query, live]);
+  const [tab, setTab] = useState<'yours' | 'archived'>('yours');
+  const [archiving, setArchiving] = useState<Project | null>(null);
+  const archive = useSetArchived();
+  const lists = useMemo(() => splitProjects(projects, query), [projects, query]);
+  const live = useMemo(() => splitProjects(projects).active, [projects]);
+  const archivedCount = useMemo(() => projects.filter((p) => p.archived).length, [projects]);
+  const filtered = tab === 'archived' ? lists.archived : lists.active;
+  const flip = async (p: Project, archived: boolean) => { setArchiving(null); setFailure(null); await archive.set(p, archived); };
   const remove = async () => {
     if (!doomed) return;
     try { await deleteProject(doomed.id); setDoomed(null); await refresh(); } catch (e) { setFailure(plainError(e, 'Could not delete the project.')); setDoomed(null); }
@@ -89,6 +93,12 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
     <Column width="page" className="flex flex-col gap-6 py-10">
       <h1 className="font-display text-display">Projects</h1>
       {/* Tabs, search, sort and New share one row; no control sits inside the title (#413). */}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as 'yours' | 'archived')} className="gap-0">
+        <TabsList>
+          <TabsTrigger value="yours">Yours</TabsTrigger>
+          <TabsTrigger value="archived">Archived{archivedCount ? ` (${archivedCount})` : ''}</TabsTrigger>
+        </TabsList>
+      </Tabs>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex h-control flex-1 items-center gap-2 rounded-md border border-border px-3 focus-within:border-brand">
           <Search className="size-4 shrink-0 text-fg-subtle" />
@@ -96,7 +106,7 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
         </label>
         <Button onClick={onNew}><Plus /> New project</Button>
       </div>
-      {(error || failure) && <p role="alert" className="text-sm text-danger">{failure || error}</p>}
+      {(error || failure || archive.error) && <p role="alert" className="text-sm text-danger">{failure || archive.error || error}</p>}
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {filtered.map((p) => {
           const Icon = PROJECT_ICON[p.icon ?? ''] ?? Folder;
@@ -114,11 +124,20 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                     <DropdownMenuItem onSelect={() => onOpen(p)}>Open</DropdownMenuItem>
+                    {p.archived
+                      ? <DropdownMenuItem onSelect={() => void flip(p, false)}><ArchiveRestore /> Restore project</DropdownMenuItem>
+                      : <DropdownMenuItem onSelect={() => setArchiving(p)}><Archive /> Archive project…</DropdownMenuItem>}
                     <DropdownMenuItem onSelect={() => setDoomed(p)}>Delete project…</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </CardHeader>
               <p className="line-clamp-2 break-words text-sm text-fg-muted">{p.goal || 'No description yet.'}</p>
+              {p.archived && (
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant="outline">Archived</Badge>
+                  <Button size="sm" variant="secondary" disabled={archive.busy} onClick={(e) => { e.stopPropagation(); void flip(p, false); }}>Restore</Button>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2 pt-1 text-xs text-fg-subtle">
                 <span>{(p.chats || []).length} {(p.chats || []).length === 1 ? 'chat' : 'chats'} · {(p.files || []).length} {(p.files || []).length === 1 ? 'file' : 'files'}</span>
                 <span>{last ? shortAge(last) : ''}</span>
@@ -126,11 +145,14 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
             </Card>
           );
         })}
-        {loaded && live.length === 0 && !query && <p className="col-span-full py-6 text-center text-sm text-fg-subtle">No projects yet. Create one to group chats, instructions and files.</p>}
+        {loaded && tab === 'yours' && live.length === 0 && archivedCount === 0 && !query && <p className="col-span-full py-6 text-center text-sm text-fg-subtle">No projects yet. Create one to group chats, instructions and files.</p>}
+        {loaded && tab === 'yours' && live.length === 0 && archivedCount > 0 && !query && <p className="col-span-full py-6 text-center text-sm text-fg-subtle">All your projects are archived. Open the Archived tab to restore one.</p>}
+        {loaded && tab === 'archived' && archivedCount === 0 && <p className="col-span-full py-6 text-center text-sm text-fg-subtle">Nothing is archived. Archive a project to tidy it away without deleting it.</p>}
         {filtered.length === 0 && query && (
           <p className="col-span-full py-6 text-center text-sm text-fg-subtle">No projects match “{query}”.</p>
         )}
       </div>
+      <ArchiveDialog project={archiving} onClose={() => setArchiving(null)} onArchive={(p) => void flip(p, true)} />
       <AlertDialog open={!!doomed} onOpenChange={(o) => { if (!o) setDoomed(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -163,15 +185,33 @@ function CardStack({ project }: { project: Project }) {
   );
 }
 
-function ProjectHome({ project }: { project: Project }) {
+export function ProjectHome({ project }: { project: Project }) {
   const chats = [...(project.chats || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 8);
+  const archive = useSetArchived();
+  const [confirming, setConfirming] = useState<Project | null>(null);
   return (
     <Column width="page" className="grid grid-cols-1 gap-8 py-10 lg:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-        <div>
-          <h1 className="break-words font-display text-display">{project.name}</h1>
-          <p className="break-words text-sm text-fg-muted">{project.goal || 'No description yet.'}</p>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="break-words font-display text-display">{project.name}</h1>
+            <p className="break-words text-sm text-fg-muted">{project.goal || 'No description yet.'}</p>
+          </div>
+          {!project.archived && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="Project actions"><MoreHorizontal /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => setConfirming(project)}><Archive /> Archive project…</DropdownMenuItem></DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
+        {project.archived && (
+          <Card>
+            <CardHeader><CardTitle>This project is archived</CardTitle><Button size="sm" variant="brand" disabled={archive.busy} onClick={() => void archive.set(project, false)}>Restore project</Button></CardHeader>
+            <p className="text-sm text-fg-muted">It is hidden from your list and the sidebar. Restore it to use it again.</p>
+          </Card>
+        )}
+        {archive.error && <p role="alert" className="text-sm text-danger">{archive.error}</p>}
+        <ArchiveDialog project={confirming} onClose={() => setConfirming(null)} onArchive={(p) => { setConfirming(null); void archive.set(p, true).then((ok) => { if (ok) go('projects'); }); }} />
         <Composer placeholder={`Ask about ${project.name}…`} project={project} onSend={(text) => { const id = uid(); queueProjectChat({ chatId: id, projectId: project.id, text }); go('chat', id); }} />
         <div className="flex flex-col">
           <h2 className="pb-2 text-sm font-medium">Chats</h2>
