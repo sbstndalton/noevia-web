@@ -8,6 +8,12 @@ if (typeof document !== 'undefined') {
     const t = e.target;
     if (t instanceof HTMLElement && !t.closest('[role=dialog],[role=alertdialog],[role=menu]')) lastOutsideFocus = t;
   });
+  // Radix menu triggers cancel the mouse focus on pointerdown, so a mouse-opened menu never produces a focusin on its
+  // trigger: remember the pressed control itself, or a confirm opened from that menu has nowhere to hand focus back to.
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target instanceof Element ? e.target.closest<HTMLElement>('button,[role=button],a[href],[tabindex]') : null;
+    if (t && !t.closest('[role=dialog],[role=alertdialog],[role=menu]') && !t.hasAttribute('disabled')) lastOutsideFocus = t;
+  }, true);
 }
 
 /** The opener may have been re-created by a route change; find its twin by accessible name. */
