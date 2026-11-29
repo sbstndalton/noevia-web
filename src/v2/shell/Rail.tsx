@@ -203,12 +203,15 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ChatRow | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const focusSearch = useRef(false);
 
   useEffect(() => {
-    const open = () => { setQuery((q) => q ?? ''); window.setTimeout(() => searchRef.current?.focus(), 0); };
+    const open = () => { focusSearch.current = true; setQuery((q) => q ?? ''); if (searchRef.current) { searchRef.current.focus(); focusSearch.current = false; } };
     window.addEventListener(RAIL_SEARCH_EVENT, open);
     return () => window.removeEventListener(RAIL_SEARCH_EVENT, open);
   }, []);
+  // The field mounts on the render after the event: focus it then, not on a timer that can fire first.
+  useEffect(() => { if (query !== null && focusSearch.current) { searchRef.current?.focus(); focusSearch.current = false; } }, [query]);
 
   const patch = (c: ChatRow, p: Partial<ChatRow>) => { void patchChat(c, p).catch(() => undefined); };
   const q = query?.trim().toLowerCase() ?? '';
