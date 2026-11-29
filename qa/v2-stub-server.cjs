@@ -162,6 +162,15 @@ http.createServer(async (req, res) => {
     if (b.username === 'qa-v2' && b.password === 'qa-v2-password') { state.signedIn = true; return json({ user: USER }); }
     return json({ error: 'Wrong username or password.' }, 401);
   }
+  // Get-in links (v2 B5/B6): open /ui-v2.html?invite=qa-invite or ?recovery=qa-recover; any other token is refused as expired.
+  if (p === '/api/auth/invitations/accept') {
+    if (b.token === 'qa-invite' && b.username && String(b.password || '').length >= 12) { state.signedIn = true; USER.username = b.username; USER.displayName = b.displayName || b.username; return json({ user: USER }); }
+    return json({ error: b.token === 'qa-invite' ? 'Choose a password with at least 12 characters.' : 'That invitation is no longer valid.' }, 400);
+  }
+  if (p === '/api/auth/recovery/complete') {
+    if (b.token === 'qa-recover' && String(b.password || '').length >= 12) return json({ ok: true });
+    return json({ error: 'That recovery link is no longer valid.' }, 400);
+  }
   if (p === '/api/auth/logout') { state.signedIn = false; return json({ ok: true }); }
   if (!state.signedIn) return json({ error: 'not signed in' }, 401);
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }] });
