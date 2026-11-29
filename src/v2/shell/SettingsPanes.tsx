@@ -14,13 +14,22 @@ import { invalidateReasoningSettings } from '../../model-reads';
 import { modelDisplayName } from '../../model-display-name';
 import type { ChatGptStatus, InstalledModel, Provider } from '../../types';
 import { useSession } from '../data/session';
+import { addPasskey } from '../data/passkeys';
+import { cleanPasskeyName, currentPasskeySupport, defaultPasskeyName, PASSKEY_IP_NOTE, PASSKEY_NAME_MAX } from '../lib/get-in-model';
 import { useUnfinishedSetting } from '../lib/unfinished';
 import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../user-preferences';
 import { notificationsEnabled, setNotificationsEnabled } from '../../components/notifications/notify';
 
 // Phase 2 Settings categories that the live UI has, on the live endpoints. Anything the classic
 // page does with a multi-step flow (passkey registration, storage sign-in, ChatGPT device login,
-// adding providers, user admin) links there instead of being rebuilt here.
+// adding providers, user admin) links there instead of being rebuilt here. Passkey adding is built here.
+
+/** The sentence a failure carries for the person: the server's own wording (#863) when it sent one, else the message. */
+function userFacingMessage(e: unknown): string | undefined {
+  if (!(e instanceof Error)) return undefined;
+  const own = (e as Error & { userMessage?: unknown }).userMessage;
+  return typeof own === 'string' && own ? own : e.message;
+}
 
 /** A long-lived account can hold hundreds of sign-ins; the list opens short. */
 const SESSIONS_SHOWN = 6;
@@ -85,7 +94,7 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): [T | null, (v
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Send key and notifications: the account's choices (shared with the classic UI) plus this device's permission. */
-function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: string) => Promise<void> }) {
+function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: string) => Promise<boolean> }) {
   const prefs = useAccountPreferences();
   const supported = typeof window !== 'undefined' && 'Notification' in window;
   const [permission, setPermission] = useState<string>(supported ? Notification.permission : 'unsupported');
@@ -118,6 +127,44 @@ function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: s
   );
 }
 
+/** Passkeys: list, add (named, with the device prompt) and remove. */
+export function PasskeysSection({ passkeys, act }: { passkeys: PasskeyInfo[]; act: (fn: () => Promise<unknown>, done: string) => Promise<boolean> }) {
+  const [naming, setNaming] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [support] = useState(currentPasskeySupport);
+  const add = async () => {
+    if (naming === null) return;
+    setBusy(true);
+    try { if (await act(() => addPasskey(cleanPasskeyName(naming, passkeys.length)), 'Passkey added. You can now use it to sign in.')) setNaming(null); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Section title="Passkeys" hint="Sign in with your fingerprint, face or screen lock instead of a password.">
+      {passkeys.length === 0 && <p className="text-xs text-fg-subtle">No passkeys yet.</p>}
+      {passkeys.map((k) => (
+        <Row key={k.id} label={k.name || 'Passkey'} hint={`${k.backedUp ? 'Synced across your devices' : 'This device only'}${k.lastUsedAt ? ` · last used ${when(k.lastUsedAt)}` : ''}`}>
+          <Button size="sm" variant="ghost" onClick={() => void act(() => removePasskey(k.id), 'Passkey removed.')}>Remove</Button>
+        </Row>
+      ))}
+      {support !== 'ok' && <p className="text-xs text-fg-subtle">{support === 'ip-address' ? PASSKEY_IP_NOTE : 'This browser cannot make passkeys. Try a current version of Safari, Chrome, Edge or Firefox.'}</p>}
+      {support === 'ok' && naming === null && <Button variant="secondary" className="self-start" onClick={() => setNaming(defaultPasskeyName(passkeys.length))}>Add a passkey</Button>}
+      {support === 'ok' && naming !== null && (
+        <form className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-xs text-fg-muted">Name this passkey</span>
+            <Input value={naming} maxLength={PASSKEY_NAME_MAX} onChange={(e) => setNaming(e.target.value)} autoFocus />
+            <span className="text-xs text-fg-subtle">So you can tell your devices apart, for example Work laptop. Your device will ask you to confirm next.</span>
+          </label>
+          <span className="flex gap-2">
+            <Button type="submit" variant="brand" disabled={busy}>{busy ? 'Waiting for your device…' : 'Add passkey'}</Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setNaming(null)}>Cancel</Button>
+          </span>
+        </form>
+      )}
+    </Section>
+  );
+}
+
 export function AccountPane() {
   const { user, signOut } = useSession();
   const [tick, setTick] = useState(0);
@@ -127,7 +174,7 @@ export function AccountPane() {
   const [showAllSessions, setShowAllSessions] = useState(false);
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setStatus('');
-    try { await fn(); setStatus(done); setTick((n) => n + 1); } catch (e) { setStatus(e instanceof Error ? e.message : 'That did not save.'); }
+    try { await fn(); setStatus(done); setTick((n) => n + 1); return true; } catch (e) { setStatus(userFacingMessage(e) ?? 'That did not save.'); return false; }
   };
   const sessions: SessionInfo[] = profile?.sessions ?? [];
   const passkeys: PasskeyInfo[] = profile?.passkeys ?? [];
@@ -147,15 +194,7 @@ export function AccountPane() {
         </Row>
       </Section>
       <PreferencesSection act={act} />
-      <Section title="Passkeys" hint="Add a passkey on the classic page; remove one here.">
-        {passkeys.length === 0 && <p className="text-xs text-fg-subtle">No passkeys yet.</p>}
-        {passkeys.map((k) => (
-          <Row key={k.id} label={k.name || 'Passkey'} hint={`${k.deviceType}${k.lastUsedAt ? ` · last used ${when(k.lastUsedAt)}` : ''}`}>
-            <Button size="sm" variant="ghost" onClick={() => void act(() => removePasskey(k.id), 'Passkey removed.')}>Remove</Button>
-          </Row>
-        ))}
-        <ClassicLink to="/settings/security">Add a passkey on the classic page</ClassicLink>
-      </Section>
+      <PasskeysSection passkeys={passkeys} act={act} />
       <Section title="Signed-in devices">
         {(showAllSessions ? sessions : sessions.slice(0, SESSIONS_SHOWN)).map((s) => (
           <Row key={s.id} label={s.current ? 'This device' : (s.userAgent || 'Another device').slice(0, 60)} hint={`Last seen ${when(s.lastSeenAt)}`}>
