@@ -10,7 +10,7 @@ import {
 } from '../components/ui/alert-dialog';
 import {
   AGENT_MODES, DENSITY, INSPECTOR_DEFAULT, MODE_SWITCH, RAIL_SECTIONS, SHOW_HIDE, type AgentMode,
-  moveRailSection, reorderRail, setRailVisible, type Layout, type useLayout,
+  moveRailSection, reorderRail, setRailVisible, type Layout, type RailSectionId, type useLayout,
 } from './layout';
 import {
   AMBIENTS, CUSTOM_KEYS, DISPLAY_FONTS, MONO_FONTS, PRESETS, RADII, UI_FONTS,
@@ -321,6 +321,15 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
   const { layout, setLayout } = layoutState;
   const set = <K extends keyof Layout>(key: K, v: Layout[K]) => setLayout({ ...layout, [key]: v });
   const [dragFrom, setDragFrom] = useState<number | null>(null);
+  // A move button that reaches the end of the list becomes disabled; hand focus to its twin so keyboard users are not dropped on <body>.
+  const moveRail = (id: RailSectionId, dir: -1 | 1) => {
+    set('rail', moveRailSection(layout.rail, id, dir));
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && !(a instanceof HTMLButtonElement && a.disabled)) return;
+      document.querySelector<HTMLButtonElement>(`[data-rail-move="${id}:${dir === -1 ? 'down' : 'up'}"]`)?.focus();
+    });
+  };
   const meta = (id: string) => RAIL_SECTIONS.find((r) => r.id === id);
 
   return (
@@ -361,7 +370,8 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
                   size="icon-sm"
                   aria-label={`Move ${m?.label} up`}
                   disabled={i === 0}
-                  onClick={() => set('rail', moveRailSection(layout.rail, entry.id, -1))}
+                  data-rail-move={`${entry.id}:up`}
+                  onClick={() => moveRail(entry.id, -1)}
                 >
                   <ArrowUp strokeWidth={1.75} />
                 </Button>
@@ -370,7 +380,8 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
                   size="icon-sm"
                   aria-label={`Move ${m?.label} down`}
                   disabled={i === layout.rail.length - 1}
-                  onClick={() => set('rail', moveRailSection(layout.rail, entry.id, 1))}
+                  data-rail-move={`${entry.id}:down`}
+                  onClick={() => moveRail(entry.id, 1)}
                 >
                   <ArrowDown strokeWidth={1.75} />
                 </Button>
