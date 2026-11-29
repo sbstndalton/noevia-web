@@ -824,7 +824,7 @@ function TasksTab({
         <Segmented label="Show tasks" options={TASK_FILTERS} value={filter} onChange={setFilter} />
         <span className="ml-auto flex items-center gap-3 text-xs text-fg-subtle">
           <span className="flex items-center gap-1.5"><TaskDot state="running" /> {counts.running} running</span>
-          <span className="flex items-center gap-1.5"><TaskDot state="needs-input" /> {counts.input} need input</span>
+          <span className="flex items-center gap-1.5"><TaskDot state="needs-input" /> {counts.input} {counts.input === 1 ? 'needs' : 'need'} input</span>
         </span>
       </div>
       <ul aria-label="Tasks" className="flex flex-col rounded-lg border border-border">
