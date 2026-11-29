@@ -2,26 +2,7 @@ import * as React from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { XIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
-
-// The last element focused outside any dialog: where focus should go back to when a code-opened dialog closes,
-// even if the dialog autofocused its own field before Radix looked.
-let lastOutsideFocus: HTMLElement | null = null;
-if (typeof document !== 'undefined') {
-  document.addEventListener('focusin', (e) => {
-    const t = e.target;
-    if (t instanceof HTMLElement && !t.closest('[role=dialog],[role=alertdialog]')) lastOutsideFocus = t;
-  });
-}
-
-// The opener may have been re-created by a route change; find its twin by accessible name.
-function refocus(el: HTMLElement | null): boolean {
-  if (!el) return false;
-  let target: HTMLElement | null = el.isConnected ? el : null;
-  const label = el.getAttribute('aria-label');
-  if (!target && label) target = document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label)}"]`);
-  target?.focus();
-  return !!target;
-}
+import { useFocusReturn } from '../../lib/focus-return';
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -39,8 +20,8 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 
 // Dialogs fade and scale .98 -> 1 over --dur-base (C8).
 function DialogContent({ className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
-  // Dialogs opened from code (no DialogTrigger) would drop focus on <body> when they close: remember the opener and hand focus back.
-  const opener = React.useRef<HTMLElement | null>(null);
+  // Dialogs opened from code (no DialogTrigger) would drop focus on <body> when they close: hand it back to the opener.
+  const focus = useFocusReturn(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -51,12 +32,7 @@ function DialogContent({ className, children, onOpenAutoFocus, onCloseAutoFocus,
           'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-98',
           className,
         )}
-        onOpenAutoFocus={(e) => { const a = document.activeElement; opener.current = a instanceof HTMLElement && a !== document.body && !a.closest('[role=dialog]') ? a : lastOutsideFocus; onOpenAutoFocus?.(e); }}
-        onCloseAutoFocus={(e) => {
-          onCloseAutoFocus?.(e);
-          const back = opener.current ?? lastOutsideFocus;
-          if (!e.defaultPrevented && back) { e.preventDefault(); requestAnimationFrame(() => refocus(back)); }
-        }}
+        {...focus}
         {...props}
       >
         {children}
