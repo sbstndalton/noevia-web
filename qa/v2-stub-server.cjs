@@ -184,6 +184,32 @@ http.createServer(async (req, res) => {
   let m;
   if ((m = /^\/api\/projects\/([^/]+)\/chats$/.exec(p))) { const pr = state.projects.find((x) => x.id === m[1]); if (pr) pr.chats = b.chats; return json({ ok: true }); }
   if ((m = /^\/api\/projects\/([^/]+)\/config$/.exec(p))) { const pr = state.projects.find((x) => x.id === m[1]); Object.assign(pr || {}, b); return json({ ok: true }); }
+  // Project files (v2 Projects): upload runs as a job the page polls; a name already stored is refused as classic's server does; synthetic only.
+  if ((m = /^\/api\/projects\/([^/]+)\/upload$/.exec(p)) && req.method === 'POST') {
+    const pr = state.projects.find((x) => x.id === m[1]);
+    if (!pr) return json({ error: 'No such project.' }, 404);
+    const folder = `QA/Projects/${pr.id}`;
+    const stored = b.relativePath ? `${folder}/${b.relativePath}` : `${folder}/Text/${b.name}`;
+    if (!b.relativePath && pr.files.some((f) => f.name === stored)) return json({ error: 'A source with that name already exists.', code: 'sourceExists' }, 409);
+    const bytes = Buffer.from(String(b.dataBase64 || ''), 'base64').length;
+    pr.projectFolder = folder;
+    pr.files = pr.files.filter((f) => f.name !== stored);
+    pr.files.push({ name: stored, source: folder, attachment: { id: `att-${Date.now()}`, bytes, group: 'Text', state: 'extracted' } });
+    state.jobs = state.jobs || {};
+    const jid = `job-${Date.now()}-${Object.keys(state.jobs).length}`;
+    state.jobs[jid] = { done: true, status: 200, body: { name: b.name, path: stored, bytes, attachment: { state: 'extracted', group: 'Text' } } };
+    return json({ poll: `/api/jobs/${jid}` });
+  }
+  if ((m = /^\/api\/jobs\/([^/]+)$/.exec(p))) return json((state.jobs || {})[m[1]] || { done: true, status: 404, body: { error: 'No such job.' } });
+  if ((m = /^\/api\/projects\/([^/]+)\/files$/.exec(p)) && req.method === 'DELETE') { const pr = state.projects.find((x) => x.id === m[1]); if (pr) pr.files = pr.files.filter((f) => f.name !== b.path); return json({ ok: true }); }
+  if ((m = /^\/api\/projects\/([^/]+)\/assets\/([^/]+)$/.exec(p)) && req.method === 'DELETE') { const pr = state.projects.find((x) => x.id === m[1]); if (pr) pr.assets = (pr.assets || []).filter((a) => a.id !== m[2]); return json({ ok: true }); }
+  if ((m = /^\/api\/projects\/([^/]+)\/folder-import\/plan$/.exec(p))) {
+    const pr = state.projects.find((x) => x.id === m[1]);
+    const have = new Set((pr ? pr.files : []).map((f) => f.name.split('/').slice(3).join('/')));
+    const accepted = [], unchanged = [];
+    for (const e of b.entries || []) (have.has(e.path) ? unchanged : accepted).push(have.has(e.path) ? { path: e.path } : { path: e.path, size: e.size, change: 'new' });
+    return json({ importId: `imp-${Date.now()}`, limits: { maxFiles: 1000, maxBytes: 104857600, projectSources: 1000, projectDocuments: 200, projectImages: 12 }, accepted, unchanged, skipped: [] });
+  }
   if ((m = /^\/api\/freechats\/([^/]+)$/.exec(p))) { state.freeChats = state.freeChats.filter((c) => c.id !== m[1]); return json({ ok: true }); }
   if ((m = /^\/api\/chats\/([^/]+)\/move$/.exec(p))) {
     const id = m[1];

@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { planFolderImport, uploadProjectFile } from '../../api';
 import { fileToBase64 } from '../../sources';
 import { uploadTakenNames, uploadUnderFreeName } from '../../project-files';
-import { fileProblem, stageText, uploadFailureMessage, uploadOutcome } from '../lib/projects-model';
+import { FOLDER_IMPORT_DEFAULTS, sha256, sortFolder, type FolderFile, type SkippedItem } from '../../folder-import';
+import { fileProblem, folderSummary, stageText, uploadFailureMessage, uploadOutcome, type FolderResult } from '../lib/projects-model';
 import type { Project } from '../../types';
 
 // Adding files to a project from the v2 screens. The server work is classic's own: uploadProjectFile (progress,
@@ -21,6 +22,8 @@ export function useProjectUploads(project: Project | null, onChanged: () => void
   const latest = useRef(project);
   latest.current = project;
   const next = useRef(1);
+  const [folder, setFolder] = useState<FolderResult | null>(null);
+  const [folderError, setFolderError] = useState<string | null>(null);
 
   const start = (names: string[]): number[] => {
     const ids = names.map(() => next.current++);
@@ -59,5 +62,54 @@ export function useProjectUploads(project: Project | null, onChanged: () => void
     } finally { working.current = false; setBusy(false); }
   };
 
-  return { rows, busy, addFiles, clear: () => setRows([]) };
+  /** #1805: a whole folder. The server plans it first (new, changed, unchanged, left out, within its limits); only what the
+   *  plan accepts is sent, each file with its path inside the folder, so importing the same folder again lands on the same files. */
+  const addFolder = async (items: FolderFile[], walkedSkipped: SkippedItem[] = []): Promise<void> => {
+    const target = latest.current;
+    if (!target || working.current) return;
+    working.current = true; setBusy(true); setFolder(null); setFolderError(null);
+    const result: FolderResult = { added: 0, updated: 0, unchanged: 0, failed: 0, skipped: [...walkedSkipped], limits: FOLDER_IMPORT_DEFAULTS };
+    try {
+      const { candidates, skipped } = sortFolder(items);
+      result.skipped.push(...skipped);
+      if (candidates.length) {
+        const [checking] = start([`Checking ${candidates.length} ${candidates.length === 1 ? 'file' : 'files'} in the folder`]);
+        patch(checking, { stage: 'Reading the files' });
+        const byPath = new Map(candidates.map((c) => [c.path, c.file]));
+        const entries = [];
+        for (const c of candidates) entries.push({ path: c.path, size: c.file.size, sha256: c.file.size <= 60 * 1024 * 1024 ? await sha256(c.file).catch(() => '') : '' });
+        const plan = await api.plan(target.id, entries);
+        result.limits = plan.limits;
+        result.unchanged = plan.unchanged.length;
+        result.skipped.push(...plan.skipped.map((s) => ({ path: s.path, code: s.code as SkippedItem['code'], reason: s.reason, max: s.max })));
+        const ids = start(plan.accepted.map((a) => a.path));
+        for (let i = 0; i < plan.accepted.length; i++) {
+          const a = plan.accepted[i];
+          const file = byPath.get(a.path);
+          try {
+            if (!file) throw new Error('That file is no longer available.');
+            patch(ids[i], { stage: 'Reading the file' });
+            const dataBase64 = await fileToBase64(file);
+            const done = await api.upload(target.id, { name: a.path.split('/').pop() || a.path, dataBase64, relativePath: a.path, importId: plan.importId }, (value) => patch(ids[i], { stage: stageText(value), percent: value.percent }));
+            const outcome = uploadOutcome(done, a.path, a.path);
+            if (done.unchanged) result.unchanged += 1; else if (a.change === 'changed') result.updated += 1; else result.added += 1;
+            patch(ids[i], { stage: done.unchanged ? 'Already here, unchanged' : a.change === 'changed' && !outcome.failed ? 'Updated' : outcome.text, percent: 100, done: true, failed: outcome.failed });
+          } catch (err) {
+            const message = uploadFailureMessage(err);
+            result.failed += 1;
+            result.skipped.push({ path: a.path, code: 'failed', reason: message });
+            patch(ids[i], { stage: message, percent: undefined, done: true, failed: true });
+          }
+          if (i % 10 === 9) void onChanged();
+        }
+        await onChanged();
+      }
+      setFolder(result);
+    } catch (err) {
+      setFolderError(uploadFailureMessage(err, 'The folder could not be checked. Try again.'));
+      setRows([]);
+    } finally { working.current = false; setBusy(false); }
+  };
+
+  return { rows, busy, addFiles, addFolder, folder, folderError, folderNote: folder ? folderSummary(folder) : '', clear: () => { setRows([]); setFolder(null); setFolderError(null); } };
 }

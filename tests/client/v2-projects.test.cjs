@@ -471,13 +471,13 @@ test('files card: dropping files adds them; dragging over shows the drop hint; a
     const card = q('[data-slot=card]');
     const drag = (type, data) => act(async () => { const e = new w.Event(type, { bubbles: true, cancelable: true }); e.dataTransfer = data; card.dispatchEvent(e); return e; });
     await drag('dragover', { types: ['text/plain'], files: [] });
-    assert.doesNotMatch(card.textContent, /Drop the files to add/);
+    assert.doesNotMatch(card.textContent, /Drop the files or the folder to add/);
     await drag('dragover', { types: ['Files'], files: [], dropEffect: '' });
-    assert.match(card.textContent, /Drop the files to add them to this project/);
+    assert.match(card.textContent, /Drop the files or the folder to add them to this project/);
     await drag('drop', { types: ['Files'], files: [note(w, 'dropped.md')] });
     await settle(80);
     assert.deepEqual(names, ['dropped.md']);
-    assert.doesNotMatch(card.textContent, /Drop the files to add/);
+    assert.doesNotMatch(card.textContent, /Drop the files or the folder to add/);
   });
 });
 
@@ -590,5 +590,92 @@ test('composer Add menu: in a project, "Add files" and "Project files" are real;
     await settle();
     assert.match(q('[aria-label="Adding files"]').textContent, /huge\.pdf is 61 MB, over the 60 MB limit/);
     assert.equal(world.requests.filter((r) => r.url.includes('/upload')).length, 0);
+  });
+});
+
+// ── 5. Folder import ────────────────────────────────────────────────────────────────────────
+
+test('folder words: a one-sentence summary and a plain reason for every kind of left-out item', async () => {
+  const { folderSummary, skipText, folderLimitsNote } = await model();
+  assert.equal(folderSummary({ added: 2, updated: 1, unchanged: 0, failed: 0, skipped: [] }), 'Folder imported: 2 files added, 1 file updated.');
+  assert.equal(folderSummary({ added: 1, updated: 0, unchanged: 3, failed: 1, skipped: [{ path: 'a', code: 'hidden' }] }), 'Folder imported: 1 file added, 3 files already here, 1 item left out, 1 file could not be added.');
+  assert.equal(folderSummary({ added: 0, updated: 0, unchanged: 0, failed: 0, skipped: [] }), 'Nothing in that folder could be added.');
+  const limits = { maxFiles: 1000, maxBytes: 100 * 1024 * 1024, projectSources: 1000, projectDocuments: 200, projectImages: 12 };
+  assert.match(skipText({ path: 'x', code: 'system' }, limits), /left out on purpose/);
+  assert.match(skipText({ path: 'x', code: 'unsupported' }, limits), /cannot read this kind of file/);
+  assert.match(skipText({ path: 'x', code: 'fileLimit' }, limits), /1000 files/);
+  assert.match(skipText({ path: 'x', code: 'sizeLimit' }, limits), /100 MB/);
+  assert.match(skipText({ path: 'x', code: 'imageLimit', max: 12 }, limits), /most pictures \(12\)/);
+  assert.equal(skipText({ path: 'x', code: 'failed', reason: 'The file changed.' }, limits), 'The file changed.');
+  assert.match(folderLimitsNote(limits), /1000 files and 100 MB.*\.git and node_modules/);
+});
+
+const inFolder = (w, rel, text = 'hello') => { const f = new w.File([text], rel.split('/').pop(), { type: 'text/plain' }); Object.defineProperty(f, 'webkitRelativePath', { value: rel }); return f; };
+const limits = { maxFiles: 1000, maxBytes: 100 * 1024 * 1024, projectSources: 1000, projectDocuments: 200, projectImages: 12 };
+
+test('folder import: tool folders never leave the browser, the server plan decides, each accepted file goes with its path and the plan id, and the result says what happened', async () => {
+  await withDom(async ({ React, load, mount, live, settle, act, q, byText, w, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    const planned = [], sent = [];
+    const api = fakeApi(world, {
+      plan: async (id, entries) => {
+        planned.push(...entries.map((e) => e.path));
+        return { importId: 'imp-1', limits, accepted: [{ path: 'notes/a.md', size: 5, change: 'new' }, { path: 'notes/docs/b.md', size: 5, change: 'changed' }], unchanged: [{ path: 'notes/same.md' }], skipped: [{ path: 'notes/huge.md', code: 'sizeLimit', reason: 'over' }] };
+      },
+      upload: async (id, body, progress) => { sent.push(body); return fakeApi(world).upload(id, body, progress); },
+    });
+    await mount(React.createElement(live(FilesCard, 'p1', { api })));
+    await settle();
+    const input = q('input[aria-label="Choose a folder to add"]');
+    assert.ok(input.hasAttribute('webkitdirectory'), 'a folder picker');
+    await choose(act, input, [inFolder(w, 'notes/a.md'), inFolder(w, 'notes/docs/b.md'), inFolder(w, 'notes/same.md'), inFolder(w, 'notes/huge.md'), inFolder(w, 'notes/node_modules/x.js'), inFolder(w, 'notes/.git/config'), inFolder(w, 'notes/photo.raw')]);
+    await settle(120);
+    assert.deepEqual(planned.sort(), ['notes/a.md', 'notes/docs/b.md', 'notes/huge.md', 'notes/same.md'], 'only readable, non-tool files are sent to the plan');
+    assert.deepEqual(sent.map((b) => [b.name, b.relativePath, b.importId]), [['a.md', 'notes/a.md', 'imp-1'], ['b.md', 'notes/docs/b.md', 'imp-1']]);
+    const result = q('[aria-label="Folder import result"]');
+    assert.match(result.textContent, /Folder imported: 1 file added, 1 file updated, 1 file already here, 4 items left out\./);
+    const reasons = result.textContent;
+    assert.match(reasons, /notes\/node_modules \(1 file\)/);
+    assert.match(reasons, /Over the size limit of 100 MB for one import/);
+    assert.match(reasons, /Noevia cannot read this kind of file/);
+    assert.match(q('[aria-label="Adding files"]').textContent, /Updated/);
+  });
+});
+
+test('folder import: a plan that fails says so in plain words and adds nothing', async () => {
+  await withDom(async ({ React, load, mount, live, settle, act, q, w, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    let uploads = 0;
+    const api = fakeApi(world, { plan: async () => { throw new Error('POST /api/projects/p1/folder-import/plan failed: HTTP 500'); }, upload: async () => { uploads += 1; } });
+    await mount(React.createElement(live(FilesCard, 'p1', { api })));
+    await settle();
+    await choose(act, q('input[aria-label="Choose a folder to add"]'), [inFolder(w, 'notes/a.md')]);
+    await settle(60);
+    assert.match(q('[role=alert]').textContent, /The folder could not be checked\. Try again\./);
+    assert.doesNotMatch(q('[role=alert]').textContent, /api|500/);
+    assert.equal(uploads, 0);
+  });
+});
+
+test('folder import: a failed file is counted and listed with its reason while the others still go; dropping a folder walks it', async () => {
+  await withDom(async ({ React, load, mount, live, settle, act, q, w, world }) => {
+    const { FilesCard } = await load('/src/v2/surfaces/ProjectFiles.tsx');
+    let n = 0;
+    const api = fakeApi(world, {
+      plan: async () => ({ importId: 'imp-2', limits, accepted: [{ path: 'dropme/a.md', size: 5, change: 'new' }, { path: 'dropme/b.md', size: 5, change: 'new' }], unchanged: [], skipped: [] }),
+      upload: async (id, body, progress) => { n += 1; if (n === 1) throw Object.assign(new Error('storage returned 401'), { code: 'storageLoginRejected' }); return fakeApi(world).upload(id, body, progress); },
+    });
+    await mount(React.createElement(live(FilesCard, 'p1', { api })));
+    await settle();
+    // A dropped folder: entries as the browser's File and Directory Entries API gives them.
+    const file = (name) => ({ isFile: true, isDirectory: false, name, fullPath: `/dropme/${name}`, file: (ok) => ok(new w.File(['x'], name)) });
+    const dir = { isFile: false, isDirectory: true, name: 'dropme', fullPath: '/dropme', createReader() { let done = false; return { readEntries(ok) { if (done) ok([]); else { done = true; ok([file('a.md'), file('b.md')]); } } }; } };
+    const card = q('[data-slot=card]');
+    await act(async () => { const e = new w.Event('drop', { bubbles: true, cancelable: true }); e.dataTransfer = { types: ['Files'], files: [], items: [{ kind: 'file', webkitGetAsEntry: () => dir }] }; card.dispatchEvent(e); });
+    await settle(150);
+    const result = q('[aria-label="Folder import result"]');
+    assert.match(result.textContent, /1 file added, 1 item left out, 1 file could not be added/);
+    assert.match(result.textContent, /Storage login rejected/);
+    assert.equal(n, 2);
   });
 });

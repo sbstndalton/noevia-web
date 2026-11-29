@@ -1,8 +1,8 @@
 import { useRef, useState, type DragEvent, type RefObject } from 'react';
-import { Download, FileText, Image as ImageIcon, Upload } from 'lucide-react';
+import { Download, FileText, FolderUp, Image as ImageIcon, Upload } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { plainError } from '../lib/errors';
-import { UPLOAD_LIMITS_NOTE, deleteCopy, fileRows, type FileRow } from '../lib/projects-model';
+import { UPLOAD_LIMITS_NOTE, deleteCopy, fileRows, folderLimitsNote, skipText, type FileRow } from '../lib/projects-model';
 import { realUploadApi, useProjectUploads, type UploadApi, type UploadRow } from '../data/project-uploads';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -14,7 +14,7 @@ import {
 import { useWorkspace } from '../data/workspace';
 import { deleteProjectFile, deleteProjectImage, saveProjectConfig } from '../../api';
 import { filesAfterRemoval } from '../../project-files';
-import { dragHasFiles } from '../../folder-import';
+import { dragHasFiles, fromDrop, fromInput } from '../../folder-import';
 import type { Project } from '../../types';
 
 /** One line per file being added: its name, what is happening, and a bar while it is sent. */
@@ -57,6 +57,7 @@ export function FilesCard({ project, api = realUploadApi }: { project: Project; 
   const { refresh } = useWorkspace();
   const uploads = useProjectUploads(project, refresh, api);
   const input = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [asking, setAsking] = useState<FileRow | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -69,7 +70,10 @@ export function FilesCard({ project, api = realUploadApi }: { project: Project; 
     if (!dragHasFiles(e)) return;
     e.preventDefault(); setOver(false);
     if (uploads.busy) return;
-    void uploads.addFiles(Array.from(e.dataTransfer.files));
+    // A dropped folder is walked (every subfolder); loose files go in as they are.
+    const hasFolder = Array.from(e.dataTransfer.items || []).some((item) => (item as DataTransferItem & { webkitGetAsEntry?: () => { isDirectory: boolean } | null }).webkitGetAsEntry?.()?.isDirectory);
+    if (!hasFolder) { void uploads.addFiles(Array.from(e.dataTransfer.files)); return; }
+    void fromDrop(e.dataTransfer.items).then(({ files, skipped }) => uploads.addFolder(files, skipped));
   };
   const confirmRemove = async () => {
     const row = asking;
@@ -98,13 +102,36 @@ export function FilesCard({ project, api = realUploadApi }: { project: Project; 
         <span className="flex items-center gap-2">
           {readable > 0 && <Badge variant="outline">{readable}</Badge>}
           <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => input.current?.click()}><Upload /> {uploads.busy ? 'Adding…' : 'Add files'}</Button>
+          <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => folderInput.current?.click()}><FolderUp /> Add a folder</Button>
         </span>
       </CardHeader>
       <input ref={input} type="file" multiple hidden aria-label="Choose files to add" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void uploads.addFiles(chosen); }} />
-      <p className="text-xs text-fg-subtle">{over ? 'Drop the files to add them to this project.' : `Drop files here or choose them. Chats in this project can read them. ${UPLOAD_LIMITS_NOTE}`}</p>
+      <input ref={(el) => { folderInput.current = el; if (el) { el.setAttribute('webkitdirectory', ''); el.setAttribute('directory', ''); } }} type="file" multiple hidden aria-label="Choose a folder to add"
+        onChange={(e) => { const items = fromInput(e.target.files); e.target.value = ''; void uploads.addFolder(items); }} />
+      <p className="text-xs text-fg-subtle">{over ? 'Drop the files or the folder to add them to this project.' : `Drop files or a folder here, or choose them. Chats in this project can read them. ${UPLOAD_LIMITS_NOTE}`}</p>
+      <p className="text-xs text-fg-subtle">{folderLimitsNote(uploads.folder?.limits)}</p>
       <UploadList rows={uploads.rows} onClear={uploads.clear} />
+      {uploads.folderError && <p role="alert" className="text-sm text-danger">{uploads.folderError}</p>}
+      {uploads.folder && !uploads.busy && (
+        <div className="flex flex-col gap-1 rounded-md border border-border px-3 py-2 text-sm" role="status" aria-label="Folder import result">
+          <span>{uploads.folderNote}</span>
+          {uploads.folder.skipped.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-xs text-fg-muted">See what was left out ({uploads.folder.skipped.length})</summary>
+              <ul className="flex flex-col gap-1 pt-1">
+                {uploads.folder.skipped.map((s, i) => (
+                  <li key={`${s.path}-${i}`} className="flex flex-col text-xs">
+                    <span className="break-words">{s.count ? `${s.path} (${s.count} ${s.count === 1 ? 'file' : 'files'})` : s.path}</span>
+                    <span className="text-fg-subtle">{skipText(s, uploads.folder?.limits)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {rows.length === 0 && uploads.rows.length === 0 && <span className="text-sm text-fg-subtle">No files yet.</span>}
+      {rows.length === 0 && uploads.rows.length === 0 && !uploads.folder && <span className="text-sm text-fg-subtle">No files yet.</span>}
       {normal.length > 0 && <ul aria-label="Project files" className="flex flex-col">{normal.map((r) => <FileLine key={r.key} row={r} busy={removing} onAsk={setAsking} />)}</ul>}
       {kept.length > 0 && (
         <div className="flex flex-col gap-1">
