@@ -197,6 +197,7 @@ function RemoteDesktop() {
   const [snapshotNote, setSnapshotNote] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-3">
+      <p className="flex items-center gap-1.5 text-xs text-fg-muted"><Badge variant="outline">Sample</Badge> Preview of the remote browser, not connected yet.</p>
       <div className="flex items-center gap-2 text-sm">
         <Monitor className="size-4 text-fg-muted" strokeWidth={1.75} />
         <span className="flex-1 font-medium">Desktop container</span>
@@ -1151,6 +1152,7 @@ function Inspector({ tab, onTab, output }: { tab: InspectorTab; onTab: (t: Inspe
         {output && <TabsTrigger value="output">Output</TabsTrigger>}
       </TabsList>
       <TabsContent value="run" className="flex flex-col gap-1">
+        <p className="mb-1 flex items-center gap-1.5 text-xs text-fg-muted"><Badge variant="outline">Sample</Badge> Example run, not one of your agents.</p>
         <TreeNode node={RUN_TREE} selected={selected} onSelect={setSelected} />
       </TabsContent>
       <TabsContent value="desktop"><RemoteDesktop /></TabsContent>
