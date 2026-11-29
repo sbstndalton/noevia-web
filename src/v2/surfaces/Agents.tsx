@@ -29,6 +29,7 @@ import { AGENT_MODES, type AgentMode } from '../shell/layout-model';
 import { Progress } from '../components/ui/progress';
 import { downloadText, slug } from '../lib/download';
 import { useActiveTasks } from '../data/active-tasks';
+import { useShowUnfinished } from '../lib/unfinished';
 import {
   useAgentsBackend,
   type AgentsBackendState,
@@ -436,7 +437,8 @@ function ApprovalCard({
   item, onBrowser, live, onDecide, onDismiss,
 }: {
   item: Extract<LiveFeedItem, { kind: 'approval' }>;
-  onBrowser: () => void;
+  /** Absent in the normal view: the remote browser is not built yet. */
+  onBrowser?: () => void;
   live?: boolean;
   onDecide?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
   onDismiss?: (id: string) => void;
@@ -481,7 +483,7 @@ function ApprovalCard({
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={busy} onClick={() => void submit('approve')}>Approve</Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void submit('reject')}>Deny</Button>
-            {item.browser && <Button size="sm" variant="outline" className="ml-auto" onClick={onBrowser}><Monitor /> Open in Remote Browser</Button>}
+            {item.browser && onBrowser && <Button size="sm" variant="outline" className="ml-auto" onClick={onBrowser}><Monitor /> Open in Remote Browser</Button>}
           </div>
         )
       ) : sampleDecided ? (
@@ -494,7 +496,7 @@ function ApprovalCard({
           {/* A sample card: nothing is connected, so it cannot be answered (it must never say "Approved"). */}
           <Button size="sm" disabled title="Sample card: no agent is connected yet" onClick={() => setSampleDecided('approved')}>Approve</Button>
           <Button size="sm" variant="ghost" disabled title="Sample card: no agent is connected yet" onClick={() => setSampleDecided('denied')}>Deny</Button>
-          {item.browser && <Button size="sm" variant="outline" className="ml-auto" onClick={onBrowser}><Monitor /> Open in Remote Browser</Button>}
+          {item.browser && onBrowser && <Button size="sm" variant="outline" className="ml-auto" onClick={onBrowser}><Monitor /> Open in Remote Browser</Button>}
         </div>
       )}
     </FeedCardShell>
@@ -506,7 +508,7 @@ function FeedCard({
 }: {
   item: LiveFeedItem;
   onTask: (id: string) => void;
-  onBrowser: () => void;
+  onBrowser?: () => void;
   live?: boolean;
   onDecide?: (approvalId: string, choice: 'approve' | 'reject') => Promise<ApprovalState>;
   onDismiss?: (id: string) => void;
@@ -531,7 +533,7 @@ function FeedCard({
   );
 }
 
-function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]; value: string; onChange: (c: string) => void; onAdd: (c: string) => void }) {
+function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]; value: string; onChange: (c: string) => void; /** Absent in the normal view: a new channel is not saved anywhere. */ onAdd?: (c: string) => void }) {
   const [adding, setAdding] = useState(false);
   const pill = (id: string, label: string) => (
     <button
@@ -552,7 +554,7 @@ function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]
     <div role="radiogroup" aria-label="Channel" className="flex flex-wrap items-center gap-1.5">
       {pill('all', 'Everything')}
       {channels.map((c) => pill(c, c))}
-      {adding ? (
+      {adding && onAdd ? (
         <input
           autoFocus
           aria-label="New channel name"
@@ -563,16 +565,16 @@ function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]
             if (e.key === 'Escape') setAdding(false);
             if (e.key === 'Enter') {
               const name = slug(e.currentTarget.value);
-              if (e.currentTarget.value.trim()) onAdd(name);
+              if (e.currentTarget.value.trim()) onAdd?.(name);
               setAdding(false);
             }
           }}
         />
-      ) : (
+      ) : onAdd ? (
         <button type="button" onClick={() => setAdding(true)} className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-fg-subtle hover:bg-hover hover:text-fg">
           <Plus className="size-3.5" /> New channel
         </button>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -663,12 +665,14 @@ function AgentControls({
 }
 
 function FeedTab({
-  channels, onAddChannel, onTask, onBrowser, live, feedItems, summary, onDecideApproval, backend,
+  channels, onAddChannel, onTask, onBrowser, live, feedItems, summary, onDecideApproval, backend, lean,
 }: {
   channels: string[];
-  onAddChannel: (c: string) => void;
+  onAddChannel?: (c: string) => void;
   onTask: (id: string) => void;
-  onBrowser: () => void;
+  onBrowser?: () => void;
+  /** The normal view (switch off): the real feed only, with no composer, no run and no harness chooser. */
+  lean?: boolean;
   live?: boolean;
   feedItems?: LiveFeedItem[];
   summary?: AgentsSummary | null;
@@ -737,7 +741,7 @@ function FeedTab({
           onNeedsYou={() => { setAway(false); setChannel('all'); window.setTimeout(() => needsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0); }}
         />
       )}
-      <ChannelPills channels={channels} value={channel} onChange={setChannel} onAdd={(c) => { onAddChannel(c); setChannel(c); }} />
+      <ChannelPills channels={channels} value={channel} onChange={setChannel} onAdd={onAddChannel && ((c) => { onAddChannel(c); setChannel(c); })} />
       {needs.length > 0 && (
         <div ref={needsRef} className="flex scroll-mt-4 flex-col gap-3" aria-label="Needs you" role="feed">
           <h2 className="flex items-center gap-1.5 text-xs font-medium text-warning"><TaskDot state="needs-input" /> Needs you · {needs.length}</h2>
@@ -753,7 +757,7 @@ function FeedTab({
           </p>
         )}
       </div>
-      {run && (
+      {!lean && run && (
         <div className="flex flex-col gap-2 pt-2">
           <div className="flex items-center gap-2 text-xs text-fg-subtle">
             <span className="flex-1">New task</span>
@@ -762,7 +766,7 @@ function FeedTab({
           <RunView {...run} />
         </div>
       )}
-      <Composer
+      {!lean && <Composer
         className="pt-2"
         placeholder={run ? 'Message the agent…' : 'Ask the always-on agent, or describe a new task…'}
         showModel={false}
@@ -789,7 +793,7 @@ function FeedTab({
           />
         ) : undefined}
         onSend={(t) => (run ? undefined : setPending(t))}
-      />
+      />}
     </div>
   );
 }
@@ -840,6 +844,13 @@ function Segmented<T extends string>({ label, options, value, onChange }: { labe
       ))}
     </div>
   );
+}
+
+/** A task row's title area: a button that opens the run when there is a run view, plain text when there is not. */
+function Wrapper({ onOpen, children }: { onOpen?: () => void; children: ReactNode }) {
+  return onOpen
+    ? <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col text-left">{children}</button>
+    : <div className="flex min-w-0 flex-1 flex-col text-left">{children}</div>;
 }
 
 const LIVE_STATUS: Record<string, string> = { queued: 'Queued', running: 'Running', waiting_approval: 'Waiting for your decision' };
@@ -918,14 +929,17 @@ function LiveCodeTasks() {
   );
 }
 
-function TasksTab({
-  channels, focus, onOpenRun, live, liveRuns, onCancelRun, onArchiveRun, backend, onFocusRun,
+export function TasksTab({
+  channels, focus, onOpenRun, live, liveRuns, onCancelRun, onArchiveRun, backend, onFocusRun, lean,
 }: {
   backend?: AgentsBackendState;
   onFocusRun?: (id: string) => void;
   channels: string[];
   focus: string | null;
-  onOpenRun: () => void;
+  /** Opens the run in the inspector. Absent in the normal view (the run tree is a sample). */
+  onOpenRun?: () => void;
+  /** The normal view (switch off): real runs and code tasks only; no sample list, quick add or routines. */
+  lean?: boolean;
   live?: boolean;
   liveRuns?: AgentTask[];
   onCancelRun?: (id: string) => Promise<void>;
@@ -997,6 +1011,9 @@ function TasksTab({
   const shownIdsRef = useRef<string[]>([]);
   shownIdsRef.current = shown.map((t) => t.id);
 
+  // Normal view without the Agents backend: the code tasks are the only real thing here.
+  if (lean && !live) return <div className="flex flex-col gap-4"><LiveCodeTasks /></div>;
+
   return (
     <div className="flex flex-col gap-4">
       <LiveCodeTasks />
@@ -1026,7 +1043,7 @@ function TasksTab({
             className={cn('group flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0', focus === t.id && 'bg-selected')}
           >
             <TaskDot state={t.state} />
-            <button type="button" onClick={onOpenRun} className="flex min-w-0 flex-1 flex-col text-left">
+            <Wrapper onOpen={onOpenRun}>
               <span className="truncate text-sm text-fg">{t.title}</span>
               <span className="flex flex-wrap items-center gap-x-2 text-xs text-fg-subtle">
                 {t.state === 'failed' || t.state === 'cancelled' || t.state === 'interrupted' ? (
@@ -1037,14 +1054,14 @@ function TasksTab({
                 {t.state === 'queued' && t.reason && <span data-queued-reason={t.reason}>· {describeQueuedReason(t.reason)}</span>}
                 <ChannelTag channel={t.channel} />
               </span>
-            </button>
+            </Wrapper>
             <span className="shrink-0 font-mono text-xs text-fg-subtle tabular-nums">{t.elapsed}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon-sm" aria-label={`${t.title} actions`} data-run-actions={t.id}><MoreHorizontal /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={onOpenRun}><ArrowUpRight /> Open run</DropdownMenuItem>
+                {onOpenRun && <DropdownMenuItem onSelect={onOpenRun}><ArrowUpRight /> Open run</DropdownMenuItem>}
                 {live ? (
                   <>
                     {(t.state === 'running' || t.state === 'queued' || t.state === 'needs-input') && (
@@ -1089,7 +1106,7 @@ function TasksTab({
           <Button size="sm" type="submit" disabled={!draft.trim()}>Add</Button>
         </form>
       )}
-      <Collapsible>
+      {!lean && <Collapsible>
         <CollapsibleTrigger className="group/rt flex min-h-8 w-full items-center gap-1.5 text-sm text-fg-muted hover:text-fg">
           <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/rt:rotate-90" />
           Scheduled routines <span className="text-xs text-fg-subtle">· {ROUTINES.length}</span> <Badge variant="outline">Sample</Badge>
@@ -1119,7 +1136,7 @@ function TasksTab({
             ))}
           </div>
         </CollapsibleContent>
-      </Collapsible>
+      </Collapsible>}
     </div>
   );
 }
@@ -1225,12 +1242,13 @@ function LiveTools() {
   );
 }
 
-function AccessTab() {
+export function AccessTab({ lean }: { lean?: boolean }) {
   const [connected, setConnected] = useState<Record<string, boolean>>({});
   const [mcpUrl, setMcpUrl] = useState('');
   return (
     <div className="flex flex-col gap-4">
       <LiveTools />
+      {!lean && <>
       <h2 className="pt-2 text-sm font-medium">Sample access rules <Badge variant="outline">Preview</Badge></h2>
       <p className="text-sm text-fg-muted">What an always-on agent could be given. These switches are samples and change nothing yet.</p>
       {ACCESS.map((g) => {
@@ -1291,6 +1309,7 @@ function AccessTab() {
           <Button size="sm" variant="secondary" type="submit" disabled={!mcpUrl.trim()}>Add</Button>
         </form>
       </section>
+      </>}
     </div>
   );
 }
@@ -1681,9 +1700,10 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
 
 export function AgentsSurface() {
   const sub = useSubroute();
-  const tab: AgentTab = (AGENT_TABS as readonly string[]).includes(sub) ? (sub as AgentTab) : 'feed';
+  const unfinished = useShowUnfinished();
   const { setInspectorOpen, layout } = useShell();
-  const mode = layout.agentMode;
+  // Normal view: one layout (the Briefing Hub), no run-tree or remote-browser inspector, no sample panels.
+  const mode = unfinished ? layout.agentMode : 'briefing';
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('run');
   const [output, setOutput] = useState<AgentOutput | null>(null);
   const [customChannels, setCustomChannels] = useState<string[]>([]);
@@ -1691,6 +1711,9 @@ export function AgentsSurface() {
 
   const backend = useAgentsBackend();
   const live = backend.available;
+  // Tabs that have something real: the feed needs the backend, Outputs has no backend at all (sample only).
+  const tabs: readonly AgentTab[] = unfinished ? AGENT_TABS : live ? ['feed', 'tasks', 'access'] : ['tasks', 'access'];
+  const tab: AgentTab = (tabs as readonly string[]).includes(sub) ? (sub as AgentTab) : tabs[0];
   const liveFeedItems = useMemo(() => backend.feed.map(apiFeedToUiFeed), [backend.feed]);
   const liveRuns = useMemo(() => backend.runs.map((r) => ({ ...apiRunToUiTask(r), reason: backend.queuedReasons[r.id] })), [backend.runs, backend.queuedReasons]);
 
@@ -1710,9 +1733,9 @@ export function AgentsSurface() {
   const needsYou = live && backend.summary ? backend.summary.needsYou : liveCode.needsYou;
   const running = live && backend.summary ? backend.summary.running : liveCode.tasks.filter((t) => t.status === 'running').length;
   const onTask = (id: string) => { setFocusTask(id); go('agents', 'tasks'); };
-  const inspector = <Inspector tab={inspectorTab} onTab={setInspectorTab} output={output} />;
+  const inspector = unfinished ? <Inspector tab={inspectorTab} onTab={setInspectorTab} output={output} /> : undefined;
 
-  const previewBanner = live
+  const previewBanner = live || !unfinished
     ? undefined
     : 'Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks.';
 
@@ -1745,9 +1768,10 @@ export function AgentsSurface() {
       {t === 'feed' && (
         <FeedTab
           channels={channels}
-          onAddChannel={(c) => setCustomChannels((cs) => (cs.includes(c) ? cs : [...cs, c]))}
+          onAddChannel={unfinished ? (c) => setCustomChannels((cs) => (cs.includes(c) ? cs : [...cs, c])) : undefined}
           onTask={onTask}
-          onBrowser={() => openInspector('desktop')}
+          onBrowser={unfinished ? () => openInspector('desktop') : undefined}
+          lean={!unfinished}
           live={live}
           feedItems={liveFeedItems}
           summary={backend.summary}
@@ -1759,7 +1783,8 @@ export function AgentsSurface() {
         <TasksTab
           channels={channels}
           focus={focusTask}
-          onOpenRun={() => openInspector('run')}
+          onOpenRun={unfinished ? () => openInspector('run') : undefined}
+          lean={!unfinished}
           live={live}
           liveRuns={liveRuns}
           onCancelRun={backend.cancelRun}
@@ -1769,7 +1794,7 @@ export function AgentsSurface() {
         />
       )}
       {t === 'outputs' && <OutputsTab selected={output?.id ?? null} onOpen={(o) => { setOutput(o); openInspector('output'); }} />}
-      {t === 'access' && <AccessTab />}
+      {t === 'access' && <AccessTab lean={!unfinished} />}
     </>
   );
 
@@ -1818,19 +1843,19 @@ export function AgentsSurface() {
   }
 
   return (
-    <SurfaceLayout title="Agents" preview={previewBanner} actions={<AgentModeMenu />} inspectorTitle="Run" inspector={inspector}>
+    <SurfaceLayout title="Agents" preview={previewBanner} actions={unfinished ? <AgentModeMenu /> : undefined} inspectorTitle="Run" inspector={inspector}>
       <Column width="composer" className="flex flex-col gap-6 py-8">
         {header}
         <Tabs value={tab} onValueChange={(v) => go('agents', v)}>
           <TabsList>
-            <TabsTrigger value="feed">Feed {needsYou > 0 && <Badge>{needsYou}</Badge>}</TabsTrigger>
+            {tabs.includes('feed') && <TabsTrigger value="feed">Feed {needsYou > 0 && <Badge>{needsYou}</Badge>}</TabsTrigger>}
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
-            <TabsTrigger value="outputs">Outputs</TabsTrigger>
+            {tabs.includes('outputs') && <TabsTrigger value="outputs">Outputs</TabsTrigger>}
             <TabsTrigger value="access">Access</TabsTrigger>
           </TabsList>
-          <TabsContent value="feed">{tabBody('feed')}</TabsContent>
+          {tabs.includes('feed') && <TabsContent value="feed">{tabBody('feed')}</TabsContent>}
           <TabsContent value="tasks">{tabBody('tasks')}</TabsContent>
-          <TabsContent value="outputs">{tabBody('outputs')}</TabsContent>
+          {tabs.includes('outputs') && <TabsContent value="outputs">{tabBody('outputs')}</TabsContent>}
           <TabsContent value="access">{tabBody('access')}</TabsContent>
         </Tabs>
       </Column>

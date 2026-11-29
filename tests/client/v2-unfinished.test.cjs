@@ -51,10 +51,13 @@ test('Settings has an Advanced group with the toggle, for administrators only', 
 async function withV2(fn) {
   const { createServer } = require('./vite-ssr-server.cjs');
   const server = await createServer({ configFile: false, root: ROOT, server: { middlewareMode: true }, appType: 'custom', plugins: [(await import('@vitejs/plugin-react')).default()] });
-  global.window = { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
-  global.document = { documentElement: { dataset: {}, lang: '' }, addEventListener() {}, removeEventListener() {}, visibilityState: 'visible' };
-  global.localStorage = global.window.localStorage;
-  Object.defineProperty(global, 'navigator', { value: { language: 'en-GB', languages: ['en-GB'], platform: 'MacIntel' }, configurable: true, writable: true });
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/ui-v2.html' });
+  dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  global.window = dom.window;
+  global.document = dom.window.document;
+  global.localStorage = dom.window.localStorage;
+  Object.defineProperty(global, 'navigator', { value: dom.window.navigator, configurable: true, writable: true });
   try {
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
@@ -62,15 +65,23 @@ async function withV2(fn) {
     const { UnfinishedOverride } = await load('/src/v2/lib/unfinished.tsx');
     const { ShellContext } = await load('/src/v2/shell/shell-context.tsx');
     const { TooltipProvider } = await load('/src/v2/components/ui/tooltip.tsx');
+    const { SessionContext } = await load('/src/v2/data/session.tsx');
+    const { ActiveTasksProvider } = await load('/src/v2/data/active-tasks.tsx');
+    const { AgentsAvailabilityOverride } = await load('/src/v2/data/agents-availability.tsx');
+    const user = { id: 'u1', username: 'tester', displayName: 'Tester', role: 'member', disabled: false, diaryEnabled: true };
     const shell = { isMobile: false, isTablet: false, inspectorOpen: false, setInspectorOpen() {}, openHistory() {}, openSettings() {}, layout: { agentMode: 'briefing', modeSwitch: 'composer', suggestions: 'show', quickPills: 'show', inspector: 'auto', density: 'comfortable', rail: [] }, setLayout() {} };
     /** Renders `element` with the switch pinned ON or OFF. */
-    const render = (element, unfinished) => renderToStaticMarkup(
-      React.createElement(UnfinishedOverride, { value: unfinished },
-        React.createElement(ShellContext.Provider, { value: shell },
-          React.createElement(TooltipProvider, null, element))));
+    const render = (element, unfinished, opts = {}) => renderToStaticMarkup(
+      React.createElement(SessionContext.Provider, { value: { user: { ...user, ...opts.user }, signOut: async () => {} } },
+        React.createElement(UnfinishedOverride, { value: unfinished },
+          React.createElement(AgentsAvailabilityOverride, { value: { available: !!opts.agentsAvailable, settled: true } },
+            React.createElement(ActiveTasksProvider, null,
+              React.createElement(ShellContext.Provider, { value: { ...shell, ...opts.shell } },
+                React.createElement(TooltipProvider, null, element)))))));
     return await fn({ React, load, render });
   } finally {
     delete global.window; delete global.document; delete global.localStorage; delete global.navigator;
+    dom.window.close();
     await server.close();
   }
 }
@@ -147,4 +158,66 @@ test('Settings: Reduce motion is a working switch (stored with the appearance, a
   assert.match(dialog, /\{unfinished && \(\s*<Section title="Agent workspace mode"/);
   assert.match(dialog, /\{unfinished && <Segmented label="Chat \| Agent switcher"/);
   assert.match(read('shell', 'theme.ts'), /radius: 'default', reduceMotion: false,/, 'the default is off');
+});
+
+// ── 3. Agents ────────────────────────────────────────────────────────────────────────────────
+
+const AGENTS_PLACEHOLDERS = [
+  /Ask the always-on agent/, /Run this with/, /Sample access rules/, /Never in model context/, /Suggested connectors/, /Add an MCP server by URL/,
+  /Scheduled routines/, /Subscriptions &amp; harnesses/, /Open in Remote Browser/, /Remote browser/, /Approve for me|Ask first/, /Outputs/, /Sample tasks/, /Add a task/,
+  /Invoice #1042/, /server-management/, /While you were away/, /Agent workspace mode/,
+];
+
+test('Agents, backend OFF: the normal view is Tasks and Access with the real parts only; ON brings every sample back', async () => {
+  await withV2(async ({ React, load, render }) => {
+    const { AgentsSurface } = await load('/src/v2/surfaces/Agents.tsx');
+    const off = render(React.createElement(AgentsSurface), false, { user: { role: 'admin' } });
+    for (const re of AGENTS_PLACEHOLDERS) assert.doesNotMatch(off, re, `OFF must not show ${re}`);
+    assert.match(off, /Tasks/);
+    assert.match(off, /Access/);
+    assert.match(off, /Live code tasks/);
+    const on = render(React.createElement(AgentsSurface), true, { user: { role: 'admin' } });
+    assert.match(on, /Sample tasks|Sample/, 'ON keeps the Sample label');
+    for (const re of [/Outputs/, /Agent workspace mode/]) assert.match(on, re, `ON shows ${re}`);
+  });
+});
+
+test('Agents Access tab: OFF lists only the real tools; ON adds the sample rules, subscriptions, connectors and MCP box', async () => {
+  await withV2(async ({ React, load, render }) => {
+    const { AccessTab } = await load('/src/v2/surfaces/Agents.tsx');
+    const off = render(React.createElement(AccessTab, { lean: true }), false);
+    assert.match(off, /Tools this account can use/);
+    for (const re of [/Sample access rules/, /Never in model context/, /Subscriptions/, /Suggested connectors/, /MCP server URL/, /Chromium|Remote browser container/]) assert.doesNotMatch(off, re, String(re));
+    const on = render(React.createElement(AccessTab, {}), true);
+    for (const re of [/Sample access rules/, /Never in model context/, /Subscriptions/, /Suggested connectors/, /MCP server URL/]) assert.match(on, re, String(re));
+  });
+});
+
+test('Agents Tasks tab: OFF without the backend shows only the live code tasks; the sample list, quick add and routines need ON', async () => {
+  await withV2(async ({ React, load, render }) => {
+    const { TasksTab } = await load('/src/v2/surfaces/Agents.tsx');
+    const props = { channels: ['general'], focus: null, live: false };
+    const off = render(React.createElement(TasksTab, { ...props, lean: true }), false);
+    assert.match(off, /Live code tasks/);
+    for (const re of [/Sample tasks/, /Add a task/, /Scheduled routines/, /Overseer/]) assert.doesNotMatch(off, re, String(re));
+    const on = render(React.createElement(TasksTab, { ...props, onOpenRun() {} }), true);
+    for (const re of [/Sample tasks/, /Add a task/, /Scheduled routines/]) assert.match(on, re, String(re));
+  });
+});
+
+test('Agents source: one Briefing layout, no inspector, no composer or run in the normal view; the Feed tab needs the backend', () => {
+  const agents = read('surfaces', 'Agents.tsx');
+  assert.match(agents, /const mode = unfinished \? layout\.agentMode : 'briefing'/);
+  assert.match(agents, /const tabs: readonly AgentTab\[\] = unfinished \? AGENT_TABS : live \? \['feed', 'tasks', 'access'\] : \['tasks', 'access'\]/);
+  assert.match(agents, /const inspector = unfinished \? <Inspector/);
+  assert.match(agents, /\{!lean && <Composer/);
+  assert.match(agents, /onBrowser=\{unfinished \? \(\) => openInspector\('desktop'\) : undefined\}/);
+  assert.match(agents, /onAddChannel=\{unfinished \?/);
+  assert.match(agents, /\{item\.browser && onBrowser && <Button/);
+});
+
+test('Chat cards from the model stay out of the normal view (a click is not sent anywhere yet)', () => {
+  const chat = read('surfaces', 'Chat.tsx');
+  assert.match(chat, /m\.ui && !m\.error && unfinished && <GenUi/);
+  assert.match(chat, /not available yet\.<\/p>/);
 });

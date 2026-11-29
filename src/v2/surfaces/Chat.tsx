@@ -146,6 +146,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
   const live = last && chat.streaming;
   const cutOff = !live && last && (m.interrupted || m.stopped);
   const answers = answerCount(prev);
+  const unfinished = useShowUnfinished();
   return (
     <div className="group flex flex-col gap-2" data-role="assistant">
       {m.reasoning && <ThinkingPanel m={m} live={live} />}
@@ -168,7 +169,9 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       )}
       {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || 'Waiting for the model…'}</p>}
       {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div dir="auto" className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
-      {m.ui && !m.error && <GenUi uiId={m.ui.uiId} spec={m.ui.spec} fallback={m.content ? undefined : 'The assistant sent an interactive component that could not be shown.'} onEvent={onUiEvent} />}
+      {/* The cards are a front-end preview: a click is not sent to the assistant yet (POST /api/chat/ui-events), so the normal view does not offer them. */}
+      {m.ui && !m.error && !unfinished && !m.content && <p className="text-sm text-fg-muted">The assistant sent an interactive component that is not available yet.</p>}
+      {m.ui && !m.error && unfinished && <GenUi uiId={m.ui.uiId} spec={m.ui.spec} fallback={m.content ? undefined : 'The assistant sent an interactive component that could not be shown.'} onEvent={onUiEvent} />}
       {project && !m.error && m.sources && m.sources.length > 0 && (
         <div role="group" aria-label="Sources" className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
           <span aria-hidden>Sources</span>
