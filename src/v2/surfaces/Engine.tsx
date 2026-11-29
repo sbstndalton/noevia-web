@@ -3,6 +3,7 @@ import { CheckCircle2, Circle, Download, Loader2, Pause, RotateCcw, X } from 'lu
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
+import { go, useSubroute } from '../shell/routes';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Progress } from '../components/ui/progress';
@@ -291,11 +292,15 @@ function TelemetryStrip() {
   );
 }
 
+const ENGINE_TABS = ['models', 'downloads', 'autotune', 'machines', 'usage'];
+
 export function EngineSurface() {
   const [models, setModels] = useState<InstalledModel[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [model, setModel] = useState<EngineModel | null>(null);
-  const [tab, setTab] = useState('models');
+  const sub = useSubroute();
+  const tab = ENGINE_TABS.includes(sub) ? sub : 'models';
+  const setTab = (t: string) => go('engine', t === 'models' ? undefined : t);
   useEffect(() => {
     let live = true;
     fetchInstalledModels().then((rows) => { if (live) { setModels(rows); setModel((cur) => cur ?? rows.find((r) => r.loaded) ?? rows[0] ?? null); } })
