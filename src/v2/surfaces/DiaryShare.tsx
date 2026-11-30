@@ -68,7 +68,7 @@ function SharingSection() {
     setBusy(true); setMessage(null);
     try {
       const s = await enableSharing(scope, ack);
-      if (live.current) { setSharing(s); setAck(false); setMessage({ ok: true, text: `File sharing is on ${where(s.scope)}.` }); }
+      if (live.current) { setSharing(s); setAck(false); setMessage({ ok: true, text: `File sharing is on (${where(s.scope)}).` }); }
     } catch (e) { if (live.current) setMessage({ ok: false, text: plainError(e, SHARE_ON_FAILED) }); }
     finally { if (live.current) setBusy(false); }
   };
@@ -102,7 +102,7 @@ function SharingSection() {
               onCheckedChange={(v) => { if (v) void turnOn(); else setAskOff(true); }}
             />
             <span className="flex flex-col gap-0.5">
-              <span className="text-fg">{on ? `Sharing is on ${where(sharing.scope)}` : 'Sharing is off'}</span>
+              <span className="text-fg">{on ? `Sharing is on (${where(sharing.scope)})` : 'Sharing is off'}</span>
               <span className="text-xs text-fg-muted">{on ? 'Turn it off to stop apps reaching your Diary files.' : 'Turn it on to let an app connect.'}</span>
             </span>
           </label>

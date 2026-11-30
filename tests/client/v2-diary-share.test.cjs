@@ -43,7 +43,7 @@ test('sharing starts off; turning it on needs the plain-http tick, then shows th
     await d.click(toggle(d));
     await d.settle(100);
     assert.deepEqual(sharingPuts(d).map((r) => r.body), [{ scope: 'lan', acknowledgeCleartext: true }]);
-    assert.match(d.text(), /Sharing is on on your own network|Sharing is on your own network|File sharing is on on your own network/);
+    assert.match(d.text(), /Sharing is on \(on your own network\)/);
     assert.ok(d.qa('textarea').some((t) => t.value === 'http://noevia.local:8022/dav/sam'), 'the address is shown');
     const out = copied(d);
     await d.click(d.qa('button').find((b) => b.getAttribute('aria-label') === 'Copy Address'));
@@ -58,7 +58,7 @@ test('sharing can be turned OFF here; it asks first with the consequence, and ca
   const w = world({ sharing: { available: true, scope: 'lan', endpointScope: 'lan', cleartext: true, port: 8022, url: 'http://noevia.local:8022/dav/sam', eligible: true } });
   await withDom(server, { role: 'member', hash: '#/diary/sharing', handler: w.handler }, async (d) => {
     await mountShare(d);
-    assert.match(d.text(), /Sharing is on on your own network|Sharing is on your own network/);
+    assert.match(d.text(), /Sharing is on \(on your own network\)/);
     assert.equal(toggle(d).getAttribute('aria-checked'), 'true');
     await d.click(toggle(d));
     const dialog = d.q('[role=alertdialog]');

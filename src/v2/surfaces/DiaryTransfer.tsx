@@ -67,12 +67,12 @@ export function DiaryTransfer({ open, onOpenChange, managed, onImported }: { ope
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-sheet overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Import and export</DialogTitle>
           <DialogDescription>Take a copy of your whole Diary, or bring one in from a ZIP.</DialogDescription>
         </DialogHeader>
-        <div className="flex max-h-96 flex-col gap-6 overflow-y-auto text-sm">
+        <div className="flex flex-col gap-6 text-sm">
           <section aria-label="Export" className="flex flex-col items-start gap-2">
             <h3 className="font-medium text-fg">Export your Diary</h3>
             <p className="text-fg-muted">Downloads every stored file, including attachments and empty folders, with a checksum list. Text you have not saved is not included.</p>

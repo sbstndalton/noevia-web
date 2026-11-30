@@ -155,7 +155,7 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
         <Input id="diary-file-filter" type="search" placeholder="Find a file by name" value={filter} onChange={(e) => setFilter(e.target.value)} />
         {notice && <p role="status" className="text-sm text-fg-muted">{notice}</p>}
         {needle ? (
-          <ul className="flex list-none flex-col" aria-label="Matching files">
+          <ul className="flex max-h-96 list-none flex-col overflow-y-auto md:max-h-120" aria-label="Matching files">
             {matches.length === 0 && <li className="px-2 py-1 text-xs text-fg-subtle">No file with that name in the folders you have opened.{listing ? ' Still reading…' : ''}</li>}
             {matches.map((p) => (
               <li key={p}>
@@ -167,7 +167,7 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
             ))}
           </ul>
         ) : (
-          <ul className="flex list-none flex-col" aria-label="Folders and files">
+          <ul className="flex max-h-96 list-none flex-col overflow-y-auto md:max-h-120" aria-label="Folders and files">
             {branch('', 0)}
           </ul>
         )}

@@ -124,6 +124,8 @@ v2 imports 29 modules from outside `src/v2` directly (116 files once their own i
 | `source-chips.ts` | `Chat.tsx` | Stay |
 | `model-display-name.ts`, `model-kind.ts` | `ModelPicker.tsx`, `SettingsPanes.tsx` | Stay |
 | `diary-data.ts`, `diary-markdown.ts` | `Diary.tsx` (and `DiaryModal`) | Stay |
+| `diary-workspace.ts` (`readFile`, `writeFile`, `listFiles`, `diaryRequest`, `invalidateFileListings`, `randomSessionId`, `DiaryRequestError`), `diary-storage-poll.ts`, `diary-local-graph.ts`, `diary-file-search.ts`, `diary-markdown.ts` (added 2026-11-29, G12) | `data/diary-api.ts`, `lib/diary-files-model.ts`, `surfaces/DiaryEditor.tsx`, `DiaryFiles.tsx`, `DiaryFileEditor.tsx`, `DiaryLinks.tsx`, `DiaryStorage.tsx` | Stay; move to `src/shared/`. `diary-workspace.ts` also holds classic's browser-folder half (`scanLocal`, `saveLocal`, `syncFileChange`, `directoryPicker`); split that out and delete it with classic unless the owner wants the browser-folder Diary in v2 (matrix E11). `request-cache.ts` (already listed) is pulled in by `listFiles` |
+| `project-files.ts` (`filesAfterRemoval`), `components/features/*`, `sources.ts` (`fileToBase64`, via `project-uploads`), `types.ts` | `surfaces/DiaryExtras.tsx` (via the project upload helpers, G12) | Stay with the rest of the project helpers |
 | `markdown-image.ts` | via `DiaryModal` | Stay |
 | `i18n/**` | `use-chat.ts`, `Chat.tsx`, and `api.ts` | Stay until decision A11 |
 | `components/DiaryModal.tsx` (24 KB) | `Chat.tsx:23`, `Diary.tsx` for `MarkdownPreview` | **Move** `MarkdownPreview` (and its helpers) to `src/shared/markdown.tsx`. The rest of `DiaryModal` is classic-only |

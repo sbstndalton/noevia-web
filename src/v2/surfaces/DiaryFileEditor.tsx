@@ -109,6 +109,9 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
   }, [dirty]);
 
   const conflict = failure?.kind === 'conflict';
+  // A refusal or a failed save is below a tall writing box: bring it into view so it is not missed.
+  const problem = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (failure) problem.current?.scrollIntoView?.({ block: 'nearest' }); }, [failure]);
   const save = async (version: string | null = base.version) => {
     if (busy) return;
     setBusy(true); setFailure(null); setStored(null); setStatus('Saving…');
@@ -306,7 +309,7 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
           )}
 
           {failure && (
-            <div role="alert" className="flex flex-col gap-2 text-sm text-danger">
+            <div ref={problem} role="alert" className="flex flex-col gap-2 text-sm text-danger">
               <p>{failure.message}</p>
               {failure.kind === 'unsure' && <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>Reload this file to check</Button>}
             </div>

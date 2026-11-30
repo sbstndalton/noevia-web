@@ -483,3 +483,10 @@ test('the file screens hold no classic links, no polling timers and no logging o
     assert.doesNotMatch(src, /setInterval/, `${f} polls on a timer`);
   }
 });
+
+test('a link to another Diary file is styled as a link in v2 (the class classic styled is not loaded in v2)', async () => {
+  const fs = require('node:fs');
+  const css = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'src', 'v2', 'markdown.css'), 'utf8');
+  assert.match(css, /\.markdown-preview \.diary-markdown-link\b/);
+  assert.match(css, /\.markdown-preview \.diary-markdown-link-missing\b/);
+});
