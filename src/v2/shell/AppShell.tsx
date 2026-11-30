@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, lazy, Suspense } from 'react';
 import { Cpu, MoreHorizontal, Settings } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile, useIsTablet } from '../lib/use-mobile';
@@ -11,7 +11,8 @@ import { ScrollArea } from '../components/ui/scroll-area';
 import { AccountRow, RAIL_SEARCH_EVENT, Rail, RailSections, SURFACE_META } from './Rail';
 import { go, useSurface, type Surface } from './routes';
 import { ShellContext, type ShellState } from './shell-context';
-import { SettingsDialog } from './SettingsDialog';
+// Lazy: the Settings dialog and its settings-string segment load as their own chunk, not in the v2 entry.
+const SettingsDialog = lazy(() => import('./SettingsDialog').then((m) => ({ default: m.SettingsDialog })));
 import { DEFAULT_APPEARANCE, useTheme } from './theme';
 import { DEFAULT_LAYOUT, clearUiPrefs, useLayout } from './layout';
 import { ChatSurface } from '../surfaces/Chat';
@@ -180,7 +181,9 @@ export function AppShell() {
           </>
         )}
 
-        <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} themeState={themeState} layoutState={layoutState} onResetUi={resetUi} />
+        <Suspense fallback={null}>
+          <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} themeState={themeState} layoutState={layoutState} onResetUi={resetUi} />
+        </Suspense>
       </ShellContext.Provider>
     </TooltipProvider>
   );
