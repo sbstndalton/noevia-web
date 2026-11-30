@@ -1,6 +1,6 @@
 # Removing the classic UI: staged plan, 2026-11-29
 
-Branch `v2-novice`, tip `b29e5b2`. Docs only: nothing in the classic UI was changed or deleted, no code changed. Companion: `v2-parity-matrix-2026-11-29.md` (what v2 still lacks; row ids such as C7 refer to it).
+Branch `v2-novice`, first written at tip `b29e5b2`. **Re-synced 2026-11-30 to code tip `fde7f68`** after two independent reviews; the section "Removal-day checklist: what is still open" near the end of B3 lists what remains. Nothing in the classic UI was deleted. Companion: `v2-parity-matrix-2026-11-29.md` (what v2 still lacks; row ids such as C7 refer to it).
 
 ## In plain words
 
@@ -190,9 +190,22 @@ The searches can print a comment that mentions an old name; the tests are the au
 
 ### B3. Things v2 needs that live in classic-only places
 
-- **Fonts.** `src/v2/tokens.css:314` names `"Inter Variable"`, but nothing in `src/v2` loads it (`grep -rn "font-face" src/v2` = 0); the font files and their `@font-face` rules are in classic's `src/styles/system/fonts.css`. In a v2-only browser session v2 probably falls back to Inter if installed or the system font. Check with a screenshot, then move `fonts.css` and the three `.woff2` files into `src/v2/assets/` (or load them from `ui-v2.html`). Not doing so loses the typeface when the classic CSS is deleted.
-- **Icons, manifest, theme colour.** `public/icon*.png/svg`, `apple-touch-icon.png`, `manifest.webmanifest` are shared by design. DONE 2026-11-29 (G10, matrix A4): `ui-v2.html` links them, `vite.v2.config.ts` copies `public/`, `public/v2-boot.js` paints the saved theme first, and `public/layout-mode.js` serves the layout choice. Still classic-only and loaded by nothing in v2: `public/theme.js` and `public/viewport.js` (delete with classic; `v2-boot.js`, `layout-mode.js`, the manifest and the icons stay).
+- **Fonts.** DONE 2026-11-30 (review B1, matrix M6): the three `.woff2` files and their `@font-face` rules are copied into `src/v2/fonts/` and `src/v2/fonts.css`, imported by `src/v2/main.tsx`; the build emits them with hashed names, `font-display: swap`, and `ui-v2.html` preloads only `inter-latin-wght`. `tests/client/v2-fonts.test.cjs` checks the source and the built CSS. **At removal, delete the originals** (`src/styles/system/fonts/` and `src/styles/system/fonts.css`); v2 no longer needs them. The display face stack now names `Source Serif 4 Variable` after Fraunces (which nothing ships), so the Appearance choice "Fraunces" falls back to the same serif classic uses.
+- **Icons, manifest, theme colour.** `public/icon*.png/svg`, `apple-touch-icon.png`, `manifest.webmanifest` are shared by design. DONE 2026-11-29 (G10, matrix A4): `ui-v2.html` links them, `vite.v2.config.ts` copies `public/`, `public/v2-boot.js` paints the saved theme first, and `public/layout-mode.js` serves the layout choice. Still classic-only and loaded by nothing in v2: `public/theme.js` (delete with classic). **`public/viewport.js` is no longer classic-only**: since 2026-11-30 (review B5, matrix M7) `ui-v2.html` loads it too, so it stays, along with `v2-boot.js`, `layout-mode.js`, the manifest and the icons.
 - **Build stamp and stale guard.** DONE 2026-11-29 (G10, matrix A3): `vite.v2.config.ts` defines `__NOEVIA_BUILD__` like `vite.config.ts`, `src/v2/main.tsx` runs the shared `checkStaleShell`, and `scripts/stamp-icons.cjs` stamps `ui-v2.html` as well as `index.html` and writes `dist/version.json`. Move `stale-shell-guard.ts` to `src/shared/` with the other shared modules.
+
+### Removal-day checklist: what is still open (2026-11-30, from review B)
+
+Done in the review round and no longer on this list: the fonts (B1), the stream events and the automatic source sync (matrix M1, M2), the appearance import (M3), the viewport script (M7), the `/models?section=` mapping (M5) and a top-level error page (M14). What remains, none of it started:
+
+1. **Server (Rust repo):** `/` answers with `ui-v2.html` (and `/v2-assets/*` immutable) once stage 1b flips; `/version.json` and `/api/ready` stay `no-store` for the stale guard on the v2 page; keep `/viewport.js`, `/layout-mode.js`, `/v2-boot.js` and the manifest served (v2 uses all four). Real-iPhone check of the keyboard behaviour before the flip (matrix M7).
+2. **`scripts/build.cjs` and CI / `qa/` rewiring:** the build writes classic first and v2 beside it; at removal the v2 build becomes the only build (`index.html` is replaced by `ui-v2.html`), `STAMP_VERSION` and `scripts/stamp-icons.cjs` follow, and `qa/ci-dapc.sh` stops running the classic browser scripts.
+3. **Tests to delete or rewrite:** about 180 files in `tests/client` and 383 scripts in `qa/` describe classic screens (counts at this tip; the split by kind is in "What replaces the tests"). Replace them with the v2 browser suite first, delete after.
+4. **Ten `*.conflict*` leftovers** from the file-sync folder sit untracked under `src/v2/` (8) and `tests/client/` (2); delete them, never commit them. Check `git status` for silently reverted files before each commit (the sync once reverted one).
+5. **`scripts/lint-design.cjs` token mirror:** its type-scale table mirrors `src/styles/tokens.css` (classic's `--text-*`). When classic's styles go, point it at v2's `src/v2/tokens.css` or retire the rule; `lint:v2` is separate and stays.
+6. **Three docs** describe classic and should be archived or deleted at the end: `v2-placeholder-audit-2026-11-29.md`, `v2-ia-proposal-2026-11-29.md`, and the parity matrix once its last blocker is closed. `AGENTS.md` and the README are updated in stage 7.
+7. **Originals of what v2 copied:** `src/styles/system/fonts/` and `fonts.css`; delete with the classic styles (stage 5b step 4).
+8. **Classic strings still in shared helpers:** `shared/source-status.ts` words one suffix in English ("Previous readable text retained.") and `sourceRefreshFailure` is English; v2 words its own failure line, but the suffix still reaches the skipped-files note in v2 (row M1). Translate the suffix when the classic catalogue is retired.
 
 ### What replaces the tests
 
