@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react';
-import { Cpu, MoreHorizontal, Settings } from 'lucide-react';
+import { Cpu, FolderKanban, MoreHorizontal, Settings } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile, useIsTablet } from '../lib/use-mobile';
 import { useKeyboardOpen, useVisualViewportFit } from '../lib/use-keyboard-open';
@@ -22,7 +22,8 @@ import { DiarySurface } from '../surfaces/Diary';
 import { EngineSurface } from '../surfaces/Engine';
 import { useRadioGroupKeys } from '../lib/radio-keys';
 
-const TABS: Surface[] = ['chat', 'agents', 'projects', 'diary'];
+// Mobile bottom bar (owner, 2026-11-30): Chat, Agents, Diary and More. Projects lives under More.
+const TABS: Surface[] = ['chat', 'agents', 'diary'];
 
 function SurfaceView({ surface }: { surface: Surface }) {
   switch (surface) {
@@ -169,6 +170,9 @@ export function AppShell() {
                 <DrawerTitle>More</DrawerTitle>
                 <DrawerDescription>Engine, settings and account</DrawerDescription>
                 <div className="flex flex-col gap-1 p-2">
+                  <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('projects'); setMoreOpen(false); }}>
+                    <FolderKanban className="size-5 text-fg-muted" strokeWidth={1.75} /> Projects
+                  </button>
                   <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('engine'); setMoreOpen(false); }}>
                     <Cpu className="size-5 text-fg-muted" strokeWidth={1.75} /> Engine
                   </button>

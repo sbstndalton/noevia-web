@@ -362,6 +362,8 @@
 
 @media (pointer: coarse) {
   :root { --control-h: 44px; }
+  /* iOS Safari zooms the page on focus when a text field's font is under 16px (the v2 inputs use text-sm). */
+  input, textarea, select { font-size: max(16px, 1em); }
 }
 
 /* Print (a chat as a document): let the page grow past the viewport instead of clipping to one screen. */

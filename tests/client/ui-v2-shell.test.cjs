@@ -93,7 +93,7 @@ test('the five surfaces and the mobile tab bar are fixed', () => {
   const routes = fs.readFileSync(path.join(V2, 'shell', 'routes.ts'), 'utf8');
   assert.match(routes, /\['chat', 'agents', 'projects', 'diary', 'engine'\]/);
   const shell = fs.readFileSync(path.join(V2, 'shell', 'AppShell.tsx'), 'utf8');
-  assert.match(shell, /const TABS: Surface\[\] = \['chat', 'agents', 'projects', 'diary'\]/);
+  assert.match(shell, /const TABS: Surface\[\] = \['chat', 'agents', 'diary'\]/);
   assert.match(shell, /More/);
 });
 
