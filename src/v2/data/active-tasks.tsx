@@ -48,13 +48,14 @@ export function ActiveTasksProvider({ children }: { children: ReactNode }) {
     try {
       const r = await apiFetch('/api/code/active');
       if (r.status === 403) { setRestricted(true); setTasks([]); setTotal(0); setError(null); return; }
-      if (!r.ok) throw new Error(`Task status unavailable (${r.status})`);
+      if (!r.ok) throw new Error('not ok');
       const parsed = parseActiveTasks(await r.json());
       setTasks(parsed.tasks);
       setTotal(parsed.total);
       setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Task status unavailable');
+    } catch {
+      // A fixed sentence: the server's words and the network's ("Failed to fetch", a status line) are not for a person.
+      setError('Code task status could not be loaded right now.');
     } finally {
       setLoaded(true);
     }

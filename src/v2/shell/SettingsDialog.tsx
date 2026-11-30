@@ -27,6 +27,8 @@ import { DataPane } from './DataPane';
 import { MemoryPane } from './MemoryPane';
 import { useSession } from '../data/session';
 import { useShowUnfinished } from '../lib/unfinished';
+import { surfaceListHint } from '../lib/unfinished-model';
+import { useNavFacts } from './nav-facts';
 import { SETTINGS_ADMIN_ONLY, SETTINGS_PAGE_LIST, searchSettings } from '../lib/settings-search';
 import { Search } from 'lucide-react';
 import { Input } from '../components/ui/input';
@@ -359,7 +361,9 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
       document.querySelector<HTMLButtonElement>(`[data-rail-move="${id}:${dir === -1 ? 'down' : 'up'}"]`)?.focus();
     });
   };
-  const meta = (id: string) => RAIL_SECTIONS.find((r) => r.id === id);
+  const facts = useNavFacts();
+  // The Surfaces line names only the surfaces this person can open (the rail's own rule), not a fixed list.
+  const meta = (id: string) => { const m = RAIL_SECTIONS.find((r) => r.id === id); return m && id === 'surfaces' ? { ...m, hint: surfaceListHint(facts) } : m; };
 
   return (
     <>

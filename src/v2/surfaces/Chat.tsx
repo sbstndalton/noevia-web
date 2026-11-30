@@ -43,6 +43,7 @@ import { peekProjectChat, takeProjectChat } from '../data/new-chat';
 import { answerCount, branchCount } from '../../shared/transcript-variants';
 import { t } from '../../shared/i18n';
 import { MarkdownPreview } from '../../shared/markdown-preview';
+import { Badge } from '../components/ui/badge';
 import { sourceChips } from '../../shared/source-chips';
 import { GenUi, type UiEvent } from '../genui/Renderer';
 import type { Message, Project, ToolCallView } from '../../shared/types';
@@ -433,6 +434,7 @@ export function ChatSurface() {
                       >
                         <Icon className="size-4 shrink-0 text-fg-subtle transition-colors duration-instant group-hover:text-fg-muted" strokeWidth={1.75} />
                         <span className="min-w-0 flex-1">{g.text}</span>
+                        {unfinished && <Badge variant="outline">Sample</Badge>}
                         <ArrowUpRight className="size-3.5 shrink-0 text-fg-subtle opacity-0 transition-opacity duration-fast group-hover:opacity-100" strokeWidth={1.75} />
                       </button>
                     </li>

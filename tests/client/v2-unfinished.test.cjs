@@ -179,7 +179,7 @@ test('Agents, backend OFF: the normal view is Tasks and Access with the real par
     for (const re of AGENTS_PLACEHOLDERS) assert.doesNotMatch(off, re, `OFF must not show ${re}`);
     assert.match(off, /Tasks/);
     assert.match(off, /Access/);
-    assert.match(off, /Live code tasks/);
+    assert.match(off, /Code tasks/);
     const on = render(React.createElement(AgentsSurface), true, { user: { role: 'admin' } });
     assert.match(on, /Sample tasks|Sample/, 'ON keeps the Sample label');
     for (const re of [/Outputs/, /Agent workspace mode/]) assert.match(on, re, `ON shows ${re}`);
@@ -202,7 +202,7 @@ test('Agents Tasks tab: OFF without the backend shows only the live code tasks; 
     const { TasksTab } = await load('/src/v2/surfaces/Agents.tsx');
     const props = { channels: ['general'], focus: null, live: false };
     const off = render(React.createElement(TasksTab, { ...props, lean: true }), false);
-    assert.match(off, /Live code tasks/);
+    assert.match(off, /Code tasks/);
     for (const re of [/Sample tasks/, /Add a task/, /Scheduled routines/, /Overseer/]) assert.doesNotMatch(off, re, String(re));
     const on = render(React.createElement(TasksTab, { ...props, onOpenRun() {} }), true);
     for (const re of [/Sample tasks/, /Add a task/, /Scheduled routines/]) assert.match(on, re, String(re));

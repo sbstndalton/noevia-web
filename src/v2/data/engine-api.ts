@@ -30,7 +30,8 @@ export async function fetchDownloadJobs(): Promise<DownloadJob[]> {
 }
 
 export async function cancelDownloadJob(id: string): Promise<void> {
-  await readJson(`/api/model-manager/downloads/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  // An empty JSON object as the body, as the classic Models page sent it (the server reads a body on every POST).
+  await readJson(`/api/model-manager/downloads/${encodeURIComponent(id)}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 }
 
 export type { TuneStep, TuneStatus } from './autotune-parse';

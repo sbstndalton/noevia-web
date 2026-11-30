@@ -11,6 +11,7 @@ import { StatusDot } from '../components/StatusDot';
 import { Button, buttonVariants } from '../components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { Badge } from '../components/ui/badge';
+import { plainError } from '../lib/errors';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { Switch } from '../components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
@@ -898,13 +899,14 @@ function LiveCodeTasks() {
   const { tasks, error, restricted, loaded, refresh } = useActiveTasks();
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const waiting = tasks.filter((t) => t.status === 'waiting_approval').length;
   const cancel = async (t: { id: string; projectId: string }) => {
     setBusy(t.id); setFailure(null);
-    try { await cancelTask(t.projectId, t.id); await refresh(); } catch (e) { setFailure(e instanceof Error ? e.message : 'Could not cancel the task.'); } finally { setBusy(null); }
+    try { await cancelTask(t.projectId, t.id); await refresh(); } catch (e) { setFailure(plainError(e, 'Could not cancel the task.')); } finally { setBusy(null); }
   };
   return (
-    <section aria-label="Live code tasks" className="flex flex-col gap-2 rounded-lg border border-border p-3">
-      <h2 className="flex items-center gap-2 text-sm font-medium">Live code tasks <Badge variant="success">Live</Badge><span className="ml-auto text-xs font-normal text-fg-subtle">{tasks.length} active</span></h2>
+    <section aria-label="Code tasks" className="flex flex-col gap-2 rounded-lg border border-border p-3">
+      <h2 className="flex items-center gap-2 text-sm font-medium">Code tasks<span className="ml-auto text-xs font-normal text-fg-subtle">{tasks.length - waiting} running{waiting > 0 ? ` · ${waiting} waiting for you` : ''}</span></h2>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
       {restricted && <p className="text-sm text-fg-subtle">Code tasks are shown to administrators only. Nothing to show for this account.</p>}
@@ -1737,7 +1739,7 @@ export function AgentsSurface() {
 
   const previewBanner = live || !unfinished
     ? undefined
-    : 'Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks.';
+    : 'Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Code tasks are under Tasks.';
 
   const header = (
     <header className="flex items-center gap-3">
@@ -1754,7 +1756,7 @@ export function AgentsSurface() {
             </>
           ) : (
             <>
-              <StatusDot state={running > 0 ? 'running' : 'idle'} /> {liveCode.restricted ? 'Live code tasks are shown to administrators' : `${running} code ${running === 1 ? 'task' : 'tasks'} running · ${needsYou} ${needsYou === 1 ? 'needs' : 'need'} you`}
+              <StatusDot state={running > 0 ? 'running' : 'idle'} /> {liveCode.restricted ? 'Code tasks are shown to administrators' : `${running} code ${running === 1 ? 'task' : 'tasks'} running · ${needsYou} ${needsYou === 1 ? 'needs' : 'need'} you`}
             </>
           )}
         </p>
