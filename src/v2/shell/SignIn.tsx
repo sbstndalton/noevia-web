@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { useT } from '../../i18n';
 
 /** Password sign-in for the v2 preview. Passkeys, setup and invitations open the classic page. */
 export function SignIn({ onSubmit, error, checking }: { onSubmit: (username: string, password: string) => Promise<void>; error?: string; checking: boolean }) {
+  const t = useT();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,19 +26,19 @@ export function SignIn({ onSubmit, error, checking }: { onSubmit: (username: str
       >
         <div className="flex items-center gap-2">
           <NoeviaMark className="size-7 text-fg" />
-          <h1 className="font-display text-xl">Sign in to Noevia</h1>
+          <h1 className="font-display text-xl">{t('signIn.title')}</h1>
         </div>
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-fg-muted">Username</span>
+          <span className="text-fg-muted">{t('signIn.username')}</span>
           <Input autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
         </label>
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-fg-muted">Password</span>
+          <span className="text-fg-muted">{t('signIn.password')}</span>
           <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <Button type="submit" variant="brand" disabled={busy || !username.trim() || !password}>{busy ? 'Signing in…' : 'Sign in'}</Button>
-        <a href="/" className="text-center text-xs text-fg-subtle hover:text-fg">Use a passkey, set up or accept an invitation on the classic page</a>
+        <Button type="submit" variant="brand" disabled={busy || !username.trim() || !password}>{busy ? t('signIn.submitting') : t('signIn.submit')}</Button>
+        <a href="/" className="text-center text-xs text-fg-subtle hover:text-fg">{t('signIn.classicLink')}</a>
       </form>
     </div>
   );

@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popove
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { DIARY_MONTHS } from '../data/mock';
+import { interfaceLocale } from '../../i18n';
 
 const PROMPTS = ['How was today?', 'Something I\'m grateful for', 'What\'s on my mind'];
 const ENTRY_DAYS = new Set([3, 7, 11, 14, 19, 22, 25, 27]);
@@ -54,7 +55,7 @@ export function DiarySurface() {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const activeDate = new Date(today.getFullYear(), today.getMonth(), selectedDay);
-  const date = activeDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = activeDate.toLocaleDateString(interfaceLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
   const filePath = `diary/${activeDate.getFullYear()}/${String(activeDate.getMonth() + 1).padStart(2, '0')}/${String(activeDate.getDate()).padStart(2, '0')}.md`;
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
 
