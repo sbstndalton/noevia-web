@@ -322,7 +322,8 @@ export default function App(): JSX.Element {
   // switch goes and a Code address lands in chat, instead of a preview page with a draft composer that can run nothing.
   const codeOffered = showPreviews && !(profileKnown && !profileFailed && !isAdmin);
   // Turning previews off, or learning this account is no administrator, while in Code must not leave both workspaces hidden.
-  useEffect(() => { if (!codeOffered && appMode === 'code') { markReplace(); setAppMode('chat'); } }, [codeOffered, appMode]);
+  // The address names a Code page this account cannot open: say so (the not-found page, #1469) rather than fall back to chat silently.
+  useEffect(() => { if (!codeOffered && appMode === 'code') { setAppMode('chat'); setPageMissing(true); } }, [codeOffered, appMode]);
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   // #1567: the last workspace fetch failed (the sidebar then stops showing a loading placeholder).
   const [workspaceFailed, setWorkspaceFailed] = useState(false);
@@ -2046,12 +2047,13 @@ export default function App(): JSX.Element {
         </Suspense>
       )}
 
-      {view.kind === 'project' && activeProject && (
+      {view.kind === 'project' && activeProject && !pageMissing && (
         <ProjectView
           key={activeProject.id}
           modelLabel={modelChoiceLabel(activeProject, modelsLoaded && !modelsError ? chatGenerationModels(models) : null, autoRolesConfigured, defaultProviderId)}
           codeRequest={view.codeRequest}
           requestedTab={projectTab?.id === activeProject.id ? projectTab.tab : undefined}
+          onRequestedTabUnavailable={() => setPageMissing(true)}
           focusSource={sourceFocus?.id === activeProject.id ? sourceFocus : null}
           onTabChange={(tab, { replace }) => { if (replace) markReplace(); setProjectTab((prev) => (prev?.id === activeProject.id && prev.tab === tab ? prev : { id: activeProject.id, tab })); }}
           onOpenModels={() => setPopupOpen(true)}
