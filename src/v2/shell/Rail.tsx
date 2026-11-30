@@ -247,7 +247,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
           autoFocus
           defaultValue={c.title}
           aria-label="Chat name"
-          className="h-6 min-w-0 flex-1 rounded-sm border border-border-strong bg-bg px-1.5 text-sm text-fg outline-none"
+          className="h-6 min-w-0 flex-1 rounded-sm bg-field px-1.5 text-sm text-fg outline-none"
           onBlur={(e) => { const title = e.currentTarget.value.trim(); if (title && title !== c.title) patch(c, { title }); setRenaming(null); }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
@@ -298,7 +298,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
         {showArchived ? 'Archived' : 'All'}
       </SectionLabel>
       {query !== null && (
-        <label className="mx-1 mb-1 flex h-8 items-center gap-2 rounded-md border border-border bg-bg px-2 focus-within:border-brand">
+        <label className="mx-1 mb-1 flex h-8 items-center gap-2 rounded-md bg-bg px-2 focus-within:ring-2 focus-within:ring-brand">
           <Search className="size-3.5 shrink-0 text-fg-subtle" strokeWidth={1.75} />
           <input
             ref={searchRef}
@@ -399,7 +399,7 @@ export function Rail({
     <nav
       aria-label="Main"
       className={cn(
-        'flex h-full shrink-0 flex-col border-r border-border bg-surface print:hidden transition-width duration-sheet ease-snap',
+        'flex h-full shrink-0 flex-col bg-surface print:hidden transition-width duration-sheet ease-snap',
         collapsed ? 'w-rail-collapsed' : 'w-rail',
       )}
     >

@@ -44,7 +44,7 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-fg-muted">{label}</span>
-      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1">
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-lg bg-surface p-1">
         {options.map((o) => (
           <button
             key={o.id}
@@ -74,13 +74,13 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   return (
-    <label className="flex items-center gap-3 rounded-lg border border-border bg-surface p-2">
+    <label className="flex items-center gap-3 rounded-lg bg-surface p-2">
       <input
         type="color"
         aria-label={`${label} colour`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="size-8 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-0"
+        className="size-8 shrink-0 cursor-pointer rounded-md bg-field p-0"
       />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-xs text-fg-muted">{label}</span>
@@ -107,10 +107,10 @@ function PresetCard({ id, label, mode, active, onPick }: { id: string; label: st
       type="button"
       aria-pressed={active}
       onClick={onPick}
-      className={cn('group flex flex-col gap-2 rounded-lg border border-border p-2 text-left text-sm hover:bg-hover', active && 'border-brand')}
+      className={cn('group flex flex-col gap-2 rounded-lg p-2 text-left text-sm hover:bg-hover bg-field', active && 'ring-2 ring-brand')}
     >
       {/* The preview resolves the preset's own tokens: tokens.css [data-theme][data-preset] blocks match any element. */}
-      <span data-theme={mode} data-preset={id} className="flex h-16 w-full flex-col gap-1.5 overflow-hidden rounded-md border border-border bg-bg p-2">
+      <span data-theme={mode} data-preset={id} className="flex h-16 w-full flex-col gap-1.5 overflow-hidden rounded-md bg-bg p-2">
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-full bg-brand" />
           <span className="h-1.5 w-10 rounded-full bg-fg" />
@@ -159,8 +159,8 @@ function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme
                 setTheme(id as ThemeChoice);
               }}
               className={cn(
-                'flex flex-col items-center gap-2 rounded-lg border border-border p-4 text-sm hover:bg-hover',
-                theme === id && custom === null && 'border-brand',
+                'flex flex-col items-center gap-2 rounded-lg p-4 text-sm hover:bg-hover bg-surface',
+                theme === id && custom === null && 'ring-2 ring-brand',
               )}
             >
               <Icon className="size-5 text-fg-muted" strokeWidth={1.75} />
@@ -194,12 +194,12 @@ function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme
         <div className="flex flex-wrap items-center justify-between gap-2">
           {custom ? (
             issues.length ? (
-              <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-warning px-2.5 py-0.5 text-xs text-warning">
+              <span role="status" className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs text-warning bg-warning/10">
                 <AlertTriangle className="size-3.5" strokeWidth={2} />
                 {t('settings.theme.lowContrast', { issues: issues.map((i) => t('settings.theme.contrastItem', { label: t(i.key as MessageKey), ratio: i.ratio.toFixed(1), floor: i.floor })).join(' · ') })}
               </span>
             ) : (
-              <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-success px-2.5 py-0.5 text-xs text-success">
+              <span role="status" className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs text-success bg-success/10">
                 <Check className="size-3.5" strokeWidth={2} /> {t('settings.theme.contrastOk')}
               </span>
             )
@@ -210,7 +210,7 @@ function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme
             type="button"
             disabled={!custom}
             onClick={() => set('custom', null)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-fg-muted hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm text-fg-muted hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:opacity-50 bg-field"
           >
             <RotateCcw className="size-3.5" strokeWidth={1.75} /> Reset to preset
           </button>
@@ -245,7 +245,7 @@ function ResetUiButton({ onReset }: { onReset: () => void }) {
     <div className="flex flex-col gap-2 border-t border-border pt-4">
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button variant="outline" className="self-start border-danger text-danger hover:bg-hover">
+          <Button variant="outline" className="self-start text-danger hover:bg-hover bg-danger/10">
             <RotateCcw strokeWidth={1.75} /> Reset UI to default
           </Button>
         </AlertDialogTrigger>
@@ -278,7 +278,7 @@ function AgentModeSketch({ mode }: { mode: AgentMode }) {
         <span className="flex gap-1 self-end"><span className="size-1 rounded-full bg-success" /><span className="size-1 rounded-full bg-warning" /><span className="size-1 rounded-full bg-fg-subtle" /></span>
         <span className={cn(bar, 'h-1.5 w-3/4')} />
         <span className={cn(bar, 'h-1.5 w-1/2 self-end')} />
-        <span className="h-2.5 rounded-sm border border-border" />
+        <span className="h-2.5 rounded-sm bg-field" />
       </div>
     );
   }
@@ -287,15 +287,15 @@ function AgentModeSketch({ mode }: { mode: AgentMode }) {
       <div aria-hidden className="grid h-16 grid-cols-3 gap-1 rounded-md bg-bg p-2">
         <span className="flex flex-col gap-1"><span className={cn(bar, 'h-1.5')} /><span className={cn(bar, 'h-1.5')} /><span className={cn(bar, 'h-1.5 w-2/3')} /></span>
         <span className="flex flex-col gap-1 border-x border-border px-1"><span className={cn(bar, 'h-1.5 w-2/3')} /><span className={cn(bar, 'ml-1 h-1.5 w-2/3')} /><span className={cn(bar, 'ml-2 h-1.5 w-1/2')} /></span>
-        <span className="flex flex-col gap-1"><span className={cn(bar, 'h-1.5 w-1/2')} /><span className="flex-1 rounded-sm border border-border" /></span>
+        <span className="flex flex-col gap-1"><span className={cn(bar, 'h-1.5 w-1/2')} /><span className="flex-1 rounded-sm bg-field" /></span>
       </div>
     );
   }
   return (
     <div aria-hidden className="flex h-16 flex-col gap-1 rounded-md bg-bg p-2">
-      <span className="h-3 rounded-sm border border-brand" />
+      <span className="h-3 rounded-sm bg-brand/10" />
       <span className="flex gap-1"><span className="h-1.5 w-6 rounded-full bg-selected" /><span className="h-1.5 w-6 rounded-full bg-border" /><span className="h-1.5 w-6 rounded-full bg-border" /></span>
-      <span className="h-3 rounded-sm border border-warning" />
+      <span className="h-3 rounded-sm bg-warning/10" />
     </div>
   );
 }
@@ -312,8 +312,8 @@ function AgentModePicker({ value, onChange }: { value: AgentMode; onChange: (m: 
           aria-checked={value === m.id}
           onClick={() => onChange(m.id)}
           className={cn(
-            'flex flex-col gap-2 rounded-lg border p-2 text-left transition-colors duration-fast hover:bg-hover',
-            value === m.id ? 'border-brand' : 'border-border',
+            'flex flex-col gap-2 rounded-lg p-2 text-left transition-colors duration-fast hover:bg-hover bg-field',
+            value === m.id ? 'ring-2 ring-brand' : '',
           )}
         >
           <AgentModeSketch mode={m.id} />
@@ -368,8 +368,8 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
                 }}
                 onDragEnd={() => setDragFrom(null)}
                 className={cn(
-                  'flex min-h-touch items-center gap-2 rounded-lg border border-border bg-surface p-2 transition-colors duration-fast',
-                  dragFrom === i && 'border-brand',
+                  'flex min-h-touch items-center gap-2 rounded-lg bg-surface p-2 transition-colors duration-fast',
+                  dragFrom === i && 'ring-2 ring-brand',
                   entry.visible === false && 'text-fg-subtle',
                 )}
               >

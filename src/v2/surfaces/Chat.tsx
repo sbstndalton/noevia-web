@@ -76,7 +76,7 @@ function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (appr
   return (
     <ul aria-label="Tools used" className="flex flex-col gap-1">
       {calls.map((c, i) => (
-        <li key={`${c.name}-${i}`} className="rounded-md border border-border bg-surface text-sm">
+        <li key={`${c.name}-${i}`} className="rounded-md bg-surface text-sm">
           <Collapsible>
             <CollapsibleTrigger className="group/tool flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-fg-muted hover:text-fg">
               <Wrench className="size-3.5 shrink-0" strokeWidth={1.75} />
@@ -145,7 +145,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       {actionError && <p role="alert" className="text-sm text-danger">{actionError}</p>}
       {m.warning && <p className="text-sm text-warning">{m.warning}</p>}
       {m.routePending && (
-        <div className="flex flex-col gap-2 rounded-md border border-warning p-3 text-sm">
+        <div className="flex flex-col gap-2 rounded-md p-3 text-sm bg-warning/10">
           <span>This message looks sensitive. Where should it go?</span>
           <span className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'local').catch(() => setActionError(t('chat.routing.decideError')))}>Keep local</Button>
@@ -166,12 +166,12 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
         <div role="group" aria-label="Sources" className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
           <span aria-hidden>Sources</span>
           {sourceChips(m.sources, project.files).map((c) => (
-            <span key={c.file} title={c.snippet ? `${c.path}\n${c.snippet}` : c.path} className={cn('rounded-full border border-border px-2 py-0.5 text-fg-muted', c.available ? '' : 'line-through')}>{c.label}</span>
+            <span key={c.file} title={c.snippet ? `${c.path}\n${c.snippet}` : c.path} className={cn('rounded-full px-2 py-0.5 text-fg-muted bg-field', c.available ? '' : 'line-through')}>{c.label}</span>
           ))}
         </div>
       )}
       {m.error && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-danger px-3 py-2 text-sm text-danger">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-sm text-danger bg-danger/10">
           <span className="flex-1">{m.failure || m.content || 'The reply could not be finished.'}</span>
           {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> Retry</Button>}
         </div>

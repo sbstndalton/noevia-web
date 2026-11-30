@@ -56,7 +56,7 @@ function NewProjectDialog({ open, onOpenChange, onCreated }: { open: boolean; on
         <DialogHeader><DialogTitle>New project</DialogTitle><DialogDescription>A project groups chats, instructions and files.</DialogDescription></DialogHeader>
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <label className="flex flex-col gap-1 text-sm">Name<Input value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={80} aria-label="Project name" /></label>
-          <label className="flex flex-col gap-1 text-sm">What is it for? <span className="text-xs text-fg-subtle">optional</span><Textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={3} aria-label="Project goal" className="min-h-20 rounded-md border border-border px-3 py-2 text-sm focus-visible:border-brand" /></label>
+          <label className="flex flex-col gap-1 text-sm">What is it for? <span className="text-xs text-fg-subtle">optional</span><Textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={3} aria-label="Project goal" className="min-h-20 rounded-md px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-brand bg-field" /></label>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -87,9 +87,9 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
       <h1 className="font-display text-display">Projects</h1>
       {/* Tabs, search, sort and New share one row; no control sits inside the title (#413). */}
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex h-control flex-1 items-center gap-2 rounded-md border border-border px-3 focus-within:border-brand">
+        <label className="flex h-control flex-1 items-center gap-2 rounded-md px-3 focus-within:ring-2 focus-within:ring-brand bg-field">
           <Search className="size-4 shrink-0 text-fg-subtle" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search projects" className="h-auto border-0 px-0" aria-label="Search projects" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search projects" className="h-auto bg-transparent px-0 focus-visible:ring-0" aria-label="Search projects" />
         </label>
         <Button onClick={onNew}><Plus /> New project</Button>
       </div>
@@ -243,7 +243,7 @@ function Editor({ file, onPick }: { file: VaultFile; onPick: (f: VaultFile) => v
     <Column className="flex flex-col gap-4 py-8">
       <h1 className="font-display text-display">{file.title}</h1>
       {props.length > 0 && (
-        <dl className="grid grid-cols-3 gap-x-4 gap-y-1 rounded-md border border-border bg-surface p-3 text-sm">
+        <dl className="grid grid-cols-3 gap-x-4 gap-y-1 rounded-md bg-surface p-3 text-sm">
           {props.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="font-mono text-xs text-fg-subtle">{k}</dt>
@@ -257,7 +257,7 @@ function Editor({ file, onPick }: { file: VaultFile; onPick: (f: VaultFile) => v
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <span className="flex items-center gap-1 text-xs text-fg-subtle"><Link2 className="size-3.5" /> Links</span>
           {linkedFiles.map((lf) => (
-            <button key={lf.path} type="button" onClick={() => onPick(lf)} className="min-h-8 rounded-full border border-border px-2.5 py-0.5 text-xs text-fg-muted transition-colors duration-instant hover:bg-hover hover:text-fg">
+            <button key={lf.path} type="button" onClick={() => onPick(lf)} className="min-h-8 rounded-full px-2.5 py-0.5 text-xs text-fg-muted transition-colors duration-instant hover:bg-hover hover:text-fg bg-field">
               [[{lf.title}]]
             </button>
           ))}
@@ -273,7 +273,7 @@ function Graph({ current, onPick }: { current: VaultFile; onPick: (f: VaultFile)
   const cx = 140; const cy = 90;
   return (
     <div className="flex flex-col gap-2">
-      <svg viewBox="0 0 280 180" role="img" aria-label={`Graph around ${current.title}`} className="w-full rounded-md border border-border bg-bg">
+      <svg viewBox="0 0 280 180" role="img" aria-label={`Graph around ${current.title}`} className="w-full rounded-md bg-bg">
         {nodes.slice(1).map((n, i) => {
           const a = (i / Math.max(1, nodes.length - 1)) * Math.PI * 2;
           const x = cx + Math.cos(a) * 80; const y = cy + Math.sin(a) * 55;
@@ -307,7 +307,7 @@ function DiffInbox() {
           <span className="text-danger">−{dels}</span>
         </span>
       </CardHeader>
-      <div className="overflow-hidden rounded-md border border-border bg-bg">
+      <div className="overflow-hidden rounded-md bg-bg">
         <div className="border-b border-border bg-surface px-2.5 py-1 font-mono text-xs text-fg-subtle">{VAULT_DIFF.file}</div>
         <pre className="overflow-x-auto py-1 font-mono text-xs">
           {VAULT_DIFF.lines.map((l, i) => (
