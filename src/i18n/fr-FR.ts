@@ -104,6 +104,7 @@ export const FR_FR: Catalogue = {
   'sidebar.moveChatFailed': 'La discussion n’a pas été déplacée. Réessayez.',
   'chat.saveFailed': "Impossible d’enregistrer cette discussion. Elle sera de nouveau enregistrée avec votre prochain message.",
   'chat.interrupted.note': 'Cette réponse a été interrompue avant la fin.',
+  'chat.stopped.note': 'Vous avez arrêté cette réponse.',
   'chat.interrupted.retry': 'Réessayer',
   'chat.interrupted.continue': 'Continuer',
   'chat.interrupted.continuePrompt': "Poursuivre la réponse précédente là où elle s’est arrêtée.",

@@ -104,6 +104,7 @@ export const PT_BR: Catalogue = {
   'sidebar.moveChatFailed': 'O chat não foi movido. Tente novamente.',
   'chat.saveFailed': "Não foi possível salvar este chat. Ele será salvo de novo com sua próxima mensagem.",
   'chat.interrupted.note': 'Esta resposta foi interrompida antes de terminar.',
+  'chat.stopped.note': 'Você parou esta resposta.',
   'chat.interrupted.retry': 'Tentar novamente',
   'chat.interrupted.continue': 'Continuar',
   'chat.interrupted.continuePrompt': 'Continue sua resposta anterior de onde ela parou.',

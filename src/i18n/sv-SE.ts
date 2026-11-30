@@ -104,6 +104,7 @@ export const SV_SE: Catalogue = {
   'sidebar.moveChatFailed': 'Chatten flyttades inte. Försök igen.',
   'chat.saveFailed': "Chatten kunde inte sparas. Den sparas igen med ditt nästa meddelande.",
   'chat.interrupted.note': 'Svaret avbröts innan det var klart.',
+  'chat.stopped.note': 'Du stoppade det här svaret.',
   'chat.interrupted.retry': 'Försök igen',
   'chat.interrupted.continue': 'Fortsätt',
   'chat.interrupted.continuePrompt': 'Fortsätt ditt tidigare svar där det avbröts.',

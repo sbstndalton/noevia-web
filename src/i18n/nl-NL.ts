@@ -104,6 +104,7 @@ export const NL_NL: Catalogue = {
   'sidebar.moveChatFailed': 'De chat is niet verplaatst. Probeer het opnieuw.',
   'chat.saveFailed': "Deze chat kon niet worden opgeslagen. Hij wordt opnieuw opgeslagen bij je volgende bericht.",
   'chat.interrupted.note': 'Dit antwoord is onderbroken voordat het klaar was.',
+  'chat.stopped.note': 'Je hebt dit antwoord gestopt.',
   'chat.interrupted.retry': 'Opnieuw proberen',
   'chat.interrupted.continue': 'Doorgaan',
   'chat.interrupted.continuePrompt': 'Ga door met je vorige antwoord waar het stopte.',

@@ -104,6 +104,7 @@ export const IT_IT: Catalogue = {
   'sidebar.moveChatFailed': 'La chat non è stata spostata. Riprova.',
   'chat.saveFailed': "Impossibile salvare questa chat. Verrà salvata di nuovo con il tuo prossimo messaggio.",
   'chat.interrupted.note': 'Questa risposta è stata interrotta prima della fine.',
+  'chat.stopped.note': 'Hai interrotto questa risposta.',
   'chat.interrupted.retry': 'Riprova',
   'chat.interrupted.continue': 'Continua',
   'chat.interrupted.continuePrompt': 'Continua la risposta precedente da dove si è interrotta.',

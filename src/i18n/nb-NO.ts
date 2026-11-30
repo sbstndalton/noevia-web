@@ -104,6 +104,7 @@ export const NB_NO: Catalogue = {
   'sidebar.moveChatFailed': 'Chatten ble ikke flyttet. Prøv igjen.',
   'chat.saveFailed': "Denne chatten ble ikke lagret. Den lagres på nytt med neste melding.",
   'chat.interrupted.note': 'Svaret ble avbrutt før det var ferdig.',
+  'chat.stopped.note': 'Du stoppet dette svaret.',
   'chat.interrupted.retry': 'Prøv igjen',
   'chat.interrupted.continue': 'Fortsett',
   'chat.interrupted.continuePrompt': 'Fortsett det forrige svaret der det stoppet.',
