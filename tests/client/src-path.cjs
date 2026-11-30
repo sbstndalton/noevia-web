@@ -15,3 +15,16 @@ function srcPath(...parts) {
 
 module.exports = srcPath;
 module.exports.SRC = SRC;
+
+/** src/shared/safe-storage.ts run inside a vm sandbox whose globals are `globals` ({ localStorage, sessionStorage }): the tests that
+ *  load a shared module through vm hand this to the module's require('./safe-storage'), so it reads the same fake storage the test set. */
+module.exports.safeStorageModule = function safeStorageModule(globals = {}) {
+  const vm = require('node:vm');
+  const ts = require('typescript');
+  const code = ts.transpileModule(fs.readFileSync(srcPath('shared/safe-storage.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const exports_ = {};
+  const sandbox = { exports: exports_, Map, String };
+  Object.defineProperties(sandbox, Object.getOwnPropertyDescriptors(globals)); // a getter that throws must stay a getter
+  vm.runInNewContext(code, sandbox);
+  return exports_;
+};

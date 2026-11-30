@@ -10,13 +10,14 @@ import { fetchDiaryMonth } from '../../shared/api';
 import { readFile, writeFile, type DiaryFile } from '../../shared/diary-workspace';
 import { splitDays } from '../../shared/diary-data';
 import { composeEntry, dayBody, dayTitle, entryPath, isEntryDirty, readDraft, saveFailure, splitEntry, writeDraft, type SaveFailure } from '../lib/diary-model';
+import { safeSession, type SafeStorage } from '../../shared/safe-storage';
 
 type Load = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'elsewhere' } | { phase: 'ready' };
 type Ask = null | 'useSaved' | 'keepMine' | 'clear' | 'discard';
 
 /** This tab's own storage for the unsaved draft; null where the browser has it turned off. */
-function draftStore(): Storage | null {
-  try { return window.sessionStorage; } catch { return null; }
+function draftStore(): SafeStorage {
+  return safeSession;
 }
 
 /**

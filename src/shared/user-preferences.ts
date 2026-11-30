@@ -5,6 +5,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { apiFetch } from './api';
 import { accountChangedElsewhere } from './account-session';
+import { safeLocal } from './safe-storage';
 
 export type NotificationEvent = 'replyFinished' | 'approvalNeeded';
 export type SendKey = 'enter' | 'mod-enter';
@@ -74,15 +75,15 @@ export function resolveLocale(preference: string): string | undefined {
 }
 
 function readCache(): AccountPreferences {
-  try { return normalisePreferences(JSON.parse(localStorage.getItem(PREFERENCES_CACHE_KEY) || 'null')); } catch { return { ...DEFAULT_PREFERENCES }; }
+  try { return normalisePreferences(JSON.parse(safeLocal.get(PREFERENCES_CACHE_KEY) || 'null')); } catch { return { ...DEFAULT_PREFERENCES }; }
 }
 
-let current: AccountPreferences = typeof localStorage === 'undefined' ? { ...DEFAULT_PREFERENCES } : readCache();
+let current: AccountPreferences = readCache();
 
 function publish(next: AccountPreferences): void {
   current = next;
   // #1643: a tab whose account another tab replaced must not store its account's answer under the new owner.
-  if (!accountChangedElsewhere()) { try { localStorage.setItem(PREFERENCES_CACHE_KEY, JSON.stringify(next)); } catch { /* this session only */ } }
+  if (!accountChangedElsewhere()) { try { safeLocal.set(PREFERENCES_CACHE_KEY, JSON.stringify(next)); } catch { /* this session only */ } }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(PREFERENCES_CHANGED));
 }
 
@@ -114,7 +115,7 @@ function forget(): void {
   current = { ...DEFAULT_PREFERENCES };
   loaded = false;
   loading = null;
-  try { localStorage.removeItem(PREFERENCES_CACHE_KEY); } catch { /* storage unavailable */ }
+  try { safeLocal.remove(PREFERENCES_CACHE_KEY); } catch { /* storage unavailable */ }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(PREFERENCES_CHANGED));
 }
 
@@ -123,15 +124,15 @@ function forget(): void {
 export function claimPreferences(userId: string): void {
   if (!userId) return;
   let owner: string | null = null;
-  try { owner = localStorage.getItem(PREFERENCES_OWNER_KEY); } catch { /* storage unavailable */ }
+  try { owner = safeLocal.get(PREFERENCES_OWNER_KEY); } catch { /* storage unavailable */ }
   if (owner !== userId) forget();
-  try { localStorage.setItem(PREFERENCES_OWNER_KEY, userId); } catch { /* storage unavailable */ }
+  try { safeLocal.set(PREFERENCES_OWNER_KEY, userId); } catch { /* storage unavailable */ }
 }
 
 /** Sign-out (#905): nothing of this account's preferences stays on the device or in memory. */
 export function clearPreferences(): void {
   forget();
-  try { localStorage.removeItem(PREFERENCES_OWNER_KEY); } catch { /* storage unavailable */ }
+  try { safeLocal.remove(PREFERENCES_OWNER_KEY); } catch { /* storage unavailable */ }
 }
 
 export async function savePreferences(patch: { notifications?: Partial<Record<NotificationEvent, boolean>>; sendKey?: SendKey; locale?: string }): Promise<AccountPreferences> {

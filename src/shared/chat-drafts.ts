@@ -17,6 +17,7 @@
 // draft's length — so a browsing session that touches hundreds of chats, or
 // one enormous paste, can't grow the stored blob without limit.
 
+import { safeLocal } from './safe-storage';
 const KEY = 'noevia:chat-drafts';
 // #791: the account the stored drafts were typed under. Drafts are keyed by chat id only, so a
 // second account signing in on the same browser must never be shown (or keep around) the first
@@ -29,7 +30,7 @@ type DraftStore = Record<string, { text: string; updatedAt: number }>;
 
 function readStore(): DraftStore {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = safeLocal.get(KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return {};
@@ -55,7 +56,7 @@ export function guardDraftWrites(blocked: () => boolean): void { writesBlocked =
 
 function writeStore(store: DraftStore): void {
   if (writesBlocked()) return;
-  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* storage off: this session only */ }
+  try { safeLocal.set(KEY, JSON.stringify(store)); } catch { /* storage off: this session only */ }
 }
 
 /** The draft left in `chatId` last time it was open, or '' if there isn't one. */
@@ -94,7 +95,7 @@ export function clearDraft(chatId: string): void {
 
 /** Sign-out (#791): no unsent text from this account stays on the device. */
 export function clearAllDrafts(): void {
-  try { localStorage.removeItem(KEY); localStorage.removeItem(OWNER_KEY); } catch { /* storage off: nothing kept */ }
+  try { safeLocal.remove(KEY); safeLocal.remove(OWNER_KEY); } catch { /* storage off: nothing kept */ }
 }
 
 /** Called once the signed-in account is known and before any chat renders (#791). Drafts held for
@@ -103,9 +104,9 @@ export function clearAllDrafts(): void {
 export function claimDrafts(userId: string, legacyOwner: string | null): void {
   if (!userId) return;
   try {
-    const owner = localStorage.getItem(OWNER_KEY);
+    const owner = safeLocal.get(OWNER_KEY);
     if (owner === userId) return;
-    if (owner !== null || legacyOwner !== userId) localStorage.removeItem(KEY);
-    localStorage.setItem(OWNER_KEY, userId);
+    if (owner !== null || legacyOwner !== userId) safeLocal.remove(KEY);
+    safeLocal.set(OWNER_KEY, userId);
   } catch { /* storage off: there are no stored drafts to protect */ }
 }

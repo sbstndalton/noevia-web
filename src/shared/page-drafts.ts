@@ -1,6 +1,8 @@
 // The unsaved text of a Space page, kept on this device while a save has not gone through (a failed
 // save, a 409, a closed tab). Per page; cleared by a successful save. Storage may be unavailable
 // or full: every call then does nothing and says so, and the editor still holds the text in memory.
+import { safeLocal } from './safe-storage';
+
 export interface PageDraftRecord { title: string; content: string; baseVersion: string | null; savedAt: number }
 
 const PREFIX = 'noevia:space-page-draft:';
@@ -21,7 +23,8 @@ export function clearAllPageDrafts(store: Pick<Storage, 'removeItem' | 'key' | '
     for (const k of keys) store.removeItem(k);
   } catch { /* nothing to clear */ }
 }
-const defaultStore = (): Store | null => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
+/** The browser's storage, or null where it refuses (a draft is then not kept, and the writer says so). */
+const defaultStore = (): Store | null => (safeLocal.usable() ? safeLocal : null);
 
 export function readPageDraft(spaceId: string, pageId: string, store: Store | null = defaultStore()): PageDraftRecord | null {
   try {

@@ -5,6 +5,7 @@ import {
   POLL_FAST_AFTER_RUN_MS,
   type QueuedReason, type ParsedAuditEntry, type ParsedFeedItem, type ParsedRun, type ParsedSettings, type ParsedSummary,
 } from './agents-parse';
+import { safeLocal } from '../../shared/safe-storage';
 
 export type AgentsSummary = ParsedSummary;
 export type ApiFeedItemBase = ParsedFeedItem;
@@ -161,10 +162,10 @@ const REASON_MAX_PER_PASS = 3;
 const SEEN_KEY = 'noevia.v2.agents.feedSeenAt';
 
 function readSeenAt(): number | undefined {
-  try { return sinceToSend(window.localStorage.getItem(SEEN_KEY), Date.now()); } catch { return undefined; }
+  try { return sinceToSend(safeLocal.get(SEEN_KEY), Date.now()); } catch { return undefined; }
 }
 function writeSeenAt(): void {
-  try { window.localStorage.setItem(SEEN_KEY, String(Date.now())); } catch { /* storage may be blocked: the server default (now - 12 h) applies */ }
+  safeLocal.set(SEEN_KEY, String(Date.now())); // refused: the server default (now - 12 h) applies
 }
 
 export interface AgentsBackendState {

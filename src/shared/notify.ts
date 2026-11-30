@@ -1,5 +1,6 @@
 /** Opt-in system notifications for work that finishes while noevia is in the background.
  *  Per device (browser permission is per device), so the choice lives in localStorage. */
+import { safeLocal } from './safe-storage';
 export const NOTIFY_KEY = 'noevia:notify';
 
 /** The account's per-event choices (#227), cached by user-preferences.ts under this key. */
@@ -16,17 +17,17 @@ export function shouldNotify(env: NotifyEnv): boolean {
 
 export function eventEnabled(event: NotifyEvent): boolean {
   try {
-    const saved = JSON.parse(localStorage.getItem(ACCOUNT_PREFERENCES_KEY) || 'null');
+    const saved = JSON.parse(safeLocal.get(ACCOUNT_PREFERENCES_KEY) || 'null');
     return saved?.notifications?.[event] !== false;
   } catch { return true; }
 }
 
 export function notificationsEnabled(): boolean {
-  try { return localStorage.getItem(NOTIFY_KEY) === '1'; } catch { return false; }
+  try { return safeLocal.get(NOTIFY_KEY) === '1'; } catch { return false; }
 }
 
 export function setNotificationsEnabled(on: boolean): void {
-  try { if (on) localStorage.setItem(NOTIFY_KEY, '1'); else localStorage.removeItem(NOTIFY_KEY); } catch { /* private mode */ }
+  try { if (on) safeLocal.set(NOTIFY_KEY, '1'); else safeLocal.remove(NOTIFY_KEY); } catch { /* private mode */ }
 }
 
 /** Title is short; body never includes message content (lock screens are not private). */

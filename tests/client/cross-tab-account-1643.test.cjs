@@ -249,7 +249,7 @@ test('an answer still in flight for stale tab A cannot store A\'s preferences un
 test('the feature-flag cache write is guarded the same way', () => {
   const hook = fs.readFileSync(path.join(root, 'src/shared/features/useFeatureFlags.ts'), 'utf8');
   assert.match(hook, /import \{ accountChangedElsewhere \} from '\.\.\/account-session';/);
-  assert.match(hook, /if \(accountChangedElsewhere\(\)\) return;\n\s*try \{ localStorage\.setItem\(CACHE_KEY/);
+  assert.match(hook, /if \(accountChangedElsewhere\(\)\) return;\n\s*try \{ safeLocal\.set\(CACHE_KEY/);
 });
 
 test('a refused flag read keeps the last flags and is retried once the other tab\'s sign-in has settled', () => twoTabs(async ({ tabs }) => {

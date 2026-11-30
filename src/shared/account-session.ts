@@ -20,6 +20,7 @@
 // whenever the tab becomes visible again, which covers a marker that could not be written (storage
 // blocked or full) and the moments between a sign-in and its marker.
 import { clearRequestCache } from './request-cache';
+import { safeLocal, safeSession } from './safe-storage';
 
 const MARKER_KEY = 'noevia:session-account';
 /** Per-tab sessionStorage that belongs to one account and survives a reload: the pending Nextcloud
@@ -45,7 +46,7 @@ export const accountBlockReason = (): 'changed' | 'signing-in' => blockReason;
 
 /** The marker's value: an account id, null when nobody is signed in, undefined when unreadable. */
 function readMarker(): string | null | undefined {
-  try { return localStorage.getItem(MARKER_KEY); } catch { return undefined; }
+  return safeLocal.usable() ? safeLocal.get(MARKER_KEY) : undefined;
 }
 
 /** When a "signing in" marker was written, or null for any other marker value. */
@@ -72,11 +73,11 @@ export function beginSignIn(): () => void {
   const existing = readMarker();
   const previous = typeof existing === 'string' ? (signingInSince(existing) === null ? existing : carriedAccount(existing)) : '';
   const mine = `${SIGNING_IN}${Date.now()}:${Math.random().toString(36).slice(2)}:${encodeURIComponent(previous)}`;
-  try { localStorage.setItem(MARKER_KEY, mine); } catch { return () => undefined; }
+  if (!safeLocal.set(MARKER_KEY, mine)) return () => undefined;
   return () => {
     try {
-      if (localStorage.getItem(MARKER_KEY) !== mine) return;
-      if (previous) localStorage.setItem(MARKER_KEY, previous); else localStorage.removeItem(MARKER_KEY);
+      if (safeLocal.get(MARKER_KEY) !== mine) return;
+      if (previous) safeLocal.set(MARKER_KEY, previous); else safeLocal.remove(MARKER_KEY);
     } catch { /* storage went away: nothing to restore */ }
   };
 }
@@ -86,7 +87,7 @@ export function bindTabAccount(userId: string): void {
   if (!userId) return;
   tabAccount = userId;
   changed = false;
-  try { localStorage.setItem(MARKER_KEY, userId); } catch { /* unusable, found out below */ }
+  try { safeLocal.set(MARKER_KEY, userId); } catch { /* unusable, found out below */ }
   markerUsable = readMarker() === userId;
 }
 
@@ -94,7 +95,7 @@ export function bindTabAccount(userId: string): void {
 export function releaseTabAccount(): void {
   tabAccount = null;
   changed = false;
-  try { localStorage.removeItem(MARKER_KEY); } catch { /* nothing stored to remove */ }
+  try { safeLocal.remove(MARKER_KEY); } catch { /* nothing stored to remove */ }
 }
 
 /** The session ended here (a 401) and the sign-in screen replaced the app: there is no account to
@@ -128,7 +129,7 @@ function handleAccountChange(): void {
   if (changed) return;
   changed = true;
   clearRequestCache();
-  for (const key of TAB_ACCOUNT_KEYS) { try { sessionStorage.removeItem(key); } catch { /* unavailable */ } }
+  for (const key of TAB_ACCOUNT_KEYS) { try { safeSession.remove(key); } catch { /* unavailable */ } }
   try { window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT)); } catch { /* no window: nothing to unmount */ }
   try { window.location.reload(); } catch { /* the stale flag still stops every request */ }
   // A page that is unloading never runs this. One that is still here had its reload declined.
@@ -156,7 +157,7 @@ async function verifySession(): Promise<void> {
     // Still this account: a "signing in" marker that outlived its tab is put right.
     const marker = readMarker();
     const since = typeof marker === 'string' ? signingInSince(marker) : null;
-    if (since !== null && Date.now() - since >= SIGNING_IN_TTL_MS) { try { localStorage.setItem(MARKER_KEY, bound); } catch { /* unusable */ } }
+    if (since !== null && Date.now() - since >= SIGNING_IN_TTL_MS) { try { safeLocal.set(MARKER_KEY, bound); } catch { /* unusable */ } }
   } catch { /* offline: the next focus asks again */ }
   finally { probing = false; }
 }

@@ -20,11 +20,12 @@ import { fetchDiaryMonth, fetchDiarySource } from '../../shared/api';
 import { localDay, splitDays } from '../../shared/diary-data';
 import { MarkdownPreview } from '../../shared/markdown-preview';
 import { DiaryEditor } from './DiaryEditor';
+import { safeSession, type SafeStorage } from '../../shared/safe-storage';
 
 const TABS = ['journal', 'files', 'sharing', 'extras', 'storage'];
 
-function draftStore(): Storage | null {
-  try { return window.sessionStorage; } catch { return null; }
+function draftStore(): SafeStorage {
+  return safeSession;
 }
 
 /**

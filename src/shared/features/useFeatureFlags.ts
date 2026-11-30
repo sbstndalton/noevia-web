@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FEATURES_CHANGED, fetchFeatureFlags } from './api';
 import type { FeatureFlags } from './api';
 import { accountChangedElsewhere } from '../account-session';
+import { safeLocal } from '../safe-storage';
 
 // Flags are presentation hints: the server enforces each feature on its own routes.
 // The last flags this browser saw paint first so an enabled surface doesn't shift the layout
@@ -13,7 +14,7 @@ const RETRIES = 10;
 
 function cached(): FeatureFlags {
   try {
-    const value = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+    const value = JSON.parse(safeLocal.get(CACHE_KEY) || '{}');
     return value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, v]) => v === true)) : {};
   } catch { return {}; }
 }
@@ -49,7 +50,7 @@ export function useFeatureFlagState(): { flags: FeatureFlags; settled: boolean }
     setSettled(true);
     // #1643: not under a new account's name once another tab has replaced this tab's account.
     if (accountChangedElsewhere()) return;
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+    try { safeLocal.set(CACHE_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
   }), []);
   return { flags, settled };
 }

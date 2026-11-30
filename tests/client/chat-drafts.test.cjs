@@ -17,12 +17,26 @@ function fakeLocalStorage() {
   };
 }
 
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+const srcPath = require('./src-path.cjs');
+const { safeStorageModule } = srcPath;
+
+/** A fresh copy of chat-drafts.ts (with its own safe-storage) reading whatever global.localStorage is right now. */
+function loadDrafts() {
+  const code = ts.transpileModule(fs.readFileSync(srcPath('shared/chat-drafts.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const globals = { localStorage: global.localStorage };
+  const exports_ = {};
+  vm.runInNewContext(code, { exports: exports_, require: (id) => { if (id !== './safe-storage') throw Error(`unexpected require ${id}`); return safeStorageModule(globals); }, ...globals, JSON, Date, Object, Math, Number, String, Array });
+  return exports_;
+}
+
 function freshModule() {
   global.localStorage = fakeLocalStorage();
   // Each test gets its own module instance (and its own fake storage) so drafts from one
   // test can never leak into another via Node's require cache.
-  delete require.cache[require.resolve('../../src/shared/chat-drafts.ts')];
-  return require('../../src/shared/chat-drafts.ts');
+  return loadDrafts();
 }
 
 test('a chat with no saved draft reads back empty', () => {
@@ -111,8 +125,7 @@ test('#2247: a re-touched chat outlives untouched ones written in the same milli
 test('corrupt or non-object storage is treated as no drafts saved, not a thrown error', () => {
   global.localStorage = fakeLocalStorage();
   global.localStorage.setItem('noevia:chat-drafts', 'not json');
-  delete require.cache[require.resolve('../../src/shared/chat-drafts.ts')];
-  const { readDraft, writeDraft } = require('../../src/shared/chat-drafts.ts');
+  const { readDraft, writeDraft } = loadDrafts();
   assert.equal(readDraft('chat-a'), '');
   assert.doesNotThrow(() => writeDraft('chat-a', 'recovers fine'));
   assert.equal(readDraft('chat-a'), 'recovers fine');
@@ -124,9 +137,8 @@ test('storage being unavailable (thrown getItem/setItem) never throws out of the
     setItem: () => { throw new Error('blocked'); },
     removeItem: () => { throw new Error('blocked'); },
   };
-  delete require.cache[require.resolve('../../src/shared/chat-drafts.ts')];
-  const { readDraft, writeDraft, clearDraft } = require('../../src/shared/chat-drafts.ts');
+  const { readDraft, writeDraft, clearDraft } = loadDrafts();
   assert.doesNotThrow(() => writeDraft('chat-a', 'text'));
-  assert.equal(readDraft('chat-a'), '');
+  assert.equal(readDraft('chat-a'), 'text', 'refused by the browser: kept in memory for this page');
   assert.doesNotThrow(() => clearDraft('chat-a'));
 });

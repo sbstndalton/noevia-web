@@ -8,6 +8,7 @@
  *  else simply does not load. It exists so a second account on the same browser
  *  starts on its own fresh chat rather than on a dead reference. */
 
+import { safeLocal } from './safe-storage';
 const KEY = 'noevia:last-view';
 
 export type StoredView =
@@ -38,7 +39,7 @@ function parseView(value: unknown): StoredView | null {
 
 export function readLastPlace(): LastPlace | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = safeLocal.get(KEY);
     if (!raw) return null;
     const stored = JSON.parse(raw) as Record<string, unknown>;
     const view = parseView(stored.view);
@@ -68,11 +69,11 @@ export function writeLastPlace(place: LastPlace): void {
   const { fresh, ...rest } = place;
   const was = fresh === undefined && place.view.kind === 'chat' ? readLastPlace() : null;
   const keep = place.view.kind === 'chat' && (fresh ?? (was?.fresh === true && was.view.kind === 'chat' && was.view.chatId === place.view.chatId));
-  try { localStorage.setItem(KEY, JSON.stringify(keep ? { ...rest, fresh: true } : rest)); } catch { /* storage off: this session only */ }
+  try { safeLocal.set(KEY, JSON.stringify(keep ? { ...rest, fresh: true } : rest)); } catch { /* storage off: this session only */ }
 }
 
 export function clearLastPlace(): void {
-  try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
+  try { safeLocal.remove(KEY); } catch { /* nothing to clear */ }
 }
 
 /** Note in the saved place that its chat is (or is no longer) an empty new chat; any other saved place is left alone. */

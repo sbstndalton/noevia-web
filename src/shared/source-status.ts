@@ -1,6 +1,7 @@
 import type { DocumentStatus, ProjectFile } from './types';
 import type { MessageKey, Translate } from './i18n';
 import type { UploadProgress } from './api';
+import { safeSession } from './safe-storage';
 
 /** Reasons the server writes itself carry a stable id (#607), so the browser can show them in the
  *  interface language. Files stored before the ids existed only have the English sentence; these
@@ -206,10 +207,10 @@ export function skippedSignature(skipped: SkippedSource[]): string {
  *  session (sessionStorage is per tab and per viewer). Storage that is blocked or full just means no memory. */
 const DISMISSED_PREFIX = 'noevia:skipped-dismissed:';
 export function skippedToastDismissed(projectId: string): boolean {
-  try { return sessionStorage.getItem(DISMISSED_PREFIX + projectId) === '1'; } catch { return false; }
+  try { return safeSession.get(DISMISSED_PREFIX + projectId) === '1'; } catch { return false; }
 }
 export function dismissSkippedToast(projectId: string): void {
-  try { sessionStorage.setItem(DISMISSED_PREFIX + projectId, '1'); } catch { /* unavailable: it can come back */ }
+  try { safeSession.set(DISMISSED_PREFIX + projectId, '1'); } catch { /* unavailable: it can come back */ }
 }
 
 export type SkippedToastState = { signature: string; message: string };

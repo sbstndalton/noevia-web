@@ -17,12 +17,13 @@ import {
 } from '../lib/diary-files-model';
 import { trashFile } from '../data/diary-api';
 import { LinkedNotes } from './DiaryLinks';
+import { safeSession, type SafeStorage } from '../../shared/safe-storage';
 
 type Load = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready' };
 type Ask = null | 'useSaved' | 'keepMine' | 'discard' | 'trash';
 
-function draftStore(): Storage | null {
-  try { return window.sessionStorage; } catch { return null; }
+function draftStore(): SafeStorage {
+  return safeSession;
 }
 
 /**

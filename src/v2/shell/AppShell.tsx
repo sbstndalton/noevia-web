@@ -29,6 +29,7 @@ import { SpacesSurface } from '../surfaces/Spaces';
 import { CoworkersSurface } from '../surfaces/Coworkers';
 import { useRadioGroupKeys } from '../lib/radio-keys';
 import { ActiveTasksBanner } from '../components/ActiveTasksBanner';
+import { safeLocal } from '../../shared/safe-storage';
 
 const TABS: Surface[] = ['chat', 'agents', 'projects', 'diary'];
 /** Surfaces the phone's More button holds (the tab bar has no room for them). */
@@ -133,7 +134,7 @@ export function AppShell() {
     layoutState.setLayout(DEFAULT_LAYOUT);
     setRailCollapsed(false);
     setInspectorOpen(true);
-    clearUiPrefs(window.localStorage);
+    clearUiPrefs(safeLocal);
   };
 
   // Tablet keeps the rail collapsed; the inspector closes by default on small screens.

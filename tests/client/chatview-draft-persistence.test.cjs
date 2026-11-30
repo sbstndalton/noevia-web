@@ -13,7 +13,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { readDraft, writeDraft } = require('../../src/shared/chat-drafts.ts');
 
 async function withSsr(run) {
   const { createServer } = require('./vite-ssr-server.cjs');
@@ -54,6 +53,7 @@ function baseProps(chatId) {
 
 test('mounting on a chat with a saved draft shows that draft, and mounting on a different chat never shows it', async () => {
   await withSsr(async (server) => {
+    const { readDraft, writeDraft } = await server.ssrLoadModule('/src/shared/chat-drafts.ts');
     writeDraft('chat-a', 'AUDIT bleed test unique marker ZQX77 DO NOT SEND');
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
@@ -69,6 +69,7 @@ test('mounting on a chat with a saved draft shows that draft, and mounting on a 
 
 test('a brand-new chatId (a chat nobody has typed into yet) always mounts with an empty composer', async () => {
   await withSsr(async (server) => {
+    const { readDraft, writeDraft } = await server.ssrLoadModule('/src/shared/chat-drafts.ts');
     writeDraft('chat-with-history', 'some earlier unsent text');
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');

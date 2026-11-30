@@ -7,6 +7,7 @@ const code = ts.transpileModule(
 
 // Loads the module fresh into a small sandbox with __NOEVIA_BUILD__ and
 // globals (fetch/location/sessionStorage) stubbed per test.
+const { safeStorageModule } = require('./src-path.cjs');
 function load({ build = '0.2.0', fetchImpl, storage, replaced = [], href = 'https://noevia.example/settings', historyReplaced = [] } = {}) {
   const exports_ = {};
   const store = storage || new Map();
@@ -17,6 +18,7 @@ function load({ build = '0.2.0', fetchImpl, storage, replaced = [], href = 'http
     location: { href, replace: (url) => replaced.push(url) },
     history: { state: null, replaceState: (_state, _title, url) => historyReplaced.push(url) },
     sessionStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
+    require: (id) => { if (id !== './safe-storage') throw Error(`unexpected require ${id}`); return safeStorageModule({ sessionStorage: sandbox.sessionStorage }); },
     URL,
     Date,
   };

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { safeLocal } from '../../shared/safe-storage';
 
 // A5 Phone / desktop layout. The work is classic's own public/layout-mode.js, loaded by ui-v2.html before the page paints: it rewrites the
 // viewport meta (the one input every responsive rule reads), so a phone or tablet can be widened to the desktop layout, and it saves the choice
@@ -19,7 +20,7 @@ export const isLayoutMode = (v: unknown): v is LayoutMode => typeof v === 'strin
 export function readLayoutMode(): LayoutMode {
   const a = api();
   if (a) return a.get();
-  try { const saved = window.localStorage.getItem(LAYOUT_KEY); if (isLayoutMode(saved)) return saved; } catch { /* default */ }
+  const saved = safeLocal.get(LAYOUT_KEY); if (isLayoutMode(saved)) return saved;
   return 'auto';
 }
 
@@ -30,7 +31,7 @@ export function setLayoutMode(mode: LayoutMode): void {
   const next = isLayoutMode(mode) ? mode : 'auto';
   const a = api();
   if (a) { a.set(next); return; }
-  try { window.localStorage.setItem(LAYOUT_KEY, next); } catch { /* the choice lasts for this tab only */ }
+  safeLocal.set(LAYOUT_KEY, next); // refused: the choice lasts for this tab only
   window.dispatchEvent(new CustomEvent(LAYOUT_EVENT, { detail: { mode: next } }));
 }
 

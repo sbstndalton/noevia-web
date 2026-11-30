@@ -14,10 +14,12 @@ function fakeLocalStorage() {
   const store = new Map();
   return { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } };
 }
+const { safeStorageModule } = require('./src-path.cjs');
 function load(name, requireMap, extra = {}) {
   const exports_ = {};
   const code = ts.transpileModule(fs.readFileSync(src(name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(code, { exports: exports_, require: (id) => { if (!(id in requireMap)) throw Error(`unexpected require ${id}`); return requireMap[id]; }, localStorage: global.localStorage, JSON, Date, Object, Error, Promise, ...extra });
+  const globals = { localStorage: global.localStorage, ...extra };
+  vm.runInNewContext(code, { exports: exports_, require: (id) => { if (id === './safe-storage') return safeStorageModule(globals); if (!(id in requireMap)) throw Error(`unexpected require ${id}`); return requireMap[id]; }, ...globals, JSON, Date, Object, Error, Promise });
   return exports_;
 }
 const KEY = 'noevia:account-preferences', OWNER = 'noevia:account-preferences-owner';

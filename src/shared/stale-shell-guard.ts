@@ -16,6 +16,7 @@
 // we force a single, cache-busting reload. A sessionStorage guard keeps this to
 // at most one reload per tab per detected mismatch, so a flaky network or an
 // in-flight deploy cannot cause a reload loop.
+import { safeSession } from './safe-storage';
 const GUARD_KEY = 'noevia:shell-reload-guard';
 const RELOAD_PARAM = '_shell';
 
@@ -55,10 +56,10 @@ export async function checkStaleShell(options: { href?: string } = {}): Promise<
     if (!res.ok) return;
     const data = (await res.json()) as { version?: string };
     let already: string | null = null;
-    try { already = sessionStorage.getItem(GUARD_KEY); } catch { /* private mode etc. */ }
+    try { already = safeSession.get(GUARD_KEY); } catch { /* private mode etc. */ }
     const target = shellReloadTarget({ build, serverVersion: data.version, already, href: options.href ?? location.href });
     if (!target) return;
-    try { sessionStorage.setItem(GUARD_KEY, target.guard); } catch { /* ignore */ }
+    try { safeSession.set(GUARD_KEY, target.guard); } catch { /* ignore */ }
     location.replace(target.url);
   } catch {
     // Offline, or the request failed: keep running the current shell rather
