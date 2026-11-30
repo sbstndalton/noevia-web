@@ -15,6 +15,8 @@ import {
 } from '../components/ui/alert-dialog';
 import { useActiveTasks } from '../data/active-tasks';
 import { useEngineStats } from '../data/engine-status';
+import { useAreas } from '../data/areas';
+import { createPageSearchSession, type PageHit, type PageSearchSession } from '../../space-page-search';
 import { useSession } from '../data/session';
 import { shortAge, useWorkspace, type ChatRow } from '../data/workspace';
 import { searchChatText } from '../../api';
@@ -25,7 +27,7 @@ import { hasTag, tagTree, type TagNode } from '../../chat-organise';
 import { parseSidebarQuery } from '../../sidebar-search';
 import { useFeature } from '../data/features';
 import { FILTER_TAG_EVENT } from '../components/ChatLinks';
-import { go, useSubroute, useSurface, type Surface } from './routes';
+import { go, goPath, useSubroute, useSurface, type Surface } from './routes';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { visibleRailSections, type RailEntry } from './layout-model';
 import { quickActionVisible, surfaceVisible, type QuickActionId } from '../lib/unfinished-model';
@@ -297,8 +299,19 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   // C22: besides chats, typed text finds the places Noevia has, Settings pages (by name or task word) and files in the person's projects.
   const navFacts = useNavFacts();
   const settingsPages = SETTINGS_PAGE_LIST.filter((n) => navFacts.isAdmin || !(SETTINGS_ADMIN_ONLY as readonly string[]).includes(n));
-  const destinations = !tagQuery && !showArchived ? destinationHits(textQuery, (['chat', 'agents', 'projects', 'diary', 'engine'] as Place[]).filter((id) => placeVisible(id, navFacts)), settingsPages) : [];
+  const destinations = !tagQuery && !showArchived ? destinationHits(textQuery, (['chat', 'agents', 'projects', 'diary', 'spaces', 'coworkers', 'engine'] as Place[]).filter((id) => placeVisible(id, navFacts)), settingsPages) : [];
   const fileMatches = !tagQuery && !showArchived ? fileHits(projects, textQuery) : [];
+  // C22: pages in the person's Spaces, only where the server has Spaces. One Space-list read per open search, then at most a few page reads per pause in typing.
+  const spacesOn = useAreas().spaces;
+  const pageSearch = useRef<PageSearchSession | null>(null);
+  const [pageHits, setPageHits] = useState<PageHit[]>([]);
+  const wantPages = spacesOn && !tagQuery && !showArchived && textQuery.length >= 2;
+  useEffect(() => {
+    if (!wantPages) { setPageHits([]); if (textQuery.length < 2) pageSearch.current?.clear(); return; }
+    const control = new AbortController();
+    const id = window.setTimeout(() => { (pageSearch.current ??= createPageSearchSession()).search(textQuery, control.signal).then((r) => { if (!control.signal.aborted) setPageHits(r.hits); }).catch(() => undefined); }, 350);
+    return () => { window.clearTimeout(id); control.abort(); };
+  }, [wantPages, textQuery]);
   const openDestination = (d: (typeof destinations)[number]) => { if (d.kind === 'place') go(d.id); else window.location.hash = `/settings/${d.slug}`; };
 
   const row = (c: ChatRow) => (
@@ -401,13 +414,23 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
           ))}
         </div>
       )}
+      {wantPages && pageHits.length > 0 && (
+        <div role="group" aria-label="Pages in your Spaces" className="flex flex-col gap-0.5 pb-1">
+          <span className="px-2 pt-1 text-xs text-fg-subtle">Pages in your Spaces</span>
+          {pageHits.map((h) => (
+            <button key={`${h.spaceId}:${h.pageId}`} type="button" onClick={() => goPath('spaces', h.spaceId, h.pageId)} className={cn(LIST_ROW, 'text-fg-muted')} title={`${h.title} in ${h.spaceName}`}>
+              <span className="min-w-0 flex-1 truncate text-left">{h.title || 'Untitled page'} <span className="text-fg-subtle">· {h.spaceName}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
       {pinned.length > 0 && <span className="px-2 pt-1 text-xs text-fg-subtle">Pinned</span>}
       {pinned.map(row)}
       {pinned.length > 0 && rest.length > 0 && <span className="px-2 pt-1 text-xs text-fg-subtle">Recent</span>}
       {rest.map(row)}
       {error && <span role="alert" className="px-2 py-1.5 text-xs text-danger">{error}</span>}
       {visible.length === 0 && (
-        <span className="px-2 py-1.5 text-xs text-fg-subtle">{!loaded ? 'Loading chats…' : q ? `No chats match “${query}”${destinations.length || fileMatches.length ? ', but see above' : ''}` : showArchived ? 'Nothing archived' : 'No chats yet'}</span>
+        <span className="px-2 py-1.5 text-xs text-fg-subtle">{!loaded ? 'Loading chats…' : q ? `No chats match “${query}”${destinations.length || fileMatches.length || (wantPages && pageHits.length) ? ', but see above' : ''}` : showArchived ? 'Nothing archived' : 'No chats yet'}</span>
       )}
       <button type="button" onClick={() => setShowArchived(!showArchived)} className={cn(LIST_ROW, 'text-xs text-fg-subtle')}>
         {showArchived ? <ArrowLeft className="size-3.5" strokeWidth={1.75} /> : <Archive className="size-3.5" strokeWidth={1.75} />}

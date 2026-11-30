@@ -376,3 +376,36 @@ test('source rules: the new Spaces and Coworkers files hold no route, no server 
   const allowed = ['src/spaces-api', 'src/specialists-api', 'src/spaces-limits', 'src/spaces-format', 'src/page-autosave', 'src/page-drafts', 'src/coworker-form', 'src/area-gate', 'src/api', 'src/types', 'src/components/DiaryModal'];
   assert.deepEqual([...classic].filter((m) => !allowed.includes(m)), [], 'only the listed classic modules are imported');
 });
+
+test('rail search (C22) also finds pages in Spaces: one Space-list read per open search, a few page reads per pause, and nothing at all where there are no Spaces', async () => {
+  const world = makeWorld();
+  await withDom(server, opts(world, { hash: '#/chat' }), async (d) => {
+    await mountShell(d);
+    const readsBefore = world.calls.length;
+    await d.click(d.q('button[aria-label="Search chats"]'));
+    await d.settle(50);
+    const box = d.q('input[aria-label^="Search chats by title"]');
+    assert.ok(box, 'the search field opens');
+    assert.equal(world.calls.length, readsBefore, 'opening the search reads nothing from Spaces');
+    for (const t of ['we', 'wee', 'week']) await d.setValue(box, t);
+    await d.settle(700);
+    const group = d.q('[role=group][aria-label="Pages in your Spaces"]');
+    assert.ok(group, 'a group of matching pages appears');
+    assert.match(group.textContent, /Weekly sync/);
+    assert.match(group.textContent, /Notes/, 'with the Space it is in');
+    const listReads = world.calls.filter((c) => c.method === 'GET' && c.url === '/api/spaces').length - 1; // minus the probe
+    assert.equal(listReads, 1, 'one Space-list read');
+    assert.equal(world.calls.filter((c) => c.url.includes('/pages?') && c.url.includes('q=')).length, 2, 'one request per Space (two Spaces) for the final text only: typing three letters did not send three rounds');
+    await d.click(d.byText('[role=group][aria-label="Pages in your Spaces"] button', 'Weekly sync'));
+    assert.equal(d.w.location.hash, '#/spaces/sp1/pg1', 'choosing a page opens it');
+  });
+  const none = makeWorld({ spaces: false });
+  await withDom(server, opts(none, { hash: '#/chat' }), async (d) => {
+    await mountShell(d);
+    await d.click(d.q('button[aria-label="Search chats"]'));
+    await d.setValue(d.q('input[aria-label^="Search chats by title"]'), 'weekly');
+    await d.settle(700);
+    assert.equal(d.q('[aria-label="Pages in your Spaces"]'), null);
+    assert.deepEqual(none.calls.map((c) => c.url), ['/api/spaces', '/api/specialists'], 'only the two probes, even while searching');
+  });
+});

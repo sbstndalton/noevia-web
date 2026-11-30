@@ -67,7 +67,7 @@ export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose 
 
   const submit = async () => {
     if (busy) return;
-    if (problems.length) { setError(formProblemText(problems[0])); return; }
+    if (problems.length) { setError(formProblemText(problems[0])); document.getElementById(problems[0].startsWith('glyph') ? ids.glyph : problems[0].startsWith('brief') ? ids.brief : ids.name)?.focus(); return; }
     // Grants to a Space that is gone are dropped; the server refuses unknown ids.
     const fields = spaces ? pruneGrants(draft, new Set(spaces.map((s) => s.id))) : draft;
     setBusy(true); setError('');
@@ -113,7 +113,7 @@ export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose 
   return (
     <>
       <Dialog open onOpenChange={(o) => { if (!o) requestClose(); }}>
-        <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-11/12 overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex min-w-0 items-center gap-2"><CoworkerMark coworker={{ ...draft, name: draft.name || '?' }} /><span className="truncate">{title}</span></DialogTitle>
             <DialogDescription>A coworker has its own instructions and the Spaces it may write to. Each keeps one conversation going.</DialogDescription>
