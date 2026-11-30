@@ -5,6 +5,7 @@ import {
 import { invalidateCached } from '../../request-cache';
 import { enqueueKeyed, upsertChatMeta } from '../../chat-save';
 import { skippedChatIds, withoutSkipped } from '../../list-save';
+import { t } from '../../i18n';
 import type { ChatMeta, Project } from '../../types';
 
 // Phase 2: the person's real chat lists and projects from GET /api/workspace. Every list write is
@@ -51,6 +52,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // A list write rebuilds the whole list from local state, so it may only run once a GET has
   // succeeded; before that the local list is empty and would overwrite the server's.
   const listsReady = useRef(false);
+  // Writers waiting for the first successful read: resolved true when a read succeeds, false when a read fails.
+  const readyWaiters = useRef<Array<(ok: boolean) => void>>([]);
+  const settleReady = (ok: boolean) => {
+    const waiting = readyWaiters.current;
+    readyWaiters.current = [];
+    for (const wake of waiting) wake(ok);
+  };
 
   const refresh = useCallback(async () => {
     const mine = ++request.current;
@@ -64,8 +72,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setFreeChats(freeRef.current);
       setError(null);
       listsReady.current = true;
+      settleReady(true);
     } catch (e) {
-      if (mine === request.current) setError(e instanceof Error ? e.message : 'Could not load your chats.');
+      if (mine === request.current) { setError(e instanceof Error ? e.message : 'Could not load your chats.'); settleReady(false); }
     } finally {
       if (mine === request.current) setLoaded(true);
     }
@@ -98,11 +107,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       try { await task(); } catch (e) { setError(e instanceof Error ? `Change did not save: ${e.message}` : 'Change did not save.'); throw e; }
     });
 
-  // Retries the read once if the lists never loaded; a write that still cannot see the server list is refused.
+  // Waits for the first read that succeeds (ours or a newer one that supersedes it); a failed read refuses the write.
   const readyLists = async () => {
     if (listsReady.current) return;
-    await refresh();
-    if (!listsReady.current) throw new Error('Your chats have not loaded, so this change was not saved.');
+    const settled = new Promise<boolean>((resolve) => readyWaiters.current.push(resolve));
+    void refresh();
+    await settled;
+    if (!listsReady.current) throw new Error(t('workspace.changeNotSaved'));
   };
 
   const patchChat = useCallback((chat: ChatRow, patch: Partial<ChatMeta>) => run(chat.projectId, async () => {
@@ -122,7 +133,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const deleteChat = useCallback((chat: ChatRow) => run(chat.projectId, async () => {
     await (chat.projectId ? deleteProjectChat(chat.projectId, chat.id) : deleteFreeChat(chat.id));
-    request.current += 1;
+    // Before the first successful read, bumping would drop the read that waiting writers depend on (a pre-load read may still show the chat until the next read).
+    if (listsReady.current) request.current += 1;
     if (chat.projectId === null) { freeRef.current = freeRef.current.filter((c) => c.id !== chat.id); setFreeChats(freeRef.current); }
     else {
       projectsRef.current = projectsRef.current.map((p) => (p.id === chat.projectId ? { ...p, chats: (p.chats || []).filter((c) => c.id !== chat.id) } : p));

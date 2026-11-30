@@ -135,6 +135,7 @@ export const NL_NL: Catalogue = {
   'rail.deleteChatConfirm': "Verwijderen",
   'rail.searchChatsPlaceholder': "Chats zoeken",
   'rail.searchChatsByTitle': "Chats zoeken op titel of project",
+  'workspace.changeNotSaved': "Je chats zijn nog niet geladen, dus deze wijziging is niet opgeslagen.",
   'sidebar.count.chats.one': "{count} chat",
   'sidebar.count.chats.other': "{count} chats",
   'sidebar.count.files.one': "{count} bestand",

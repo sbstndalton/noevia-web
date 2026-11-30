@@ -45,7 +45,7 @@ test('defect 6: a project-started chat is derived from the open chat id, and lat
 
 test('defect 7: a failed history load is shown, not the empty greeting, and sends that would overwrite it are blocked', () => {
   assert.match(hook, /historyFailedRef\.current = true/);
-  assert.match(sendHead, /if \(historyFailedRef\.current\) return;/);
+  assert.match(sendHead, /if \(historyFailedRef\.current\) \{ setSaveError\('This chat could not be loaded\.'\); return; \}/);
   assert.match(hook, /return \{ chatId, messages, loading, streaming, saveError, historyFailed,/);
   assert.match(chat, /const empty = messages\.length === 0 && !chat\.loading && !chat\.historyFailed;/);
 });

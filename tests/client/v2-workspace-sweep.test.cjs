@@ -17,7 +17,6 @@ test('a chat write waits for a successful workspace load, so an empty pre-load l
   const ws = read('data', 'workspace.tsx');
   assert.match(ws, /const listsReady = useRef\(false\);/);
   assert.match(ws, /setError\(null\);\s*\n\s*listsReady\.current = true;/, 'only a successful GET marks the lists ready');
-  assert.match(ws, /const readyLists = async \(\) => \{\s*\n\s*if \(listsReady\.current\) return;\s*\n\s*await refresh\(\);\s*\n\s*if \(!listsReady\.current\) throw new Error\(/);
   assert.match(ws, /const patchChat = useCallback\([\s\S]*?run\(chat\.projectId, async \(\) => \{\s*\n\s*await readyLists\(\);/, 'patch waits first');
   assert.match(ws, /const upsertChat = useCallback\([\s\S]*?run\(projectId, async \(\) => \{\s*\n\s*await readyLists\(\);/, 'the send path waits first');
 });
@@ -66,4 +65,20 @@ test('the rail search button labels come from the catalogue, shortcut included',
   assert.match(rail, /aria-label=\{t\('rail\.searchChatsByTitle'\)\}/);
   assert.doesNotMatch(rail, /placeholder="Search chats"/);
   assert.match(EN_GB, /'rail\.searchChatsShortcut': 'Search chats \(⌘K\)',/);
+});
+
+test('a chat write waits for the first successful read, not its own, and its refusal text is translated', () => {
+  const ws = read('data', 'workspace.tsx');
+  const ready = ws.slice(ws.indexOf('const readyLists = async'), ws.indexOf('const patchChat = useCallback'));
+  assert.match(ready, /if \(listsReady\.current\) return;/);
+  assert.match(ready, /const settled = new Promise<boolean>\(\(resolve\) => readyWaiters\.current\.push\(resolve\)\);/, 'waits on a promise the successful read resolves');
+  assert.doesNotMatch(ready, /await refresh\(\);\s*\n\s*if \(!listsReady/, 'a superseded own read no longer decides the write');
+  assert.match(ws, /listsReady\.current = true;\s*\n\s*settleReady\(true\);/);
+  assert.match(ws, /if \(mine === request\.current\) \{ setError\(.*?\); settleReady\(false\); \}/);
+  assert.match(ready, /throw new Error\(t\('workspace\.changeNotSaved'\)\);/);
+  assert.doesNotMatch(ws, /Your chats have not loaded/, 'no English refusal text in the module');
+  assert.match(ws, /import \{ t \} from '\.\.\/\.\.\/i18n';/);
+  for (const loc of ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE']) {
+    assert.match(fs.readFileSync(path.join(__dirname, '../../src/i18n', `${loc}.ts`), 'utf8'), /'workspace\.changeNotSaved': /, loc);
+  }
 });

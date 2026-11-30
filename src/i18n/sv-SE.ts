@@ -135,6 +135,7 @@ export const SV_SE: Catalogue = {
   'rail.deleteChatConfirm': "Radera",
   'rail.searchChatsPlaceholder': "Sök chattar",
   'rail.searchChatsByTitle': "Sök chattar efter titel eller projekt",
+  'workspace.changeNotSaved': "Dina chattar har inte laddats, så ändringen sparades inte.",
   'sidebar.count.chats.one': "{count} chatt",
   'sidebar.count.chats.other': "{count} chattar",
   'sidebar.count.files.one': "{count} fil",

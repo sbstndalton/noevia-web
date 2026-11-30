@@ -112,7 +112,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     // A stream in flight (its controller registered below, before any await) blocks a second send; the render-time `streaming` is stale here.
     if (abort.current && !abort.current.signal.aborted) return;
     // A chat whose history failed to load is not sent to: a save would overwrite the stored transcript.
-    if (historyFailedRef.current) return;
+    if (historyFailedRef.current) { setSaveError('This chat could not be loaded.'); return; }
     const before = base ?? ref.current;
     const variantFields = turn.variantOf?.kind === 'answer' ? answersBeforeRegenerate(turn.variantOf.user, turn.variantOf.reply)
       : turn.variantOf?.kind === 'branch' ? branchesBeforeEdit(turn.variantOf.user, turn.variantOf.tail) : {};

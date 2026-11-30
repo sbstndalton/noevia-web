@@ -139,6 +139,7 @@ export const EN_GB = {
   'rail.deleteChatConfirm': 'Delete',
   'rail.searchChatsPlaceholder': 'Search chats',
   'rail.searchChatsByTitle': 'Search chats by title or project',
+  'workspace.changeNotSaved': 'Your chats have not loaded, so this change was not saved.',
   'sidebar.count.chats.one': '{count} chat',
   'sidebar.count.chats.other': '{count} chats',
   'sidebar.count.files.one': '{count} file',

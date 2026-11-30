@@ -9,10 +9,16 @@ const path = require('node:path');
 const app = fs.readFileSync(path.join(__dirname, '../../src/App.tsx'), 'utf8');
 const projectView = fs.readFileSync(path.join(__dirname, '../../src/components/ProjectView.tsx'), 'utf8');
 
-test('/code with Code not offered sets the not-found page instead of a silent switch to chat', () => {
-  const effect = app.match(/useEffect\(\(\) => \{ if \(!codeOffered && appMode === 'code'\) \{[^}]*\} \}, \[codeOffered, appMode\]\);/);
+test('/code holds Code until flags and profile settle, then keeps it when offered and shows not-found when not (cold start)', () => {
+  assert.match(app, /const \{ flags: featureFlags, settled: flagsSettled \} = useFeatureFlagState\(\);/);
+  assert.match(app, /const codeSettled = flagsSettled && profileKnown;/);
+  const effect = app.match(/useEffect\(\(\) => \{\n    if \(!codeSettled \|\| appMode !== 'code'\) return;\n[\s\S]*?\}, \[codeOffered, appMode, codeSettled\]\);/);
   assert.ok(effect, 'the codeOffered effect must exist');
-  assert.match(effect[0], /setPageMissing\(true\)/);
+  // Before settlement nothing moves: a valid /code keeps Code when the flags arrive with it offered.
+  assert.match(effect[0], /if \(!codeSettled \|\| appMode !== 'code'\) return;/);
+  // Only an unoffered Code, after settlement, leaves for chat with the not-found page.
+  assert.match(effect[0], /if \(!codeOffered\) \{ setAppMode\('chat'\); setPageMissing\(true\); \}/);
+  assert.equal((effect[0].match(/setAppMode\(/g) || []).length, 1);
   assert.doesNotMatch(effect[0], /markReplace\(\)/);
 });
 

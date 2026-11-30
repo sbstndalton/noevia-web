@@ -335,7 +335,12 @@ export function ChatSurface() {
             )}
           </div>
           {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
-          <Column width="composer" className="pb-4 print:hidden"><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} /></Column>
+          <Column width="composer" className="pb-4 print:hidden">
+            {/* A chat whose history did not load cannot take a message: inert, so nothing typed here is sent and lost. The error above says why. */}
+            <div inert={chat.historyFailed} className={chat.historyFailed ? 'opacity-50' : undefined}>
+              <Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} project={project} />
+            </div>
+          </Column>
         </>
       )}
     </SurfaceLayout>

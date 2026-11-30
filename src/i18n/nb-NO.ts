@@ -135,6 +135,7 @@ export const NB_NO: Catalogue = {
   'rail.deleteChatConfirm': "Slett",
   'rail.searchChatsPlaceholder': "Søk i chatter",
   'rail.searchChatsByTitle': "Søk i chatter etter tittel eller prosjekt",
+  'workspace.changeNotSaved': "Chattene dine er ikke lastet inn, så endringen ble ikke lagret.",
   'sidebar.count.chats.one': "{count} chat",
   'sidebar.count.chats.other': "{count} chatter",
   'sidebar.count.files.one': "{count} fil",

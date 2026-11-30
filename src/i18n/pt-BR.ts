@@ -135,6 +135,7 @@ export const PT_BR: Catalogue = {
   'rail.deleteChatConfirm': "Excluir",
   'rail.searchChatsPlaceholder': "Pesquisar chats",
   'rail.searchChatsByTitle': "Pesquisar chats por título ou projeto",
+  'workspace.changeNotSaved': "Seus chats ainda não foram carregados, então esta alteração não foi salva.",
   'sidebar.count.chats.one': "{count} chat",
   'sidebar.count.chats.other': "{count} chats",
   'sidebar.count.files.one': "{count} arquivo",

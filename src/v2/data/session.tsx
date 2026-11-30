@@ -75,8 +75,11 @@ export function SessionGate({ signIn, children }: {
     setPhase({ kind: 'signed-in', user });
   }, []);
 
+  // The server session stays live until logout resolves: a failed logout keeps the app on screen so the
+  // person can retry. logout (api.ts) releases the tab's account and device state only on success.
   const signOut = useCallback(async () => {
-    try { await logout(); } finally { setPhase({ kind: 'signed-out' }); }
+    await logout();
+    setPhase({ kind: 'signed-out' });
   }, []);
 
   if (phase.kind !== 'signed-in') {

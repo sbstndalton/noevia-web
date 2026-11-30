@@ -322,8 +322,13 @@ export default function App(): JSX.Element {
   // switch goes and a Code address lands in chat, instead of a preview page with a draft composer that can run nothing.
   const codeOffered = showPreviews && !(profileKnown && !profileFailed && !isAdmin);
   // Turning previews off, or learning this account is no administrator, while in Code must not leave both workspaces hidden.
-  // The address names a Code page this account cannot open: say so (the not-found page, #1469) rather than fall back to chat silently.
-  useEffect(() => { if (!codeOffered && appMode === 'code') { setAppMode('chat'); setPageMissing(true); } }, [codeOffered, appMode]);
+  // Code is only judged once the flags and the profile have settled: a cold start paints cached (or empty) flags first, so a valid /code
+  // address holds Code until then. After settling, an address whose Code is not offered says so (the not-found page, #1469) and goes to chat.
+  const codeSettled = flagsSettled && profileKnown;
+  useEffect(() => {
+    if (!codeSettled || appMode !== 'code') return;
+    if (!codeOffered) { setAppMode('chat'); setPageMissing(true); }
+  }, [codeOffered, appMode, codeSettled]);
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   // #1567: the last workspace fetch failed (the sidebar then stops showing a loading placeholder).
   const [workspaceFailed, setWorkspaceFailed] = useState(false);
