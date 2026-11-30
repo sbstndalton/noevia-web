@@ -53,7 +53,7 @@ test('the rail delete confirmation uses catalogue keys, not English literals', (
   assert.match(dialog, /<AlertDialogCancel>\{t\('common\.cancel'\)\}<\/AlertDialogCancel>/);
   assert.match(dialog, /\}\}>\{t\('rail\.deleteChatConfirm'\)\}<\/AlertDialogAction>/);
   assert.doesNotMatch(dialog, />(Cancel|Delete|The chat and its replies)/);
-  for (const key of ['rail.deleteChatBody', 'rail.deleteChatConfirm', 'rail.searchChats', 'rail.searchChatsShortcut', 'rail.searchChatsFailed']) {
+  for (const key of ['rail.deleteChatBody', 'rail.deleteChatConfirm', 'rail.searchChats', 'rail.searchChatsShortcut', 'rail.searchChatsFailed', 'rail.searchChatsPlaceholder', 'rail.searchChatsByTitle']) {
     assert.match(EN_GB, new RegExp(`'${key.replace('.', '\\.')}': '[^']+',`), `${key} in en-GB`);
   }
 });
@@ -62,5 +62,8 @@ test('the rail search button labels come from the catalogue, shortcut included',
   const rail = read('shell', 'Rail.tsx');
   assert.match(rail, /aria-label=\{t\('rail\.searchChats'\)\} data-rail-search title=\{t\('rail\.searchChatsShortcut'\)\}/);
   assert.doesNotMatch(rail, /title="Search chats \(⌘K\)"/);
+  assert.match(rail, /placeholder=\{t\('rail\.searchChatsPlaceholder'\)\}/);
+  assert.match(rail, /aria-label=\{t\('rail\.searchChatsByTitle'\)\}/);
+  assert.doesNotMatch(rail, /placeholder="Search chats"/);
   assert.match(EN_GB, /'rail\.searchChatsShortcut': 'Search chats \(⌘K\)',/);
 });

@@ -270,7 +270,7 @@ test('Agents is a hub with Feed (default), Tasks, Outputs and Access sub-tabs', 
 
 test('legacy parity: chat search, pin, rename, move, export, archive and delete; web search and connectors in the composer', () => {
   const rail = fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8');
-  for (const label of ["'Unpin' : 'Pin'", 'Rename', 'Export as Markdown', 'Move to project', "'Unarchive' : 'Archive'", 'Delete', 'Archived chats', 'Search chats']) {
+  for (const label of ["'Unpin' : 'Pin'", 'Rename', 'Export as Markdown', 'Move to project', "'Unarchive' : 'Archive'", 'Delete', 'Archived chats', 'rail.searchChats']) {
     assert.ok(rail.includes(label), label);
   }
   assert.match(rail, /<AlertDialogAction[\s\S]*?\}\}>\{t\('rail\.deleteChatConfirm'\)\}<\/AlertDialogAction>/, 'delete asks first');

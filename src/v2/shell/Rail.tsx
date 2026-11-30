@@ -304,8 +304,8 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-rail-search]')?.focus()); } }}
-            placeholder="Search chats"
-            aria-label="Search chats by title or project"
+            placeholder={t('rail.searchChatsPlaceholder')}
+            aria-label={t('rail.searchChatsByTitle')}
             className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
           />
         </label>

@@ -137,6 +137,8 @@ export const EN_GB = {
   'rail.searchChatsFailed': 'Could not search chats. Try again.',
   'rail.deleteChatBody': 'The chat and its replies are removed. Archive it instead to keep it out of the list.',
   'rail.deleteChatConfirm': 'Delete',
+  'rail.searchChatsPlaceholder': 'Search chats',
+  'rail.searchChatsByTitle': 'Search chats by title or project',
   'sidebar.count.chats.one': '{count} chat',
   'sidebar.count.chats.other': '{count} chats',
   'sidebar.count.files.one': '{count} file',
