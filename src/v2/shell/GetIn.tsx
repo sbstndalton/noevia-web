@@ -6,6 +6,8 @@ import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, newPasswordProblem } from '../lib/get-in-model';
 import type { InviteForm } from '../data/session';
+import '../i18n/auth';
+import { useT } from '../i18n';
 
 /** The card every get-in screen sits on. */
 export function GetInCard({ title, children, onSubmit }: { title: string; children: ReactNode; onSubmit: (e: FormEvent) => void }) {
@@ -35,10 +37,11 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 /** A password box with a Show / Hide button, so a new password can be checked before it is saved. */
 export function PasswordInput({ value, onChange, autoComplete, autoFocus }: { value: string; onChange: (v: string) => void; autoComplete: string; autoFocus?: boolean }) {
   const [shown, setShown] = useState(false);
+  const t = useT();
   return (
     <span className="flex gap-2">
       <Input type={shown ? 'text' : 'password'} autoComplete={autoComplete} autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={MAX_PASSWORD_LENGTH} value={value} onChange={(e) => onChange(e.target.value)} autoFocus={autoFocus} />
-      <Button type="button" variant="ghost" size="icon" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} onClick={() => setShown((v) => !v)}>{shown ? <EyeOff /> : <Eye />}</Button>
+      <Button type="button" variant="ghost" size="icon" aria-label={shown ? t('auth.hidePassword') : t('auth.showPassword')} aria-pressed={shown} onClick={() => setShown((v) => !v)}>{shown ? <EyeOff /> : <Eye />}</Button>
     </span>
   );
 }
@@ -51,10 +54,11 @@ export function AcceptInviteForm({ onAccept, onLeave, error }: { onAccept: (form
   const [diaryEnabled, setDiaryEnabled] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const t = useT();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const name = username.trim();
-    if (!name) { setProblem('Choose a username. You will type it each time you sign in.'); return; }
+    if (!name) { setProblem(t('auth.invite.chooseUsername')); return; }
     const weak = newPasswordProblem(password);
     if (weak) { setProblem(weak); return; }
     setProblem(undefined);
@@ -63,28 +67,28 @@ export function AcceptInviteForm({ onAccept, onLeave, error }: { onAccept: (form
   };
   const shown = problem ?? error;
   return (
-    <GetInCard title="Accept your invitation" onSubmit={(e) => void submit(e)}>
-      <p className="text-sm text-fg-muted">You have been invited to Noevia. Choose how you will sign in.</p>
-      <Field label="Username" hint="What you type to sign in. No spaces needed.">
+    <GetInCard title={t('auth.invite.title')} onSubmit={(e) => void submit(e)}>
+      <p className="text-sm text-fg-muted">{t('auth.invite.intro')}</p>
+      <Field label={t('auth.username')} hint={t('auth.invite.usernameHint')}>
         <Input autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
       </Field>
-      <Field label="Your name (optional)" hint="Shown to you inside Noevia. Leave it empty to use your username.">
+      <Field label={t('auth.invite.nameLabel')} hint={t('auth.invite.nameHint')}>
         <Input autoComplete="name" maxLength={80} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
       </Field>
-      <Field label="Password" hint={`At least ${MIN_PASSWORD_LENGTH} characters. A few ordinary words strung together works well.`}>
+      <Field label={t('auth.password')} hint={t('auth.invite.passwordHint', { min: MIN_PASSWORD_LENGTH })}>
         <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" />
       </Field>
       <label className="flex items-start gap-3 text-sm">
-        <Switch aria-label="Turn on the Diary add-on" checked={diaryEnabled} onCheckedChange={setDiaryEnabled} />
+        <Switch aria-label={t('auth.invite.diaryLabel')} checked={diaryEnabled} onCheckedChange={setDiaryEnabled} />
         <span className="flex flex-col">
-          <span className="text-fg">Turn on the Diary add-on</span>
-          <span className="text-xs text-fg-subtle">A private journal. You can turn it on later in Settings.</span>
+          <span className="text-fg">{t('auth.invite.diaryLabel')}</span>
+          <span className="text-xs text-fg-subtle">{t('auth.invite.diaryHint')}</span>
         </span>
       </label>
       {shown && <p role="alert" className="text-sm text-danger">{shown}</p>}
-      <Button type="submit" variant="brand" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'}</Button>
-      <p className="text-xs text-fg-subtle">After this you can add a passkey in Settings, under Security.</p>
-      <Button type="button" variant="link" size="sm" onClick={onLeave}>I already have an account</Button>
+      <Button type="submit" variant="brand" disabled={busy}>{busy ? t('auth.invite.submitting') : t('auth.invite.submit')}</Button>
+      <p className="text-xs text-fg-subtle">{t('auth.invite.afterNote')}</p>
+      <Button type="button" variant="link" size="sm" onClick={onLeave}>{t('auth.invite.haveAccount')}</Button>
     </GetInCard>
   );
 }
@@ -94,6 +98,7 @@ export function ResetPasswordForm({ onReset, onLeave, error }: { onReset: (passw
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const t = useT();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const weak = newPasswordProblem(password);
@@ -104,14 +109,14 @@ export function ResetPasswordForm({ onReset, onLeave, error }: { onReset: (passw
   };
   const shown = problem ?? error;
   return (
-    <GetInCard title="Choose a new password" onSubmit={(e) => void submit(e)}>
-      <p className="text-sm text-fg-muted">Pick a new password for your account. Every device you were signed in on will be signed out. Passkeys and app passwords you set up before will need setting up again.</p>
-      <Field label="New password" hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
+    <GetInCard title={t('auth.reset.title')} onSubmit={(e) => void submit(e)}>
+      <p className="text-sm text-fg-muted">{t('auth.reset.intro')}</p>
+      <Field label={t('auth.reset.label')} hint={t('auth.reset.hint', { min: MIN_PASSWORD_LENGTH })}>
         <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" autoFocus />
       </Field>
       {shown && <p role="alert" className="text-sm text-danger">{shown}</p>}
-      <Button type="submit" variant="brand" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</Button>
-      <Button type="button" variant="link" size="sm" onClick={onLeave}>Back to sign in</Button>
+      <Button type="submit" variant="brand" disabled={busy}>{busy ? t('auth.reset.saving') : t('auth.reset.submit')}</Button>
+      <Button type="button" variant="link" size="sm" onClick={onLeave}>{t('auth.reset.back')}</Button>
     </GetInCard>
   );
 }

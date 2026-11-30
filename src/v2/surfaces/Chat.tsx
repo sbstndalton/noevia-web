@@ -14,8 +14,9 @@ import { statsLine } from '../lib/reply-stats';
 import { TaskCard } from '../components/TaskCard';
 import { ModeCaption, ModeToggle } from '../components/ModeSwitch';
 import { useTaskAccess } from '../data/task-access';
-import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, MODE_LABELS, type ChatMode } from '../../shared/chat-mode';
-import { senderLabelText } from '../../shared/chat-labels';
+import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, type ChatMode } from '../../shared/chat-mode';
+import { senderLabelText } from '../lib/sender-label';
+import { modeName } from '../components/ModeSwitch';
 import { showDirectionControls } from '../../shared/visible-controls';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { FrameChips } from '../components/FrameChips';
@@ -41,7 +42,9 @@ import { useWorkspace } from '../data/workspace';
 import { uid, useChat } from '../data/use-chat';
 import { peekProjectChat, takeProjectChat } from '../data/new-chat';
 import { answerCount, branchCount } from '../../shared/transcript-variants';
-import { t } from '../../shared/i18n';
+import '../i18n/common';
+import '../i18n/chat';
+import { useT, type Translate } from '../i18n';
 import { MarkdownPreview } from '../../shared/markdown-preview';
 import { Badge } from '../components/ui/badge';
 import { sourceChips } from '../../shared/source-chips';
@@ -53,34 +56,36 @@ const SUGGESTION_ICON: Record<(typeof SUGGESTIONS)[number]['icon'] | 'explain' |
 };
 
 /** What a new person sees on the chat home: generic starters. The sample rows about one person's HomeLab, meals and Wi-Fi (data/mock.ts) come back only with "Show unfinished features". */
-export const STARTERS: { id: string; icon: 'explain' | 'write' | 'week'; text: string }[] = [
-  { id: 's1', icon: 'explain', text: 'Explain something simply' },
-  { id: 's2', icon: 'write', text: 'Help me write a message' },
-  { id: 's3', icon: 'week', text: 'Plan my week' },
-];
+export const STARTERS = [
+  { id: 's1', icon: 'explain', text: 'chat.starter.explain' },
+  { id: 's2', icon: 'write', text: 'chat.starter.write' },
+  { id: 's3', icon: 'week', text: 'chat.starter.week' },
+] as const;
 
-function greeting(name: string) {
+function greeting(t: Translate, name: string) {
   const h = new Date().getHours();
-  if (h < 5 || h >= 22) return "It's a late‑night jam session.";
-  if (h < 12) return `Good morning, ${name}.`;
-  if (h < 18) return `What's up next, ${name}?`;
-  return `Good evening, ${name}.`;
+  if (h < 5 || h >= 22) return t('chat.greeting.lateNight');
+  if (h < 12) return t('chat.greeting.morning', { name });
+  if (h < 18) return t('chat.greeting.afternoon', { name });
+  return t('chat.greeting.evening', { name });
 }
 
 /** G1 Chat / Agent segment: under the empty composer by default, or in the top bar (Settings → Layout). */
 function ModeSegment() {
+  const t = useT();
   return (
-    <div role="tablist" aria-label="Mode" className="inline-flex rounded-full bg-surface p-1 text-sm shadow-raised">
-      <button type="button" role="tab" aria-selected className="h-7 rounded-full bg-selected px-4 font-medium">Chat</button>
-      <button type="button" role="tab" aria-selected={false} onClick={() => go('agents', 'feed')} className="h-7 rounded-full px-4 text-fg-muted hover:text-fg">Agent</button>
+    <div role="tablist" aria-label={t('chat.mode.label')} className="inline-flex rounded-full bg-surface p-1 text-sm shadow-raised">
+      <button type="button" role="tab" aria-selected className="h-7 rounded-full bg-selected px-4 font-medium">{t('chat.mode.chat')}</button>
+      <button type="button" role="tab" aria-selected={false} onClick={() => go('agents', 'feed')} className="h-7 rounded-full px-4 text-fg-muted hover:text-fg">{t('chat.mode.agent')}</button>
     </div>
   );
 }
 
-function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+function CopyButton({ text, label }: { text: string; label?: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
-    <Button variant="ghost" size="icon-sm" aria-label={copied ? 'Copied' : label} onClick={() => {
+    <Button variant="ghost" size="icon-sm" aria-label={copied ? t('common.copied') : label ?? t('common.copy')} onClick={() => {
       navigator.clipboard?.writeText(text).catch(() => {});
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
@@ -91,29 +96,31 @@ function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) 
 }
 
 /** ‹ 2 / 3 › for stored answers (Regenerate) or versions (Edit & re-run). */
-function Stepper({ label, index, count, onPick, disabled }: { label: string; index: number; count: number; onPick: (n: number) => void; disabled?: boolean }) {
+function Stepper({ kind, index, count, onPick, disabled }: { kind: 'answer' | 'version'; index: number; count: number; onPick: (n: number) => void; disabled?: boolean }) {
+  const t = useT();
   if (count < 2) return null;
   return (
-    <span className="inline-flex items-center text-xs text-fg-subtle" role="group" aria-label={label}>
-      <Button variant="ghost" size="icon-sm" aria-label={`Previous ${label.toLowerCase()}`} disabled={disabled || index <= 0} onClick={() => onPick(index - 1)}><ChevronLeft /></Button>
+    <span className="inline-flex items-center text-xs text-fg-subtle" role="group" aria-label={kind === 'answer' ? t('chat.stepper.answer') : t('chat.stepper.version')}>
+      <Button variant="ghost" size="icon-sm" aria-label={kind === 'answer' ? t('chat.stepper.previousAnswer') : t('chat.stepper.previousVersion')} disabled={disabled || index <= 0} onClick={() => onPick(index - 1)}><ChevronLeft /></Button>
       <span className="tabular-nums">{index + 1} / {count}</span>
-      <Button variant="ghost" size="icon-sm" aria-label={`Next ${label.toLowerCase()}`} disabled={disabled || index >= count - 1} onClick={() => onPick(index + 1)}><ChevronRight /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label={kind === 'answer' ? t('chat.stepper.nextAnswer') : t('chat.stepper.nextVersion')} disabled={disabled || index >= count - 1} onClick={() => onPick(index + 1)}><ChevronRight /></Button>
     </span>
   );
 }
 
-const TOOL_STATUS: Record<NonNullable<ToolCallView['status']>, string> = { running: 'Running', pending: 'Needs your approval', done: 'Done', denied: 'Declined', stopped: 'Stopped' };
+const TOOL_STATUS = { running: 'chat.tool.running', pending: 'chat.tool.pending', done: 'chat.tool.done', denied: 'chat.tool.denied', stopped: 'chat.tool.stopped' } as const satisfies Record<NonNullable<ToolCallView['status']>, string>;
 
 function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (approvalId: string, d: 'approve' | 'deny' | 'approve_all') => void }) {
+  const t = useT();
   return (
-    <ul aria-label="Tools used" className="flex flex-col gap-1">
+    <ul aria-label={t('chat.toolsUsed')} className="flex flex-col gap-1">
       {calls.map((c, i) => (
         <li key={`${c.name}-${i}`} className="rounded-md border border-border bg-surface text-sm">
           <Collapsible>
             <CollapsibleTrigger className="group/tool flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-fg-muted hover:text-fg">
               <Wrench className="size-3.5 shrink-0" strokeWidth={1.75} />
               <span className="min-w-0 flex-1 truncate font-mono text-xs">{c.name}{c.target ? ` · ${c.target}` : ''}</span>
-              <span className={cn('shrink-0 text-xs', c.status === 'pending' ? 'text-warning' : 'text-fg-subtle')}>{TOOL_STATUS[c.status ?? 'done']}</span>
+              <span className={cn('shrink-0 text-xs', c.status === 'pending' ? 'text-warning' : 'text-fg-subtle')}>{t(TOOL_STATUS[c.status ?? 'done'])}</span>
               <ChevronRight className="size-3.5 shrink-0 transition-transform duration-fast group-data-[state=open]/tool:rotate-90" />
             </CollapsibleTrigger>
             <CollapsibleContent className="border-t border-border px-2.5 py-2">
@@ -128,9 +135,9 @@ function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (appr
           ))}
           {c.status === 'pending' && c.approvalId && (
             <div className="flex flex-wrap items-center gap-2 border-t border-border px-2.5 py-2">
-              <Button size="sm" variant="brand" onClick={() => onDecide(c.approvalId!, 'approve')}>Approve</Button>
-              {!c.once && <Button size="sm" variant="secondary" onClick={() => onDecide(c.approvalId!, 'approve_all')}>Allow for this chat</Button>}
-              <Button size="sm" variant="ghost" onClick={() => onDecide(c.approvalId!, 'deny')}>Deny</Button>
+              <Button size="sm" variant="brand" onClick={() => onDecide(c.approvalId!, 'approve')}>{t('chat.approval.approve')}</Button>
+              {!c.once && <Button size="sm" variant="secondary" onClick={() => onDecide(c.approvalId!, 'approve_all')}>{t('chat.approval.allowChat')}</Button>}
+              <Button size="sm" variant="ghost" onClick={() => onDecide(c.approvalId!, 'deny')}>{t('chat.approval.deny')}</Button>
             </div>
           )}
         </li>
@@ -141,13 +148,14 @@ function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (appr
 
 /** C7: the chat is waiting for an answer that was asked before a reload, or in another tab or on another device. */
 function WaitingApproval({ chat }: { chat: ChatApi }) {
+  const t = useT();
   const w = chat.approvalsElsewhere;
   if (!w.waiting) return null;
   return (
-    <section aria-label="Waiting for your answer" className="flex flex-col gap-2">
+    <section aria-label={t('chat.approval.waitingLabel')} className="flex flex-col gap-2">
       {w.cards.length > 0
         ? <>
-            {w.cards.some((c) => c.status === 'pending') && <p role="status" className="text-sm text-fg-muted">Noevia is waiting for your answer before it carries on.</p>}
+            {w.cards.some((c) => c.status === 'pending') && <p role="status" className="text-sm text-fg-muted">{t('chat.approval.waitingNote')}</p>}
             <ToolCalls calls={w.cards} onDecide={(id, d) => void w.answer(id, d)} />
           </>
         : <p role="status" className="text-sm text-warning">{t('chat.approval.elsewhere')}</p>}
@@ -160,6 +168,7 @@ type ChatApi = ReturnType<typeof useChat>;
 
 /** The model's reasoning: open while it thinks, folds itself away once the answer starts, and stays re-openable. */
 function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
+  const t = useT();
   const thinking = live && !m.content;
   // Open while thinking and whenever no answer text exists (a reply that ended mid-thought shows its thoughts);
   // folded once the answer begins. The reader's own toggle wins from then on.
@@ -171,7 +180,7 @@ function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
     <Collapsible open={open} onOpenChange={(v) => { touched.current = true; setOpen(v); }}>
       <CollapsibleTrigger className="group/think flex min-h-8 items-center gap-1 text-sm text-fg-subtle hover:text-fg-muted">
         <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/think:rotate-90" />
-        {thinking ? 'Thinking…' : m.reasoningMs ? `Thought for ${Math.max(1, Math.round(m.reasoningMs / 1000))} seconds` : 'Thoughts'}
+        {thinking ? t('chat.thinking') : m.reasoningMs ? t.plural('chat.thoughtFor', Math.max(1, Math.round(m.reasoningMs / 1000))) : t('chat.thoughts')}
       </CollapsibleTrigger>
       <CollapsibleContent className="mt-1 border-l border-border pl-3 text-sm text-fg-muted"><MarkdownPreview text={m.reasoning ?? ''} /></CollapsibleContent>
     </Collapsible>
@@ -182,6 +191,7 @@ function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
 const onUiEvent = (e: UiEvent) => { (window as unknown as { __uiEvents?: UiEvent[] }).__uiEvents?.push(e); };
 
 function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?: Message; last: boolean; chat: ChatApi; project?: Project | null }) {
+  const t = useT();
   const live = last && chat.streaming;
   const cutOff = !live && last && (m.interrupted || m.stopped);
   const answers = answerCount(prev);
@@ -194,27 +204,27 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       {m.coworkTask && <TaskCard task={m.coworkTask} disabled={chat.streaming} onRetry={() => { if (prev) chat.rerunTask(prev.content, m.coworkTask!.repository); }} />}
       {m.routePending && (
         <div className="flex flex-col gap-2 rounded-md border border-warning p-3 text-sm">
-          <span>This message looks sensitive. Where should it go?</span>
+          <span>{t('chat.routing.sensitive')}</span>
           <span className="flex gap-2">
-            <Button size="sm" variant="secondary" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'local')}>Keep local</Button>
-            <Button size="sm" variant="ghost" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'cloud')}>Send to cloud</Button>
+            <Button size="sm" variant="secondary" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'local')}>{t('chat.routing.keepLocal')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'cloud')}>{t('chat.routing.sendCloud')}</Button>
           </span>
         </div>
       )}
       {!live && !m.content && !m.error && !cutOff && !(m.toolCalls && m.toolCalls.length > 0) && !m.routePending && !m.paused && !m.ui && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-          <span className="flex-1">The reply ended without any answer text{m.reasoning ? ' (it stopped while thinking)' : ''}.</span>
-          {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> Retry</Button>}
+          <span className="flex-1">{m.reasoning ? t('chat.noAnswerThinking') : t('chat.noAnswer')}</span>
+          {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.retry')}</Button>}
         </div>
       )}
-      {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || 'Waiting for the model…'}</p>}
+      {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || t('chat.waitingModel')}</p>}
       {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div dir="auto" className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
       {/* The cards are a front-end preview: a click is not sent to the assistant yet (POST /api/chat/ui-events), so the normal view does not offer them. */}
-      {m.ui && !m.error && !unfinished && !m.content && <p className="text-sm text-fg-muted">The assistant sent an interactive component that is not available yet.</p>}
-      {m.ui && !m.error && unfinished && <GenUi uiId={m.ui.uiId} spec={m.ui.spec} fallback={m.content ? undefined : 'The assistant sent an interactive component that could not be shown.'} onEvent={onUiEvent} />}
+      {m.ui && !m.error && !unfinished && !m.content && <p className="text-sm text-fg-muted">{t('chat.ui.unavailable')}</p>}
+      {m.ui && !m.error && unfinished && <GenUi uiId={m.ui.uiId} spec={m.ui.spec} fallback={m.content ? undefined : t('chat.ui.failed')} onEvent={onUiEvent} />}
       {project && !m.error && m.sources && m.sources.length > 0 && (
-        <div role="group" aria-label="Sources" className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
-          <span aria-hidden>Sources</span>
+        <div role="group" aria-label={t('chat.sources')} className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
+          <span aria-hidden>{t('chat.sources')}</span>
           {sourceChips(m.sources, project.files).map((c) => (
             <span key={c.file} title={c.snippet ? `${c.path}\n${c.snippet}` : c.path} className={cn('rounded-full border border-border px-2 py-0.5 text-fg-muted', c.available ? '' : 'line-through')}>{c.label}</span>
           ))}
@@ -222,13 +232,13 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       )}
       {m.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-danger px-3 py-2 text-sm text-danger">
-          <span className="flex-1">{m.failure || m.content || 'The reply could not be finished.'}</span>
-          {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> Retry</Button>}
+          <span className="flex-1">{m.failure || m.content || t('chat.replyFailed')}</span>
+          {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.retry')}</Button>}
         </div>
       )}
       {cutOff && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-          <span className="flex-1">{m.stopped ? 'You stopped this reply.' : t('chat.interrupted.note')}</span>
+          <span className="flex-1">{m.stopped ? t('chat.stoppedByYou') : t('chat.interrupted.note')}</span>
           <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.interrupted.retry')}</Button>
           {m.content && <Button size="sm" variant="secondary" onClick={chat.continueReply}><Play /> {t('chat.interrupted.continue')}</Button>}
         </div>
@@ -237,8 +247,8 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       {!live && (
         <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
           {m.content && <CopyButton text={m.content} />}
-          {last && !m.error && !m.coworkTask && <Button variant="ghost" size="icon-sm" aria-label="Regenerate" onClick={() => chat.regenerate(m.id)}><RotateCcw /></Button>}
-          {prev && <Stepper label="Answer" index={prev.answer ?? 0} count={answers} onPick={(n) => chat.chooseAnswer(prev.id, n)} disabled={chat.streaming} />}
+          {last && !m.error && !m.coworkTask && <Button variant="ghost" size="icon-sm" aria-label={t('chat.regenerate')} onClick={() => chat.regenerate(m.id)}><RotateCcw /></Button>}
+          {prev && <Stepper kind="answer" index={prev.answer ?? 0} count={answers} onPick={(n) => chat.chooseAnswer(prev.id, n)} disabled={chat.streaming} />}
           <span className="ml-1 truncate text-xs text-fg-subtle">{[m.senderLabel ? senderLabelText(t, m.senderLabel) : '', statsLine(m)].filter(Boolean).join(' · ')}</span>
         </div>
       )}
@@ -247,35 +257,37 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
 }
 
 function UserMessage({ m, chat }: { m: Message; chat: ChatApi }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.content);
   const versions = branchCount(m);
   if (editing) {
     return (
       <div className="ml-auto flex w-full max-w-4/5 flex-col gap-2 rounded-lg bg-elevated p-3">
-        <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit message" autoFocus rows={3}
+        <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={t('chat.editMessage')} autoFocus rows={3}
           onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!draft.trim() || chat.streaming) return; setEditing(false); chat.editAndRerun(m.id, draft); } }} />
         <div className="flex justify-end gap-2">
-          <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setDraft(m.content); }}>Cancel</Button>
-          <Button size="sm" variant="brand" disabled={!draft.trim() || chat.streaming} onClick={() => { setEditing(false); chat.editAndRerun(m.id, draft); }}>Save &amp; re-run</Button>
+          <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setDraft(m.content); }}>{t('common.cancel')}</Button>
+          <Button size="sm" variant="brand" disabled={!draft.trim() || chat.streaming} onClick={() => { setEditing(false); chat.editAndRerun(m.id, draft); }}>{t('chat.saveRerun')}</Button>
         </div>
       </div>
     );
   }
   return (
     <div className="group ml-auto flex max-w-4/5 flex-col items-end gap-1" data-role="user">
-      <AttachmentChips names={m.files ?? []} label="Files attached to this message" />
+      <AttachmentChips names={m.files ?? []} label={t('chat.filesAttachedToMessage')} />
       <div dir="auto" className="forced-outline animate-message-in whitespace-pre-wrap break-words rounded-lg bg-elevated px-4 py-2 text-base">{m.content}</div>
       <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
-        <Stepper label="Version" index={m.branch ?? 0} count={versions} onPick={(n) => chat.chooseVersion(m.id, n)} disabled={chat.streaming} />
+        <Stepper kind="version" index={m.branch ?? 0} count={versions} onPick={(n) => chat.chooseVersion(m.id, n)} disabled={chat.streaming} />
         <CopyButton text={m.content} />
-        <Button variant="ghost" size="icon-sm" aria-label="Edit and re-run" disabled={chat.streaming} onClick={() => { setDraft(m.content); setEditing(true); }}><Pencil /></Button>
+        <Button variant="ghost" size="icon-sm" aria-label={t('chat.editRerun')} disabled={chat.streaming} onClick={() => { setDraft(m.content); setEditing(true); }}><Pencil /></Button>
       </div>
     </div>
   );
 }
 
 export function ChatSurface() {
+  const t = useT();
   const { layout, isMobile } = useShell();
   const { user } = useSession();
   const { chats, projects, loaded, refresh, patchChat } = useWorkspace();
@@ -392,18 +404,18 @@ export function ChatSurface() {
     return () => { live = false; };
   }, [empty]);
   const missing = !!sub && loaded && !row && !chat.loading && messages.length === 0;
-  const transcript = () => messages.map((m) => `**${m.role === 'user' ? 'You' : `Noevia${m.senderLabel ? ` (${m.senderLabel})` : ''}`}**\n\n${m.content}`).join('\n\n');
+  const transcript = () => messages.map((m) => `**${m.role === 'user' ? t('chat.transcriptYou') : `Noevia${m.senderLabel ? ` (${m.senderLabel})` : ''}`}**\n\n${m.content}`).join('\n\n');
   // Pin, rename, export and move live in the chat's rail menu; the header keeps only Copy chat.
-  const chatActions = messages.length === 0 ? null : <>{framing && row && <ChatLinks chat={row} chats={chats} onOpen={(id) => go('chat', id)} />}<CopyButton text={transcript()} label="Copy chat" /></>;
-  const title = row?.title || (empty ? 'New chat' : messages.find((m) => m.role === 'user')?.content.slice(0, 60) || 'Chat');
+  const chatActions = messages.length === 0 ? null : <>{framing && row && <ChatLinks chat={row} chats={chats} onOpen={(id) => go('chat', id)} />}<CopyButton text={transcript()} label={t('chat.copyChat')} /></>;
+  const title = row?.title || (empty ? t('chat.title.new') : messages.find((m) => m.role === 'user')?.content.slice(0, 60) || t('chat.title.fallback'));
 
   return (
     <SurfaceLayout title={title} actions={chatActions} center={segmentInTopbar ? <ModeSegment /> : undefined} bare>
       <div className="relative flex min-h-0 flex-1 flex-col" data-drop={drop.over || undefined} {...(missing ? {} : drop.dropProps)}>
       {missing ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-fg-muted">
-          <p>This chat is not in your lists (it may have been deleted).</p>
-          <Button variant="secondary" onClick={() => go('chat')}>Start a new chat</Button>
+          <p>{t('chat.missing')}</p>
+          <Button variant="secondary" onClick={() => go('chat')}>{t('chat.startNew')}</Button>
         </div>
       ) : empty ? (
         <ScrollArea className="flex-1">
@@ -411,30 +423,31 @@ export function ChatSurface() {
             <div aria-hidden className="pointer-events-none absolute inset-0 bg-ambient" />
             <Column width="composer" className="relative flex flex-col items-center gap-5 px-0">
               <NoeviaMark className="size-9 text-fg" />
-              <h1 className="-mt-2 text-center text-balance font-display font-display-greeting text-display text-fg">{greeting(user.displayName || user.username)}</h1>
+              <h1 className="-mt-2 text-center text-balance font-display font-display-greeting text-display text-fg">{greeting(t, user.displayName || user.username)}</h1>
               {noModel && (
                 <p role="status" className="-mt-2 text-center text-sm text-fg-muted">
-                  No model is installed on this server yet, so replies cannot start.{' '}
+                  {t('chat.noModel')}{' '}
                   {user.role === 'admin'
-                    ? <button type="button" className="underline underline-offset-2 hover:text-fg" onClick={() => go('engine')}>Open Engine to add one</button>
-                    : 'Ask an administrator to add one.'}
+                    ? <button type="button" className="underline underline-offset-2 hover:text-fg" onClick={() => go('engine')}>{t('chat.openEngineToAdd')}</button>
+                    : t('chat.askAdminToAdd')}
                 </p>
               )}
-              <Composer placeholder="How can I help you today?" onSend={send} project={project} attachments={attachments} tools={mode === 'chat' ? { projectId: project?.id ?? null } : undefined} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
+              <Composer placeholder={t('chat.homePlaceholder')} onSend={send} project={project} attachments={attachments} tools={mode === 'chat' ? { projectId: project?.id ?? null } : undefined} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
-              {layout.suggestions === 'show' && <ul aria-label="Suggestions" className="flex w-full flex-col gap-0.5 px-1 pt-2">
+              {layout.suggestions === 'show' && <ul aria-label={t('chat.suggestions')} className="flex w-full flex-col gap-0.5 px-1 pt-2">
                 {(unfinished ? SUGGESTIONS : STARTERS).map((g) => {
                   const Icon = SUGGESTION_ICON[g.icon];
+                  const text = 'text' in g && g.text.startsWith('chat.') ? t(g.text as Parameters<typeof t>[0]) : g.text;
                   return (
                     <li key={g.id}>
                       <button
                         type="button"
-                        onClick={() => send(g.text)}
+                        onClick={() => send(text)}
                         className="group flex min-h-10 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-base text-fg-muted transition-colors duration-instant hover:bg-hover hover:text-fg"
                       >
                         <Icon className="size-4 shrink-0 text-fg-subtle transition-colors duration-instant group-hover:text-fg-muted" strokeWidth={1.75} />
-                        <span className="min-w-0 flex-1">{g.text}</span>
-                        {unfinished && <Badge variant="outline">Sample</Badge>}
+                        <span className="min-w-0 flex-1">{text}</span>
+                        {unfinished && <Badge variant="outline">{t('chat.sample')}</Badge>}
                         <ArrowUpRight className="size-3.5 shrink-0 text-fg-subtle opacity-0 transition-opacity duration-fast group-hover:opacity-100" strokeWidth={1.75} />
                       </button>
                     </li>
@@ -450,7 +463,7 @@ export function ChatSurface() {
             <h1 className="sr-only">{title}</h1>
             <ScrollArea className="flex-1" viewportRef={viewport} onViewportScroll={onScroll}>
               <Column className="flex flex-col gap-6 py-8">
-                {chat.loading && <p className="text-sm text-fg-subtle">Loading chat…</p>}
+                {chat.loading && <p className="text-sm text-fg-subtle">{t('chat.loadingChat')}</p>}
                 {messages.map((m, i) => m.role === 'user' ? (
                   <div key={m.id} className="flex flex-col gap-3">
                     <UserMessage m={m} chat={chat} />
@@ -477,19 +490,19 @@ export function ChatSurface() {
       )}
       {drop.over && (
         <div aria-hidden className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border border-dashed border-brand bg-surface/80 text-sm text-fg">
-          Drop files or pictures to attach them to your next message
+          {t('chat.dropFiles')}
         </div>
       )}
       </div>
       <AlertDialog open={confirmMode !== null} onOpenChange={(o) => { if (!o) setConfirmMode(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Start a new {confirmMode ? MODE_LABELS[confirmMode].label : ''} session?</AlertDialogTitle>
-            <AlertDialogDescription>{confirmMode ? MODE_LABELS[confirmMode].label : ''} runs differently from {MODE_LABELS[mode].label}, so it cannot carry on this conversation. A new session starts empty in the same project; this conversation stays as it is.</AlertDialogDescription>
+            <AlertDialogTitle>{t('chat.newSession.title', { mode: confirmMode ? modeName(t, confirmMode) : '' })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('chat.newSession.body', { mode: confirmMode ? modeName(t, confirmMode) : '', current: modeName(t, mode) })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep {MODE_LABELS[mode].label}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (confirmMode) startNewSession(confirmMode); }}>Start new session</AlertDialogAction>
+            <AlertDialogCancel>{t('chat.newSession.keep', { mode: modeName(t, mode) })}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (confirmMode) startNewSession(confirmMode); }}>{t('chat.newSession.start')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

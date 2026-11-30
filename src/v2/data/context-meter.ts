@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchContextWindow, streamChat } from '../../shared/api';
 import type { ContextMeter, Message } from '../../shared/types';
 import { meterView, COMPACTABLE_MESSAGES, type MeterView } from '../lib/context-model';
+import '../i18n/chat';
+import { t } from '../i18n';
 
 export interface ContextState {
   view: MeterView | null;
@@ -38,19 +40,19 @@ export function useContextMeter(chatId: string, projectId: string | null, messag
   const compact = useCallback(async () => {
     if (busy || streaming) return;
     controller.current = new AbortController();
-    setBusy(true); setFailed(false); setStatus('Compacting older messages…');
+    setBusy(true); setFailed(false); setStatus(t('chat.memory.statusCompacting'));
     try {
       for await (const ev of streamChat({ spaceId: projectId ? 'project' : 'free', chatId, projectId, message: '', compactOnly: true,
         history: history.filter((m) => !m.error && m.content).map((m) => ({ role: m.role, content: m.content })) }, controller.current.signal)) {
         if (ev.type === 'error') throw new Error('compact failed');
-        if (ev.type === 'status' && ev.text) setStatus('Compacting older messages…');
+        if (ev.type === 'status' && ev.text) setStatus(t('chat.memory.statusCompacting'));
       }
       const next = await fetchContextWindow(chatId).catch(() => null);
       if (next) setFetched(next);
-      setStatus('Done. Older messages are summarised in the chat’s memory. Your full chat is kept.');
+      setStatus(t('chat.memory.statusDone'));
     } catch {
       if (controller.current?.signal.aborted) { setStatus(''); }
-      else { setFailed(true); setStatus('Compacting did not work. Your chat is unchanged. Try again in a moment.'); }
+      else { setFailed(true); setStatus(t('chat.memory.statusFailed')); }
     } finally { setBusy(false); }
   }, [busy, streaming, projectId, chatId, history]);
 

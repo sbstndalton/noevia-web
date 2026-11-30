@@ -1,4 +1,7 @@
 import type { Message } from '../../shared/types';
+import '../i18n/chat';
+import { t } from '../i18n';
+import { formatCount, formatFixed, formatPct } from '../i18n/format';
 
 // C16 The speed line under a reply. Classic's live stats bar (StatsBar.tsx) shows tokens per second, time to the first word, the GPU and the speed-up
 // ("MTP") acceptance. v2 shows the reply's own figures in one quiet line, in plain words; the engine and GPU figures stay in the Engine page's strip. A figure
@@ -20,10 +23,10 @@ export function statsLine(m: Pick<Message, 'stats' | 'replyExtras'>): string {
   const s = m.stats;
   const x = m.replyExtras;
   return [
-    s?.tokensPerSecond ? `${s.tokensPerSecond.toFixed(1)} tok/s` : null,
-    s?.completionTokens ? `${s.completionTokens} tokens` : null,
-    s?.elapsedMs ? `${(s.elapsedMs / 1000).toFixed(1)} s` : null,
-    x?.firstTokenSeconds != null ? `first word in ${x.firstTokenSeconds < 10 ? x.firstTokenSeconds.toFixed(2) : x.firstTokenSeconds.toFixed(1)} s` : null,
-    x?.mtpRate != null ? `speed-up guesses ${Math.round(x.mtpRate * 100)}% right` : null,
+    s?.tokensPerSecond ? t('chat.stats.tokensPerSecond', { value: formatFixed(s.tokensPerSecond, 1) }) : null,
+    s?.completionTokens ? t('chat.stats.tokens', { count: formatCount(s.completionTokens, undefined, 0) }) : null,
+    s?.elapsedMs ? t('chat.stats.seconds', { value: formatFixed(s.elapsedMs / 1000, 1) }) : null,
+    x?.firstTokenSeconds != null ? t('chat.stats.firstWord', { value: formatFixed(x.firstTokenSeconds, x.firstTokenSeconds < 10 ? 2 : 1) }) : null,
+    x?.mtpRate != null ? t('chat.stats.speedUp', { percent: formatPct(Math.round(x.mtpRate * 100)) }) : null,
   ].filter(Boolean).join(' · ');
 }

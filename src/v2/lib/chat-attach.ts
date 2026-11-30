@@ -5,6 +5,8 @@
 import { addAttachedNames } from '../../shared/attached-files';
 import { TURN_IMAGE_CAP, turnImageIdsToSend } from '../../shared/turn-images';
 import { fileProblem } from './projects-model';
+import '../i18n/chat';
+import { t } from '../i18n';
 
 /** One file saved for the next message: the name it was stored under, where, and its picture id when it is one. */
 export interface Attached { name: string; path: string; image: boolean; assetId?: string }
@@ -54,15 +56,15 @@ export function turnOf(list: readonly Attached[]): { files: string[]; turnImageI
 /** Plain note when more pictures are attached than the assistant will look at. */
 export function pictureCapNote(list: readonly Attached[]): string | null {
   const pictures = list.filter((a) => a.assetId).length;
-  return pictures > TURN_IMAGE_CAP ? `Only the newest ${TURN_IMAGE_CAP} pictures will be looked at in one message.` : null;
+  return pictures > TURN_IMAGE_CAP ? t('chat.attach.cap', { count: TURN_IMAGE_CAP }) : null;
 }
 
 /** The line under the chips telling where the files went. */
 export function attachWhere(inProject: string | null): string {
-  return inProject ? `Saved in ${inProject}, so every chat in it can read them too.` : 'Saved with this chat. The assistant reads them with your next message.';
+  return inProject ? t('chat.attach.savedInProject', { project: inProject }) : t('chat.attach.savedWithChat');
 }
 
 /** What removing a chip does, in words. */
 export function removeHint(inProject: boolean, name: string): string {
-  return inProject ? `Leave ${name} out of this message (it stays in the project)` : `Remove ${name}`;
+  return inProject ? t('chat.attach.leaveOut', { name }) : t('chat.attach.remove', { name });
 }

@@ -8,6 +8,8 @@ import { stageText, uploadFailureMessage, uploadOutcome } from '../lib/projects-
 import { attachIssue, looksLikeImage, turnOf, withAttached, withoutAttached, type Attached } from '../lib/chat-attach';
 import type { UploadRow } from './project-uploads';
 import type { Project } from '../../shared/types';
+import '../i18n/chat';
+import { t } from '../i18n';
 
 // Files and pictures on a chat message (parity matrix C10), the way classic's composer does it (ComposerActions.tsx):
 // the file is uploaded with uploadProjectFile into the chat's project (the open project, or for a free chat its own
@@ -27,7 +29,7 @@ export const realChatAttachApi: ChatAttachApi = {
   upload: uploadProjectFile,
   ensureContext: async (chatId) => {
     const response = await apiFetch(`/api/chats/${encodeURIComponent(chatId)}/context`, { method: 'POST' });
-    if (!response.ok) throw new Error(response.status === 410 ? 'This chat was deleted.' : 'Files cannot be attached to this chat right now.');
+    if (!response.ok) throw new Error(response.status === 410 ? t('chat.attach.deleted') : t('chat.attach.cannotAttach'));
     return ((await response.json()) as { project?: Project | null }).project ?? null;
   },
   deleteFile: deleteProjectFile,
@@ -72,10 +74,10 @@ export function useChatAttachments(chatId: string, project: Project | null, onPr
         target = contexts.current.get(forChat) ?? null;
         if (!target) {
           try { target = await used.ensureContext(forChat); if (target) contexts.current.set(forChat, target); }
-          catch (err) { patchSlot(forChat, (s) => ({ ...s, rows: [], error: plainError(err, 'Files cannot be attached to this chat right now.') })); return; }
+          catch (err) { patchSlot(forChat, (s) => ({ ...s, rows: [], error: plainError(err, t('chat.attach.cannotAttach')) })); return; }
         }
       }
-      if (!target) { patchSlot(forChat, (s) => ({ ...s, rows: [], error: 'Files cannot be attached to this chat right now.' })); return; }
+      if (!target) { patchSlot(forChat, (s) => ({ ...s, rows: [], error: t('chat.attach.cannotAttach') })); return; }
       const dest = target;
       // The names already taken, plus the ones this batch is given, so two files in one go cannot collide.
       const taken = [...uploadTakenNames(dest), ...(extraTaken.current.get(dest.id) ?? [])];
@@ -85,7 +87,7 @@ export function useChatAttachments(chatId: string, project: Project | null, onPr
         const problem = attachIssue(file);
         if (problem) { patchRow(id, { stage: problem, done: true, failed: true }); continue; }
         try {
-          patchRow(id, { stage: 'Reading the file' });
+          patchRow(id, { stage: t('chat.attach.readingFile') });
           const dataBase64 = await fileToBase64(file);
           const { name, result } = await uploadUnderFreeName(file.name, taken, (candidate) =>
             used.upload(dest.id, { name: candidate, dataBase64 }, (value) => patchRow(id, { stage: stageText(value), percent: value.percent })));
@@ -97,7 +99,7 @@ export function useChatAttachments(chatId: string, project: Project | null, onPr
           patchRow(id, { stage: outcome.text, percent: 100, done: true, failed: false });
           patchSlot(forChat, (s) => ({ ...s, items: withAttached(s.items, { name, path: result.path || name, image: !!assetId || looksLikeImage(file), ...(assetId ? { assetId } : {}) }) }));
         } catch (err) {
-          patchRow(id, { stage: uploadFailureMessage(err, 'This file could not be attached. Try again.'), percent: undefined, done: true, failed: true });
+          patchRow(id, { stage: uploadFailureMessage(err, t('chat.attach.fileFailed')), percent: undefined, done: true, failed: true });
         }
       }
       // The project's own file list is refreshed so the project page shows what was added; a failure here is not the file's.

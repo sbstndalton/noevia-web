@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Wrench } from 'lucide-react';
 import { fetchPermittedTools, ToolsPreparingError } from '../../shared/api';
-import { t } from '../../shared/i18n';
+import { t as sharedT } from '../../shared/i18n';
+import '../i18n/common';
+import '../i18n/chat';
+import { useT } from '../i18n';
 import { isInAppBox, toolboxCopy } from '../../shared/toolbox-copy';
 import type { PermittedBox } from '../../shared/tool-catalogue';
 import { cn } from '../lib/utils';
@@ -16,6 +19,7 @@ import { TOOLS_FAILURES, boxState, listedBoxes, stillAddable, boxAccess, toolsBu
 // that is already on for the chat says so; one the account may not use stays listed, dimmed, so the boundary is visible and not hidden.
 
 export function ToolsMenu({ projectId, added, onChange, disabled }: { projectId: string | null; added: string[]; onChange: (ids: string[]) => void; disabled?: boolean }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [boxes, setBoxes] = useState<PermittedBox[] | null>(null);
   const [error, setError] = useState('');
@@ -46,33 +50,33 @@ export function ToolsMenu({ projectId, added, onChange, disabled }: { projectId:
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery(''); }}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={added.length ? `Tools, ${added.length} added for this message` : 'Tools for this message'}
+        <button type="button" disabled={disabled} aria-label={added.length ? t('chat.tools.ariaCount', { count: added.length }) : t('chat.tools.ariaNone')}
           className={cn('inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-fg-muted transition-colors duration-instant hover:bg-hover hover:text-fg disabled:opacity-50', added.length > 0 && 'bg-selected text-fg')}>
           <Wrench className="size-4" strokeWidth={1.75} />
           <span className="hidden sm:inline">{toolsButtonLabel(added.length)}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-96 max-w-(--radix-popover-content-available-width) flex-col gap-2 p-3">
-        <p className="text-sm font-medium text-fg">Tools for this message</p>
-        <p className="text-xs text-fg-subtle">Choose extra tools the assistant may use for your next message only. Anything that changes something still asks you first.</p>
-        <Input type="search" aria-label="Find a tool" placeholder="Find a tool" value={query} onChange={(e) => setQuery(e.target.value)} />
-        {!boxes && !error && <p role="status" className="text-xs text-fg-subtle">{preparing ? TOOLS_FAILURES.preparing : 'Loading…'}</p>}
-        {error && <div role="alert" className="flex flex-col gap-2"><p className="text-xs text-danger">{error}</p><Button size="sm" variant="outline" className="self-start" onClick={() => { setError(''); setBoxes(null); setAttempt((n) => n + 1); }}>Try again</Button></div>}
-        {boxes && rows.length === 0 && <p role="status" className="text-xs text-fg-subtle">{query ? 'No tool matches that.' : 'No extra tools are offered here.'}</p>}
-        <ul className="flex min-w-0 flex-col gap-1.5" aria-label="Tools">
+        <p className="text-sm font-medium text-fg">{t('chat.tools.title')}</p>
+        <p className="text-xs text-fg-subtle">{t('chat.tools.intro')}</p>
+        <Input type="search" aria-label={t('chat.tools.find')} placeholder={t('chat.tools.find')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        {!boxes && !error && <p role="status" className="text-xs text-fg-subtle">{preparing ? TOOLS_FAILURES.preparing : t('common.loading')}</p>}
+        {error && <div role="alert" className="flex flex-col gap-2"><p className="text-xs text-danger">{error}</p><Button size="sm" variant="outline" className="self-start" onClick={() => { setError(''); setBoxes(null); setAttempt((n) => n + 1); }}>{t('common.tryAgain')}</Button></div>}
+        {boxes && rows.length === 0 && <p role="status" className="text-xs text-fg-subtle">{query ? t('chat.tools.noMatch') : t('chat.tools.noneOffered')}</p>}
+        <ul className="flex min-w-0 flex-col gap-1.5" aria-label={t('chat.tools.list')}>
           {rows.map((b) => {
             const state = boxState(b);
-            const copy = isInAppBox(b) ? toolboxCopy(t, b) : { label: b.label, description: b.description };
+            const copy = isInAppBox(b) ? toolboxCopy(sharedT, b) : { label: b.label, description: b.description };
             return (
               <li key={b.id} className={cn('flex min-w-0 items-start gap-2 rounded-md border border-border p-2', state === 'unavailable' && 'opacity-60')}>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm text-fg">{copy.label}</span>
-                  <span className="text-xs text-fg-subtle">{state === 'unavailable' ? 'Not available to you here.' : copy.description}</span>
-                  {state !== 'unavailable' && b.tools.length > 0 && <span className="text-xs text-fg-subtle">{b.tools.length} tool{b.tools.length === 1 ? '' : 's'}.</span>}
+                  <span className="text-xs text-fg-subtle">{state === 'unavailable' ? t('chat.tools.unavailable') : copy.description}</span>
+                  {state !== 'unavailable' && b.tools.length > 0 && <span className="text-xs text-fg-subtle">{t.plural('chat.tools.count', b.tools.length)}.</span>}
                   {state !== 'unavailable' && boxAccess(b) && <span className="text-xs text-fg-subtle">{boxAccess(b)}.</span>}
                 </span>
-                {state === 'on-for-chat' && <span className="shrink-0 text-xs text-success">On for this chat</span>}
-                {state === 'can-add' && <Switch aria-label={`Use ${copy.label} for this message`} checked={added.includes(b.id)} onCheckedChange={(on) => toggle(b.id, on)} />}
+                {state === 'on-for-chat' && <span className="shrink-0 text-xs text-success">{t('chat.tools.onForChat')}</span>}
+                {state === 'can-add' && <Switch aria-label={t('chat.tools.useFor', { name: copy.label })} checked={added.includes(b.id)} onCheckedChange={(on) => toggle(b.id, on)} />}
               </li>
             );
           })}

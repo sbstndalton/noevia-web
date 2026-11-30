@@ -69,13 +69,13 @@ test('Settings > Layout lists only the surfaces this person can open', async () 
   assert.equal(surfaceListHint({ ...base, isAdmin: true }), 'Chat, Agents, Projects, Diary, Engine');
   assert.equal(surfaceListHint({ ...base, agentsAvailable: true, diaryEnabled: false, spacesAvailable: true, coworkersAvailable: true }), 'Chat, Agents, Projects, Spaces, Coworkers, Engine');
   const dialog = read('v2', 'shell', 'SettingsDialog.tsx');
-  assert.match(dialog, /surfaceListHint\(facts\)/, 'the page uses it');
+  assert.match(dialog, /surfaceListHint\(facts/, 'the page uses it');
   assert.doesNotMatch(read('v2', 'shell', 'layout-model.ts'), /Chat, Agents, Projects, Diary, Engine/, 'no fixed list that names Agents for everyone');
 });
 
 test('chat starters are labelled Sample while "Show unfinished features" is on', () => {
   const chat = read('v2', 'surfaces', 'Chat.tsx');
-  assert.match(chat, /\{unfinished && <Badge variant="outline">Sample<\/Badge>\}/);
+  assert.match(chat, /\{unfinished && <Badge variant="outline">\{t\('chat\.sample'\)\}<\/Badge>\}/);
 });
 
 test('cancelling a download sends an empty JSON object as the body, as the classic Models page did', async () => {

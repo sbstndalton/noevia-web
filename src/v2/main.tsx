@@ -8,6 +8,7 @@ import { Later, lazyNamed } from './shell/lazy';
 import { entryAction, setEntryNotice } from './lib/entry-routes';
 import { checkStaleShell } from '../shared/stale-shell-guard';
 import { startSeason } from './lib/season';
+import { startLanguage } from './i18n';
 
 // The sign-in page is all that is fetched up front. The signed-in app, the first-run and passkey steps and the /device page are each their own chunk,
 // fetched only when that screen is the one shown.
@@ -29,6 +30,8 @@ const openedWith = window.location.href;
 void checkStaleShell({ href: openedWith });
 // The logo and the tab icon follow the season (shared calendar and hemisphere rules).
 startSeason();
+// The interface language (saved choice, browser, English): its translations start arriving now, and <html lang> follows it.
+startLanguage();
 
 // /device is where a signed-in person approves a native app's sign-in (A6). It replaces the app, still behind the sign-in. The code is read once, here.
 const devicePage = entry.kind === 'device';

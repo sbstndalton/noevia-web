@@ -21,9 +21,14 @@ import { modelDisplayName } from '../../shared/model-display-name';
 import type { InstalledModel } from '../../shared/types';
 import { useSession } from '../data/session';
 import { addPasskey } from '../data/passkeys';
-import { cleanPasskeyName, currentPasskeySupport, defaultPasskeyName, PASSKEY_IP_NOTE, PASSKEY_NAME_MAX } from '../lib/get-in-model';
+import { cleanPasskeyName, currentPasskeySupport, defaultPasskeyName, passkeyIpNote, PASSKEY_NAME_MAX } from '../lib/get-in-model';
 import { useUnfinishedSetting } from '../lib/unfinished';
-import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../shared/user-preferences';
+import { LOCALE_OPTIONS, NOTIFICATION_EVENTS, applyPreferencesLocally, savePreferences, useAccountPreferences, type NotificationEvent } from '../../shared/user-preferences';
+import '../i18n/common';
+import '../i18n/auth';
+import '../i18n/settings';
+import { t as tNow, useT, type V2Key } from '../i18n';
+import { formatDateTime } from '../i18n/format';
 import { notificationsEnabled, setNotificationsEnabled } from '../../shared/notify';
 
 // Settings pages on the live endpoints. Connections (storage sign-in, Google Drive, Nextcloud, ChatGPT and AI services) are built here
@@ -46,16 +51,17 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): [T | null, (v
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
-    load().then((v) => { if (live) setValue(v); }).catch(() => { if (live) setError('This could not be loaded right now. Try again.'); });
+    load().then((v) => { if (live) setValue(v); }).catch(() => { if (live) setError(tNow('settings.loadFailed')); });
     return () => { live = false; };
   }, deps);
   return [value, setValue, error];
 }
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const when = (ms: number) => formatDateTime(ms);
 
 /** Send key and notifications: the account's choices (shared with the classic UI) plus this device's permission. */
-function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: string) => Promise<boolean> }) {
+function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: string | (() => string)) => Promise<boolean> }) {
+  const t = useT();
   const prefs = useAccountPreferences();
   const supported = typeof window !== 'undefined' && 'Notification' in window;
   const [permission, setPermission] = useState<string>(supported ? Notification.permission : 'unsupported');
@@ -67,58 +73,82 @@ function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: s
     if (result === 'granted') { setNotificationsEnabled(true); setDevice(true); }
   };
   return (
-    <Section title="Sending and notifications" hint="Saved to your account, so every device you sign in on follows the same choices.">
-      <Row label="Send with" hint={prefs.sendKey === 'enter' ? 'Enter sends; Shift+Enter adds a line.' : '⌘/Ctrl+Enter sends; Enter adds a line.'}>
-        <span role="radiogroup" aria-label="Send with" className="inline-flex rounded-md border border-border p-0.5 text-sm">
+    <Section title={t('settings.prefs.title')} hint={t('settings.prefs.hint')}>
+      <Row label={t('settings.prefs.sendWith')} hint={prefs.sendKey === 'enter' ? t('settings.prefs.sendEnter') : t('settings.prefs.sendMod')}>
+        <span role="radiogroup" aria-label={t('settings.prefs.sendWith')} className="inline-flex rounded-md border border-border p-0.5 text-sm">
           {([['enter', 'Enter'], ['mod-enter', '⌘/Ctrl+Enter']] as const).map(([id, label]) => (
-            <button key={id} type="button" role="radio" aria-checked={prefs.sendKey === id} onClick={() => void act(() => savePreferences({ sendKey: id }), 'Send key saved.')}
+            <button key={id} type="button" role="radio" aria-checked={prefs.sendKey === id} onClick={() => void act(() => savePreferences({ sendKey: id }), t('settings.prefs.sendSaved'))}
               className={cn('h-7 rounded-sm px-2.5', prefs.sendKey === id ? 'bg-selected text-fg' : 'text-fg-muted hover:text-fg')}>{label}</button>
           ))}
         </span>
       </Row>
-      <Row label="Notify on this device" hint={permission === 'denied' ? 'Blocked in the browser settings for this site.' : permission === 'unsupported' ? 'This browser cannot show notifications.' : 'Only while this tab is in the background.'}>
-        <Switch aria-label="Notify on this device" checked={device} disabled={!supported || permission === 'denied'} onCheckedChange={(v) => void turnDevice(v)} />
+      <Row label={t('settings.prefs.notifyDevice')} hint={permission === 'denied' ? t('settings.prefs.notifyBlocked') : permission === 'unsupported' ? t('settings.prefs.notifyUnsupported') : t('settings.prefs.notifyBackground')}>
+        <Switch aria-label={t('settings.prefs.notifyDevice')} checked={device} disabled={!supported || permission === 'denied'} onCheckedChange={(v) => void turnDevice(v)} />
       </Row>
       {NOTIFICATION_EVENTS.map((ev) => (
-        <Row key={ev.id} label={ev.label} hint={ev.description}>
-          <Switch aria-label={ev.label} checked={prefs.notifications[ev.id as NotificationEvent]} onCheckedChange={(v) => void act(() => savePreferences({ notifications: { [ev.id]: v } }), 'Notification choice saved.')} />
+        <Row key={ev.id} label={t(`settings.prefs.${ev.id}` as V2Key)} hint={t(`settings.prefs.${ev.id}Hint` as V2Key)}>
+          <Switch aria-label={t(`settings.prefs.${ev.id}` as V2Key)} checked={prefs.notifications[ev.id as NotificationEvent]} onCheckedChange={(v) => void act(() => savePreferences({ notifications: { [ev.id]: v } }), t('settings.prefs.notifySaved'))} />
         </Row>
       ))}
     </Section>
   );
 }
 
+/** The interface language and the format of dates and numbers: the account's `locale` preference (shared with the classic UI). It applies the moment it is picked, and
+ *  is saved to the account; a save that fails puts the previous language back. */
+function LanguageSection({ act }: { act: (fn: () => Promise<unknown>, done: string | (() => string)) => Promise<boolean> }) {
+  const t = useT();
+  const prefs = useAccountPreferences();
+  const choose = (locale: string) => {
+    if (locale === prefs.locale) return;
+    const undo = applyPreferencesLocally({ locale });
+    // The confirmation is worded when the save returns, so it is in the language just chosen.
+    void act(() => savePreferences({ locale }), () => tNow('settings.language.saved')).then((ok) => { if (!ok) undo(); });
+  };
+  return (
+    <Section title={t('settings.language.title')} hint={t('settings.language.hint')}>
+      <Row label={t('settings.language.label')}>
+        <select aria-label={t('settings.language.label')} value={prefs.locale} onChange={(e) => choose(e.currentTarget.value)}
+          className="min-h-touch max-w-full rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand">
+          {LOCALE_OPTIONS.map(([id, label]) => <option key={id} value={id}>{id === 'system' ? t('settings.language.system') : label}</option>)}
+        </select>
+      </Row>
+    </Section>
+  );
+}
+
 /** Passkeys: list, add (named, with the device prompt) and remove. */
-export function PasskeysSection({ passkeys, act }: { passkeys: PasskeyInfo[]; act: (fn: () => Promise<unknown>, done: string) => Promise<boolean> }) {
+export function PasskeysSection({ passkeys, act }: { passkeys: PasskeyInfo[]; act: (fn: () => Promise<unknown>, done: string | (() => string)) => Promise<boolean> }) {
+  const t = useT();
   const [naming, setNaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [support] = useState(currentPasskeySupport);
   const add = async () => {
     if (naming === null) return;
     setBusy(true);
-    try { if (await act(() => addPasskey(cleanPasskeyName(naming, passkeys.length)), 'Passkey added. You can now use it to sign in.')) setNaming(null); }
+    try { if (await act(() => addPasskey(cleanPasskeyName(naming, passkeys.length)), t('settings.passkeys.added'))) setNaming(null); }
     finally { setBusy(false); }
   };
   return (
-    <Section title="Passkeys" hint="Sign in with your fingerprint, face or screen lock instead of a password.">
-      {passkeys.length === 0 && <p className="text-xs text-fg-subtle">No passkeys yet.</p>}
+    <Section title={t('settings.passkeys.title')} hint={t('settings.passkeys.hint')}>
+      {passkeys.length === 0 && <p className="text-xs text-fg-subtle">{t('settings.passkeys.none')}</p>}
       {passkeys.map((k) => (
-        <Row key={k.id} label={k.name || 'Passkey'} hint={`${k.backedUp ? 'Synced across your devices' : 'This device only'}${k.lastUsedAt ? ` · last used ${when(k.lastUsedAt)}` : ''}`}>
-          <Button size="sm" variant="ghost" onClick={() => void act(() => removePasskey(k.id), 'Passkey removed.')}>Remove</Button>
+        <Row key={k.id} label={k.name || t('settings.passkeys.unnamed')} hint={k.lastUsedAt ? t('settings.passkeys.lastUsed', { base: k.backedUp ? t('settings.passkeys.synced') : t('settings.passkeys.deviceOnly'), when: when(k.lastUsedAt) }) : k.backedUp ? t('settings.passkeys.synced') : t('settings.passkeys.deviceOnly')}>
+          <Button size="sm" variant="ghost" onClick={() => void act(() => removePasskey(k.id), t('settings.passkeys.removed'))}>{t('common.remove')}</Button>
         </Row>
       ))}
-      {support !== 'ok' && <p className="text-xs text-fg-subtle">{support === 'ip-address' ? PASSKEY_IP_NOTE : 'This browser cannot make passkeys. Try a current version of Safari, Chrome, Edge or Firefox.'}</p>}
-      {support === 'ok' && naming === null && <Button variant="secondary" className="self-start" onClick={() => setNaming(defaultPasskeyName(passkeys.length))}>Add a passkey</Button>}
+      {support !== 'ok' && <p className="text-xs text-fg-subtle">{support === 'ip-address' ? passkeyIpNote() : t('settings.passkeys.unsupported')}</p>}
+      {support === 'ok' && naming === null && <Button variant="secondary" className="self-start" onClick={() => setNaming(defaultPasskeyName(passkeys.length))}>{t('settings.passkeys.add')}</Button>}
       {support === 'ok' && naming !== null && (
         <form className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="text-xs text-fg-muted">Name this passkey</span>
+            <span className="text-xs text-fg-muted">{t('settings.passkeys.nameLabel')}</span>
             <Input value={naming} maxLength={PASSKEY_NAME_MAX} onChange={(e) => setNaming(e.target.value)} autoFocus />
-            <span className="text-xs text-fg-subtle">So you can tell your devices apart, for example Work laptop. Your device will ask you to confirm next.</span>
+            <span className="text-xs text-fg-subtle">{t('settings.passkeys.nameHint')}</span>
           </label>
           <span className="flex gap-2">
-            <Button type="submit" variant="brand" disabled={busy}>{busy ? 'Waiting for your device…' : 'Add passkey'}</Button>
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => setNaming(null)}>Cancel</Button>
+            <Button type="submit" variant="brand" disabled={busy}>{busy ? t('auth.waitingDevice') : t('settings.passkeys.addButton')}</Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setNaming(null)}>{t('common.cancel')}</Button>
           </span>
         </form>
       )}
@@ -127,49 +157,52 @@ export function PasskeysSection({ passkeys, act }: { passkeys: PasskeyInfo[]; ac
 }
 
 export function AccountPane() {
+  const t = useT();
   const { user, signOut } = useSession();
   const [tick, setTick] = useState(0);
   const [profile, , error] = useLoad(fetchProfile, [tick]);
   const [name, setName] = useState(user.displayName);
-  const [status, setStatus] = useState('');
+  // The status is kept as words or as a function that words it: a confirmation worded at render time follows a language whose words arrive a moment later.
+  const [status, setStatus] = useState<string | (() => string)>('');
   const [showAllSessions, setShowAllSessions] = useState(false);
-  const act = async (fn: () => Promise<unknown>, done: string) => {
+  const act = async (fn: () => Promise<unknown>, done: string | (() => string)) => {
     setStatus('');
-    try { await fn(); setStatus(done); setTick((n) => n + 1); return true; } catch (e) { setStatus(userFacingMessage(e) || 'That did not save. Try again.'); return false; }
+    try { await fn(); setStatus(() => done); setTick((n) => n + 1); return true; } catch (e) { setStatus(userFacingMessage(e) || t('common.didNotSave')); return false; }
   };
   const sessions: SessionInfo[] = profile?.sessions ?? [];
   const passkeys: PasskeyInfo[] = profile?.passkeys ?? [];
   const diary = profile?.user.diaryEnabled ?? user.diaryEnabled;
   return (
     <>
-      <Section title="Profile" hint={`Signed in as ${user.username}${user.role === 'admin' ? ' (administrator)' : ''}.`}>
+      <Section title={t('settings.account.profile')} hint={t(user.role === 'admin' ? 'settings.account.signedInAdmin' : 'settings.account.signedInAs', { username: user.username })}>
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-xs text-fg-muted">Display name</span>
+          <span className="text-xs text-fg-muted">{t('settings.account.displayName')}</span>
           <span className="flex gap-2">
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-            <Button variant="secondary" disabled={!name.trim() || name === (profile?.user.displayName ?? user.displayName)} onClick={() => void act(() => updateProfile(name.trim()), 'Name saved.')}>Save</Button>
+            <Button variant="secondary" disabled={!name.trim() || name === (profile?.user.displayName ?? user.displayName)} onClick={() => void act(() => updateProfile(name.trim()), t('settings.account.nameSaved'))}>{t('common.save')}</Button>
           </span>
         </label>
-        <Row label="Diary" hint="Your private journal surface and its storage.">
-          <Switch aria-label="Diary" checked={diary} onCheckedChange={(v) => void act(() => updateFeatures(v), v ? 'Diary on.' : 'Diary off.')} />
+        <Row label={t('settings.account.diary')} hint={t('settings.account.diaryHint')}>
+          <Switch aria-label={t('settings.account.diary')} checked={diary} onCheckedChange={(v) => void act(() => updateFeatures(v), v ? t('settings.account.diaryOn') : t('settings.account.diaryOff'))} />
         </Row>
       </Section>
+      <LanguageSection act={act} />
       <PreferencesSection act={act} />
       <PasskeysSection passkeys={passkeys} act={act} />
-      <Section title="Signed-in devices">
+      <Section title={t('settings.devices.title')}>
         {(showAllSessions ? sessions : sessions.slice(0, SESSIONS_SHOWN)).map((s) => (
-          <Row key={s.id} label={s.current ? 'This device' : (s.userAgent || 'Another device').slice(0, 60)} hint={`Last seen ${when(s.lastSeenAt)}`}>
-            {!s.current && <Button size="sm" variant="ghost" onClick={() => void act(() => revokeSession(s.id), 'Signed out that device.')}>Sign out</Button>}
+          <Row key={s.id} label={s.current ? t('settings.devices.thisDevice') : (s.userAgent || t('settings.devices.another')).slice(0, 60)} hint={t('settings.devices.lastSeen', { when: when(s.lastSeenAt) })}>
+            {!s.current && <Button size="sm" variant="ghost" onClick={() => void act(() => revokeSession(s.id), t('settings.devices.signedOut'))}>{t('common.signOut')}</Button>}
           </Row>
         ))}
         {sessions.length > SESSIONS_SHOWN && (
           <Button size="sm" variant="ghost" className="self-start" onClick={() => setShowAllSessions((v) => !v)}>
-            {showAllSessions ? 'Show fewer devices' : `Show all ${sessions.length} devices`}
+            {showAllSessions ? t('settings.devices.showFewer') : t('settings.devices.showAll', { count: sessions.length })}
           </Button>
         )}
       </Section>
-      {(status || error) && <p role="status" className="text-xs text-fg-muted">{status || error}</p>}
-      <Button variant="secondary" className="self-start" onClick={() => void signOut()}><LogOut /> Sign out</Button>
+      {(status || error) && <p role="status" className="text-xs text-fg-muted">{(typeof status === 'function' ? status() : status) || error}</p>}
+      <Button variant="secondary" className="self-start" onClick={() => void signOut()}><LogOut /> {t('common.signOut')}</Button>
     </>
   );
 }

@@ -1,6 +1,8 @@
 import type { InstalledModel, Project, Provider } from '../../shared/types';
 import type { MachineModel } from '../../shared/api';
 import { machineModelRows } from '../../shared/model-popup-machines';
+import '../i18n/chat';
+import { t } from '../i18n';
 
 // C13 Choose the model for one chat (a project's): where the model comes from and what can be chosen. Pure, no React. Classic's ModelPopup.tsx decides the same
 // things; the sentences here are for a person who has never seen a server. A free chat holds no model of its own in classic either (the routing default
@@ -21,7 +23,7 @@ export function modelSource(provider: Provider | undefined): ModelSource {
 }
 
 /** The name of a provider for a person: the built-in one is "This server". */
-export const providerName = (p: Provider) => (p.isDefault || /^lemonade$/i.test(p.label) ? 'This server' : p.label);
+export const providerName = (p: Provider) => (p.isDefault || /^lemonade$/i.test(p.label) ? t('chat.model.thisServer') : p.label);
 
 /** Models other machines serve, shown after this machine's own (the server decides which names route to a machine, so this shows what it sent). */
 export const machineModels = (rows: unknown): MachineModel[] => machineModelRows(rows);
@@ -34,28 +36,29 @@ export function contextChoiceOffered(args: { source: ModelSource; auto: boolean;
   return answering.some((name) => !!name && !!byName.get(name)?.longVariant);
 }
 
+/** The model picker's words. Getters: each is read when a screen draws, in the language in force then. */
 export const PICK_WORDS = {
-  provider: 'Where the model runs',
-  providerHint: 'This server, or a cloud service you added under Integrations.',
-  modelId: 'Model name',
-  modelIdHint: 'Type the name the service documents for the model you want, for example gpt-5.4.',
-  set: 'Use this model',
-  context: 'How much it can remember',
-  contextLow: 'Standard',
-  contextHigh: 'Long',
-  contextHint: 'Long lets the model read more of the chat at once, but replies start a little slower. It switches to the model’s long version.',
-  contextHintAuto: 'Applies to whichever model answers. Long lets it read more of the chat at once, but replies start a little slower.',
-  machine: 'On another machine',
-  failed: 'That did not save. Try again.',
-  accountLoadFailed: 'Your ChatGPT models could not be loaded. Type the model name instead.',
+  get provider() { return t('chat.model.provider'); },
+  get providerHint() { return t('chat.model.providerHint'); },
+  get modelId() { return t('chat.model.modelId'); },
+  get modelIdHint() { return t('chat.model.modelIdHint'); },
+  get set() { return t('chat.model.set'); },
+  get context() { return t('chat.model.contextTitle'); },
+  get contextLow() { return t('chat.model.contextLow'); },
+  get contextHigh() { return t('chat.model.contextHigh'); },
+  get contextHint() { return t('chat.model.contextHint'); },
+  get contextHintAuto() { return t('chat.model.contextHintAuto'); },
+  get machine() { return t('chat.model.machine'); },
+  get failed() { return t('chat.model.saveFailed'); },
+  get accountLoadFailed() { return t('chat.model.accountLoadFailed'); },
 } as const;
 
 /** The line after "Refresh the list": plain words for what the server did. */
 export function refreshWords(outcome: 'wait' | 'empty' | 'updated' | 'failed'): string {
   switch (outcome) {
-    case 'updated': return 'The list is up to date.';
-    case 'wait': return 'It was refreshed a moment ago. Try again in a few seconds.';
-    case 'empty': return 'ChatGPT returned no models, so the list is unchanged.';
-    default: return 'The list could not be refreshed. Try again.';
+    case 'updated': return t('chat.model.refreshUpdated');
+    case 'wait': return t('chat.model.refreshWait');
+    case 'empty': return t('chat.model.refreshEmpty');
+    default: return t('chat.model.refreshFailed');
   }
 }

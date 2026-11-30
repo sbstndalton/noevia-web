@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { acceptInvitation, completeRecovery, logout, passwordLogin, probeSession, type AuthUser } from '../../shared/api';
 import { plainError } from '../lib/errors';
+import '../i18n/auth';
+import { t } from '../i18n';
 import { addressWithoutEntryParams, currentPasskeySupport, entryLinkErrorMessage, hasEntryParams, readEntryLink, type EntryLink, type PasskeySupport } from '../lib/get-in-model';
 import { passkeyStepDeferred } from '../../shared/passkey-later';
 import { signInWithPasskey } from './passkeys';
@@ -99,11 +101,11 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
         if (!live) return;
         if (user) setLink(null);
         setPhase(user ? nextPhase(user, hasGuided.current) : { kind: 'signed-out' });
-      } catch { if (live) setPhase({ kind: 'signed-out', error: 'Cannot reach Noevia. Check your connection and reload.' }); }
+      } catch { if (live) setPhase({ kind: 'signed-out', error: t('auth.session.unreachable') }); }
     })();
     // apiFetch raises this on any 401: the session ended (signed out elsewhere, expired). The first-run wizard has no session
     // to lose before its account exists, and a refused setup code must not throw the person out of it.
-    const dropped = () => { if (phaseKind.current !== 'setup') setPhase({ kind: 'signed-out', error: 'Your session ended. Sign in again.' }); };
+    const dropped = () => { if (phaseKind.current !== 'setup') setPhase({ kind: 'signed-out', error: t('auth.session.ended') }); };
     window.addEventListener('cowork:unauthorized', dropped);
     return () => { live = false; window.removeEventListener('cowork:unauthorized', dropped); };
   }, []);
@@ -115,13 +117,13 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
       const { user } = await passwordLogin(username, password);
       setPhase(nextPhase(user, hasGuided.current, passkeys === 'ok'));
     } catch (e) {
-      failed(plainError(e, 'Sign-in failed. Check your username and password and try again.'));
+      failed(plainError(e, t('auth.session.signInFailed')));
     }
   }, [passkeys]);
 
   const onPasskey = useCallback(async (username: string) => {
     try { setPhase(nextPhase(await signInWithPasskey(username), hasGuided.current)); }
-    catch (e) { failed(e instanceof Error ? e.message : 'Passkey sign-in did not work. Try again, or use your password.'); }
+    catch (e) { failed(e instanceof Error ? e.message : t('auth.session.passkeyFailed')); }
   }, []);
 
   // Same call and fields as classic's invitation form; a successful accept leaves the new account signed in.
@@ -140,7 +142,7 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
     try {
       await completeRecovery(link.token, password);
       setLink(null);
-      setPhase({ kind: 'signed-out', notice: 'Your password is changed. Sign in with the new one. Passkeys and app passwords you had set up before will need setting up again.' });
+      setPhase({ kind: 'signed-out', notice: t('auth.session.passwordChanged') });
     } catch (e) { failed(entryLinkErrorMessage(e, 'recovery')); }
   }, [link]);
 

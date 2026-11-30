@@ -2,6 +2,8 @@
 // Classic does the same in AuthGate.tsx (invite and recovery links, passkey sign-in); this keeps its rules.
 import { isIpAddressHost } from '../../shared/browser-support';
 import { plainError } from './errors';
+import '../i18n/auth';
+import { t } from '../i18n';
 
 /** What the page address asks the sign-in screen to do. */
 export type EntryLink = { kind: 'invite' | 'recovery'; token: string } | null;
@@ -46,7 +48,8 @@ export function currentPasskeySupport(): PasskeySupport {
   return passkeySupport({ hostname: window.location.hostname, hasCredentialApi: typeof window.PublicKeyCredential === 'function' });
 }
 
-export const PASSKEY_IP_NOTE = 'Passkeys need Noevia’s web address, not an IP number like this one. Use your password here, or open Noevia by its usual web address.';
+/** Said when passkeys cannot work on a bare IP address. A function, not a constant: it is read when shown, in the language in force then. */
+export const passkeyIpNote = (): string => t('auth.passkeyIpNote');
 
 // Same limits as the classic sign-up and reset form (minLength 12, maxLength 128).
 export const MIN_PASSWORD_LENGTH = 12;
@@ -54,8 +57,8 @@ export const MAX_PASSWORD_LENGTH = 128;
 
 /** Plain-words problem with a new password, or null when it is acceptable. */
 export function newPasswordProblem(password: string): string | null {
-  if (password.length < MIN_PASSWORD_LENGTH) return `Choose a password with at least ${MIN_PASSWORD_LENGTH} characters. A few ordinary words strung together works well.`;
-  if (password.length > MAX_PASSWORD_LENGTH) return `That password is too long. Use at most ${MAX_PASSWORD_LENGTH} characters.`;
+  if (password.length < MIN_PASSWORD_LENGTH) return t('auth.password.tooShort', { min: MIN_PASSWORD_LENGTH });
+  if (password.length > MAX_PASSWORD_LENGTH) return t('auth.password.tooLong', { max: MAX_PASSWORD_LENGTH });
   return null;
 }
 
@@ -72,22 +75,20 @@ export function passkeyErrorMessage(e: unknown, step: PasskeyStep, purpose: Pass
   const name = e instanceof Error ? e.name : '';
   if (step === 'prompt') {
     if (CANCELLED_NAMES.has(name)) {
-      return purpose === 'sign-in'
-        ? 'The passkey prompt was closed or timed out. Try again, or use your password. If your device never offered a passkey, there may be none saved for this site on it.'
-        : 'The passkey prompt was closed or timed out, so no passkey was added. You can try again.';
+      return purpose === 'sign-in' ? t('auth.passkey.closedSignIn') : t('auth.passkey.closedAdd');
     }
-    if (name === 'InvalidStateError') return 'This device already has a passkey saved for your account. You do not need to add it again.';
-    if (name === 'NotSupportedError' || name === 'SecurityError') return 'This browser or address cannot use passkeys. Use your password instead.';
-    return purpose === 'sign-in' ? 'Your device could not use a passkey just now. Try again, or use your password.' : 'Your device could not create a passkey just now. Try again.';
+    if (name === 'InvalidStateError') return t('auth.passkey.alreadySaved');
+    if (name === 'NotSupportedError' || name === 'SecurityError') return t('auth.passkey.unsupported');
+    return purpose === 'sign-in' ? t('auth.passkey.cantUse') : t('auth.passkey.cantCreate');
   }
   if (step === 'options') {
     return purpose === 'sign-in'
-      ? plainError(e, 'There is no passkey for that username on this site. Check the username, or use your password.')
-      : plainError(e, 'Noevia could not start adding a passkey. Try again in a moment.');
+      ? plainError(e, t('auth.passkey.noneForUser'))
+      : plainError(e, t('auth.passkey.startFailed'));
   }
   return purpose === 'sign-in'
-    ? plainError(e, 'Noevia could not check that passkey. Try again, or use your password.')
-    : plainError(e, 'Noevia could not save that passkey. Try again.');
+    ? plainError(e, t('auth.passkey.checkFailed'))
+    : plainError(e, t('auth.passkey.saveFailed'));
 }
 
 /** Name offered for a new passkey: the next free number, as classic does ("Passkey 2"). */
@@ -105,8 +106,5 @@ export function cleanPasskeyName(raw: string, existing: number): string {
 
 /** Why an invitation or recovery link failed, in words for a person. */
 export function entryLinkErrorMessage(e: unknown, kind: 'invite' | 'recovery'): string {
-  const fallback = kind === 'invite'
-    ? 'This invitation did not work. It may have expired or already been used. Ask the person who invited you for a new one.'
-    : 'This reset link did not work. It may have expired or already been used. Ask the person who runs your Noevia for a new one.';
-  return plainError(e, fallback);
+  return plainError(e, kind === 'invite' ? t('auth.link.inviteFailed') : t('auth.link.resetFailed'));
 }

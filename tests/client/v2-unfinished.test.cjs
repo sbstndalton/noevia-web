@@ -149,14 +149,14 @@ test('Chat home: OFF has generic starters and no Chat | Agent segment or owner-l
 test('composer + menu: OFF has only "Tools and connections"; ON keeps the disabled placeholders', async () => {
   const composer = read('components', 'Composer.tsx');
   assert.match(composer, /unfinished \? \(/);
-  assert.match(composer, /openSettings\('Integrations'\)[\s\S]*Tools and connections/);
+  assert.match(composer, /openSettings\('Integrations'\)[\s\S]*chat\.composer\.toolsConnections/);
   const dialog = read('shell', 'SettingsDialog.tsx');
   assert.match(dialog, /includes\(category\)\) setCat\(category as/);
 });
 
 test('Settings: Reduce motion is a working switch (stored with the appearance, applied as data-motion), and Layout hides the agent pieces when OFF', () => {
   const dialog = read('shell', 'SettingsDialog.tsx');
-  assert.match(dialog, /<Switch aria-label="Reduce motion" checked=\{appearance\.reduceMotion\} onCheckedChange=\{\(v\) => set\('reduceMotion', v\)\}/);
+  assert.match(dialog, /<Switch aria-label=\{t\('settings\.motion\.title'\)\} checked=\{appearance\.reduceMotion\} onCheckedChange=\{\(v\) => set\('reduceMotion', v\)\}/);
   assert.match(read('shell', 'theme.ts'), /if \(appearance\.reduceMotion\) ds\.motion = 'reduce'; else delete ds\.motion;/);
   assert.match(fs.readFileSync(path.join(V2, 'tokens.css'), 'utf8'), /:root\[data-motion="reduce"\][\s\S]*--dur-fast: 0ms/);
   assert.match(dialog, /\{unfinished && \(\s*<Section title="Agent workspace mode"/);
@@ -223,7 +223,7 @@ test('Agents source: one Briefing layout, no inspector, no composer or run in th
 test('Chat cards from the model stay out of the normal view (a click is not sent anywhere yet)', () => {
   const chat = read('surfaces', 'Chat.tsx');
   assert.match(chat, /m\.ui && !m\.error && unfinished && <GenUi/);
-  assert.match(chat, /not available yet\.<\/p>/);
+  assert.match(chat, /chat\.ui\.unavailable/);
 });
 
 // ── 4. Diary, Projects, Engine ───────────────────────────────────────────────────────────────

@@ -12,10 +12,13 @@ async function startServer() {
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 /** `handler(rel, method, body, requests)` returns a Response, a plain object (sent as JSON) or undefined (404). */
-async function withDom(server, { role = 'admin', hash = '#/chat', handler = () => undefined } = {}, fn) {
+async function withDom(server, { role = 'admin', hash = '#/chat', handler = () => undefined, language = 'en-GB' } = {}, fn) {
   const { JSDOM } = require('jsdom');
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: `http://localhost/ui-v2.html${hash}`, pretendToBeVisual: true });
   const w = dom.window;
+  // The browser language decides the interface language when the account has no saved choice. jsdom says en-US; these tests read British English unless one asks otherwise.
+  Object.defineProperty(w.navigator, 'languages', { value: [language], configurable: true });
+  Object.defineProperty(w.navigator, 'language', { value: language, configurable: true });
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   w.HTMLElement.prototype.scrollIntoView = () => {};
   w.HTMLElement.prototype.hasPointerCapture = () => false;

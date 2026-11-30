@@ -25,12 +25,20 @@ export const MAX_DESTINATIONS = 5;
 export const MAX_FILES = 8;
 const SLUG_FOR: Record<string, string> = Object.fromEntries(Object.entries(SETTINGS_PAGES).map(([slug, name]) => [name, slug]));
 
+/** How a place and a Settings page are named on screen. The English names and task words always match too (they are what the ids and keywords are written in);
+ *  the names in the interface language match as well, so typing "Einstellungen" finds Settings in German. */
+export interface DestinationNames { place: (id: Place) => string; settings: (page: string) => string; page: (page: string) => string }
+const ENGLISH_NAMES: DestinationNames = { place: (id) => PLACES.find((p) => p.id === id)?.label ?? id, settings: (page) => `Settings · ${page}`, page: (page) => page };
+
 /** Places and Settings pages that match, in that order. `visible` is which places this account is offered; `pages` which Settings pages. */
-export function destinationHits(query: string, visible: readonly Place[], pages: readonly string[]): DestinationHit[] {
+export function destinationHits(query: string, visible: readonly Place[], pages: readonly string[], names: DestinationNames = ENGLISH_NAMES): DestinationHit[] {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
-  const places: DestinationHit[] = PLACES.filter((p) => visible.includes(p.id) && (p.label.toLowerCase().includes(q) || p.words.includes(q))).map((p) => ({ kind: 'place', id: p.id, label: p.label }));
-  const settings: DestinationHit[] = searchSettings(pages, q).filter((m) => SLUG_FOR[m.id]).map((m) => ({ kind: 'settings', id: m.id, label: `Settings · ${m.id}`, slug: SLUG_FOR[m.id], via: m.via }));
+  const places: DestinationHit[] = PLACES.filter((p) => visible.includes(p.id) && (p.label.toLowerCase().includes(q) || names.place(p.id).toLowerCase().includes(q) || p.words.includes(q))).map((p) => ({ kind: 'place', id: p.id, label: names.place(p.id) }));
+  const byTask = searchSettings(pages, q);
+  const byName = pages.filter((id) => names.page(id).toLowerCase().includes(q) && !byTask.some((m) => m.id === id)).map<{ id: string; via: string | null }>((id) => ({ id, via: null }));
+  const matched = pages.flatMap((id) => [...byTask, ...byName].filter((m) => m.id === id));
+  const settings: DestinationHit[] = matched.filter((m) => SLUG_FOR[m.id]).map((m) => ({ kind: 'settings', id: m.id, label: names.settings(m.id), slug: SLUG_FOR[m.id], via: m.via }));
   return [...places, ...settings].slice(0, MAX_DESTINATIONS);
 }
 

@@ -89,6 +89,15 @@ function publish(next: AccountPreferences): void {
 
 export function currentPreferences(): AccountPreferences { return current; }
 
+/** Shows a choice at once, before the server has answered (the interface language of the v2 page, so it changes the moment it is picked). Returns a
+ *  function that puts the previous choice back, for a save that fails. Nothing is sent: pair it with savePreferences. */
+export function applyPreferencesLocally(patch: Partial<AccountPreferences>): () => void {
+  const before = current;
+  const shown = normalisePreferences({ ...current, ...patch });
+  publish(shown);
+  return () => { if (current === shown) publish(before); };
+}
+
 /** Locale for dates and numbers across the app; undefined means the browser's own. */
 export function appLocale(): string | undefined { return resolveLocale(current.locale); }
 

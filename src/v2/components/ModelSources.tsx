@@ -9,6 +9,8 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { PICK_WORDS, providerName, refreshWords, type ModelSource } from '../lib/model-pick';
 import type { MachineModel } from '../../shared/api';
+import '../i18n/chat';
+import { useT } from '../i18n';
 
 // C13 pieces of the model picker that only a project chat has: the provider (this server or a cloud service), the hosted model's name or the ChatGPT account's
 // own list, models served by other machines, and the Standard/Long context choice. Each saves through the project's own settings (the parent's `save`),
@@ -17,6 +19,7 @@ import type { MachineModel } from '../../shared/api';
 const row = 'flex items-start gap-3 rounded-md px-2 py-2 text-left hover:bg-hover disabled:hover:bg-transparent';
 
 export function ProviderChoice({ providers, value, busy, onPick }: { providers: Provider[]; value: string; busy: boolean; onPick: (id: string) => void }) {
+  useT();
   if (providers.length < 2) return null;
   return (
     <label className="flex flex-col gap-1 px-2 pb-2 text-xs text-fg-subtle">
@@ -31,11 +34,12 @@ export function ProviderChoice({ providers, value, busy, onPick }: { providers: 
 
 /** A hosted service has no list to show: the model is the name its documentation gives. */
 export function HostedModel({ project, busy, onSet }: { project: Project; busy: boolean; onSet: (model: string) => void }) {
+  const t = useT();
   const [name, setName] = useState('');
   return (
     <form className="flex flex-col gap-1.5 px-2 pb-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSet(name.trim()); }}>
       <label className="flex flex-col gap-1 text-xs text-fg-subtle"><span>{PICK_WORDS.modelId}</span><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="gpt-5.4" autoCapitalize="none" spellCheck={false} /></label>
-      <span className="text-xs text-fg-subtle">{project.model ? `Now using ${project.model}. ` : 'No model chosen yet. '}{PICK_WORDS.modelIdHint}</span>
+      <span className="text-xs text-fg-subtle">{project.model ? t('chat.model.nowUsing', { model: project.model }) : t('chat.model.noneChosen')} {PICK_WORDS.modelIdHint}</span>
       <Button type="submit" size="sm" variant="brand" className="self-start" disabled={!name.trim() || busy}>{PICK_WORDS.set}</Button>
     </form>
   );
@@ -43,6 +47,7 @@ export function HostedModel({ project, busy, onSet }: { project: Project; busy: 
 
 /** The ChatGPT account's own models, asked for only while that provider is the chosen one; a refresh is one explicit press. */
 export function AccountModels({ project, busy, onPick }: { project: Project; busy: boolean; onPick: (model: string) => void }) {
+  const t = useT();
   const [models, setModels] = useState<string[] | null>(null);
   const [note, setNote] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -59,7 +64,7 @@ export function AccountModels({ project, busy, onPick }: { project: Project; bus
       setNote(refreshWords(refreshOutcome(r)));
     } catch { setNote(refreshWords('failed')); } finally { setRefreshing(false); }
   };
-  if (models === null) return <span role="status" className="px-2 py-2 text-xs text-fg-subtle">Loading your ChatGPT models…</span>;
+  if (models === null) return <span role="status" className="px-2 py-2 text-xs text-fg-subtle">{t('chat.model.loadingAccount')}</span>;
   if (models.length === 0) return <><p role="status" className="px-2 py-1 text-xs text-fg-subtle">{PICK_WORDS.accountLoadFailed}</p><HostedModel project={project} busy={busy} onSet={onPick} /></>;
   return (
     <div className="flex flex-col">
@@ -70,7 +75,7 @@ export function AccountModels({ project, busy, onPick }: { project: Project; bus
         </button>
       ))}
       <div className="flex flex-wrap items-center gap-2 px-2 pt-1">
-        <Button size="sm" variant="outline" disabled={refreshing || busy} onClick={() => void refresh()}>{refreshing ? 'Refreshing…' : 'Refresh the list'}</Button>
+        <Button size="sm" variant="outline" disabled={refreshing || busy} onClick={() => void refresh()}>{refreshing ? t('chat.model.refreshing') : t('chat.model.refresh')}</Button>
         <span role="status" aria-live="polite" className="min-w-0 text-xs text-fg-subtle">{note}</span>
       </div>
     </div>
@@ -79,6 +84,7 @@ export function AccountModels({ project, busy, onPick }: { project: Project; bus
 
 /** Models another machine serves, after this server's own, each labelled with its machine. */
 export function MachineModelRows({ rows, project, busy, onPick }: { rows: MachineModel[]; project: Project; busy: boolean; onPick: (model: string) => void }) {
+  const t = useT();
   if (rows.length === 0) return null;
   return (
     <>
@@ -87,7 +93,7 @@ export function MachineModelRows({ rows, project, busy, onPick }: { rows: Machin
         <button key={m.model} type="button" disabled={busy} aria-pressed={project.model === m.model} data-machine-model onClick={() => onPick(m.model)} className={row}>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm text-fg">{modelDisplayName(m.model)}</span>
-            <span className="block text-xs text-fg-subtle">Runs on {m.machine.name}</span>
+            <span className="block text-xs text-fg-subtle">{t('chat.model.runsOn', { machine: m.machine.name })}</span>
           </span>
           {project.model === m.model && <Check className="mt-0.5 size-4 text-brand" />}
         </button>
@@ -98,6 +104,7 @@ export function MachineModelRows({ rows, project, busy, onPick }: { rows: Machin
 
 /** Standard or Long: the model as tuned, or its long-context version. */
 export function ContextChoice({ project, auto, busy, onPick }: { project: Project; auto: boolean; busy: boolean; onPick: (v: 'low' | 'high') => void }) {
+  useT();
   const value: 'low' | 'high' = project.contextProfile === 'high' ? 'high' : 'low';
   return (
     <div className="flex flex-col gap-1.5 px-2 py-2">

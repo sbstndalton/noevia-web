@@ -6,7 +6,7 @@ import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
 import { cn } from '../lib/utils';
 import { plainError } from '../lib/errors';
-import { PASSKEY_IP_NOTE, type PasskeySupport } from '../lib/get-in-model';
+import { passkeyIpNote, type PasskeySupport } from '../lib/get-in-model';
 import { PROVIDER_PRESETS } from '../lib/setup-model';
 import { addPasskey } from '../data/passkeys';
 import { connectDrive, disconnectDrive, fetchBackupStatus, type BackupStatus } from '../data/backup-api';
@@ -222,7 +222,7 @@ export function PasskeyChoice({ support, onCreated, onLater, laterLabel = 'Set u
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-muted">A passkey lets you sign in with your fingerprint, face or screen lock instead of typing a password. It is the safest way, and it stays on your device.</p>
-      {support === 'ip-address' && <p className={hint}>{PASSKEY_IP_NOTE}</p>}
+      {support === 'ip-address' && <p className={hint}>{passkeyIpNote()}</p>}
       {support === 'no-browser' && <p className={hint}>This browser cannot make passkeys. A current version of Safari, Chrome, Edge or Firefox can.</p>}
       {error && <ErrorLine>{error}</ErrorLine>}
       <Actions>

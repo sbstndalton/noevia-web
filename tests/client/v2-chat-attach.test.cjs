@@ -353,5 +353,5 @@ test('sent messages show their files as chips; the chat screen wires attach, dro
   assert.match(chat, /\{\.\.\.\(missing \? \{\} : drop\.dropProps\)\}/);
   const composer = fs.readFileSync(path.join(ROOT, 'src/v2/components/Composer.tsx'), 'utf8');
   assert.doesNotMatch(composer, /Attach files in the classic/);
-  assert.match(composer, /Attach files or pictures/);
+  assert.match(composer, /chat\.composer\.attach/);
 });

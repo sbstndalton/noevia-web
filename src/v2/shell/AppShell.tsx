@@ -33,6 +33,10 @@ const SettingsDialog = lazyNamed(() => import('./SettingsDialog'), 'SettingsDial
 import { useRadioGroupKeys } from '../lib/radio-keys';
 import { ActiveTasksBanner } from '../components/ActiveTasksBanner';
 import { safeLocal } from '../../shared/safe-storage';
+import '../i18n/common';
+import '../i18n/shell';
+import { useT } from '../i18n';
+import { surfaceLabel } from '../i18n/labels';
 
 const TABS: Surface[] = ['chat', 'agents', 'projects', 'diary'];
 /** Surfaces the phone's More button holds (the tab bar has no room for them). */
@@ -51,6 +55,7 @@ function SurfaceView({ surface }: { surface: Surface }) {
 }
 
 export function AppShell() {
+  const t = useT();
   useRadioGroupKeys();
   const facts = useNavFacts();
   // A surface with nothing real behind it (deep link, old bookmark, switch turned off) falls back to Chat.
@@ -63,10 +68,10 @@ export function AppShell() {
   // Keep the address honest too: `#/agents/tasks` would otherwise open Chat with a chat id of "tasks".
   useEffect(() => {
     if ((urlSurface !== surface && probed) || hashIsUnknownSurface()) {
-      if (urlSurface !== surface && probed && (urlSurface === 'spaces' || urlSurface === 'coworkers')) setEntryNotice(`${urlSurface === 'spaces' ? 'Spaces are' : 'Coworkers are'} not available on this Noevia. You are on the chat page instead.`);
+      if (urlSurface !== surface && probed && (urlSurface === 'spaces' || urlSurface === 'coworkers')) setEntryNotice(urlSurface === 'spaces' ? t('shell.notice.spaces') : t('shell.notice.coworkers'));
       window.location.replace('#/chat');
     }
-  }, [urlSurface, surface, probed]);
+  }, [urlSurface, surface, probed, t]);
   // Pasting an unknown address (#/vault) into an open tab changes the hash without changing the surface.
   useEffect(() => {
     const fix = () => { if (hashIsUnknownSurface()) window.location.replace('#/chat'); };
@@ -181,7 +186,7 @@ export function AppShell() {
             {notice && (
               <div role="status" className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-4 py-2 text-sm text-fg-muted">
                 <span className="min-w-0 flex-1">{notice}</span>
-                <Button size="sm" variant="ghost" onClick={() => setEntryNotice('')}>Dismiss</Button>
+                <Button size="sm" variant="ghost" onClick={() => setEntryNotice('')}>{t('common.dismiss')}</Button>
               </div>
             )}
             <ActiveTasksBanner />
@@ -189,7 +194,7 @@ export function AppShell() {
             {urlSurface === surface || probed ? <Later><SurfaceView key={surface} surface={surface} /></Later> : null}
           </main>
           {isMobile && !keyboardOpen && (
-            <nav aria-label="Main" className="flex h-tabbar shrink-0 items-stretch border-t border-border bg-surface pb-safe box-content">
+            <nav aria-label={t('shell.nav.main')} className="flex h-tabbar shrink-0 items-stretch border-t border-border bg-surface pb-safe box-content">
               {TABS.filter((s) => surfaceVisible(s, facts)).map((s) => {
                 const Icon = SURFACE_META[s].icon;
                 return (
@@ -201,7 +206,7 @@ export function AppShell() {
                     className={cn('flex flex-1 flex-col items-center justify-center gap-0.5 text-xs text-fg-subtle', surface === s && 'text-fg')}
                   >
                     <Icon className="size-5" strokeWidth={1.75} />
-                    {SURFACE_META[s].label}
+                    {surfaceLabel(t, s)}
                   </button>
                 );
               })}
@@ -212,7 +217,7 @@ export function AppShell() {
                 className={cn('flex flex-1 flex-col items-center justify-center gap-0.5 text-xs text-fg-subtle', MORE_SURFACES.includes(surface) && 'text-fg')}
               >
                 <MoreHorizontal className="size-5" strokeWidth={1.75} />
-                More
+                {t('shell.nav.more')}
               </button>
             </nav>
           )}
@@ -223,7 +228,7 @@ export function AppShell() {
             <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
               <SheetContent side="left">
                 <SheetTitle>Noevia</SheetTitle>
-                <SheetDescription>History and projects</SheetDescription>
+                <SheetDescription>{t('shell.sheetDescription')}</SheetDescription>
                 <ScrollArea className="flex-1 px-2">
                   <RailSections surface={surface} collapsed={false} rail={layout.rail} onNavigate={() => setHistoryOpen(false)} />
                 </ScrollArea>
@@ -231,24 +236,24 @@ export function AppShell() {
             </Sheet>
             <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
               <DrawerContent>
-                <DrawerTitle>More</DrawerTitle>
-                <DrawerDescription>Spaces, coworkers, engine, settings and account</DrawerDescription>
+                <DrawerTitle>{t('shell.nav.more')}</DrawerTitle>
+                <DrawerDescription>{t('shell.moreDescription')}</DrawerDescription>
                 <div className="flex flex-col gap-1 p-2">
                   {surfaceVisible('spaces', facts) && (
                     <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('spaces'); setMoreOpen(false); }}>
-                      <Library className="size-5 text-fg-muted" strokeWidth={1.75} /> Spaces
+                      <Library className="size-5 text-fg-muted" strokeWidth={1.75} /> {surfaceLabel(t, 'spaces')}
                     </button>
                   )}
                   {surfaceVisible('coworkers', facts) && (
                     <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('coworkers'); setMoreOpen(false); }}>
-                      <Users className="size-5 text-fg-muted" strokeWidth={1.75} /> Coworkers
+                      <Users className="size-5 text-fg-muted" strokeWidth={1.75} /> {surfaceLabel(t, 'coworkers')}
                     </button>
                   )}
                   <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('engine'); setMoreOpen(false); }}>
-                    <Cpu className="size-5 text-fg-muted" strokeWidth={1.75} /> Engine
+                    <Cpu className="size-5 text-fg-muted" strokeWidth={1.75} /> {surfaceLabel(t, 'engine')}
                   </button>
                   <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { setMoreOpen(false); setSettingsOpen(true); }}>
-                    <Settings className="size-5 text-fg-muted" strokeWidth={1.75} /> Settings
+                    <Settings className="size-5 text-fg-muted" strokeWidth={1.75} /> {t('common.settings')}
                   </button>
                   <div className="border-t border-border px-3 pt-3"><AccountRow collapsed={false} onSettings={() => { setMoreOpen(false); setSettingsOpen(true); }} /></div>
                 </div>

@@ -8,7 +8,11 @@ import { Textarea } from './ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { ModelPicker } from './ModelPicker';
 import type { Project } from '../../shared/types';
-import { composerKeyAction, sendHint, useAccountPreferences } from '../../shared/user-preferences';
+import { composerKeyAction, useAccountPreferences } from '../../shared/user-preferences';
+import '../i18n/common';
+import '../i18n/chat';
+import { useT } from '../i18n';
+import { sendHint } from '../i18n/hints';
 import { useShowUnfinished } from '../lib/unfinished';
 import { useShell } from '../shell/shell-context';
 import { ProjectUploadStrip, UploadList } from '../surfaces/ProjectFiles';
@@ -51,7 +55,8 @@ interface Props {
 }
 
 /** C2 composer: 14px box, chip row underneath, quiet model text, G4 round send. No stub voice button (NEON §2 cut list). */
-export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, busy = false, project = null, attachments, draftKey, skillPin, tools, className }: Props) {
+export function Composer({ placeholder, onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, busy = false, project = null, attachments, draftKey, skillPin, tools, className }: Props) {
+  const t = useT();
   const { text, setText, clear: clearText } = useDraft(draftKey);
   const [web, setWeb] = usePref('webSearch', false);
   // Toolsets added for the next message only (C11); cleared by a send.
@@ -61,10 +66,10 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
   const { openSettings } = useShell();
   const fileInput = useRef<HTMLInputElement>(null);
   const send = () => {
-    const t = text.trim();
-    if (!t || streaming || busy || attachments?.busy) return;
+    const message = text.trim();
+    if (!message || streaming || busy || attachments?.busy) return;
     const turn = attachments?.take();
-    onSend?.(t, addedTools.length ? { files: turn?.files ?? [], turnImageIds: turn?.turnImageIds ?? [], toolboxes: addedTools } : turn);
+    onSend?.(message, addedTools.length ? { files: turn?.files ?? [], turnImageIds: turn?.turnImageIds ?? [], toolboxes: addedTools } : turn);
     setAddedTools([]);
     clearText();
   };
@@ -80,7 +85,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
         {project && !attachments && <ProjectUploadStrip project={project} inputRef={fileInput} />}
         {attachments && (
           <>
-            <input ref={fileInput} type="file" multiple hidden aria-label="Choose files or pictures to attach" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void attachments.addFiles(chosen); }} />
+            <input ref={fileInput} type="file" multiple hidden aria-label={t('chat.composer.chooseFiles')} onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void attachments.addFiles(chosen); }} />
             <ComposerChips items={attachments.items} inProject={!!attachments.inProject} disabled={attachments.busy} onRemove={(n) => void attachments.remove(n)} />
             <UploadList rows={attachments.rows} onClear={attachments.clearRows} />
             {attachments.error && <p role="alert" className="text-sm text-danger">{attachments.error}</p>}
@@ -104,35 +109,35 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               send();
             }
           }}
-          placeholder={placeholder}
-          aria-label="Message"
-          title={sendHint(sendKey, typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent))}
+          placeholder={placeholder ?? t('chat.composer.placeholder')}
+          aria-label={t('chat.composer.message')}
+          title={sendHint(t, sendKey, typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent))}
           rows={1}
           className="max-h-96 px-0.5"
         />
         <div className="flex items-end gap-1.5">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {attachments && (
-            <Button variant="ghost" size="icon-sm" aria-label="Attach files or pictures" title="Attach files or pictures. You can also drop them here or paste a picture." disabled={streaming || attachments.busy} onClick={() => fileInput.current?.click()}>
+            <Button variant="ghost" size="icon-sm" aria-label={t('chat.composer.attach')} title={t('chat.composer.attachHint')} disabled={streaming || attachments.busy} onClick={() => fileInput.current?.click()}>
               <Paperclip strokeWidth={1.75} />
             </Button>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Add"><Plus strokeWidth={1.75} /></Button>
+              <Button variant="ghost" size="icon-sm" aria-label={t('chat.composer.add')}><Plus strokeWidth={1.75} /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {project && attachments && (
                 <>
-                  <DropdownMenuItem onSelect={() => go('projects', project.id)}><FolderOpen /> Project files and instructions</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => go('projects', project.id)}><FolderOpen /> {t('chat.composer.projectFiles')}</DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>
               )}
               {project && !attachments && (
                 <>
                   {/* In a project the files go into the project, where every chat in it can read them. */}
-                  <DropdownMenuItem onSelect={() => fileInput.current?.click()}><Paperclip /> Add files to this project</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => go('projects', project.id)}><FolderOpen /> Project files and instructions</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => fileInput.current?.click()}><Paperclip /> {t('chat.composer.addToProject')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => go('projects', project.id)}><FolderOpen /> {t('chat.composer.projectFiles')}</DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>
               )}
@@ -148,7 +153,7 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
                 </>
               ) : (
                 // Normal view: only what works. Storage, ChatGPT and providers are managed in Settings.
-                <DropdownMenuItem onSelect={() => openSettings('Integrations')}><Plug /> Tools and connections</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSettings('Integrations')}><Plug /> {t('chat.composer.toolsConnections')}</DropdownMenuItem>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -156,12 +161,12 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
             <button
               type="button"
               aria-pressed={web}
-              aria-label={web ? 'Web search on' : 'Web search off'}
+              aria-label={web ? t('chat.composer.webOn') : t('chat.composer.webOff')}
               onClick={() => setWeb(!web)}
               className={cn('inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-fg-muted transition-colors duration-instant hover:bg-hover hover:text-fg', web && 'bg-selected text-fg')}
             >
               <Globe className="size-4" strokeWidth={1.75} />
-              <span className="hidden sm:inline">Web</span>
+              <span className="hidden sm:inline">{t('chat.composer.web')}</span>
             </button>
           )}
           {tools && <ToolsMenu projectId={tools.projectId} added={addedTools} onChange={setAddedTools} disabled={streaming} />}
@@ -171,11 +176,11 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
           <div className="flex shrink-0 items-center gap-1.5">
           {showModel && <ModelPicker project={project} />}
           {streaming ? (
-            <Button variant="secondary" size="round" aria-label="Stop generating" onClick={onStop}>
+            <Button variant="secondary" size="round" aria-label={t('chat.composer.stop')} onClick={onStop}>
               <Square className="fill-current" strokeWidth={2} />
             </Button>
           ) : (
-            <Button variant="brand" size="round" aria-label="Send" onClick={send} disabled={!text.trim() || busy || !!attachments?.busy}>
+            <Button variant="brand" size="round" aria-label={t('common.send')} onClick={send} disabled={!text.trim() || busy || !!attachments?.busy}>
               <ArrowUp strokeWidth={2} />
             </Button>
           )}

@@ -139,8 +139,8 @@ test('Theme Studio derives roles from four picked colours and the controls map t
   assert.match(tokens, /--font-ui: var\(--ui-font\)/);
   const settings = fs.readFileSync(path.join(V2, 'shell', 'SettingsDialog.tsx'), 'utf8');
   assert.match(settings, /type="color"/);
-  assert.match(settings, /Reset to preset/);
-  assert.match(settings, /Low contrast/);
+  assert.match(settings, /settings\.studio\.reset/);
+  assert.match(settings, /settings\.contrast\.low/);
   const themeTs = fs.readFileSync(path.join(V2, 'shell', 'theme.ts'), 'utf8');
   assert.match(themeTs, /usePref<Appearance>\('appearance'/, 'appearance persists in localStorage');
   assert.match(themeTs, /root\.style\.setProperty\(`--\$\{k\}`/, 'custom colours apply on :root');
@@ -198,10 +198,10 @@ test('Reset UI to default sits in Appearance and Layout behind an AlertDialog co
   assert.match(fs.readFileSync(path.join(V2, 'lib', 'settings-search.ts'), 'utf8'), /'Appearance', 'Layout'/, 'the page list lives in lib/settings-search.ts (one list for the dialog, its search and the rail search)');
   assert.match(settings, /cat === 'Appearance' \|\| cat === 'Layout'[\s\S]*<ResetUiButton onReset=\{onResetUi\} \/>/);
   const reset = settings.slice(settings.indexOf('function ResetUiButton'), settings.indexOf('function LayoutPane'));
-  assert.match(reset, /<AlertDialogTrigger asChild>[\s\S]*RotateCcw[\s\S]*Reset UI to default/);
-  assert.match(reset, /<AlertDialogCancel>Cancel<\/AlertDialogCancel>/);
-  assert.match(reset, /<AlertDialogAction[^>]*onClick=\{onReset\}>Reset UI<\/AlertDialogAction>/);
-  assert.match(reset, /theme, custom colours, fonts, glow, corner radius and the modular layout/);
+  assert.match(reset, /<AlertDialogTrigger asChild>[\s\S]*RotateCcw[\s\S]*settings\.reset\.button/);
+  assert.match(reset, /<AlertDialogCancel>\{t\('common\.cancel'\)\}<\/AlertDialogCancel>/);
+  assert.match(reset, /<AlertDialogAction[^>]*onClick=\{onReset\}>\{t\('settings\.reset\.confirm'\)\}<\/AlertDialogAction>/);
+  assert.match(reset, /settings\.reset\.body/);
   const shell = fs.readFileSync(path.join(V2, 'shell', 'AppShell.tsx'), 'utf8');
   const fn = shell.slice(shell.indexOf('const resetUi'), shell.indexOf('};', shell.indexOf('const resetUi')));
   for (const call of ["setTheme('system')", 'setAppearance(DEFAULT_APPEARANCE)', 'setLayout(DEFAULT_LAYOUT)', 'setRailCollapsed(false)', 'clearUiPrefs(safeLocal)']) {
@@ -218,7 +218,7 @@ test('layout modules are wired: rail order, switcher placement, suggestions, pil
   const chat = read('surfaces', 'Chat.tsx');
   assert.match(chat, /center=\{segmentInTopbar \? <ModeSegment \/> : undefined\}/);
   assert.match(chat, /layout\.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment \/>/);
-  assert.match(chat, /layout\.suggestions === 'show' && <ul aria-label="Suggestions"/);
+  assert.match(chat, /layout\.suggestions === 'show' && <ul aria-label=\{t\('chat\.suggestions'\)\}/);
   assert.match(read('shell', 'SurfaceLayout.tsx'), /layout\.quickPills === 'show' && <QuickToggles \/>/);
   assert.match(read('shell', 'AppShell.tsx'), /layout\.inspector === 'pinned'\) setInspectorOpen\(true\)/);
 });
@@ -227,8 +227,8 @@ test('layout modules are wired: rail order, switcher placement, suggestions, pil
 test('Daily brief opens Agents → Feed and nothing in the rail links to Diary except the Diary surface', () => {
   const rail = fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8');
   const actions = rail.slice(rail.indexOf('const TOP_ACTIONS'), rail.indexOf('];', rail.indexOf('const TOP_ACTIONS')));
-  assert.match(actions, /id: 'brief', label: 'Daily brief', icon: Sun, to: 'agents', sub: 'feed'/);
-  assert.match(actions, /id: 'scheduled', label: 'Scheduled', icon: Clock, to: 'agents', sub: 'tasks'/);
+  assert.match(actions, /id: 'brief', label: 'rail.dailyBrief', icon: Sun, to: 'agents', sub: 'feed'/);
+  assert.match(actions, /id: 'scheduled', label: 'rail\.scheduled', icon: Clock, to: 'agents', sub: 'tasks'/);
   assert.doesNotMatch(actions, /'diary'/);
   assert.doesNotMatch(rail.replace(/diary: \{ label: 'Diary'[^}]*\}/, ''), /nav\('diary'|go\('diary'|to: 'diary'/);
   const diary = fs.readFileSync(path.join(V2, 'surfaces', 'Diary.tsx'), 'utf8');
@@ -273,10 +273,10 @@ test('Agents is a hub with Feed (default), Tasks, Outputs and Access sub-tabs', 
 
 test('legacy parity: chat search, pin, rename, move, export, archive and delete; web search and connectors in the composer', () => {
   const rail = fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8');
-  for (const label of ["'Unpin' : 'Pin'", 'Rename', 'Export as Markdown', 'Move to project', "'Unarchive' : 'Archive'", 'Delete', 'Archived chats', 'Search chats']) {
+  for (const label of ["t('rail.unpin') : t('rail.pin')", 'rail.rename', 'rail.exportMarkdown', 'rail.moveToProject', "t('rail.unarchive') : t('rail.archive')", "t('common.delete')", 'rail.archivedChats', 'rail.searchChats']) {
     assert.ok(rail.includes(label), label);
   }
-  assert.match(rail, /<AlertDialogAction[\s\S]*?\}\}>Delete<\/AlertDialogAction>/, 'delete asks first');
+  assert.match(rail, /<AlertDialogAction[\s\S]*?\}\}>\{t\('common\.delete'\)\}<\/AlertDialogAction>/, 'delete asks first');
   const composer = fs.readFileSync(path.join(V2, 'components', 'Composer.tsx'), 'utf8');
   assert.match(composer, /usePref\('webSearch', false\)/);
   assert.match(composer, /Connectors \(MCP\)/);
@@ -298,7 +298,7 @@ test('Phase 2: v2 runs on the live API (session, chat lists, transcript, stream)
   const chat = fs.readFileSync(path.join(V2, 'data', 'use-chat.ts'), 'utf8');
   for (const call of ['streamChat(', 'saveChatHistory(', 'fetchChatHistoryRevision(', 'planRegenerate(', 'editBase(', 'rerunBase(', 'selectAnswer(', 'selectBranch(', 'abort.current?.abort()', "chat.interrupted.continuePrompt"]) assert.ok(chat.includes(call), call);
   const view = fs.readFileSync(path.join(V2, 'surfaces', 'Chat.tsx'), 'utf8');
-  for (const label of ['Edit and re-run', 'Save &amp; re-run', 'Regenerate', "label=\"Answer\"", "label=\"Version\"", 'chat.jumpToLatest', "t('chat.interrupted.continue')", 'Allow for this chat']) assert.ok(view.includes(label), label);
+  for (const label of ['chat.editRerun', 'chat.saveRerun', 'chat.regenerate', 'kind="answer"', 'kind="version"', 'chat.jumpToLatest', "t('chat.interrupted.continue')", 'chat.approval.allowChat']) assert.ok(view.includes(label), label);
   for (const mock of ['RECENT_CHATS', 'PINNED_PROJECTS', 'MODELS']) {
     assert.doesNotMatch(fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8'), new RegExp(`\\b${mock}\\b`), `Rail uses no ${mock}`);
     assert.doesNotMatch(view, new RegExp(`\\b${mock}\\b`), `Chat uses no ${mock}`);
@@ -356,12 +356,12 @@ test('Briefing Hub opens with what matters: away summary, approvals first, diff 
 
 test('parity: Stop generating, global shortcuts, one Search chats button in the rail', () => {
   const composer = fs.readFileSync(path.join(V2, 'components', 'Composer.tsx'), 'utf8');
-  assert.match(composer, /aria-label="Stop generating" onClick=\{onStop\}/);
+  assert.match(composer, /aria-label=\{t\('chat\.composer\.stop'\)\} onClick=\{onStop\}/);
   assert.match(fs.readFileSync(path.join(V2, 'surfaces', 'Chat.tsx'), 'utf8'), /streaming=\{chat\.streaming\} onStop=\{chat\.stop\}/);
   const shell = fs.readFileSync(path.join(V2, 'shell', 'AppShell.tsx'), 'utf8');
   assert.match(shell, /k === 'k'[\s\S]*RAIL_SEARCH_EVENT[\s\S]*k === ','[\s\S]*setSettingsOpen\(true\)[\s\S]*k === 'o' && e\.shiftKey/);
   const rail = fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8');
-  assert.equal(rail.match(/aria-label="Search chats"/g).length, 1);
+  assert.equal(rail.match(/aria-label=\{t\('rail\.searchChats'\)\}/g).length, 1);
 });
 
 test('QA batch: replies render Markdown, the Thinking panel folds, sample-data pages say so, and real data feeds the badge, Engine, Projects and the Web chip', () => {
@@ -385,9 +385,9 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   // The Web chip adds the web-search toolbox to the turn; the + menu has no inert items.
   assert.match(read('data', 'use-chat.ts'), /readPref\('webSearch'[\s\S]*'web-search'[\s\S]*turnBoxesFor\(text,[\s\S]*wanted/);
   // "Add files" is real inside a project (it uploads into the project); the disabled entries remain only for the unfinished switch.
-  assert.match(read('components', 'Composer.tsx'), /Add files to this project/);
+  assert.match(read('components', 'Composer.tsx'), /chat\.composer\.addToProject/);
   assert.doesNotMatch(read('components', 'Composer.tsx'), /Attach files in the classic chat for now/);
-  assert.match(chat, /The reply ended without any answer text/);
+  assert.match(chat, /chat\.noAnswer/);
   assert.match(read('surfaces', 'Agents.tsx'), /function LiveTools[\s\S]*fetchPermittedTools\(null, 'chat'\)/);
   assert.match(read('surfaces', 'Agents.tsx'), /decideTask\(task\.projectId, task\.id, approval\.id, decision\)/);
   // Sample cards cannot be answered, and a project page starts a chat inside its project.

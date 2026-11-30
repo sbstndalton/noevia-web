@@ -11,7 +11,9 @@ import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../shar
 import { STOPPED_SENDER, COWORK_SENDER } from '../../shared/chat-labels';
 import { coworkStartFailure, failedReply, failureCopy } from '../../shared/failure-copy';
 import { startFailureText } from '../lib/task-model';
-import { t } from '../../shared/i18n';
+import { t as sharedT } from '../../shared/i18n';
+import '../i18n/chat';
+import { t } from '../i18n';
 import { planRegenerate, resendOutcome, type ResendOutcome } from '../../shared/regenerate';
 import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../shared/tool-call-state';
 import { mergeTranscripts } from '../../shared/transcript-merge';
@@ -84,7 +86,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
         revision.current = rev;
         setMessages(withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid));
       })
-      .catch(() => { if (live) setSaveError('This chat could not be loaded.'); })
+      .catch(() => { if (live) setSaveError(t('chat.loadFailed')); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [chatId, existing, setMessages]);
@@ -106,7 +108,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
         }
       }
     };
-    saves.current = saves.current.then(run).catch(() => setSaveError('The chat did not save. Your next message saves it again.'));
+    saves.current = saves.current.then(run).catch(() => setSaveError(t('chat.saveFailed')));
   }, [setMessages]);
 
   const send = useCallback(async (text: string, base?: Message[], turn: Turn = {}) => {
@@ -174,7 +176,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
           tools[at] = { name: ev.name || 'tool', args: ev.args || '', status: 'running' };
           patchReply(replyId, { toolCalls: tools.filter(Boolean).map((c) => ({ ...c })) });
         } else if (ev.type === 'tool_pending') {
-          notifyIfAway('Approval needed', 'A tool is waiting for you in noevia.', `approval-${chatId}`, 'approvalNeeded');
+          notifyIfAway(t('chat.notify.approvalTitle'), t('chat.notify.approvalBody'), `approval-${chatId}`, 'approvalNeeded');
           const at = typeof ev.index === 'number' ? ev.index : Math.max(0, tools.length - 1);
           tools[at] = pendingToolCall(ev);
           patchReply(replyId, { toolCalls: tools.filter(Boolean).map((c) => ({ ...c })) });
@@ -212,10 +214,10 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
             }).catch(() => undefined);
           }
         } else if (ev.type === 'error') {
-          throw Object.assign(new Error(ev.text || 'Generation failed'), typeof ev.code === 'string' ? { code: ev.code } : {});
+          throw Object.assign(new Error(ev.text || t('chat.generationFailed')), typeof ev.code === 'string' ? { code: ev.code } : {});
         } else if (ev.type === 'done') {
           settle();
-          if (!controller.signal.aborted) notifyIfAway('Reply ready', 'noevia finished answering.', `reply-${chatId}`, 'replyFinished');
+          if (!controller.signal.aborted) notifyIfAway(t('chat.notify.readyTitle'), t('chat.notify.readyBody'), `reply-${chatId}`, 'replyFinished');
         }
       }
     } catch (err) {
@@ -227,8 +229,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
           // Stop: keep what streamed in, marked stopped, never an error (#1784).
           patchReply(replyId, (m) => (m.content ? { ...m, stopped: true } : { ...m, senderLabel: STOPPED_SENDER }));
         } else {
-          patchReply(replyId, (m) => failedReply(m, failureCopy(err, t, Boolean(m.content.trim()))));
-          notifyIfAway('Reply failed', 'noevia could not finish answering.', `reply-${chatId}`, 'replyFinished');
+          patchReply(replyId, (m) => failedReply(m, failureCopy(err, sharedT, Boolean(m.content.trim()))));
+          notifyIfAway(t('chat.notify.failedTitle'), t('chat.notify.failedBody'), `reply-${chatId}`, 'replyFinished');
         }
       }
     } finally {
@@ -245,7 +247,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const before = base ?? ref.current;
     const replyId = uid();
     loadedFor.current = chatId;
-    setMessages([...before, { id: uid(), role: 'user', content: text }, { id: replyId, role: 'assistant', content: '', senderLabel: COWORK_SENDER, processingStatus: 'Starting a task…' }]);
+    setMessages([...before, { id: uid(), role: 'user', content: text }, { id: replyId, role: 'assistant', content: '', senderLabel: COWORK_SENDER, processingStatus: t('chat.taskStarting') }]);
     setStreaming(true);
     const sentAt = Date.now();
     await upsertChat(projectId, chatId, (meta) => meta
@@ -256,7 +258,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     try {
       const task = await startCowork({ projectId, chatId, repository, message: text });
       const repo = task.repository || repository;
-      patch = { content: task.branch ? `Started a task in **${repo}** on branch \`${task.branch}\`.` : `Started a task in **${repo}**.`, coworkTask: { projectId, taskId: task.taskId, repository: repo }, processingStatus: undefined };
+      patch = { content: task.branch ? t('chat.taskStartedBranch', { repo, branch: task.branch }) : t('chat.taskStarted', { repo }), coworkTask: { projectId, taskId: task.taskId, repository: repo }, processingStatus: undefined };
     } catch (err) {
       patch = coworkStartFailure(startFailureText(err), repository);
     }
@@ -280,7 +282,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
   const rerunTask = useCallback((text: string, repository: string) => { if (home) void sendTask(text, repository, home); }, [home, sendTask]);
 
   /** Continue a reply that was cut off (interrupted or stopped): the legacy "Continue" prompt. */
-  const continueReply = useCallback(() => { if (!streaming) void send(t('chat.interrupted.continuePrompt')); }, [send, streaming]);
+  const continueReply = useCallback(() => { if (!streaming) void send(sharedT('chat.interrupted.continuePrompt')); }, [send, streaming]);
 
   /** Regenerate the last reply; the replaced answer stays as a stored variant. */
   const regenerate = useCallback((messageId: string) => {

@@ -1,5 +1,7 @@
 import { latestMeasurement, newerMeter, unmeasuredTokens } from '../../shared/context-meter';
 import type { ContextMeter, Message } from '../../shared/types';
+import '../i18n/chat';
+import { t, type V2Key } from '../i18n';
 
 // C15: how full the model's memory for one chat is. The arithmetic is classic's (ChatContext.tsx): the server's measurement,
 // plus what has been written since it measured, against the limit. Pure so the thresholds are tested without a page.
@@ -27,24 +29,25 @@ export function meterView(messages: readonly Message[], fetched: ContextMeter | 
 }
 
 /** Plain names for the parts the server lists in English (it also sends where the limit came from). */
-const PART_WORDS: Record<string, string> = {
-  'Messages & summary': 'Your messages and any summary',
-  'Instructions, memory & sources': 'Instructions, memory and sources',
-  Tools: 'Tools',
-  'Thinking & answer reserve': 'Room kept for thinking and the answer',
-  'Estimation safety buffer': 'Safety margin',
-  'Free space': 'Free room',
+const PART_WORDS: Record<string, V2Key> = {
+  'Messages & summary': 'chat.memory.part.messages',
+  'Instructions, memory & sources': 'chat.memory.part.instructions',
+  Tools: 'chat.memory.part.tools',
+  'Thinking & answer reserve': 'chat.memory.part.reserve',
+  'Estimation safety buffer': 'chat.memory.part.safety',
+  'Free space': 'chat.memory.part.free',
 };
-export const partWord = (name: string): string => PART_WORDS[name] ?? name;
+export const partWord = (name: string): string => (PART_WORDS[name] ? t(PART_WORDS[name]) : name);
 
 /** The one-line state, in words a person would use. A chat with too little in it has nothing to summarise, so it is not told to compact. */
 export function meterSentence(level: MeterLevel, compactable = true): string {
-  if (level === 'full') return compactable ? 'The chat memory is almost full. Compact it to keep going.' : 'The chat memory is almost full. Start a new chat to keep going.';
-  if (level === 'warn') return compactable ? 'The chat memory is getting full. Older messages will be summarised soon; you can compact now.' : 'The chat memory is getting full.';
+  if (level === 'full') return compactable ? t('chat.memory.fullCompact') : t('chat.memory.fullNew');
+  if (level === 'warn') return compactable ? t('chat.memory.warnCompact') : t('chat.memory.warn');
   return '';
 }
 
+/** The confirm dialog's words, read when shown (getters), in the language in force then. */
 export const COMPACT_CONFIRM = {
-  title: 'Compact this chat?',
-  body: 'Noevia replaces the older messages in its memory with a short summary, so the chat has room to keep going. Your full chat stays here and nothing is deleted. A summary can leave out small details.',
+  get title() { return t('chat.memory.confirmTitle'); },
+  get body() { return t('chat.memory.confirmBody'); },
 };
