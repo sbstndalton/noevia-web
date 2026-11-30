@@ -48,6 +48,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   freeRef.current = freeChats;
   const queue = useRef(new Map<string, Promise<void>>());
   const request = useRef(0);
+  // A list write rebuilds the whole list from local state, so it may only run once a GET has
+  // succeeded; before that the local list is empty and would overwrite the server's.
+  const listsReady = useRef(false);
 
   const refresh = useCallback(async () => {
     const mine = ++request.current;
@@ -60,6 +63,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setProjects(projectsRef.current);
       setFreeChats(freeRef.current);
       setError(null);
+      listsReady.current = true;
     } catch (e) {
       if (mine === request.current) setError(e instanceof Error ? e.message : 'Could not load your chats.');
     } finally {
@@ -94,7 +98,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       try { await task(); } catch (e) { setError(e instanceof Error ? `Change did not save: ${e.message}` : 'Change did not save.'); throw e; }
     });
 
+  // Retries the read once if the lists never loaded; a write that still cannot see the server list is refused.
+  const readyLists = async () => {
+    if (listsReady.current) return;
+    await refresh();
+    if (!listsReady.current) throw new Error('Your chats have not loaded, so this change was not saved.');
+  };
+
   const patchChat = useCallback((chat: ChatRow, patch: Partial<ChatMeta>) => run(chat.projectId, async () => {
+    await readyLists();
     const list = listOf(chat.projectId);
     if (!list?.some((c) => c.id === chat.id)) return;
     const saved = typeof patch.title === 'string' ? { ...patch, title: patch.title.slice(0, 120) } : patch;
@@ -102,6 +114,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }), []);
 
   const upsertChat = useCallback((projectId: string | null, chatId: string, make: (existing: ChatMeta | undefined) => ChatMeta) => run(projectId, async () => {
+    await readyLists();
     const list = listOf(projectId);
     if (!list) return;
     await writeList(projectId, upsertChatMeta(list, chatId, make));
