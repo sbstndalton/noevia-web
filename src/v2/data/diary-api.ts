@@ -1,5 +1,6 @@
 import { apiFetch, fetchStorage } from '../../api';
 import { diaryRequest } from '../../diary-workspace';
+import type { Project } from '../../types';
 import { readPreview, readStatus, type ImportPreview, type StorageStatus } from '../lib/diary-storage-model';
 
 // The Diary's own requests for v2 (parity rows E4 to E7), on the same routes with the same bodies as classic's DiaryStorageStatus,
@@ -136,4 +137,51 @@ async function sendZip(file: File, params: URLSearchParams): Promise<Record<stri
     if (controller.signal.aborted) throw new Error('The answer took too long. Try the same file and folder name again to check whether the import finished.');
     throw e;
   } finally { window.clearTimeout(timer); }
+}
+
+// ── E7 Diary connectors (one app reads and writes this account's Diary files over one narrow endpoint) ──────────
+
+export interface Connector { id: string; name: string; createdAt: number }
+export interface MadeConnector { id: string; token: string; url: string }
+
+export async function listConnectors(): Promise<Connector[]> {
+  const r = await apiFetch('/api/profile/diary-connectors');
+  if (!r.ok) return fail(r, 'connectors');
+  const v = (await r.json().catch(() => null)) as { connectors?: unknown } | null;
+  if (!Array.isArray(v?.connectors)) throw new Error('connectors unreadable');
+  return (v.connectors as Connector[]).filter((c) => c && typeof c.id === 'string' && typeof c.name === 'string');
+}
+
+/** POST /api/profile/diary-connectors {name}: the credential comes back once. It is handed to the caller and kept nowhere else. */
+export async function createConnector(name: string): Promise<MadeConnector> {
+  const r = await apiFetch('/api/profile/diary-connectors', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name }) });
+  if (!r.ok) return fail(r, 'connector');
+  const v = (await r.json().catch(() => null)) as { id?: unknown; token?: unknown } | null;
+  if (!v || typeof v.token !== 'string' || !v.token) throw new Error('connector unreadable');
+  return { id: typeof v.id === 'string' ? v.id : '', token: v.token, url: new URL('/api/diary-connector', window.location.origin).toString() };
+}
+
+/** A 404 means it is already gone, which is what was asked for. */
+export async function revokeConnector(id: string): Promise<void> {
+  const r = await apiFetch(`/api/profile/diary-connectors/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!r.ok && r.status !== 404) await fail(r, 'revoke');
+}
+
+// ── E4 the Diary's extra attachments (files and tool sets kept apart from the entries) ─────────────────────
+
+/** GET /api/diary/context: the extras project, or null when none was set up. Reading it changes nothing. */
+export async function fetchExtras(): Promise<Project | null> {
+  const r = await apiFetch('/api/diary/context');
+  if (!r.ok) return fail(r, 'attachments');
+  const v = (await r.json().catch(() => null)) as { project?: Project | null } | null;
+  return v && v.project && typeof v.project.id === 'string' ? v.project : null;
+}
+
+/** POST /api/diary/context: sets the extras up (the server makes the project once) and answers it. */
+export async function setUpExtras(): Promise<Project> {
+  const r = await apiFetch('/api/diary/context', { method: 'POST' });
+  if (!r.ok) return fail(r, 'attachments');
+  const v = (await r.json().catch(() => null)) as { project?: Project | null } | null;
+  if (!v?.project || typeof v.project.id !== 'string') throw new Error('attachments unreadable');
+  return v.project;
 }

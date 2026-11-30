@@ -22,7 +22,7 @@ function world(over = {}) {
     exportFails: false, importZipFails: false, importZipCalls: [],
     sharing: { ...SHARING }, sharingFails: false, sharingPutFails: false,
     connectors: [], connectorFails: false, connectorMakeFails: false, connectorRevokeFails: false, seq: 0,
-    context: null, contextFails: false, contextOn: false,
+    context: null, contextFails: false, extrasConfigFails: false,
     ...over,
   };
   const dirEntries = (dir) => {
@@ -134,9 +134,12 @@ function world(over = {}) {
     if (rel === '/api/diary/context' && method === 'GET') return st.contextFails ? json({ error: 'HTTP 500 /api/diary/context' }, 500) : { project: st.context };
     if (rel === '/api/diary/context' && method === 'POST') {
       if (st.contextFails) return json({ error: 'boom' }, 500);
-      st.context = st.context || { id: 'diary-extras', name: 'Diary extras', files: [], assets: [], toolboxes: [], routing: 'auto' };
+      st.context = st.context || { id: 'diary-extras', name: 'Diary extras', goal: '', instructions: '', memories: [], routing: 'auto', toolboxes: ['core'], projectFolder: 'Cowork/Diary extras', files: [{ name: 'Cowork/Diary extras/notes.md', source: 'upload', attachment: { id: 'a1', bytes: 900, group: 'Text', state: 'extracted' } }] };
       return { project: st.context };
     }
+    if (rel === '/api/projects/diary-extras/config' && method === 'POST') { if (st.extrasConfigFails) return json({ error: 'boom' }, 500); Object.assign(st.context, body); return { ok: true }; }
+    if (rel === '/api/projects/diary-extras/files' && method === 'DELETE') { if (st.extrasConfigFails) return json({ error: 'boom' }, 500); st.context.files = st.context.files.filter((f) => f.name !== body.path); return { ok: true }; }
+    if (rel === '/api/toolboxes' && method === 'GET') return { toolboxes: [{ id: 'core', label: 'Core', description: 'The basics' }, { id: 'web-search', label: 'Web search', description: 'Search the web' }], mcp: { enabled: false } };
     return undefined;
   };
   return { st, handler };

@@ -11,6 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { go, useSubroute } from '../shell/routes';
 import { ImportOfferNote, StorageBanner, StorageCard, useStorageHealth } from './DiaryStorage';
 import { DiaryFiles } from './DiaryFiles';
+import { DiaryShare } from './DiaryShare';
+import { DiaryExtras } from './DiaryExtras';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { useSession } from '../data/session';
 import { dayBody, dayTitle, isDayId, listDraftDays, writeDraft } from '../lib/diary-model';
@@ -19,7 +21,7 @@ import { localDay, splitDays } from '../../diary-data';
 import { MarkdownPreview } from '../../components/DiaryModal';
 import { DiaryEditor } from './DiaryEditor';
 
-const TABS = ['journal', 'files', 'storage'];
+const TABS = ['journal', 'files', 'sharing', 'extras', 'storage'];
 
 function draftStore(): Storage | null {
   try { return window.sessionStorage; } catch { return null; }
@@ -119,6 +121,8 @@ export function DiarySurface() {
           <TabsList className="max-w-full overflow-x-auto">
             <TabsTrigger value="journal">Journal</TabsTrigger>
             <TabsTrigger value="files">Files</TabsTrigger>
+            <TabsTrigger value="sharing">Sharing</TabsTrigger>
+            <TabsTrigger value="extras">Extras</TabsTrigger>
             <TabsTrigger value="storage">Storage</TabsTrigger>
           </TabsList>
           {filesSeen && (
@@ -126,6 +130,8 @@ export function DiarySurface() {
               <DiaryFiles userId={userId} storage={storage} active={tab === 'files'} />
             </TabsContent>
           )}
+          <TabsContent value="sharing"><DiaryShare /></TabsContent>
+          <TabsContent value="extras"><DiaryExtras /></TabsContent>
           <TabsContent value="storage"><StorageCard storage={storage} onCopied={() => { setTick((n) => n + 1); setRevision((n) => n + 1); }} /></TabsContent>
           {/* The journal stays mounted while another tab is open, so a half-written entry is never torn down. */}
           <TabsContent value="journal" forceMount className="flex flex-col gap-6 data-[state=inactive]:hidden">

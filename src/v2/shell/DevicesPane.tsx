@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { Button, buttonVariants } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -18,6 +18,8 @@ import {
   connectState, needsCleartextOk, passwordFacts, sentence, willTurnOnSharing,
 } from '../lib/devices-model';
 import { Choice, Section } from './SettingsPanes';
+import { ShellContext } from './shell-context';
+import { go } from './routes';
 
 // B11 app passwords and "Connect a device", B10 signed-in native apps: Settings > Devices, for every account.
 // An app password lets one device or app (Obsidian, a files app, a phone) reach your Diary files without your main password;
@@ -30,7 +32,7 @@ const day = (ms: number) => new Date(ms).toLocaleDateString(appLocale(), { dateS
 const note = 'text-xs text-fg-subtle';
 
 /** One value to copy: a label, the value in a box that can be selected, and a Copy button that says whether it worked. */
-function SecretRow({ label, value }: { label: string; value: string }) {
+export function SecretRow({ label, value }: { label: string; value: string }) {
   const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
   const copy = async () => { try { await navigator.clipboard.writeText(value); setState('done'); } catch { setState('failed'); } };
   return (
@@ -48,7 +50,7 @@ function SecretRow({ label, value }: { label: string; value: string }) {
 const Danger = ({ children, ...p }: ComponentProps<typeof Button>) => <Button variant="outline" size="sm" className="shrink-0 border-danger text-danger hover:bg-hover" {...p}>{children}</Button>;
 
 /** A confirm that names the consequence. */
-function Confirm({ open, title, body, action, onConfirm, onClose }: { open: boolean; title: string; body: ReactNode; action: string; onConfirm: () => void; onClose: () => void }) {
+export function Confirm({ open, title, body, action, onConfirm, onClose }: { open: boolean; title: string; body: ReactNode; action: string; onConfirm: () => void; onClose: () => void }) {
   return (
     <AlertDialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <AlertDialogContent>
@@ -336,9 +338,16 @@ function NativeApps() {
 export function DevicesPane() {
   const [tick, setTick] = useState(0);
   const share = useSharing();
+  const shell = useContext(ShellContext);
   return (
     <>
       <ConnectDevice share={share} onMade={() => setTick((n) => n + 1)} />
+      {share.sharing && share.sharing.available && share.sharing.eligible && (
+        <p className={`${note} flex flex-wrap items-center gap-2`}>
+          File sharing is {share.sharing.scope === 'off' ? 'off' : 'on'}. You can switch it {share.sharing.scope === 'off' ? 'on' : 'off'} at any time in the Diary, under Sharing.
+          <Button size="sm" variant="ghost" onClick={() => { shell?.closeSettings?.(); go('diary', 'sharing'); }}>Open Diary sharing</Button>
+        </p>
+      )}
       <AppPasswords reload={tick} address={share.sharing && share.sharing.available && share.sharing.scope !== 'off' ? share.sharing.url : ''} />
       <NativeApps />
     </>

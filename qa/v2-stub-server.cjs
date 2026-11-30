@@ -176,6 +176,8 @@ const state = {
     revision: 1,
     list: [{ id: 'cw-writer', name: 'Writer', glyph: '✎', tint: 'primary', brief: 'You help me draft and tidy notes. Keep a calm, plain tone.', projectId: 'proj-cw-writer', chatId: 'qa-cw-chat', spaces: ['sp-notes'], defaultSpace: 'sp-notes', toolboxes: ['web-search'], createdAt: now - 3 * 86400000, updatedAt: now - 3 * 86400000 }],
   },
+  diaryConnectors: [{ id: 'dc-phone', name: 'Diary on my phone', createdAt: now - 12 * 86400000 }], diaryConnectorSeq: 1,
+  diaryExtras: null,
   diaryStorage: { health: ['down', 'slow', 'backup-failed'].includes(process.env.QA_STORAGE) ? process.env.QA_STORAGE : 'ok', mode: process.env.QA_STORAGE === 'legacy' ? 'legacy' : 'managed', backup: 'complete', importCalls: 0 },
   diary: { trash: [], files: {
     'Garden plan.md': { content: '# Garden plan\n\nSynthetic plan: beans, tomatoes and a long row of herbs.\n\nSee also [[Notes/Ideas]] and [[Missing note]].\n', version: 'v1' },
@@ -301,6 +303,7 @@ http.createServer(async (req, res) => {
     return fs.createReadStream(file).pipe(res);
   }
   const b = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? await body(req) : {};
+  let dm;
   if (p === '/api/auth/session') return state.signedIn ? json({ user: USER }) : json({ error: 'not signed in' }, 401);
   if (p === '/api/auth/login/password') {
     if (ACCOUNTS[b.username] && b.password === 'qa-v2-password') { USER = ACCOUNTS[b.username]; state.signedIn = true; return json({ user: USER }); }
@@ -365,7 +368,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/freechats') { state.freeChats = b.chats; return json({ ok: true }); }
   let m;
   if ((m = /^\/api\/projects\/([^/]+)\/chats$/.exec(p))) { const pr = state.projects.find((x) => x.id === m[1]); if (pr) pr.chats = b.chats; return json({ ok: true }); }
-  if ((m = /^\/api\/projects\/([^/]+)\/config$/.exec(p))) { const pr = state.projects.find((x) => x.id === m[1]); Object.assign(pr || {}, b); return json({ ok: true }); }
+  if ((m = /^\/api\/projects\/([^/]+)\/config$/.exec(p))) { const pr = m[1] === 'diary-extras' && state.diaryExtras ? state.diaryExtras : state.projects.find((x) => x.id === m[1]); Object.assign(pr || {}, b); return json({ ok: true }); }
   // Project files (v2 Projects): upload runs as a job the page polls; a name already stored is refused as classic's server does; synthetic only.
   if ((m = /^\/api\/projects\/([^/]+)\/upload$/.exec(p)) && req.method === 'POST') {
     const pr = state.projects.find((x) => x.id === m[1]) || Object.values(state.contexts).find((x) => x.id === m[1]);
@@ -759,8 +762,22 @@ http.createServer(async (req, res) => {
     ds.importCalls += 1; ds.mode = 'managed'; state.storage = { ...state.storage, kind: 'nextcloud' };
     return json({ ok: true, fileCount: files.length });
   }
+  // E7 Diary connectors and E4 the Diary's extra attachments (synthetic). A connector's credential comes back once, on creation.
+  if (p === '/api/profile/diary-connectors' && req.method === 'GET') return json({ connectors: state.diaryConnectors });
+  if (p === '/api/profile/diary-connectors' && req.method === 'POST') {
+    const c = { id: `dc-${++state.diaryConnectorSeq}`, name: String(b.name || '').slice(0, 80), createdAt: Date.now() };
+    state.diaryConnectors.push(c);
+    return json({ id: c.id, token: 'qa-connector-credential-5x9k2m7q' });
+  }
+  if ((dm = /^\/api\/profile\/diary-connectors\/([^/]+)$/.exec(p)) && req.method === 'DELETE') { state.diaryConnectors = state.diaryConnectors.filter((c) => c.id !== dm[1]); return json({ ok: true }); }
+  if (p === '/api/diary/context' && req.method === 'GET') return json({ project: state.diaryExtras });
+  if (p === '/api/diary/context' && req.method === 'POST') {
+    state.diaryExtras = state.diaryExtras || { id: 'diary-extras', name: 'Diary extras', goal: '', instructions: '', memories: [], routing: 'auto', toolboxes: ['core'], projectFolder: 'Cowork/Diary extras',
+      files: [{ name: 'Cowork/Diary extras/reading-notes.md', source: 'upload', attachment: { id: 'a1', bytes: 900, group: 'Text', state: 'extracted' } }] };
+    return json({ project: state.diaryExtras });
+  }
+  if ((dm = /^\/api\/projects\/diary-extras\/files$/.exec(p)) && req.method === 'DELETE' && state.diaryExtras) { state.diaryExtras.files = state.diaryExtras.files.filter((f) => f.name !== b.path); return json({ ok: true }); }
   // E6 the Diary's files: a tree (one folder per read), Trash with Restore, whole-Diary ZIP export and ZIP import into a new folder (synthetic).
-  let dm;
   if (p === '/api/diary/files' && req.method === 'GET') {
     const dir = url.searchParams.get('path') || '';
     const prefix = dir ? `${dir}/` : '';

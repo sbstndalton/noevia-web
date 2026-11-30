@@ -150,6 +150,7 @@ export function AppShell() {
     setInspectorOpen: (open) => (small ? setSmallInspector(open) : setInspectorOpen(open)),
     openHistory: () => setHistoryOpen(true),
     openSettings: (category) => { setSettingsCategory(category); setSettingsOpen(true); },
+    closeSettings: () => { setSettingsOpen(false); setSettingsCategory(undefined); },
     layout,
     setLayout: layoutState.setLayout,
   }), [isMobile, isTablet, small, smallInspector, inspectorOpen, setInspectorOpen, layout, layoutState.setLayout]);

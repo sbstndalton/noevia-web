@@ -37,6 +37,15 @@ export async function enableSharing(scope: Scope, acknowledgeCleartext: boolean)
   return v;
 }
 
+/** Turns file sharing off (the same PUT with scope off, as classic's selector sends). Nothing in the Diary is changed or deleted. */
+export async function disableSharing(): Promise<Sharing> {
+  const r = await apiFetch('/api/profile/sharing', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scope: 'off', acknowledgeCleartext: false }) });
+  if (!r.ok) return fail(r, 'sharing');
+  const v = (await r.json().catch(() => null)) as Sharing | null;
+  if (!v) throw new Error('sharing unreadable');
+  return v;
+}
+
 export async function listAppPasswords(): Promise<AppPassword[]> {
   const r = await apiFetch('/api/profile/app-passwords');
   if (!r.ok) return fail(r, 'app passwords');
