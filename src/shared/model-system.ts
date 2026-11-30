@@ -29,5 +29,3 @@ export function isSystemModel(id: string): boolean {
   }
   return true;
 }
-
-export const SYSTEM_MODEL_LABEL = 'System · routing';

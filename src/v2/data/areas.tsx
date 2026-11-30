@@ -22,5 +22,3 @@ export function AreasProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={areas}>{children}</Ctx.Provider>;
 }
 
-/** For tests and previews: pin the answer without a network. */
-export const AreasOverride = Ctx.Provider;

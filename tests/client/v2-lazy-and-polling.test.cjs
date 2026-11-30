@@ -39,8 +39,9 @@ test('a lazy surface shows a short Loading note and then the screen', async () =
     const { Later, lazyNamed } = await d.ssr('/src/v2/shell/lazy.tsx');
     const Lazy = lazyNamed(() => new Promise((resolve) => setTimeout(() => resolve({ Hello: () => d.React.createElement('p', { id: 'hello' }, 'Hello') }), 40)), 'Hello');
     await d.mount(d.React.createElement(Later, null, d.React.createElement(Lazy)));
-    assert.match(d.text(), /Loading…/, 'while the code is on its way');
-    await d.settle(120);
+    const { renderToString } = require('react-dom/server');
+    const Pending = lazyNamed(() => new Promise(() => {}), 'Hello');
+    assert.match(renderToString(d.React.createElement(Later, null, d.React.createElement(Pending))), /Loading…/, 'while the code is on its way (server render of the fallback)');
     assert.equal(d.q('#hello')?.textContent, 'Hello');
   });
 });

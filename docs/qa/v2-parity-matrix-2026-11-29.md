@@ -222,10 +222,10 @@ These must be rewired to real v2 screens (or removed) before classic is deleted.
 | K5 | `shell/SettingsPanes.tsx:224,232` | `/settings/providers` | DONE (2026-11-29, G10): providers and ChatGPT are in v2 (G12) |
 | K6 | ~~`shell/SettingsPanes.tsx:280`~~ | ~~`/settings/data`~~ closed 2026-11-29: the link is replaced by an in-v2 "Open Your data" button | G5 |
 | K7 | ~~`surfaces/Diary.tsx:93`~~ | ~~`/diary`~~ closed 2026-11-29 (G12): the Diary link is gone; the one narrow note for a day the Diary keeps outside its day file now has an Open Files button instead of a link to `/diary` | E2, E6 |
-| K8 | `surfaces/Engine.tsx:81,306,316,349,394,431` | `/models` (five links, one helper) | F2 to F9 |
+| K8 | ~~`surfaces/Engine.tsx:81,306,316,349,394,431`~~ | ~~`/models` (five links, one helper)~~ closed 2026-11-29 (G14): all five links and the helper are gone; the empty Models list says an administrator adds models under Downloads, the preview text and two error fallbacks no longer name the classic page; `tests/client/v2-no-classic-links.test.cjs` guards it | F2 to F9 |
 | K9 | ~~`surfaces/Projects.tsx:154`~~ | ~~text "Add them in the classic project page"~~ closed 2026-11-29 (instructions are editable in v2) | D3 |
 | K10 | ~~`components/Composer.tsx:82`~~ | ~~text "Attach files in the classic chat"~~ closed 2026-11-29, and the chat Add menu now has a real Attach button for every chat (inside a project the Add menu adds files to the project; outside one the entry exists only with the unfinished switch, disabled) | C10 |
-| K11 | `shell/Rail.tsx:382` | `window.location.href = '/'` "Classic Noevia" (becomes a self-loop when v2 is at `/`) | Remove, or point at the opt-out during the soak stage |
+| K11 | ~~`shell/Rail.tsx:382`~~ | ~~`window.location.href = '/'` "Classic Noevia"~~ closed 2026-11-29 (G14): the menu item is removed; the PB28.1 branch adds the switch back for the soak stage only | Remove, or point at the opt-out during the soak stage |
 
 Total: 16 user-visible hand-offs in 7 files, counting each link (15 with the unfinished switch off; K10 shows only with it on). K9 and K10 were closed on 2026-11-29 by the Projects group.
 

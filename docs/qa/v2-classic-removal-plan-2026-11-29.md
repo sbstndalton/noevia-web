@@ -147,6 +147,47 @@ v2 imports 29 modules from outside `src/v2` directly (116 files once their own i
 | `components/notifications/notify.ts` | `use-chat.ts`, `SettingsPanes.tsx` | Move to `src/shared/` |
 | `contracts/*.json` (`folder-import`, `project-icons`, `project-limits`, `egress-grant`) | read by the server and by classic helpers | Stay (the server reads them). Not classic-only |
 
+### B2a. Shared modules relocated: DONE 2026-11-29 (branch `v2-novice`, group G14)
+
+Stage 5a is finished ahead of time. Every module under `src/` that v2 reaches now lives in `src/shared/`, moved with `git mv` (history kept), with **no re-export shims**: each import in `src/v2`, in the classic code and in the tests names the new path. The old paths in the B2 table above are the "from" side; the "to" side is:
+
+| From | To |
+|---|---|
+| `src/*.ts` and `src/*.tsx` that v2 reaches (82 files: `api`, `types`, `api-contract`, `request-cache`, `model-reads`, `settings-data`, `account-session`, `account-device-state`, `last-view`, `chat-drafts`, `page-drafts`, `user-preferences`, `chat-*`, `diary-*`, `spaces-*`, `specialists-api`, `coworker-form`, `area-gate`, `page-autosave`, `space-page-search`, `project-files`, `sources`, `folder-import`, `source-*`, `tool-*`, `transcript-*`, `response-style`, `memory-edit`, `stale-shell-guard`, `logo-calendar`, `hemisphere`, `passkey-later`, `code-panel-copy`, ...) | `src/shared/<same name>` |
+| `src/i18n/**` (88 files) | `src/shared/i18n/**` |
+| `components/DiaryModal.tsx` (`MarkdownPreview`, `splitUrlTail`, `tableEdges`) | `src/shared/markdown-preview.tsx` (the modal itself stays classic) |
+| `components/MathSpan.tsx`, `components/icons/**` | `src/shared/MathSpan.tsx`, `src/shared/icons/**` |
+| `components/RouteControls.tsx` (`isRouteTarget`, the reason keys) | `src/shared/route-target.ts` |
+| `components/SkillPinPicker.tsx` (`skillPinOptions`, `useSkillPinOptions`, `SkillPinOption`) | `src/shared/skill-pin-options.ts` (`SkillPinSelect` stays classic) |
+| `components/offsite-backup/GoogleDriveSetup.tsx` (`GoogleState`) | `src/shared/offsite-backup-types.ts` |
+| `components/code/api.ts`, `active-tasks.ts`, `decision-guard.ts` | `src/shared/code/api.ts`, `active-tasks.ts`, `decision-guard.ts` |
+| `components/research/api.ts`, `components/browser/api.ts` | `src/shared/research-api.ts`, `src/shared/browser-api.ts` |
+| `components/machines/api.ts` | `src/shared/machines-api.ts` |
+| `components/features/api.ts`, `useFeatureFlags.ts` | `src/shared/features/api.ts`, `useFeatureFlags.ts` |
+| `components/models/assignments.ts`, `delete-model-sequence.ts`, `mm.ts`, `orphan-files.ts` | `src/shared/models/` |
+| `components/notifications/notify.ts` | `src/shared/notify.ts` |
+| `components/data/readExport.ts`, `components/device/device-api.ts`, `components/useRefreshNote.ts` | `src/shared/readExport.ts`, `device-api.ts`, `useRefreshNote.ts` |
+| (new) | `src/shared/safe-storage.ts`: every `localStorage` and `sessionStorage` access in `src/v2` and `src/shared` goes through it (blocked storage no longer breaks v2) |
+
+`layout-mode` is not a module: v2 reads `public/layout-mode.js` through its own `src/v2/lib/layout-mode.ts`. `tests/client/src-path.cjs` is how the older source-reading tests find a file that moved.
+
+**Grep gate: run all of these before deleting classic (each must print nothing, and the tests pass):**
+
+```
+# 1. v2 and shared import nothing classic (src/v2 files sit one or two folders down, so "../../x" is src/x; "../components" is v2's own)
+grep -rnE "from '(\.\./){2}(components|App|main|styles|motion|i18n|api|types)\b" src/v2/surfaces src/v2/shell src/v2/lib src/v2/data src/v2/genui src/v2/components/*.tsx --include='*.ts' --include='*.tsx'
+grep -rnE "from '(\.\./){3}[a-zA-Z]" src/v2/components/ui --include='*.tsx' | grep -v "'\.\./\.\./\.\./shared/"
+grep -rnE "from '(\.\./)+(components|App|main|styles|motion|v2)\b" src/shared --include='*.ts' --include='*.tsx'
+# 2. v2 points nowhere classic (addresses, text, the switch)
+grep -rniE "href=.\{?[\"'\`]/(models|settings|\?ui)|ui=classic|\bclassic\b" src/v2 --include='*.tsx' --include='*.ts' | grep -vE "^[^:]+:[0-9]+:\s*(//|/?\*)" | grep -vE "(//|/\*).*classic"
+# 3. no raw storage access left in the code that survives
+grep -rnE "\b(localStorage|sessionStorage)\b" src/v2 src/shared --include='*.ts' --include='*.tsx' | grep -v "safe-storage.ts" | grep -vE ":[0-9]+:\s*(//|\*|/\*)"
+# 4. the tests that hold the same rules
+node --test tests/client/v2-no-classic-imports.test.cjs tests/client/v2-no-classic-links.test.cjs tests/client/v2-blocked-storage.test.cjs
+```
+
+The searches can print a comment that mentions an old name; the tests are the authority (they read the import paths and strip comments). Delete the stale `*.conflict1` and `*.conflict2` files first: they are copies of old sources and match the searches. After the classic code is deleted, `src/shared` and `src/v2` must still typecheck and build (`npx tsc --noEmit`, `npm run build:v2`): that is the proof nothing else was needed.
+
 ### B3. Things v2 needs that live in classic-only places
 
 - **Fonts.** `src/v2/tokens.css:314` names `"Inter Variable"`, but nothing in `src/v2` loads it (`grep -rn "font-face" src/v2` = 0); the font files and their `@font-face` rules are in classic's `src/styles/system/fonts.css`. In a v2-only browser session v2 probably falls back to Inter if installed or the system font. Check with a screenshot, then move `fonts.css` and the three `.woff2` files into `src/v2/assets/` (or load them from `ui-v2.html`). Not doing so loses the typeface when the classic CSS is deleted.
@@ -232,7 +273,7 @@ Every stage ends with the same three checks, plus its own: **CI green on DaPC** 
 | 2 Soak | One release, at least 14 days. Watch the classic-page counter (check 11), the old-path counter, errors, the owner's and members' complaints (file as labelled issues) | Classic counter zero for 7 days (or the owner says continue), no open "blocker" issue against v2. Then ask the owner | Same as 1b | Calendar time; S of work |
 | 3 Owner's yes | The owner writes that classic may be deleted | The message, quoted in the removal PR. Agents may not infer this from silence | n/a | S |
 | 4 Stop serving classic | Server: remove `/ui/classic` and `UI_DEFAULT`; `/` always v2; remove the "Classic Noevia" menu item and the switch. Classic files still in the image for one more release | Live click-through. Old-address test. `classic-final` release folder and image confirmed present | Point `current` at the `classic-final` release (`deployment.md:470`) | S client, S server |
-| 5a Move shared | If not done in stage 0: move the B2 modules to `src/shared/`, split `DiaryModal` and `RouteControls` | CI green; no behaviour change | Revert the PR | M |
+| 5a Move shared | **DONE 2026-11-29 (G14, see B2a):** the B2 modules are in `src/shared/`, `DiaryModal`, `RouteControls`, `SkillPinPicker` and `GoogleDriveSetup` are split | CI green; no behaviour change | Revert the PR | M |
 | 5b Delete classic code | One branch per area, merged in order (the owner wants areas, not tiny PRs): (1) tests and qa for classic areas, (2) `src/App.tsx` and `components/**`, (3) classic helpers and `api.ts` functions with no caller, (4) `src/styles/**` (after the fonts move), `src/motion`, `public/*.js`, classic scripts and the `lint:design` script, (5) `vite.config.ts`, `index.html`, `src/main.tsx`; `scripts/build.cjs` and `package.json` (drop `motion`, the `dev` and `build` scripts, `NOEVIA_SKIP_V2`); `tsconfig.json`; `README.md`; (6) `ui-v2.html` becomes `index.html` with `/ui-v2.html` kept as an alias for one release | At each branch: CI client job and browser suite, `check:boundaries`, `lint:v2`, the build output has no `index-*.js` classic chunk. At the end: `grep -rn "src/components" src` and the cross-import check show no dangling import. Dist size recorded | Revert the branch; or the tagged release | L (about 3 days; mostly deletion and test triage of the 135 mixed tests) |
 | 6 Server clean-up | In the Rust repo: remove classic-only static files and header rules, update or remove the route test tied to `src/routes.ts` (check 2), trim the SPA path list, remove routes whose features the owner dropped and whose logs show no caller (check 8) | Server tests green; QA-member click-through; owner is told what was removed | Previous server release | M |
 | 7 Record | Changelog entry, delete merged branches (only main stays), remove the `classic-final` image after two clean releases, update `AGENTS.md` and the README | | n/a | S |

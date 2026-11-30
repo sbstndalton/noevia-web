@@ -2,7 +2,7 @@
 // Classic's SetupWizard.tsx and AuthGate.tsx decide the same things; the step ids are classic's own because the server
 // keeps "which steps this account has passed" under those names (setup-progress.ts), so either UI resumes the other.
 import { classifyOrigin } from '../../shared/browser-support';
-import { SETUP_STEPS, type SetupStep } from '../../shared/setup-progress';
+import type { SetupStep } from '../../shared/setup-progress';
 import { plainError } from './errors';
 import { newPasswordProblem } from './get-in-model';
 
@@ -33,9 +33,6 @@ export function stepsFor(mode: WizardMode, offers: Offers): WizardStep[] {
   const steps = mode === 'invited' ? optional.filter((s) => s !== 'provider') : optional;
   return mode === 'fresh' ? ['welcome', 'account', ...steps] : steps;
 }
-
-/** Steps worth recording as passed (classic records the same five). */
-export const RECORDED_STEPS: readonly SetupStep[] = SETUP_STEPS;
 
 /** The step a resumed wizard opens at when the record of passed steps cannot be read: the first one the server does not already show as done. */
 export function guessResumeStep(mode: 'resume' | 'invited', diaryEnabled: boolean): SetupStep {

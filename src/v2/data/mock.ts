@@ -23,8 +23,6 @@ export const EFFORTS: { id: Effort; hint: string }[] = [
   { id: 'Max', hint: 'Slowest; holds a GPU the longest' },
 ];
 
-export const ENGINE_DEFAULT_MODEL = 'flash-next';
-
 /** `active` marks a chat with something new or still running (Gemini-style dot in All). */
 export interface ChatSummary { id: string; title: string; when: string; project?: string; active?: boolean }
 
@@ -99,11 +97,6 @@ export const HARNESSES = [
   { id: 'opencode', name: 'OpenCode', group: 'local' as const, hint: 'Coding agent on a local model' },
   { id: 'hermes', name: 'Hermes', group: 'local' as const, hint: 'Autonomous, skills and memory' },
   { id: 'claude-code', name: 'Claude Code', group: 'subscription' as const, hint: 'Your Claude plan' },
-];
-
-export const NEEDS_YOU = [
-  { id: 'n1', agent: 'Researcher', what: 'Proposes 3 changes to HomeLab/pages/kv-offload.md' },
-  { id: 'n2', agent: 'Overseer', what: 'Wants to run `cargo test` in noevia-rs' },
 ];
 
 export const PROJECTS = [

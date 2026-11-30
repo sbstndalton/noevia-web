@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../shared/api';
 import {
-  describeAgentsError, hasLiveRun, parseAudit, parseFeed, parseRunReason, parseRuns, parseSettings, parseSummary, pollDelayMs, sinceToSend,
+  describeAgentsError, hasLiveRun, parseFeed, parseRunReason, parseRuns, parseSettings, parseSummary, pollDelayMs, sinceToSend,
   POLL_FAST_AFTER_RUN_MS,
   type QueuedReason, type ParsedAuditEntry, type ParsedFeedItem, type ParsedRun, type ParsedSettings, type ParsedSummary,
 } from './agents-parse';
@@ -149,11 +149,6 @@ export async function putAgentsSettings(patch: { paused?: boolean; dailyTokenCap
 export async function stopAllAgents(): Promise<{ paused: boolean; cancelled: number }> {
   const raw = (await agentsFetch('/api/agents/stop', { method: 'POST', json: {} })) as { paused?: unknown; cancelled?: unknown };
   return { paused: raw?.paused === true, cancelled: typeof raw?.cancelled === 'number' ? raw.cancelled : 0 };
-}
-
-export async function fetchAgentsAudit(params: { before?: number; limit?: number } = {}): Promise<AgentsAuditEntry[]> {
-  const raw = await agentsFetch(`/api/agents/audit${buildQuery({ before: params.before, limit: params.limit ?? 50 })}`);
-  return parseAudit(raw);
 }
 
 /** A queued run's reason is re-read at most this often. */

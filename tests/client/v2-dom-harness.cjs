@@ -47,12 +47,16 @@ async function withDom(server, { role = 'admin', hash = '#/chat', handler = () =
   const { ShellContext } = await ssr('/src/v2/shell/shell-context.tsx');
   const shell = { isMobile: false, isTablet: false, inspectorOpen: false, setInspectorOpen() {}, openHistory() {}, openSettings() {}, layout: {}, setLayout() {} };
   const session = { user: { id: 'u1', username: 'someone', displayName: 'Someone', role }, signOut: async () => {} };
-  const mount = (el) => act(async () => { root.render(React.createElement(SessionContext.Provider, { value: session }, React.createElement(ShellContext.Provider, { value: shell }, el))); });
-  const settle = (ms = 60) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const settle = async (ms = 60) => {
+    await act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+    // A screen fetched on first use (React.lazy, src/v2/shell/lazy.tsx) shows its Loading note until its chunk arrives; on a busy machine that takes longer than any fixed pause.
+    for (let i = 0; i < 120 && w.document.querySelector('[data-lazy-loading]'); i++) await act(async () => { await new Promise((r) => setTimeout(r, 25)); });
+  };
+  const mount = async (el) => { await act(async () => { root.render(React.createElement(SessionContext.Provider, { value: session }, React.createElement(ShellContext.Provider, { value: shell }, el))); }); if (w.document.querySelector('[data-lazy-loading]')) await settle(0); };
   const q = (sel) => w.document.querySelector(sel);
   const qa = (sel) => [...w.document.querySelectorAll(sel)];
   const byText = (sel, text) => qa(sel).find((n) => n.textContent.includes(text));
-  const click = (el) => act(async () => { el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); });
+  const click = async (el) => { await act(async () => { el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); }); if (w.document.querySelector('[data-lazy-loading]')) await settle(0); };
   const setValue = (el, value) => act(async () => {
     const proto = el instanceof w.HTMLTextAreaElement ? w.HTMLTextAreaElement.prototype : w.HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
