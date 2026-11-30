@@ -548,4 +548,9 @@ export const FR_FR_PROJECTS: Record<ProjectsKey, string> = {
   "projects.status.queued": "En attente de lecture",
   "projects.code.starting": "Démarrage…",
   "projects.code.refresh": "Actualiser",
+  "projects.sync.skipped.one": "Un fichier des dossiers liés n’a pas pu être lu.",
+  "projects.sync.skipped.other": "{count} fichiers des dossiers liés n’ont pas pu être lus.",
+  "projects.sync.failed": "Les dossiers liés n’ont pas pu être actualisés à l’instant. Noevia réessaie d’elle-même.",
+  "projects.sync.dismiss": "Ignorer",
+  "projects.sync.title": "Dossiers liés",
 };

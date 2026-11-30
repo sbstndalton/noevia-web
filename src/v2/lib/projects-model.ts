@@ -3,6 +3,7 @@
 // server's answers come from the same modules classic uses (sources.ts, project-files.ts, source-status.ts,
 // folder-import.ts); this file only turns them into plain words for a person who is not an expert.
 import type { Project, ProjectFile } from '../../shared/types';
+import { projectImageUrl } from '../../shared/api';
 import { uploadLimit } from '../../shared/sources';
 import '../i18n/projects';
 import { t, tPlural } from '../i18n';
@@ -61,6 +62,8 @@ export interface FileRow {
   path: string;
   kind: 'file' | 'image';
   originalHref?: string;
+  /** A picture's own address (classic's thumbnail): an image source, or an earlier image upload. */
+  imageSrc?: string;
 }
 
 /** The short reading status of a file, in plain words. */
@@ -101,10 +104,11 @@ export function fileRows(project: Project): { rows: FileRow[]; readable: number;
       originalHref: f.attachment || f.document?.byteHash
         ? `/api/projects/${encodeURIComponent(project.id)}/${f.attachment ? 'uploads' : 'documents'}/original?name=${encodeURIComponent(f.name)}`
         : undefined,
+      imageSrc: f.attachment?.assetId ? projectImageUrl(project.id, f.attachment.assetId) : undefined,
     };
   };
   const earlierImages: FileRow[] = (project.assets || []).filter((a) => !a.sourceName).map((a) => ({
-    key: `image:${a.id}`, name: a.name, label: a.name, status: t('projects.status.earlierPicture'), bytes: a.bytes, unreadable: false, action: 'remove', path: a.id, kind: 'image',
+    key: `image:${a.id}`, name: a.name, label: a.name, status: t('projects.status.earlierPicture'), bytes: a.bytes, unreadable: false, action: 'remove', path: a.id, kind: 'image', imageSrc: projectImageUrl(project.id, a.id),
   }));
   const rows = [...(project.files || []).map(base), ...earlierImages];
   const counts = sourceCounts(project);

@@ -548,4 +548,9 @@ export const DE_DE_PROJECTS: Record<ProjectsKey, string> = {
   "projects.status.queued": "Wartet aufs Lesen",
   "projects.code.starting": "Startet …",
   "projects.code.refresh": "Aktualisieren",
+  "projects.sync.skipped.one": "Eine Datei in den verknüpften Ordnern konnte nicht gelesen werden.",
+  "projects.sync.skipped.other": "{count} Dateien in den verknüpften Ordnern konnten nicht gelesen werden.",
+  "projects.sync.failed": "Die verknüpften Ordner konnten gerade nicht aktualisiert werden. Noevia versucht es von selbst erneut.",
+  "projects.sync.dismiss": "Ausblenden",
+  "projects.sync.title": "Verknüpfte Ordner",
 };

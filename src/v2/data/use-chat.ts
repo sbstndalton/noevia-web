@@ -26,6 +26,7 @@ import {
 } from '../../shared/transcript-variants';
 import type { ChatMeta, HistoryEntry, Message, ReplyPause, ToolCallView } from '../../shared/types';
 import { useOpenApprovals } from './open-approvals';
+import { markChatStreaming } from './streaming-state';
 import type { ChatRow } from './workspace';
 import { useWorkspace } from './workspace';
 
@@ -61,6 +62,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
   const loadedFor = useRef<string | null>(null);
   const chatRef = useRef(chat);
   chatRef.current = chat;
+  // The background source sync waits while a reply is coming in (use-source-sync.ts).
+  useEffect(() => { markChatStreaming(chatId, streaming); return () => markChatStreaming(chatId, false); }, [chatId, streaming]);
 
   const setMessages = useCallback((next: Message[] | ((prev: Message[]) => Message[])) => {
     ref.current = typeof next === 'function' ? next(ref.current) : next;

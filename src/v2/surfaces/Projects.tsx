@@ -23,6 +23,7 @@ import { Composer } from '../components/Composer';
 import { uid } from '../data/use-chat';
 import { queueProjectChat } from '../data/new-chat';
 import { shortAge, useWorkspace } from '../data/workspace';
+import { useSourceSync } from '../data/use-source-sync';
 import { useShowUnfinished } from '../lib/unfinished';
 import { createProject, deleteProject } from '../../shared/api';
 import type { Project } from '../../shared/types';
@@ -192,6 +193,9 @@ function CardStack({ project }: { project: Project }) {
 
 export function ProjectHome({ project }: { project: Project }) {
   const t = useT();
+  const { refresh } = useWorkspace();
+  // B3: linked storage folders are read again on their own while this project is open (see data/use-source-sync.ts).
+  const sync = useSourceSync(project, refresh);
   const chats = [...(project.chats || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 8);
   const archive = useSetArchived();
   const [confirming, setConfirming] = useState<Project | null>(null);
@@ -217,6 +221,15 @@ export function ProjectHome({ project }: { project: Project }) {
           </Card>
         )}
         {archive.error && <p role="alert" className="text-sm text-danger">{archive.error}</p>}
+        {sync.note && (
+          <div role="status" aria-label={t('projects.sync.title')} data-testid="source-sync-note" className="flex flex-col gap-1 rounded-md border border-border px-3 py-2 text-sm text-fg-muted">
+            <span className="flex items-start gap-2">
+              <span className="min-w-0 flex-1">{sync.note.kind === 'skipped' ? t.plural('projects.sync.skipped', sync.note.count ?? 1) : sync.note.text}</span>
+              <Button size="sm" variant="ghost" onClick={sync.dismiss}>{t('projects.sync.dismiss')}</Button>
+            </span>
+            {sync.note.kind === 'skipped' && <ul className="flex flex-col gap-0.5 text-xs text-fg-subtle">{sync.note.text.split('\n').map((line, i) => <li key={i} className="break-words">{line}</li>)}</ul>}
+          </div>
+        )}
         <ArchiveDialog project={confirming} onClose={() => setConfirming(null)} onArchive={(p) => { setConfirming(null); void archive.set(p, true).then((ok) => { if (ok) go('projects'); }); }} />
         <Composer placeholder={t('projects.home.ask', { name: project.name })} project={project} onSend={(text) => { const id = uid(); queueProjectChat({ chatId: id, projectId: project.id, text }); go('chat', id); }} />
         <div className="flex flex-col">

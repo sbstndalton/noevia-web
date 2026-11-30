@@ -547,5 +547,10 @@ export const EN_GB_PROJECTS = {
   "projects.status.queued": "Waiting to be read",
   "projects.code.starting": "Starting…",
   "projects.code.refresh": "Refresh",
+  "projects.sync.skipped.one": "One file in the linked folders could not be read.",
+  "projects.sync.skipped.other": "{count} files in the linked folders could not be read.",
+  "projects.sync.failed": "The linked folders could not be refreshed just now. Noevia tries again by itself.",
+  "projects.sync.dismiss": "Dismiss",
+  "projects.sync.title": "Linked folders",
 };
 export type ProjectsKey = keyof typeof EN_GB_PROJECTS;

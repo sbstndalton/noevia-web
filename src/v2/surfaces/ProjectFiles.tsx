@@ -27,7 +27,9 @@ function FileLine({ row, onAsk, busy, skill }: { row: FileRow; onAsk: (r: FileRo
   const Icon = row.kind === 'image' ? ImageIcon : FileText;
   return (
     <li className="flex items-center gap-2 border-t border-border py-2 text-sm first:border-t-0">
-      <Icon className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} />
+      {row.imageSrc
+        ? <img src={row.imageSrc} alt="" loading="lazy" className="size-8 shrink-0 rounded-sm border border-border object-cover" />
+        : <Icon className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} />}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate" title={row.name}>{row.name}</span>
         <span className="truncate text-xs text-fg-subtle">{skill && !row.unreadable ? t('projects.files.skillFile') : row.status}</span>

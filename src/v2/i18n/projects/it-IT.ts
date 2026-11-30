@@ -548,4 +548,9 @@ export const IT_IT_PROJECTS: Record<ProjectsKey, string> = {
   "projects.status.queued": "In attesa di essere letto",
   "projects.code.starting": "Avvio…",
   "projects.code.refresh": "Aggiorna",
+  "projects.sync.skipped.one": "Non è stato possibile leggere un file nelle cartelle collegate.",
+  "projects.sync.skipped.other": "Non è stato possibile leggere {count} file nelle cartelle collegate.",
+  "projects.sync.failed": "Le cartelle collegate non si sono potute aggiornare ora. Noevia riprova da sola.",
+  "projects.sync.dismiss": "Chiudi",
+  "projects.sync.title": "Cartelle collegate",
 };

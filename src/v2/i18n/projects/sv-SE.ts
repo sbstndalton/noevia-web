@@ -548,4 +548,9 @@ export const SV_SE_PROJECTS: Record<ProjectsKey, string> = {
   "projects.status.queued": "Väntar på att läsas",
   "projects.code.starting": "Startar …",
   "projects.code.refresh": "Uppdatera",
+  "projects.sync.skipped.one": "En fil i de länkade mapparna gick inte att läsa.",
+  "projects.sync.skipped.other": "{count} filer i de länkade mapparna gick inte att läsa.",
+  "projects.sync.failed": "De länkade mapparna kunde inte uppdateras just nu. Noevia försöker igen av sig själv.",
+  "projects.sync.dismiss": "Dölj",
+  "projects.sync.title": "Länkade mappar",
 };

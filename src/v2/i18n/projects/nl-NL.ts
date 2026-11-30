@@ -548,4 +548,9 @@ export const NL_NL_PROJECTS: Record<ProjectsKey, string> = {
   "projects.status.queued": "Wacht om gelezen te worden",
   "projects.code.starting": "Starten…",
   "projects.code.refresh": "Vernieuwen",
+  "projects.sync.skipped.one": "Eén bestand in de gekoppelde mappen kon niet worden gelezen.",
+  "projects.sync.skipped.other": "{count} bestanden in de gekoppelde mappen konden niet worden gelezen.",
+  "projects.sync.failed": "De gekoppelde mappen konden nu niet worden bijgewerkt. Noevia probeert het zelf opnieuw.",
+  "projects.sync.dismiss": "Verbergen",
+  "projects.sync.title": "Gekoppelde mappen",
 };

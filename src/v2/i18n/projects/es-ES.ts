@@ -548,4 +548,9 @@ export const ES_ES_PROJECTS: Record<ProjectsKey, string> = {
   "projects.status.queued": "Esperando a ser leído",
   "projects.code.starting": "Iniciando…",
   "projects.code.refresh": "Actualizar",
+  "projects.sync.skipped.one": "No se pudo leer un archivo de las carpetas vinculadas.",
+  "projects.sync.skipped.other": "No se pudieron leer {count} archivos de las carpetas vinculadas.",
+  "projects.sync.failed": "Las carpetas vinculadas no se pudieron actualizar ahora. Noevia lo intentará de nuevo por sí sola.",
+  "projects.sync.dismiss": "Descartar",
+  "projects.sync.title": "Carpetas vinculadas",
 };

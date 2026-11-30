@@ -548,4 +548,9 @@ export const PT_BR_PROJECTS: Record<ProjectsKey, string> = {
   "projects.status.queued": "Aguardando leitura",
   "projects.code.starting": "Iniciando…",
   "projects.code.refresh": "Atualizar",
+  "projects.sync.skipped.one": "Não foi possível ler um arquivo das pastas vinculadas.",
+  "projects.sync.skipped.other": "Não foi possível ler {count} arquivos das pastas vinculadas.",
+  "projects.sync.failed": "As pastas vinculadas não puderam ser atualizadas agora. O Noevia tenta de novo sozinho.",
+  "projects.sync.dismiss": "Dispensar",
+  "projects.sync.title": "Pastas vinculadas",
 };

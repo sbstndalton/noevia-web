@@ -1,6 +1,6 @@
 import { adoptGeneratedTitle, deriveChatTitle, titleAfterSend } from './shared/chat-title';
 import { ShellIcon } from './components/ShellIcon';
-import { sourceRefresher } from './source-refresh';
+import { sourceRefresher } from './shared/source-refresh';
 import { dismissSkippedToast, mentionsStorageLogin, resolveSkippedToast, skippedToastDismissed, sourceRefreshFailure, type SkippedToastState } from './shared/source-status';
 import { useAppearance } from './useAppearance';
 import { useWorkspaceChanged } from './components/data/workspace-changed';

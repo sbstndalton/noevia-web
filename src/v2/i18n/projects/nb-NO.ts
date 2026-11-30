@@ -548,4 +548,9 @@ export const NB_NO_PROJECTS: Record<ProjectsKey, string> = {
   "projects.status.queued": "Venter på å bli lest",
   "projects.code.starting": "Starter …",
   "projects.code.refresh": "Oppdater",
+  "projects.sync.skipped.one": "Én fil i de koblede mappene kunne ikke leses.",
+  "projects.sync.skipped.other": "{count} filer i de koblede mappene kunne ikke leses.",
+  "projects.sync.failed": "De koblede mappene kunne ikke oppdateres akkurat nå. Noevia prøver på nytt av seg selv.",
+  "projects.sync.dismiss": "Skjul",
+  "projects.sync.title": "Koblede mapper",
 };
