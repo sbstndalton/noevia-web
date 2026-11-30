@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useFeatureFlags } from '../features/useFeatureFlags';
-import { fetchBrowser } from './api';
+import { useFeatureFlags } from '../../shared/features/useFeatureFlags';
+import { fetchBrowser } from '../../shared/browser-api';
 
 /** True when this viewer may use Browser mode here: the feature is on and the server says yes (admins). */
 export function useBrowserAccess(projectId: string): boolean {

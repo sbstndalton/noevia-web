@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { fetchChatGptModels, refreshChatGptModels } from '../../shared/api';
-import { refreshOutcome } from '../../components/useRefreshNote';
+import { refreshOutcome } from '../../shared/useRefreshNote';
 import type { InstalledModel, Project, Provider } from '../../shared/types';
 import { modelDisplayName } from '../../shared/model-display-name';
 import { cn } from '../lib/utils';

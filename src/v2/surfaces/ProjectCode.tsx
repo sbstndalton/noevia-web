@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ban, RefreshCw } from 'lucide-react';
-import { PLANNER_PREPARATION, cancelTask, decideTask, fetchCode, isUnreadableTask, startTask, type CodeAction, type CodeState, type CodeTask, type UnreadableTask } from '../../components/code/api';
-import { isDecisionStale } from '../../components/code/decision-guard';
+import { PLANNER_PREPARATION, cancelTask, decideTask, fetchCode, isUnreadableTask, startTask, type CodeAction, type CodeState, type CodeTask, type UnreadableTask } from '../../shared/code/api';
+import { isDecisionStale } from '../../shared/code/decision-guard';
 import { effectivePreparationId, offeredPreparations } from '../../shared/code-panel-copy';
 import type { Project } from '../../shared/types';
 import { Badge } from '../components/ui/badge';

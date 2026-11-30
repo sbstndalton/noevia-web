@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, JSX } from 'react';
 import type { LiveStats, ReplyTelemetry, RoutingDecision } from '../shared/types';
-import { Icon } from './icons/Icon';
+import { Icon } from '../shared/icons/Icon';
 import { RoutingDetails } from './ChatView';
 import { isDisplayableRoutingDecision } from '../shared/current-routing';
 import { useT } from '../shared/i18n';

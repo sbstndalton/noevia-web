@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useFeatureFlags } from '../features/useFeatureFlags';
-import { fetchResearch } from './api';
+import { useFeatureFlags } from '../../shared/features/useFeatureFlags';
+import { fetchResearch } from '../../shared/research-api';
 
 /** True when this viewer may use deep research here: feature on and the server says yes (admins only). */
 export function useResearchAccess(projectId: string): boolean {

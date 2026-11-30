@@ -16,8 +16,8 @@ import type { MessageKey } from '../../shared/i18n';
 import { notifyModelsChanged } from '../../shared/models-changed';
 import { formatNumber, formatPercent } from '../../shared/number-format';
 import { appLocale } from '../../shared/user-preferences';
-import { fetchMachineModels, fetchMachines, fetchMachineTune, machineAction, MachineError, machineTuneAction, parsePort } from './api';
-import type { EmbeddingTarget, Machine, MachineAction, MachineMeasured, MachineService, MachineServiceId, MachinesView, MachineTuneResult, MachineTuneStatus } from './api';
+import { fetchMachineModels, fetchMachines, fetchMachineTune, machineAction, MachineError, machineTuneAction, parsePort } from '../../shared/machines-api';
+import type { EmbeddingTarget, Machine, MachineAction, MachineMeasured, MachineService, MachineServiceId, MachinesView, MachineTuneResult, MachineTuneStatus } from '../../shared/machines-api';
 import './machines.css';
 
 const SERVICE_LABEL: Record<MachineServiceId, MessageKey> = {
@@ -207,7 +207,7 @@ export function InferenceMachinesSettings(): JSX.Element {
     setBusy('reindex'); setError(''); setStatus('');
     try {
       // The model manager modules stay in their lazy chunk (core tests/server/i18n.test.cjs): loaded on demand here.
-      const { switchEmbedding } = await import('../models/assignments');
+      const { switchEmbedding } = await import('../../shared/models/assignments');
       const outcome = await switchEmbedding({ model: target.model, profile: target.profile }, target.baseUrl);
       if (!live.current) return;
       setReindex(null);

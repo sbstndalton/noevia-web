@@ -1,4 +1,4 @@
-import { apiFetch } from '../../shared/api';
+import { apiFetch } from './api';
 
 export interface ResearchBudget { maxWebCalls: number; maxMs: number; resultsPerQuery: number }
 export interface ResearchJob {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { bytes, ctxShort, errorText, gb, human, mm, num, size, tokens } from './mm';
+import { bytes, ctxShort, errorText, gb, human, mm, num, size, tokens } from '../../shared/models/mm';
 import { registerSafeDefaults } from './register';
 import { useT } from '../../shared/i18n';
 import type { MessageKey, Translate } from '../../shared/i18n';

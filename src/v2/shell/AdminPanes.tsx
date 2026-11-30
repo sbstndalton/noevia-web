@@ -9,7 +9,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { createInvitation, createRecovery, deleteUser, fetchUsers, setUserDisabled, type AuthUser } from '../../shared/api';
-import { FEATURES_CHANGED, fetchFeatureSettings, saveFeature, type FeatureInfo } from '../../components/features/api';
+import { FEATURES_CHANGED, fetchFeatureSettings, saveFeature, type FeatureInfo } from '../../shared/features/api';
 import { t } from '../../shared/i18n';
 import type { MessageKey } from '../../shared/i18n';
 import { useSession } from '../data/session';

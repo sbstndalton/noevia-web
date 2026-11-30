@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import type { CodeApproval, CodeTask, PipelineCheckStatus, PipelineEvidence, PipelineLifecycle, PipelineTests } from './api';
+import type { CodeApproval, CodeTask, PipelineCheckStatus, PipelineEvidence, PipelineLifecycle, PipelineTests } from '../../shared/code/api';
 import { useT } from '../../shared/i18n';
 import { formatDuration } from '../../shared/number-format';
 import { appLocale } from '../../shared/user-preferences';

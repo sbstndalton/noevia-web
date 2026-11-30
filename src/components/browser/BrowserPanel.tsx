@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { cancelBrowserTask, decideBrowserTask, fetchBrowser, startBrowserTask } from './api';
-import { isUnreadableBrowserTask } from './api';
-import type { BrowserState, BrowserTask, UnreadableBrowserTask } from './api';
+import { cancelBrowserTask, decideBrowserTask, fetchBrowser, startBrowserTask } from '../../shared/browser-api';
+import { isUnreadableBrowserTask } from '../../shared/browser-api';
+import type { BrowserState, BrowserTask, UnreadableBrowserTask } from '../../shared/browser-api';
 import { fetchProfile } from '../../shared/api';
 import { useT } from '../../shared/i18n';
-import { isDecisionStale } from '../code/decision-guard';
+import { isDecisionStale } from '../../shared/code/decision-guard';
 import { ConfirmDialog } from '../ContextMenu';
 import { EmptyState } from '../EmptyState';
 import { ShellIcon } from '../ShellIcon';

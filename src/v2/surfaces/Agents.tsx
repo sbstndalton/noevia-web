@@ -40,7 +40,7 @@ import {
   type ApprovalState,
 } from '../data/agents-api';
 import { describeQueuedReason } from '../data/agents-parse';
-import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval } from '../../components/code/api';
+import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval } from '../../shared/code/api';
 import { shortAge } from '../data/workspace';
 import { fetchPermittedTools, ToolsPreparingError } from '../../shared/api';
 import type { PermittedBox } from '../../shared/tool-catalogue';

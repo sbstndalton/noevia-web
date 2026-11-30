@@ -1,7 +1,7 @@
 // D9 / H3: the project's Code tab and the header's active-tasks line. Pure wording and rules (no React), loaded directly by
 // tests/client/v2-project-code.test.cjs and v2-code-pipeline.test.cjs.
-import type { CodeAction, CodeState, CodeTask, NetworkActivity, PreparationMode } from '../../components/code/api';
-import type { ActiveTask } from '../../components/code/active-tasks';
+import type { CodeAction, CodeState, CodeTask, NetworkActivity, PreparationMode } from '../../shared/code/api';
+import type { ActiveTask } from '../../shared/code/active-tasks';
 import { plainError } from './errors';
 import { ACTION_LABEL } from './task-model';
 import { formatSpan } from './pipeline-model';

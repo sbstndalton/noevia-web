@@ -1,6 +1,6 @@
 import { ShieldQuestion } from 'lucide-react';
 import { Button } from './ui/button';
-import type { CodeApproval } from '../../components/code/api';
+import type { CodeApproval } from '../../shared/code/api';
 import { ACTION_LABEL, hasStandingAnswer, isNoChange } from '../lib/task-model';
 import { acceptLabel, isPipelineCard, planView } from '../lib/pipeline-model';
 import { AcceptSummary, AcceptWhat, ReviewVerdict } from './PipelineCards';

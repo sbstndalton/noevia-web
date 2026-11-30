@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ban } from 'lucide-react';
 import { Button } from './ui/button';
-import { cancelTask, decideTask, fetchTask, type CodeTask, type UnreadableTask } from '../../components/code/api';
-import { isDecisionStale } from '../../components/code/decision-guard';
+import { cancelTask, decideTask, fetchTask, type CodeTask, type UnreadableTask } from '../../shared/code/api';
+import { isDecisionStale } from '../../shared/code/decision-guard';
 import { TASK_FINAL } from '../../shared/chat-mode';
 import type { CoworkTaskRef } from '../../shared/types';
 import { plainError } from '../lib/errors';

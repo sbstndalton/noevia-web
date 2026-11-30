@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { SessionContext } from './session';
 import { useFeature } from './features';
-import type { FeatureName } from '../../components/features/api';
+import type { FeatureName } from '../../shared/features/api';
 
 export type GateAccess = 'off' | 'checking' | 'allowed' | 'denied';
 

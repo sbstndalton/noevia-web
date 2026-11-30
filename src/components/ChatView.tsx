@@ -11,7 +11,7 @@ import { failureCopy } from '../shared/failure-copy';
 import { addAttachedNames } from '../shared/attached-files';
 import { ShellIcon } from './ShellIcon';
 import { ChevronLeft, SendIcon, SlidersIcon } from './Icons';
-import { Icon } from './icons/Icon';
+import { Icon } from '../shared/icons/Icon';
 import { ComposerModel } from './ComposerModel';
 import { MarkdownPreview } from '../shared/markdown-preview';
 import { ModelPopup } from './ModelPopup';

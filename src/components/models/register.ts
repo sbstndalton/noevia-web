@@ -1,5 +1,5 @@
 import { apiFetch } from '../../shared/api';
-import { errorText, mm } from './mm';
+import { errorText, mm } from '../../shared/models/mm';
 import { interfaceLocale, t } from '../../shared/i18n';
 import { translatePlural } from '../../shared/i18n/core';
 

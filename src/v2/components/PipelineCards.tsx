@@ -1,4 +1,4 @@
-import type { CodeApproval, CodeReview, CodeTask, PipelineCheckStatus, PipelineEvidence, PipelineTests } from '../../components/code/api';
+import type { CodeApproval, CodeReview, CodeTask, PipelineCheckStatus, PipelineEvidence, PipelineTests } from '../../shared/code/api';
 import { cn } from '../lib/utils';
 import {
   CHECK_STATUS, STAGE_STATE, acceptSentence, changedFileCount, checkName, severityWord, shortHash, shortSha, stageStrip, testsLine, verdictLine, withheldText, isPipelineCard, planView,

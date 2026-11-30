@@ -1,5 +1,5 @@
 // A6 native-app sign-in approval page: rules and wording, pure. The calls are classic's own components/device/device-api.ts.
-import { DeviceApiError } from '../../components/device/device-api';
+import { DeviceApiError } from '../../shared/device-api';
 
 /** The page is for the address /device (and /device/). */
 export const isDevicePath = (pathname: string) => /^\/device\/?$/.test(pathname);

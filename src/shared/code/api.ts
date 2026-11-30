@@ -1,5 +1,5 @@
-import { apiFetch } from '../../shared/api';
-import { cached } from '../../shared/request-cache';
+import { apiFetch } from '../api';
+import { cached } from '../request-cache';
 import { announceCodeTaskAnswer } from './active-tasks';
 
 /** noevia's own action classes, as `server/code-actions.cjs` names them. */

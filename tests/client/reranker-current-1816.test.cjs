@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 const exports_ = {};
-const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/components/models/assignments.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/shared/models/assignments.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 vm.runInNewContext(code, { exports: exports_, require: () => ({ apiFetch: async () => ({}) }), Error, JSON });
 const { rerankerCurrent } = exports_;
 const tei = { id: 'tei', backend: 'tei', model: 'synthetic-tei' };

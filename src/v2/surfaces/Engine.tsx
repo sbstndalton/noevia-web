@@ -18,7 +18,7 @@ import { StatusDot } from '../components/StatusDot';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { useShell } from '../shell/shell-context';
 import { fetchInstalledModels, fetchUsage } from '../../shared/api';
-import { fetchMachines, type MachineServiceId, type MachinesView } from '../../components/machines/api';
+import { fetchMachines, type MachineServiceId, type MachinesView } from '../../shared/machines-api';
 import type { InstalledModel, UsageSummary } from '../../shared/types';
 import { isSleeping } from '../../shared/model-residency';
 import { useShowUnfinished } from '../lib/unfinished';

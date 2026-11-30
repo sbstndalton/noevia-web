@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useFeatureFlags } from '../features/useFeatureFlags';
-import { fetchCodeAccess } from './api';
+import { useFeatureFlags } from '../../shared/features/useFeatureFlags';
+import { fetchCodeAccess } from '../../shared/code/api';
 import { resolvedCodeAccess, syncCodeAccess } from './code-access-state';
 import type { CodeAccessSnapshot, CodeAccessState } from './code-access-state';
 export type { CodeAccessState } from './code-access-state';

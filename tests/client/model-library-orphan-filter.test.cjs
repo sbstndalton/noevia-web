@@ -6,7 +6,7 @@ function load(file) {
   new Function('module', 'exports', 'require', code)(m, m.exports, require);
   return m.exports;
 }
-const { filterOrphanFiles } = load('components/models/orphan-files.ts');
+const { filterOrphanFiles } = load('shared/models/orphan-files.ts');
 
 const files = [
   { name: 'setup-a.gguf' },

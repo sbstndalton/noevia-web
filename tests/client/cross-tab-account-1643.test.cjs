@@ -80,7 +80,7 @@ async function twoTabs(fn) {
       drafts: await load('/src/shared/chat-drafts.ts'),
       cache: await load('/src/shared/request-cache.ts'),
       prefs: await load('/src/shared/user-preferences.ts'),
-      flags: await load('/src/components/features/useFeatureFlags.ts'),
+      flags: await load('/src/shared/features/useFeatureFlags.ts'),
       // Run code "inside" a tab: the module under test reads window/document at call time.
       in(run) { globalThis.window = env.window; globalThis.document = env.document; return run(); },
     };
@@ -247,8 +247,8 @@ test('an answer still in flight for stale tab A cannot store A\'s preferences un
 }));
 
 test('the feature-flag cache write is guarded the same way', () => {
-  const hook = fs.readFileSync(path.join(root, 'src/components/features/useFeatureFlags.ts'), 'utf8');
-  assert.match(hook, /import \{ accountChangedElsewhere \} from '\.\.\/\.\.\/shared\/account-session';/);
+  const hook = fs.readFileSync(path.join(root, 'src/shared/features/useFeatureFlags.ts'), 'utf8');
+  assert.match(hook, /import \{ accountChangedElsewhere \} from '\.\.\/account-session';/);
   assert.match(hook, /if \(accountChangedElsewhere\(\)\) return;\n\s*try \{ localStorage\.setItem\(CACHE_KEY/);
 });
 

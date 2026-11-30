@@ -1,7 +1,7 @@
 import { apiFetch, fetchAutoRoles } from '../../shared/api';
-import { fetchAssignments } from '../../components/models/assignments';
-import { mm } from '../../components/models/mm';
-import { httpErrorMessage, readErrorBody, runDeleteModelFiles } from '../../components/models/delete-model-sequence';
+import { fetchAssignments } from '../../shared/models/assignments';
+import { mm } from '../../shared/models/mm';
+import { httpErrorMessage, readErrorBody, runDeleteModelFiles } from '../../shared/models/delete-model-sequence';
 import type { InstalledModel } from '../../shared/types';
 
 // F3 load/unload, F4 delete and clean up, F10 memory budget, idle unload and preset reload: the requests of classic's Models page

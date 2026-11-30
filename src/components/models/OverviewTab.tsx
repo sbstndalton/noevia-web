@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 import { apiFetch, fetchAutoRoles, fetchInstalledModels } from '../../shared/api';
 import type { InstalledModel } from '../../shared/types';
 import { appLocale } from '../../shared/user-preferences';
-import { errorText, mm, num, relativeAgo } from './mm';
+import { errorText, mm, num, relativeAgo } from '../../shared/models/mm';
 import type { Stuck } from './guided';
 import { canPromptSuite, groupByRole, recoveryItems, roleOf } from './guided';
 import { useT } from '../../shared/i18n';

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { apiFetch } from '../../shared/api';
 import { useSession } from './session';
 import { useFeature } from './features';
-import { parseActiveTasks, type ActiveTask } from '../../components/code/active-tasks';
+import { parseActiveTasks, type ActiveTask } from '../../shared/code/active-tasks';
 
 // The one agent-like thing the server really runs today: code tasks (GET /api/code/active). The
 // rail badge and Agents → Tasks read it; everything else on the Agents page is sample data until

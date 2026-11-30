@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { fetchCode } from '../../components/code/api';
+import { fetchCode } from '../../shared/code/api';
 import { SessionContext } from './session';
 import { useFeature } from './features';
 

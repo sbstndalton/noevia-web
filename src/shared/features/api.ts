@@ -1,5 +1,5 @@
-import { apiFetch } from '../../shared/api';
-import { cached, invalidateCached } from '../../shared/request-cache';
+import { apiFetch } from '../api';
+import { cached, invalidateCached } from '../request-cache';
 
 export type FeatureName = 'stepSupervision' | 'systemOneRouting' | 'toolGate' | 'previews' | 'diaryMcpWrite' | 'deepResearch' | 'offsiteBackup' | 'toolRouter' | 'codeHarness' | 'plannerReview' | 'browserExecutor' | 'kiwix' | 'chatgptOAuth' | 'nativeClientAuth' | 'chatFraming' | 'routingModes';
 export type FeatureFlags = Partial<Record<FeatureName, boolean>>;

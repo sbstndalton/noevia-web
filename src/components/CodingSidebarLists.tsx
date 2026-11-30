@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { ProjectIcon } from './ProjectIdentity';
 import { SidebarLabel } from './SidebarLabel';
 import type { Project } from '../shared/types';
-import type { ActiveTask } from './code/active-tasks';
+import type { ActiveTask } from '../shared/code/active-tasks';
 import { useT } from '../shared/i18n';
 
 /** #415: the Code-mode sidebar's own "CODING PROJECTS" list, once access is confirmed — the same

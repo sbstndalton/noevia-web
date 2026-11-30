@@ -1,7 +1,7 @@
 import { sharedMemoryRisk } from '../../model-guidance';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TimeChart } from './TimeChart';
-import { duration, errorText, gib, human, mm, num, pct } from './mm';
+import { duration, errorText, gib, human, mm, num, pct } from '../../shared/models/mm';
 import { useT } from '../../shared/i18n';
 import type { MessageKey } from '../../shared/i18n';
 import { describeBackendError } from './backend-errors';

@@ -5,7 +5,7 @@ import { isSystemModel } from '../../shared/model-system';
 import { useT } from '../../shared/i18n';
 import type { MessageKey, Translate } from '../../shared/i18n';
 import { appLocale } from '../../shared/user-preferences';
-import { num, pct } from './mm';
+import { num, pct } from '../../shared/models/mm';
 import { probeName, specLabel, stuckStatus } from './mm-text';
 import { appliedSettings, phaseState } from './guided';
 import { Switch } from '../Switch';

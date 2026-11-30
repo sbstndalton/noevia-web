@@ -27,10 +27,10 @@ function load(file) {
   cache.set(file, module.exports);
   return module.exports;
 }
-const { Icon } = load(path.join(root, 'src/components/icons/Icon.tsx'));
+const { Icon } = load(path.join(root, 'src/shared/icons/Icon.tsx'));
 const { ShellIcon, SHELL_ICONS } = load(path.join(root, 'src/components/ShellIcon.tsx'));
-const { LUCIDE } = load(path.join(root, 'src/components/icons/lucide.ts'));
-const { ICON_ACCENTS, PLAIN_GLYPHS } = load(path.join(root, 'src/components/icons/accents.ts'));
+const { LUCIDE } = load(path.join(root, 'src/shared/icons/lucide.ts'));
+const { ICON_ACCENTS, PLAIN_GLYPHS } = load(path.join(root, 'src/shared/icons/accents.ts'));
 const { EmptyState, EMPTY_STATE_GLYPHS } = load(path.join(root, 'src/components/EmptyState.tsx'));
 const html = (el) => renderToStaticMarkup(el);
 const icon = (props) => html(React.createElement(Icon, props));
@@ -223,8 +223,8 @@ test('empty states: every symbol an EmptyState is given draws an inner part in t
 });
 
 test('the vendored Lucide subset names its version, and the licence ships beside it', () => {
-  assert.match(fs.readFileSync(path.join(root, 'src/components/icons/lucide.ts'), 'utf8'), /^\/\/ Vendored subset of Lucide icons v1\.46\.0 \(ISC, see LICENSE-lucide\.txt\)/);
-  const licence = fs.readFileSync(path.join(root, 'src/components/icons/LICENSE-lucide.txt'), 'utf8');
+  assert.match(fs.readFileSync(path.join(root, 'src/shared/icons/lucide.ts'), 'utf8'), /^\/\/ Vendored subset of Lucide icons v1\.46\.0 \(ISC, see LICENSE-lucide\.txt\)/);
+  const licence = fs.readFileSync(path.join(root, 'src/shared/icons/LICENSE-lucide.txt'), 'utf8');
   assert.match(licence, /^ISC License/);
   assert.match(licence, /Lucide Icons and Contributors/);
 });

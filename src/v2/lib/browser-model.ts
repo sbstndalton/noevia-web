@@ -1,5 +1,5 @@
 // D10: browser tasks for one project. Pure wording and rules (no React), loaded directly by tests/client/v2-project-browser.test.cjs.
-import type { BrowserState, BrowserTask } from '../../components/browser/api';
+import type { BrowserState, BrowserTask } from '../../shared/browser-api';
 import { plainError } from './errors';
 
 export const ACTIVE_TASK = new Set<BrowserTask['status']>(['queued', 'running', 'waiting_approval']);

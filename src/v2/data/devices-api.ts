@@ -1,6 +1,6 @@
 import { apiFetch } from '../../shared/api';
-import { fetchFeatureFlags } from '../../components/features/api';
-import { listDevices, revokeDevice, type SignedInDevice } from '../../components/device/device-api';
+import { fetchFeatureFlags } from '../../shared/features/api';
+import { listDevices, revokeDevice, type SignedInDevice } from '../../shared/device-api';
 
 // B11 app passwords and "Connect a device", B10 signed-in native apps: the requests of classic's AppPasswords.tsx, ConnectDevice.tsx
 // and SignedInDevices.tsx, on the same routes with the same bodies (GET/POST /api/profile/app-passwords, DELETE .../:id,

@@ -12,7 +12,7 @@ import type { Provider } from '../../shared/types';
 import { RoutingModeChoice, ROUTING_MODES, useRoutingModeLabel } from '../RoutingModeChoice';
 import { ModelCombobox } from './ModelCombobox';
 import { useT } from '../../shared/i18n';
-import { refreshOutcome, useRefreshNote } from '../useRefreshNote';
+import { refreshOutcome, useRefreshNote } from '../../shared/useRefreshNote';
 
 type Mode = 'local' | 'cloud' | 'hybrid';
 const MODES: Mode[] = ROUTING_MODES;

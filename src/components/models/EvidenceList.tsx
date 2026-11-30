@@ -3,7 +3,7 @@ import type { JSX } from 'react';
 import { apiFetch } from '../../shared/api';
 import { useT } from '../../shared/i18n';
 import { appLocale } from '../../shared/user-preferences';
-import { num } from './mm';
+import { num } from '../../shared/models/mm';
 import { probeName } from './mm-text';
 import type { MessageKey } from '../../shared/i18n';
 

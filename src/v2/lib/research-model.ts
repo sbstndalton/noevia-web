@@ -1,6 +1,6 @@
 // D8: deep research for one project. Pure wording and rules (no React), so tests/client/v2-project-research.test.cjs loads it directly.
 // Every failure is a fixed sentence; the server's own words are shown only when plainError says they read like a sentence for a person.
-import type { ResearchJob } from '../../components/research/api';
+import type { ResearchJob } from '../../shared/research-api';
 import { plainError } from './errors';
 
 export const ACTIVE_JOB = new Set<ResearchJob['status']>(['queued', 'running']);

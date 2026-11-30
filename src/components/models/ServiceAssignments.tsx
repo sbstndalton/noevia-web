@@ -11,11 +11,11 @@ import { matchesModelUse } from '../../model-guidance';
 import { notifyModelsChanged, useModelsChanged } from '../../shared/models-changed';
 import { useT } from '../../shared/i18n';
 import type { MessageKey } from '../../shared/i18n';
-import { embeddingOptions, fetchAssignments, rerankerCurrent, finishEmbeddingSwitch, resetReranker, saveReranker, serviceSwitchEmbedding, switchEmbedding, turnEmbeddingOff } from './assignments';
-import type { Assignments, ServiceAssignment, ServiceId } from './assignments';
-import { errorText } from './mm';
-import { fetchMachines } from '../machines/api';
-import type { MachinesHealth } from '../machines/api';
+import { embeddingOptions, fetchAssignments, rerankerCurrent, finishEmbeddingSwitch, resetReranker, saveReranker, serviceSwitchEmbedding, switchEmbedding, turnEmbeddingOff } from '../../shared/models/assignments';
+import type { Assignments, ServiceAssignment, ServiceId } from '../../shared/models/assignments';
+import { errorText } from '../../shared/models/mm';
+import { fetchMachines } from '../../shared/machines-api';
+import type { MachinesHealth } from '../../shared/machines-api';
 import { isSleeping } from '../../shared/model-residency';
 
 const SERVICE: Record<ServiceId, MessageKey> = { embedding: 'mm.assign.svc.embedding', reranker: 'mm.assign.svc.reranker', decision: 'mm.assign.svc.decision', sensitivity: 'mm.assign.svc.sensitivity', ocr: 'mm.assign.svc.ocr', documents: 'mm.assign.svc.documents' };

@@ -4,7 +4,7 @@ import { turnBoxesFor } from '../../shared/tool-catalogue';
 import { turnImageIdsToSend } from '../../shared/turn-images';
 import { storablePin } from '../../shared/skill-pin-store';
 import type { SkillPin } from '../../shared/api-contract';
-import { notifyIfAway } from '../../components/notifications/notify';
+import { notifyIfAway } from '../../shared/notify';
 import { readPref } from '../lib/persist';
 import { declinedNames, editBase, modelHistory, rerunBase } from '../../shared/applied-writes';
 import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../shared/chat-title';

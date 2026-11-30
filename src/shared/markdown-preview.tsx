@@ -2,8 +2,8 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { readFrontmatter } from './diary-markdown';
 import { useT } from './i18n';
-import { MathSpan } from '../components/MathSpan';
-import { Icon } from '../components/icons/Icon';
+import { MathSpan } from './MathSpan';
+import { Icon } from './icons/Icon';
 import { classifyImageSrc, imageHost } from './markdown-image';
 
 // The Markdown renderer shared by every surface (chat replies, the Diary, Space pages, research reports).

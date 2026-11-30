@@ -1,5 +1,5 @@
 import { createElement, useId, type JSX } from 'react';
-import { Icon } from './icons/Icon';
+import { Icon } from '../shared/icons/Icon';
 import { LEAF_LOGO, type LeafLogoNode } from './leafLogoGeometry';
 
 // The noevia mark: three leaves emerging at the tip of a bare twig. Geometry

@@ -27,8 +27,8 @@ test('fetchCodeAccess is only ever called with the real, non-empty projectId —
   assert.match(effectBody, /if\s*\(\s*sync\s*\)\s*\{[\s\S]*?return;\s*\}/, 'a synchronous answer must return before reaching fetchCodeAccess');
 });
 
-test('the probe itself (fetchCodeAccess) is imported from ./api — the same shared cache #425 gave fetchProfile/fetchFeatureFlags (#458), not the raw uncached fetchCode CodePanel polls with', () => {
-  assert.match(src, /import\s*\{\s*fetchCodeAccess\s*\}\s*from\s*'\.\/api'/, 'expected useCodeAccess.ts to import the cached fetchCodeAccess, not fetchCode directly');
+test('the probe itself (fetchCodeAccess) is imported from the shared code api — the same shared cache #425 gave fetchProfile/fetchFeatureFlags (#458), not the raw uncached fetchCode CodePanel polls with', () => {
+  assert.match(src, /import\s*\{\s*fetchCodeAccess\s*\}\s*from\s*'\.\.\/\.\.\/shared\/code\/api'/, 'expected useCodeAccess.ts to import the cached fetchCodeAccess, not fetchCode directly');
 });
 
 test('the fetch effect guards a superseded response with a `live` flag, set false on cleanup', () => {

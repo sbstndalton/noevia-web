@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchDecisionChoices, fetchDecisionSettings, resetDecisionSettings, saveDecisionSettings, testDecisionSettings } from './api';
-import type { DecisionSettings } from './api';
+import { fetchDecisionChoices, fetchDecisionSettings, resetDecisionSettings, saveDecisionSettings, testDecisionSettings } from '../../shared/features/api';
+import type { DecisionSettings } from '../../shared/features/api';
 import { useT } from '../../shared/i18n';
 import type { MessageKey } from '../../shared/i18n';
 

@@ -2,7 +2,7 @@
 // Every call goes through apiFetch, so it carries the session cookie and, for writes, the CSRF
 // header. The server refuses all of these to a device token: only a signed-in browser approves
 // devices or manages them.
-import { apiFetch } from '../../shared/api';
+import { apiFetch } from './api';
 
 /** A pending sign-in request, as the approval screen shows it. */
 /** `ip` is null unless the server trusts a proxy to report it (TRUST_PROXY); otherwise it would be the tunnel's. */

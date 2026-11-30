@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { Icon, type IconTone } from './icons/Icon';
+import { Icon, type IconTone } from '../shared/icons/Icon';
 
 // Stable app-level names mapped to Lucide icons, so call sites keep their vocabulary and each
 // concept has one familiar symbol everywhere (HIG: consistent, recognisable symbols).

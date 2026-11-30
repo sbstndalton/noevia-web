@@ -5,7 +5,7 @@ import type { InstalledModel } from '../../shared/types';
 import { isSystemModel } from '../../shared/model-system';
 import { roundModelSizeGB } from '../../shared/model-size';
 import { EvidenceList } from './EvidenceList';
-import { ctxShort, gb, gib, num } from './mm';
+import { ctxShort, gb, gib, num } from '../../shared/models/mm';
 import type { EstimateInputs, Hardware, Verdict } from './guided';
 import { belowKvFloor, belowTuneFloor, budgetFor, canPromptSuite, estimateGib, KV_FLOOR, KV_GUIDED, KV_TUNE_FLOOR, kvCandidatesFrom, parseSamplingPlan, withoutFinalStop, samplingPlanParts, recommend, roleOf, samplingValueList, TUNE_STEPS, tuneMinutes, verdictFor } from './guided';
 import type { BudgetKind, Recommendation, SamplingPlan } from './guided';

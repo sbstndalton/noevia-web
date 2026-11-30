@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { cancelTask, decideTask, fetchCode, PLANNER_PREPARATION, startTask } from './api';
-import { isUnreadableTask } from './api';
-import type { CodeAction, CodeApproval, CodeReview, CodeState, CodeTask, NetworkActivity, PreparationMode, UnreadableTask } from './api';
-import { isDecisionStale } from './decision-guard';
+import { cancelTask, decideTask, fetchCode, PLANNER_PREPARATION, startTask } from '../../shared/code/api';
+import { isUnreadableTask } from '../../shared/code/api';
+import type { CodeAction, CodeApproval, CodeReview, CodeState, CodeTask, NetworkActivity, PreparationMode, UnreadableTask } from '../../shared/code/api';
+import { isDecisionStale } from '../../shared/code/decision-guard';
 import { effectivePreparationId, harnessName, harnessVersionNote, offeredPreparations } from '../../shared/code-panel-copy';
 import { fetchProfile } from '../../shared/api';
 import { TechnicalDetail } from '../TechnicalDetail';

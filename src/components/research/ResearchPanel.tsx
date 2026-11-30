@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { cancelResearch, fetchResearch, proposePlan, savePartialResearch, startResearch } from './api';
-import type { ResearchJob, ResearchState } from './api';
+import { cancelResearch, fetchResearch, proposePlan, savePartialResearch, startResearch } from '../../shared/research-api';
+import type { ResearchJob, ResearchState } from '../../shared/research-api';
 import { ShellIcon } from '../ShellIcon';
 import { EmptyState } from '../EmptyState';
 import './research.css';

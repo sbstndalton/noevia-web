@@ -1,4 +1,4 @@
-import type { CodeApproval, CodeAction, CodeTask } from '../../components/code/api';
+import type { CodeApproval, CodeAction, CodeTask } from '../../shared/code/api';
 
 // C27: a coding task started from a chat ("Task" mode). Plain wording for the card; pure so it is tested without a page.
 

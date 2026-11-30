@@ -24,7 +24,7 @@ import { addPasskey } from '../data/passkeys';
 import { cleanPasskeyName, currentPasskeySupport, defaultPasskeyName, PASSKEY_IP_NOTE, PASSKEY_NAME_MAX } from '../lib/get-in-model';
 import { useUnfinishedSetting } from '../lib/unfinished';
 import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../shared/user-preferences';
-import { notificationsEnabled, setNotificationsEnabled } from '../../components/notifications/notify';
+import { notificationsEnabled, setNotificationsEnabled } from '../../shared/notify';
 
 // Settings pages on the live endpoints. Connections (storage sign-in, Google Drive, Nextcloud, ChatGPT and AI services) are built here
 // in v2 (ConnectorsSection, StorageSection, ProvidersSection, ChatGptSection); nothing sends the person to another page.

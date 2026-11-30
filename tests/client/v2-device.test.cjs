@@ -47,7 +47,7 @@ test('the path and the code are read the way classic reads them', async () => {
   assert.equal(m.codeFromSearch(''), '');
   assert.equal(m.codeComplete('BCDF-GHJK'), true);
   assert.equal(m.codeComplete('BCDF-GH'), false);
-  const { DeviceApiError } = await server.ssrLoadModule('/src/components/device/device-api.ts');
+  const { DeviceApiError } = await server.ssrLoadModule('/src/shared/device-api.ts');
   assert.match(m.deviceProblem(new DeviceApiError(404, 'x')), /not recognised, or it has run out/);
   assert.match(m.deviceProblem(new DeviceApiError(400, 'x')), /not recognised/);
   assert.match(m.deviceProblem(new DeviceApiError(429, 'x')), /Too many tries/);

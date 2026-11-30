@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
-const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../../src/components/notifications/notify.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../../src/shared/notify.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function load({permission='granted',hidden=true,stored=null}={}){
  const made=[];const store=new Map(stored?[[ 'noevia:notify',stored]]:[]);
  class N{constructor(t,o){made.push({t,o});}static get permission(){return permission;}close(){}}

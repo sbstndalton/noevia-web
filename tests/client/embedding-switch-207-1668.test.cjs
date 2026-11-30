@@ -17,7 +17,7 @@ function load(replies) {
     return { ok: status >= 200 && status < 300, status, json: async () => json };
   };
   const exports = {};
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/components/models/assignments.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/shared/models/assignments.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports, require: () => ({ apiFetch }), Error, JSON });
   return { m: exports, sent };
 }

@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { useT } from '../../shared/i18n';
 import { appLocale } from '../../shared/user-preferences';
-import { listDevices, revokeDevice } from './device-api';
-import type { SignedInDevice } from './device-api';
+import { listDevices, revokeDevice } from '../../shared/device-api';
+import type { SignedInDevice } from '../../shared/device-api';
 
 export default function SignedInDevices(): JSX.Element {
   const t = useT();

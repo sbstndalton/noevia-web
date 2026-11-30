@@ -20,7 +20,7 @@ import { machineModelRows } from '../shared/model-popup-machines';
 import { apiFetch, fetchAutoRoles, fetchChatGptModels, fetchInstalledModels, fetchProviders, refreshChatGptModels, saveProjectConfig } from '../shared/api';
 import { ProjectRoutingMode } from './ProjectRoutingMode';
 import { SegmentedControl } from './SegmentedControl';
-import { refreshOutcome, useRefreshNote } from './useRefreshNote';
+import { refreshOutcome, useRefreshNote } from '../shared/useRefreshNote';
 
 interface ModelPopupProps {
   projects: Project[];

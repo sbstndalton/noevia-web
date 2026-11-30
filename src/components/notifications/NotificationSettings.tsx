@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { notificationsEnabled, setNotificationsEnabled } from './notify';
+import { notificationsEnabled, setNotificationsEnabled } from '../../shared/notify';
 import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences } from '../../shared/user-preferences';
 import type { NotificationEvent } from '../../shared/user-preferences';
 import { useT } from '../../shared/i18n';

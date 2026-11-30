@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Plus, X } from 'lucide-react';
-import { cancelResearch, fetchResearch, proposePlan, savePartialResearch, startResearch, type ResearchJob, type ResearchState } from '../../components/research/api';
+import { cancelResearch, fetchResearch, proposePlan, savePartialResearch, startResearch, type ResearchJob, type ResearchState } from '../../shared/research-api';
 import { MarkdownPreview } from '../../shared/markdown-preview';
 import { deleteProjectFile } from '../../shared/api';
 import type { Project } from '../../shared/types';

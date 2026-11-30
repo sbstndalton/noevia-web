@@ -15,7 +15,7 @@ function fixture({ busy = true, conflict = false } = {}) {
   const translate = (key, params) => key+' '+JSON.stringify(params ?? {});
   const imports = {
     '../../shared/api': { apiFetch: async () => { state.reloads++; return { ok: true, status: 200, json: async () => ({}) }; } },
-    './mm': { mm: async () => {
+    '../../shared/models/mm': { mm: async () => {
       state.writes++;
       if (state.busy) throw Object.assign(Error('Models are busy; nothing was written.'), { status: 409, code: conflict ? undefined : 'modelsBusy', errorId: conflict ? undefined : 'modelsBusy' });
       return {};

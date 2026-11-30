@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '../../shared/api';
 import { isSystemModel } from '../../shared/model-system';
 import { appLocale } from '../../shared/user-preferences';
-import { bytes, ctxShort, errorText, gib, mm, num, pct, tokens } from './mm';
+import { bytes, ctxShort, errorText, gib, mm, num, pct, tokens } from '../../shared/models/mm';
 import { NativeCalibration } from '../NativeCalibration';
 import { AutoTune } from './AutoTune';
 import { dismissFolderModel } from './register';

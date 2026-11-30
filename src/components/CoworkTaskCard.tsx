@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { cancelTask, decideTask, fetchTask } from './code/api';
-import type { CodeTask, UnreadableTask } from './code/api';
+import { cancelTask, decideTask, fetchTask } from '../shared/code/api';
+import type { CodeTask, UnreadableTask } from '../shared/code/api';
 import { ApprovalCard } from './code/CodePanel';
-import { isDecisionStale } from './code/decision-guard';
+import { isDecisionStale } from '../shared/code/decision-guard';
 import { TASK_FINAL } from '../shared/chat-mode';
 import type { CoworkTaskRef } from '../shared/types';
 

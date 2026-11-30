@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { apiFetch } from '../../shared/api';
-import { readConversationsFile } from './readExport';
+import { readConversationsFile } from '../../shared/readExport';
 import { notifyWorkspaceChanged } from './workspace-changed';
 import { skippedSummary } from './import-summary';
 import { useArchivedCount } from './ArchivedChats';

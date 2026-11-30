@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { apiFetch, fetchFramingPreferences, fetchVaultMirrorPreferences, saveFramingPreferences, saveVaultMirrorPreferences } from '../../shared/api';
 import type { FramingPreferences as FramingPreferencesValue } from '../../shared/api';
-import { useFeatureFlags } from '../features/useFeatureFlags';
+import { useFeatureFlags } from '../../shared/features/useFeatureFlags';
 import { SegmentedControl } from '../SegmentedControl';
 import { ADVANCED, ADVANCED_DEFAULT, isDefaultStyle, normaliseStyle, styleLines } from '../../shared/response-style';
 import type { Advanced, AdvancedKey, Preset } from '../../shared/response-style';

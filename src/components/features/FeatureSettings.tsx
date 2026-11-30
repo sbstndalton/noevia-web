@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { FEATURES_CHANGED, fetchFeatureSettings, saveFeature } from './api';
-import type { FeatureInfo } from './api';
+import { FEATURES_CHANGED, fetchFeatureSettings, saveFeature } from '../../shared/features/api';
+import type { FeatureInfo } from '../../shared/features/api';
 import { TechnicalDetail } from '../TechnicalDetail';
 import { useT } from '../../shared/i18n';
 import type { MessageKey, Translate } from '../../shared/i18n';

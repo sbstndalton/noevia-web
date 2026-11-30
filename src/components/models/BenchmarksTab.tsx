@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ShellIcon } from '../ShellIcon';
-import { ago, errorText, gib, mm, num, tokens, unitLabel } from './mm';
+import { ago, errorText, gib, mm, num, tokens, unitLabel } from '../../shared/models/mm';
 import { fetchInstalledModels } from '../../shared/api';
 import { splitChatSections } from '../../shared/model-kind';
 import { useT } from '../../shared/i18n';

@@ -10,8 +10,8 @@ import { useT } from '../../shared/i18n';
 import { appLocale } from '../../shared/user-preferences';
 import { fetchSession, logout } from '../../shared/api';
 import type { AuthUser } from '../../shared/api';
-import { DeviceApiError, decideDeviceCode, formatCodeInput, lookupDeviceCode } from './device-api';
-import type { DeviceRequest } from './device-api';
+import { DeviceApiError, decideDeviceCode, formatCodeInput, lookupDeviceCode } from '../../shared/device-api';
+import type { DeviceRequest } from '../../shared/device-api';
 
 type Step = { kind: 'enter' } | { kind: 'confirm'; request: DeviceRequest } | { kind: 'done'; approved: boolean; clientName: string };
 

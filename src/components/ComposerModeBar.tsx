@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent, ReactNode } from 'react';
 import { decideDispatch, switchNeedsNewSession, type ChatMode } from '../shared/chat-mode';
-import { useFeatureFlagState } from './features/useFeatureFlags';
-import { fetchCode } from './code/api';
+import { useFeatureFlagState } from '../shared/features/useFeatureFlags';
+import { fetchCode } from '../shared/code/api';
 import './composer-mode.css';
 import { useT } from '../shared/i18n';
 import type { MessageKey } from '../shared/i18n';

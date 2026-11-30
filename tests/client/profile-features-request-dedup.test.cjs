@@ -8,7 +8,7 @@
 // and count network calls) is a Playwright job — see qa/profile-features-dedup.cjs, which drives
 // a real page load against a synthetic fixture the way the issue describes. This test exercises
 // the same shared cache (`src/shared/request-cache.ts`) that fix depends on, loading the real
-// `src/shared/api.ts` and `src/components/features/api.ts` modules through Vite's SSR pipeline (same
+// `src/shared/api.ts` and `src/shared/features/api.ts` modules through Vite's SSR pipeline (same
 // technique tests/client/settings-view-retrieval.test.cjs uses for components) with a synthetic
 // `fetch`, so the dedup/TTL/invalidation logic itself is covered by a fast Node test rather than
 // only by the slower browser proof.
@@ -48,7 +48,7 @@ async function withApiModules(fn) {
   };
   try {
     const api = await server.ssrLoadModule('/src/shared/api.ts');
-    const features = await server.ssrLoadModule('/src/components/features/api.ts');
+    const features = await server.ssrLoadModule('/src/shared/features/api.ts');
     return await fn({ api, features, calls, state });
   } finally {
     delete global.window; delete global.document; delete global.localStorage; delete global.fetch;

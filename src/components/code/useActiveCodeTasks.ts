@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../shared/api';
-import { ANSWERED_MAX_MS, CODE_TASK_ANSWERED, applyAnswered, parseActiveTasks } from './active-tasks';
-import type { AnsweredMark, CodeTaskAnswer } from './active-tasks';
-import type { ActiveTask } from './active-tasks';
-export type { ActiveTask } from './active-tasks';
+import { ANSWERED_MAX_MS, CODE_TASK_ANSWERED, applyAnswered, parseActiveTasks } from '../../shared/code/active-tasks';
+import type { AnsweredMark, CodeTaskAnswer } from '../../shared/code/active-tasks';
+import type { ActiveTask } from '../../shared/code/active-tasks';
+export type { ActiveTask } from '../../shared/code/active-tasks';
 
 /** One scoped request covers every project; the server includes only this administrator's live
  *  tasks. Shared by the header's `ActiveCodeTasks` widget and the Code-mode sidebar (#415), so

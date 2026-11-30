@@ -4,7 +4,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { readConversationsFile } from '../../components/data/readExport';
+import { readConversationsFile } from '../../shared/readExport';
 import { restorePatch } from '../../shared/chat-archive';
 import { downloadConversations, fetchRetention, importConversations, importSummary, saveRetention, type Retention } from '../data/account-data';
 import { useWorkspace, type ChatRow } from '../data/workspace';

@@ -1,7 +1,7 @@
 // C27 / D9: the pieces of a planned, audited coding task in plain words: the stage strip, the evidence for a revision, the auditor's checks, the
 // reviewer's findings and what accepting a change will do. Pure (no React), loaded directly by tests/client/v2-code-pipeline.test.cjs.
 // The server's own text (a gap, a note, the reason a merge is withheld) is shown only where plainError says it reads like a sentence.
-import type { CodeApproval, CodeTask, PipelineCheckStatus, PipelineLifecycle, PipelineTests } from '../../components/code/api';
+import type { CodeApproval, CodeTask, PipelineCheckStatus, PipelineLifecycle, PipelineTests } from '../../shared/code/api';
 import { plainError } from './errors';
 
 export const MAIN_STAGES: PipelineLifecycle[] = ['planned', 'implementing', 'verifying', 'reviewing', 'changes_requested', 'merged'];

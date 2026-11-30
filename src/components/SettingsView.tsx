@@ -18,9 +18,9 @@ import { createInvitation, createRecovery, deleteProvider, deleteUser, fetchProf
 import type { AuthUser, PasskeyInfo, SessionInfo } from '../shared/api';
 import { startRegistration } from '@simplewebauthn/browser';
 import { ProviderForm } from './ProviderForm';
-import { useFeatureFlags } from './features/useFeatureFlags';
+import { useFeatureFlags } from '../shared/features/useFeatureFlags';
 import { DecisionServiceSettings } from './features/DecisionServiceSettings';
-import { FEATURES_CHANGED } from './features/api';
+import { FEATURES_CHANGED } from '../shared/features/api';
 import { afterLayoutSettles, pickFocusable } from '../focus-utils';
 import { StoragePicker } from './StoragePicker';
 import { useT } from '../shared/i18n';
