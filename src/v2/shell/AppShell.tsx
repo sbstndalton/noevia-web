@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Cpu, Library, MoreHorizontal, Settings, Users } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
@@ -19,6 +19,8 @@ import { useAreas } from '../data/areas';
 import { ShellContext, type ShellState } from './shell-context';
 import { Later, lazyNamed } from './lazy';
 import { DEFAULT_APPEARANCE, useTheme } from './theme';
+import { SessionContext } from '../data/session';
+import { importAccountAppearance } from '../lib/appearance-import';
 import { DEFAULT_LAYOUT, clearUiPrefs, useLayout } from './layout';
 import { ChatSurface } from '../surfaces/Chat';
 
@@ -83,6 +85,10 @@ export function AppShell() {
   const notice = useSyncExternalStore(subscribeEntryNotice, entryNotice, () => '');
   const keyboardOpen = useKeyboardOpen();
   const themeState = useTheme();
+  // B4: the account's saved light / dark / system choice from classic carries over once, on the first v2 load for this account.
+  const sessionUser = useContext(SessionContext)?.user;
+  const setThemeChoice = themeState.setTheme;
+  useEffect(() => { if (sessionUser) void importAccountAppearance(sessionUser.id, setThemeChoice); }, [sessionUser?.id, setThemeChoice]);
   const [railCollapsed, setRailCollapsed] = usePref('railCollapsed', false);
   const [inspectorOpen, setInspectorOpen] = usePref('inspectorOpen', true);
   const [historyOpen, setHistoryOpen] = useState(false);

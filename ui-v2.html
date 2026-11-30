@@ -19,6 +19,8 @@
     <link rel="preload" href="/src/v2/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
     <script src="/v2-boot.js"></script>
     <script src="/layout-mode.js"></script>
+    <!-- iOS: follows the visible viewport when the keyboard opens (--visible-viewport-height) and puts back a page iOS scrolled to lift a field. Same file classic loads. -->
+    <script defer src="/viewport.js?v=3"></script>
   </head>
   <body>
     <div id="root"></div>

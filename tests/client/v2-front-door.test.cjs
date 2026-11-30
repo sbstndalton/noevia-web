@@ -44,6 +44,18 @@ test('the before-paint scripts are same-origin files that load before the app, n
   assert.ok(order.indexOf('/layout-mode.js') < order.indexOf('/src/v2/main.tsx'));
 });
 
+test('review B5: v2 loads the same viewport script classic does (keyboard-aware height, iOS scroll reset) and its shell height follows it', () => {
+  const html = read('ui-v2.html');
+  assert.match(html, /<script defer src="\/viewport\.js\?v=3"><\/script>/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'public', 'viewport.js')));
+  const viewportJs = read('public', 'viewport.js');
+  assert.match(viewportJs, /--visible-viewport-height/);
+  assert.match(viewportJs, /window\.scrollTo\(0, 0\)/);
+  const tokens = read('src', 'v2', 'tokens.css');
+  assert.match(tokens, /@utility h-dvh-shell \{ height: var\(--visible-viewport-height, 100dvh\); \}/, 'with 100dvh where the script has not run');
+  assert.match(tokens, /@utility max-h-sheet \{ max-height: calc\(var\(--visible-viewport-height, 100dvh\) \* 0\.85\); \}/);
+});
+
 test('the v2 build serves public/ and bakes in the build stamp the stale-page guard compares', () => {
   const cfg = read('vite.v2.config.ts');
   assert.match(cfg, /publicDir: resolve\(import\.meta\.dirname, 'public'\)/);
