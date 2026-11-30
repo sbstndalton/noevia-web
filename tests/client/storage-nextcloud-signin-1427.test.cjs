@@ -23,17 +23,6 @@ async function withModules(names, fn) {
   }
 }
 
-test('the sign-in address is the https server root of whatever was saved', () => withModules(['/src/components/StoragePicker.tsx'], ({ nextcloudSignInAddress, looksLikeNextcloud }) => {
-  assert.equal(nextcloudSignInAddress('https://drive.example.test/remote.php/dav/files/Ada%20L'), 'https://drive.example.test');
-  assert.equal(nextcloudSignInAddress('https://drive.example.test/nc/index.php/apps/files/?dir=/'), 'https://drive.example.test/nc');
-  assert.equal(nextcloudSignInAddress('https://drive.example.test/'), 'https://drive.example.test');
-  assert.equal(nextcloudSignInAddress('http://10.0.0.5:11000/remote.php/dav/files/ada'), '', 'an internal http WebDAV address is not offered for sign-in');
-  assert.equal(nextcloudSignInAddress(''), '');
-  assert.equal(looksLikeNextcloud('http://10.0.0.5:11000/remote.php/dav/files/ada'), true);
-  assert.equal(looksLikeNextcloud('https://dav.example.test/remote.php/webdav/'), true);
-  assert.equal(looksLikeNextcloud('https://dav.example.test/dav/'), false);
-}));
-
 test('the poll treats 202 as pending and keeps the error code, reason and wait', () => withModules(['/src/shared/api.ts'], async ({ pollNextcloud, startNextcloud }) => {
   const calls = [];
   let reply;

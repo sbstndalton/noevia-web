@@ -43,42 +43,6 @@ test('#1657 the sentence is one plain sentence about the cloud reading project f
   assert.doesNotMatch(SENTENCE, /Nextcloud|Drive|flag|tool|route/i, 'no product or internal jargon in the card');
 });
 
-test('#1657 the pending card renders the sentence under the question, before the buttons, for every flag', async () => {
-  await withSsr(async (server) => {
-    const React = require('react');
-    const { renderToStaticMarkup } = require('react-dom/server');
-    const { RoutePendingCard } = await server.ssrLoadModule('/src/components/RouteControls.tsx');
-    for (const flag of FLAGS) {
-      const html = renderToStaticMarkup(React.createElement(RoutePendingCard, { flag, onDecide() {} }));
-      const question = html.indexOf('This looks sensitive (');
-      const detail = html.indexOf(`data-testid="route-pending-detail">${SENTENCE}</p>`);
-      const sendCloud = html.indexOf('>Send to cloud</button>');
-      assert.ok(question > -1, `${flag}: the question is shown`);
-      assert.ok(detail > question, `${flag}: the sentence comes after the question`);
-      assert.ok(sendCloud > detail, `${flag}: the sentence comes before the buttons`);
-    }
-  });
-});
-
-test('#1657 the buttons keep their labels and their choices, and the card still has exactly two of them', async () => {
-  await withSsr(async (server) => {
-    const React = require('react');
-    const { renderToStaticMarkup } = require('react-dom/server');
-    const { RoutePendingCard } = await server.ssrLoadModule('/src/components/RouteControls.tsx');
-    const html = renderToStaticMarkup(React.createElement(RoutePendingCard, { flag: 'secret', onDecide() {} }));
-    assert.match(html, />Send to cloud<\/button>/);
-    assert.match(html, />Keep local<\/button>/);
-    assert.equal(html.split('<button').length - 1, 2, 'two decision buttons');
-  });
-});
-
-test('#1657 the card reads the new key through t() and leaves the button handlers as they were', () => {
-  const controls = read('components/RouteControls.tsx');
-  assert.match(controls, /t\('chat\.routing\.pendingDetail'\)/);
-  assert.match(controls, /onClick=\{\(\) => onDecide\('cloud', remember\)\}/);
-  assert.match(controls, /onClick=\{\(\) => onDecide\('local', remember\)\}/);
-});
-
 test('#1657 every locale with the pending card also has a translated detail sentence', () => {
   const textFor = (locale, key) => {
     const m = read(`i18n/${locale}.ts`).match(new RegExp(`'${key.replace(/\./g, '\\.')}': "([^"]+)"`));

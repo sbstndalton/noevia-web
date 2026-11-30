@@ -53,14 +53,3 @@ const FIXED_SITES = [
   ['components/models/BenchmarksTab.tsx', /toLocaleString\(appLocale\(\)\)/],
   ['components/models/GuidedOptimize.tsx', /toLocaleDateString\(appLocale\(\)\)/],
 ];
-
-test('#405: every previously-inconsistent date call site now uses appLocale(), and imports it', () => {
-  for (const [rel, pattern] of FIXED_SITES) {
-    const text = fs.readFileSync(srcPath(rel), 'utf8');
-    assert.match(text, pattern, `${rel} no longer matches ${pattern}`);
-    assert.match(text, /import \{ appLocale \} from '(\.\.\/)+shared\/user-preferences';/, `${rel} does not import appLocale`);
-  }
-  // EvidenceList.tsx has two independent call sites (row date and external-source retrieved date).
-  const evidence = fs.readFileSync(srcPath('components/models/EvidenceList.tsx'), 'utf8');
-  assert.equal((evidence.match(/toLocaleDateString\(appLocale\(\)\)/g) || []).length, 2, 'EvidenceList has two date call sites, both fixed');
-});

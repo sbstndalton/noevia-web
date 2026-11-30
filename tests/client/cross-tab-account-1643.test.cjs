@@ -204,18 +204,6 @@ test('a session that is gone when the tab is looked at again also reloads it; go
   assert.equal(a.env.window.reloads, 1);
 }));
 
-test('AuthGate unmounts the app on the change, watches for it, and the wizard path binds the account', () => {
-  const gate = fs.readFileSync(path.join(root, 'src/components/AuthGate.tsx'), 'utf8');
-  assert.match(gate, /window\.addEventListener\(ACCOUNT_CHANGED_EVENT, accountChanged\)/);
-  assert.match(gate, /const accountChanged = \(\) => \{ blocked = true; setOnboardingUser\(null\); setScreen\('checking'\); \};/);
-  assert.match(gate, /const stopWatching = watchAccountSession\(\);/);
-  assert.match(gate, /const lock = \(\) => \{ unbindTabAccount\(\);/);
-  assert.match(gate, /mode="fresh" onFinished=\{\(\) => \{ setScreen\('ready'\); void probeSession\(\)\.then\(\(user\) => \{ if \(user\) claimDeviceState\(user\.id\); \}\)/);
-  const api = fs.readFileSync(path.join(root, 'src/shared/api.ts'), 'utf8');
-  assert.match(api, /export async function apiFetch\([^)]*\)[^{]*\{\n(?:\s*\/\/.*\n)*\s*if \(accountChangedElsewhere\(\)\) throw new AccountChangedError\(\);/, 'every API call checks first');
-  assert.match(api, /if \(accountChangedElsewhere\(\)\) \{ reject\(new AccountChangedError\(\)\); return; \}/, 'so does the upload');
-});
-
 test('looking at the tab again asks the server at most once every five seconds', () => twoTabs(async ({ tabs, session, probes, advance }) => {
   const { a } = tabs;
   a.in(() => { a.device.claimDeviceState('user-a'); a.sessionMod.watchAccountSession(); });
@@ -407,31 +395,3 @@ test('a "signing in" marker left by a tab that died goes stale: the tab asks the
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(a.env.window.reloads, 1, 'the server says B: reload');
 }));
-
-test('a reload that is declined (the Diary\'s unsaved-text prompt) leaves a notice with a reload button instead of an empty page', () => twoTabs(async ({ tabs, storageEvent }) => {
-  const { a, b } = tabs;
-  const real = globalThis.setTimeout, timers = [];
-  a.in(() => { a.device.claimDeviceState('user-a'); a.sessionMod.watchAccountSession(); });
-  b.in(() => b.device.claimDeviceState('user-b'));
-  globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return 0; };
-  try { storageEvent(a); } finally { globalThis.setTimeout = real; }
-  assert.equal(a.env.window.reloads, 1);
-  assert.ok(!a.env.window.events.includes('noevia:account-reload-blocked'), 'not before the grace period');
-  timers.find((t) => t.ms >= 1000).fn(); // the page is still here after it
-  assert.ok(a.env.window.events.includes('noevia:account-reload-blocked'));
-  const gate = fs.readFileSync(path.join(root, 'src/components/AuthGate.tsx'), 'utf8');
-  assert.match(gate, /const reloadBlocked = \(\) => setScreen\('account-changed'\);/);
-  assert.match(gate, /if \(screen === 'account-changed'\) return[\s\S]*?<h1>Account changed<\/h1>[\s\S]*?window\.location\.reload\(\)[\s\S]*?Reload page/);
-}));
-
-test('every credential request is preceded by the signing-in marker, and a refusal restores it', () => {
-  const gate = fs.readFileSync(path.join(root, 'src/components/AuthGate.tsx'), 'utf8');
-  const submit = gate.slice(gate.indexOf('const submit = async'), gate.indexOf('const usePasskey'));
-  assert.ok(submit.indexOf('beginSignIn()') < submit.indexOf('completeRecovery('), 'recovery');
-  assert.ok(submit.indexOf('beginSignIn()') < submit.indexOf('acceptInvitation('), 'invitation');
-  assert.ok(submit.indexOf('beginSignIn()') < submit.indexOf('passwordLogin('), 'password');
-  assert.match(submit, /\} catch \(e\) \{ restore\(\); throw e; \}/);
-  const passkey = gate.slice(gate.indexOf('const usePasskey'), gate.indexOf('const addPasskey'));
-  assert.match(passkey, /const restore = beginSignIn\(\);[^\n]*\n\s*try \{ await passkeyLoginVerify\([^)]*\); \} catch \(e\) \{ restore\(\); throw e; \}/);
-  assert.ok(passkey.indexOf('passkeyLoginOptions') < passkey.indexOf('beginSignIn()'), 'the marker is not held while the device prompt waits');
-});

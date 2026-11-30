@@ -134,26 +134,6 @@ test('a hash typed after an old path wins over the path, except for the settings
   assert.equal(m.entryAction({ pathname: '/settings/security', hash: '#/settings/backups' }).url, '/#/settings/account', 'a settings address names the page by its path');
 });
 
-test('the path rules agree with classic\'s own router while it still exists: what classic reads as a place maps to something, what it reads as junk maps to chat home', async () => {
-  const classic = await load('/src/routes.ts');
-  const m = await load('/src/v2/lib/entry-routes.ts');
-  const corpus = [...TABLE.map(([p]) => p), '/', '/spaces', '/spaces/a/b', '/coworkers/x', '/c', '/c/', '/c/a/b', '/p/x/nope', '/p/x/y/z', '/projects/x', '/models/a/b', '/settings/Bad!', '/wat', '/c/a%20b', '/c/%E0%A4%A',
-    '/p/' + 'x'.repeat(121), '/customise/bogus', '/settings/a/b', '/diary/', '/projects/', '/c/ABC_def-9'];
-  for (const p of corpus) {
-    const place = classic.matchPath(p);
-    const r = m.entryAction({ pathname: p });
-    if (p === '/') { assert.equal(r.kind, 'keep'); continue; }
-    if (place && !(place.kind === 'new' && !place.projectId)) {
-      const wanted = r.kind === 'replace' && r.url !== '/';
-      assert.ok(wanted, `${p}: classic reads a ${place.kind}; v2 sends it somewhere (${JSON.stringify(r)})`);
-    } else assert.equal(r.url, '/', `${p}: classic has no place for it (or only a new chat); v2 lands on chat home`);
-  }
-  // The Settings sections classic lists are each mapped.
-  for (const section of ['appearance', 'keyboard', 'personalization', 'memory', 'notifications', 'data', 'usage', 'profile', 'security', 'diary', 'connectors', 'providers', 'users', 'models', 'machines', 'address', 'features', 'experimental', 'backups', 'status', 'capabilities']) {
-    assert.ok(m.SETTINGS[section], `Settings section ${section}`);
-  }
-});
-
 test('hash commands: #/settings/<page> opens a page, an unknown page opens the first, #/archived opens the archived list; they are not unknown surfaces', async () => {
   const m = await load('/src/v2/lib/entry-routes.ts');
   assert.deepEqual(m.hashCommand('#/settings/backups'), { kind: 'settings', category: 'Backups' });

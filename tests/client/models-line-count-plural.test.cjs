@@ -36,12 +36,3 @@ test('engine log count uses singular for one line', () => {
   assert.equal(p('en-GB', 'mm.logs.last', 200), 'last 200 lines');
   assert.equal(p('fr-FR', 'mm.logs.last', 1), '1 dernière ligne');
 });
-
-test('every locale has both forms, and the components use the plural helper', () => {
-  for (const locale of Object.keys(FILES)) for (const key of ['mm.autotune.whatItDid', 'mm.logs.last']) for (const f of ['one', 'other']) {
-    const v = core.translate(locale, `${key}.${f}`); assert.ok(v && v !== `${key}.${f}` && v.includes('{count}'), `${locale} ${key}.${f}`);
-  }
-  const read = (r) => fs.readFileSync(srcPath(r), 'utf8');
-  assert.match(read('components/models/AutoTune.tsx'), /t\.plural\('mm\.autotune\.whatItDid'/);
-  assert.match(read('components/models/HardwareTab.tsx'), /t\.plural\('mm\.logs\.last'/);
-});

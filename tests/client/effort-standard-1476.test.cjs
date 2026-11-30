@@ -34,9 +34,3 @@ test('#1476 Low and High keep their wording: provider parameter, or best-effort 
   assert.equal(labels.effortLineText(t, 'high', 'hint'), 'Effort: high · best-effort hint');
 });
 
-test('#1476 the chat view draws the effort line for every reply that recorded a mode, Standard included', () => {
-  const src = fs.readFileSync(srcPath('components/ChatView.tsx'), 'utf8');
-  assert.match(src, /\{m\.reasoningMode && <small className="reasoning-result">\{effortLineText\(t, m\.reasoningEffort, m\.reasoningMode\)\}<\/small>\}/);
-  assert.doesNotMatch(src, /reasoningMode !== 'off'/);
-});
-

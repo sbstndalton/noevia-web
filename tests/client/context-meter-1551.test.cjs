@@ -99,22 +99,6 @@ test('a measured reply that is then replaced by Retry is no longer the live meas
   assert.equal(latestMeasurement(messages), null);
 });
 
-test('App stores each context event on the reply it belongs to, and ChatContext reads it there', () => {
-  const app = fs.readFileSync(path.join(__dirname, '../../src/App.tsx'), 'utf8');
-  assert.match(app, /if \(ev\.type === 'context'\) \{[\s\S]{0,400}?contextMeterFromEvent\(ev\)[\s\S]{0,400}?m\.id === replyId \? \{ \.\.\.m, contextMeter: \{ meter, replyBytes: utf8Bytes\(m\.content\) \} \}/);
-  const chat = fs.readFileSync(path.join(__dirname, '../../src/components/ChatContext.tsx'), 'utf8');
-  assert.match(chat, /from '\.\.\/shared\/context-meter'/);
-  assert.match(chat, /const meter=newerMeter\(latestMeasurement\(messages\)\?\.meter\?\?null,fetched,streaming\);/, 'the live meter is the one measured for the streaming reply');
-  assert.match(chat, /extra=unmeasuredTokens\(messages,meter\?\.historyCount\),/);
-  assert.doesNotMatch(chat, /\.slice\(meter\?\.historyCount\?\?messages\.length\)\.reduce/, 'the old unconditional extra is gone');
-});
-
-test('the context meter is never saved with the transcript (it is not in the persisted field list)', () => {
-  const app = fs.readFileSync(path.join(__dirname, '../../src/App.tsx'), 'utf8');
-  const persist = app.slice(app.indexOf('const entries: HistoryEntry[] = msgs.map'), app.indexOf('const entries: HistoryEntry[] = msgs.map') + 900);
-  assert.doesNotMatch(persist, /contextMeter/);
-});
-
 test('while a reply streams the measured meter is shown; once it ends the newer of the two is', () => {
   const measured = contextMeterFromEvent(event({ updatedAt: 2000, used: 7000 }));
   const fetched = contextMeterFromEvent(event({ updatedAt: 1000, used: 6400 }));

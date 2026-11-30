@@ -58,24 +58,6 @@ test('any other failure is thrown as it is, with no second attempt', async () =>
   assert.equal(calls, 1);
 });
 
-test('the Sources tab keeps a taken name as a copy and says so; it never sends the raw name over a taken one', () => {
-  const view = read('src/components/ProjectView.tsx');
-  assert.match(view, /import \{[^}]*uploadUnderFreeName[^}]*\} from '\.\.\/shared\/project-files';/);
-  assert.match(view, /const taken = uploadTakenNames\(project\);/);
-  assert.match(view, /uploadUnderFreeName\(file\.name, taken, \(candidate\) => uploadProjectFile\(project\.id, \{ name: candidate, dataBase64/);
-  assert.match(view, /t\('projects\.view\.savedAsCopy'/);
-  assert.doesNotMatch(view, /uploadProjectFile\(project\.id, \{ name: file\.name,/);
-});
-
-test('the chat composer keeps a taken name as a copy and reports it in its status line', () => {
-  const composer = read('src/components/ComposerActions.tsx');
-  assert.match(composer, /import \{[^}]*uploadUnderFreeName[^}]*\} from '\.\.\/shared\/project-files';/);
-  assert.match(composer, /const taken = uploadTakenNames\(project\);/);
-  assert.match(composer, /uploadUnderFreeName\(file\.name, taken, \(candidate\) => uploadProjectFile\(project\.id, \{ name: candidate, dataBase64/);
-  assert.match(composer, /t\('composer\.upload\.renamedCopy'/);
-  assert.doesNotMatch(composer, /uploadProjectFile\(project\.id, \{ name: file\.name,/);
-});
-
 test('the new notices are in the base catalogue', () => {
   const enGB = read('src/shared/i18n/en-GB.ts');
   for (const key of ['projects.view.savedAsCopy', 'composer.upload.renamedCopy']) {

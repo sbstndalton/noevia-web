@@ -2,7 +2,7 @@
 // Offline QA backend for UI v2 (src/v2): serves a v2 build and answers the API calls v2 makes with
 // synthetic data, in memory, so sign-in, the chat list, streaming, Stop, Retry/Continue, Regenerate,
 // Edit & re-run and Settings can be click-tested without a live server. Synthetic data only.
-//   npm run build:v2 && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
+//   npm run build && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
 //   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
 //   QA_NATIVE=1 turns native-app sign-ins on (Settings > Devices lists two synthetic apps, revocable); QA_SHARING=off|lan|unavailable sets file sharing (default off: Connect a device turns it on); QA_FAIL_DEVICES=1 makes app-password and native-app writes answer 500.
 //   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
@@ -31,7 +31,7 @@ function zipStored(name, content) {
 }
 
 const PORT = Number(process.argv[2] || process.env.QA_PORT || 31520);
-const DIST = path.resolve(process.env.QA_DIST || path.join(__dirname, '..', 'dist-v2'));
+const DIST = path.resolve(process.env.QA_DIST || path.join(__dirname, '..', 'dist'));
 // Two synthetic accounts, both with the password qa-v2-password: qa-v2 (administrator) and qa-member (a member, who must see no admin pages).
 const ACCOUNTS = {
   'qa-v2': { id: 'u-qa', username: 'qa-v2', displayName: 'QA Tester', role: 'admin', disabled: false, diaryEnabled: true, onboarded: true },

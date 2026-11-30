@@ -2,6 +2,27 @@
 
 Branch `v2-novice`, first written at tip `b29e5b2`. **Re-synced 2026-11-30 to code tip `fde7f68`** after two independent reviews; the section "Removal-day checklist: what is still open" near the end of B3 lists what remains. Nothing in the classic UI was deleted. Companion: `v2-parity-matrix-2026-11-29.md` (what v2 still lacks; row ids such as C7 refer to it).
 
+## Removal done on branch `v2-remove-classic` (2026-11-30)
+
+The classic UI is deleted in one commit (subject "Remove the classic UI: v2 is the only web client"), made on top of `v2-novice` `8cb8890`. Nothing outside this repo was touched: no server route, no data.
+
+**What was removed.** `src/App.tsx`, `src/main.tsx`, all of `src/components/**`, `src/styles/**`, `src/motion/**`, and every helper left at the `src/` root that only classic imported (a reachability check from `src/v2/main.tsx` through `src/v2` and `src/shared` found no other user; 251 files under `src/`, about 36 000 lines). Also `index.html`, `vite.config.ts`, `public/theme.js`, the `motion` dependency, `scripts/logo-geometry.cjs`, `scripts/icon-tone-audit.cjs`, about 180 classic-only tests in `tests/client`, and all classic browser scripts in `qa/` (about 480 files with the screenshots). `src/` now holds `v2/`, `shared/` and `global.d.ts`.
+
+**What stayed.** `src/v2/**`, `src/shared/**`, `contracts/`, `public/` (manifest, icons, `v2-boot.js`, `layout-mode.js`, `viewport.js`), `ui-v2.html`, `vite.v2.config.ts`, `scripts/lint-design.cjs` (clean; its tests stay), `scripts/lint-v2.cjs`, `qa/v2-stub-server.cjs`, `qa/live-proxy.cjs`, `qa/ci-dapc.sh`, `qa/diary-graph-prototype.cjs` (a test helper).
+
+**Build.** `npm run build` (`scripts/build.cjs`) runs only `vite.v2.config.ts`, which empties `dist/`, then copies `dist/ui-v2.html` to `dist/index.html` (same bytes, assets under `/v2-assets/`), then stamps both (`scripts/stamp-icons.cjs`) and writes `dist/version.json`. `__NOEVIA_BUILD__` comes from `vite.v2.config.ts`. Scripts: `dev` and `preview` serve v2 (`/` is the v2 page); `build:v2` is an alias of `build`; `dev:v2` and `preview:v2` are gone.
+
+**Tests.** Client tests went from 2 539 to 1 460 (all pass). Deleted whole: classic component, screen and style tests, tests of classic-only helpers, classic i18n render checks, `logo-geometry`, `icon-tones`. Rewritten (shared half kept, classic half cut): about 70 mixed files by removing their classic cases, and by hand `approval-card-*`, `chat-export-1471`, `memory-edit`, `transcript-fold-1515`, `logo-calendar`, `search-limits-2399`, `chat-text-search-1450`, `workspace-request-dedup`, `model-kind-and-summary`, `spaces-logic`, `ui-v2-shell`, `v2-fonts`, `lint-design`. New: `qa/v2-smoke.cjs` (real Chrome against the stub: `/` and `/ui-v2.html`, sign-in, chat home, Settings, hard reload, manifest, fonts), the only script `scripts/qa-ci/run.cjs` runs; `skip.txt` lists the two dev tools.
+
+**Rollback (one command).** `git revert <removal sha>` on `main` (restores classic, its tests, `index.html`, `vite.config.ts`, the old build). Or build from `v2-novice` / the `classic-final` tag. The last build with classic can also be put back by moving the release symlink (section "Rollback: keep a tagged release").
+
+**Left for the server and release side (not in this repo).**
+1. Serve `ui-v2.html` (or `dist/index.html`, identical) at `/` and for the old classic paths (keep old paths redirecting); `/v2-assets/*` immutable; the old `/assets/*` no longer exists (an old cached page asking for it gets the stale-shell reload).
+2. `/version.json` and `/api/ready` stay `no-store`; keep `/viewport.js`, `/layout-mode.js`, `/v2-boot.js` and the manifest served.
+3. `/device` only when native client sign-in is on.
+4. noevia's `build/web.Dockerfile` already runs `npm run build` and reads `dist/version.json`; nothing to change there. `tests/workflow/web-image-context.test.cjs` still needs the noevia-shaped workspace to pass (it did not pass in a bare checkout before this change either).
+5. The classic i18n catalogue segments under `src/shared/i18n/` (coworkers, customise, diary, models, projects, settings) are now loaded by no classic screen; trimming them is the separate catalogue clean-up (row I10), left out of this commit to keep it a pure deletion.
+
 ## In plain words
 
 The owner has ordered that the old (classic) screen be **removed** once the new (v2) screen does everything it did. This plan says how to do that without breaking anyone's day, in small steps, each with a test that must pass and a way back.

@@ -32,10 +32,3 @@ test('after a rename the old folder is reported as keeping its old name', () => 
   assert.equal(storageFolderKeepsOldName('noevia projects/Alpha--p1', 'Beta', 'p1'), true);
   assert.equal(storageFolderKeepsOldName('noevia projects/Alpha', 'Alphabet', 'p1'), true, 'a longer name is not the same folder');
 });
-
-test('the Sources tab states the folder keeps its name, and the copy is in the base catalogue', () => {
-  const view = read('src/components/ProjectView.tsx');
-  assert.match(view, /import \{[^}]*storageFolderKeepsOldName[^}]*\} from '\.\.\/shared\/project-files';/);
-  assert.match(view, /storageFolderKeepsOldName\(project\.projectFolder, project\.name, project\.id\) && <p className="rail-empty">\{t\('projects\.view\.folderKeepsOldName'\)\}<\/p>/);
-  assert.match(read('src/shared/i18n/en-GB.ts'), /'projects\.view\.folderKeepsOldName':/);
-});

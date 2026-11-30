@@ -36,8 +36,8 @@ test('the page preloads exactly one font file (the regular Latin face), and it e
   assert.match(href, /inter-latin-wght/);
 });
 
-test('the v2 build carries the @font-face rules and emits the woff2 files under hashed names, preloading the regular one', { skip: !fs.existsSync(path.join(ROOT, 'dist-v2/ui-v2.html')) && 'run npm run build:v2 first' }, () => {
-  const dir = path.join(ROOT, 'dist-v2/v2-assets');
+test('the v2 build carries the @font-face rules and emits the woff2 files under hashed names, preloading the regular one', { skip: !fs.existsSync(path.join(ROOT, 'dist/ui-v2.html')) && 'run npm run build first' }, () => {
+  const dir = path.join(ROOT, 'dist/v2-assets');
   const css = fs.readdirSync(dir).filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
   const faces = (css.match(/@font-face\s*{[^}]*Inter Variable[^}]*}/g) || []);
   assert.equal(faces.length, 2, 'Inter: Latin and Latin Extended');
@@ -48,6 +48,6 @@ test('the v2 build carries the @font-face rules and emits the woff2 files under 
     assert.ok(fs.existsSync(path.join(dir, file)), file + ' was emitted');
   }
   assert.match(css, /@font-face\s*{[^}]*Source Serif 4 Variable/);
-  const html = fs.readFileSync(path.join(ROOT, 'dist-v2/ui-v2.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'dist/ui-v2.html'), 'utf8');
   assert.match(html, /<link rel="preload" href="\/v2-assets\/inter-latin-wght-[A-Za-z0-9_-]+\.woff2" as="font"/);
 });

@@ -52,21 +52,6 @@ test('declined note: fixed wording, the tool name, and any saved change, in ever
   });
 });
 
-test('a last reply that ended on a note with no text keeps Regenerate and has no Copy', async () => {
-  await withSsr(async (server) => {
-    const React = require('react');
-    const { renderToStaticMarkup } = require('react-dom/server');
-    const { MessageActions } = await server.ssrLoadModule('/src/components/ChatView.tsx');
-    const render = (content) => renderToStaticMarkup(React.createElement(MessageActions, { content, canRegenerate: true, onRegenerate() {}, regenerateDisabled: false }));
-    const empty = render('');
-    assert.match(empty, />Regenerate</);
-    assert.doesNotMatch(empty, />Copy</, 'nothing to copy');
-    const text = render('Synthetic answer');
-    assert.match(text, />Copy</);
-    assert.match(text, />Regenerate</);
-  });
-});
-
 test('Regenerate on a paused or declined reply: nothing saved re-runs plainly; saved changes stay as their record', async () => {
   await withSsr(async (server) => {
     const { planRegenerate } = await server.ssrLoadModule('/src/shared/regenerate.ts');

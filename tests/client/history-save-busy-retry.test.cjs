@@ -60,11 +60,3 @@ test('a conflict after the retry is still returned as a conflict', async () => {
   assert.equal(result.ok, false);
   assert.equal(result.conflict.revision, 'r9');
 });
-
-test('the app shows a failed save instead of swallowing it', () => {
-  const app = fs.readFileSync(path.join(__dirname, '../../src/App.tsx'), 'utf8');
-  assert.match(app, /\.then\(run\)\s*\.catch\(\(\) => \{ setProjectError\(trRef\.current\('chat\.saveFailed'\)\); \}\)/);
-  for (const locale of ['en-GB', 'de-DE', 'fr-FR', 'es-ES', 'it-IT', 'nl-NL', 'nb-NO', 'pt-BR', 'sv-SE']) {
-    assert.match(fs.readFileSync(path.join(__dirname, `../../src/shared/i18n/${locale}.ts`), 'utf8'), /'chat\.saveFailed': /, locale);
-  }
-});

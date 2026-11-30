@@ -70,23 +70,6 @@ test('#1428 an upload refused with a code is worded from the code', () => {
   assert.equal(status.uploadFailureText(new Error('Upload failed'), t, 'fallback'), 'Upload failed');
 });
 
-// #1429: a source-level contract. The explicit header is set by syncProjectSources only when asked, and
-// only the "Refresh from storage" button asks; the automatic refresher never does.
-test('#1429 only the explicit Refresh from storage press sends X-Cowork-Storage-Retry: 1', () => {
-  const api = fs.readFileSync(srcPath('api.ts'), 'utf8');
-  assert.match(api, /options\.storageRetry \? \{ \[STORAGE_RETRY_HEADER\]: '1' \} : \{\}/);
-  assert.match(api, /export const syncProjectSources = \(id: string, options: \{ storageRetry\?: boolean \} = \{\}\) =>/);
-  const app = fs.readFileSync(srcPath('App.tsx'), 'utf8');
-  assert.match(app, /refresh: \(\) => syncProjectSources\(sourceProjectId\),/, 'the automatic refresher sends no option');
-  assert.match(app, /syncProjectSources\(projectId, \{ storageRetry: options\.storageRetry === true \}\)/);
-  const view = fs.readFileSync(srcPath('components/ProjectView.tsx'), 'utf8');
-  assert.match(view, /onSave\(project\.id, \{sourceFolders: folders\}, \{ storageRetry: true \}\)/);
-  assert.equal((view.match(/storageRetry: true/g) || []).length, 1, 'one explicit press, not more');
-  // #1589: saving the project settings dialog is the person's own action too; the automatic refresher still sends none.
-  assert.match(app, /onSave=\{\(patch\) => saveProjectAndSync\(p\.id, patch, \{ storageRetry: true \}\)\}/);
-  assert.equal((app.match(/storageRetry: true/g) || []).length, 1, 'only the settings dialog save, besides ProjectView');
-});
-
 test('#1428 the API keeps the server code on a failed request', () => {
   const api = fs.readFileSync(srcPath('api.ts'), 'utf8');
   assert.match(api, /async function failureFromResponse\(res: Response, fallback: string\)/);

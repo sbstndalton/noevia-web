@@ -80,13 +80,3 @@ test('September 2026 (a Tuesday start) lines up under the right weekday for each
   assert.equal(leap.indexOf('2024-02-01'), 3);
   assert.equal(leap.at(-1), '2024-02-29');
 });
-
-test('the calendar component passes the locale through and rotates the weekday header', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../../src/components/DiaryCalendar.tsx'), 'utf8');
-  assert.match(src, /appLocale\(\)/);
-  assert.match(src, /firstWeekday\(locale\)/);
-  assert.match(src, /monthLabel\(month, locale\)/);
-  assert.match(src, /dayLabel\(day, locale\)/);
-  assert.match(src, /calendarDays\(month, first\)/);
-  assert.match(src, /weekdayKeys\.slice\(first\), \.\.\.weekdayKeys\.slice\(0, first\)/);
-});

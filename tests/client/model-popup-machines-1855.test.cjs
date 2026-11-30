@@ -13,8 +13,3 @@ test('absent or malformed rows show nothing; a repeated name shows once', () => 
   assert.equal(machineModelRows(undefined).length, 0);
   assert.deepEqual([...machineModelRows([null, { model: ' ', machine: { name: 'x' } }, { model: 'a' }, row('b'), row('b')]).map((r) => r.model)], ['b']);
 });
-test('ModelPopup no longer filters machine rows by the installed list', () => {
-  const src = fs.readFileSync(path.join(root, 'src/components/ModelPopup.tsx'), 'utf8');
-  assert.match(src, /machineModelRows\(autoInfo\?\.machineModels\)/);
-  assert.doesNotMatch(src, /localNames/);
-});

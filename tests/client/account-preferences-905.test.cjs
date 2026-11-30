@@ -125,31 +125,3 @@ test('blocked storage never throws out of claim or clear', () => {
   assert.doesNotThrow(() => device.clearDeviceState());
   assert.equal(prefs.currentPreferences().sendKey, 'enter');
 });
-
-test('an upload whose refresh throws reports a failure status instead of rejecting', async () => {
-  global.localStorage = fakeLocalStorage();
-  const t = Object.assign((key, params) => (params ? `${key} ${JSON.stringify(params)}` : key), { plural: (key, n) => `${key}:${n}`, locale: 'en-GB' });
-  const actions = load('components/ComposerActions.tsx', {
-    react: { useEffect() {}, useId() {}, useRef() {}, useState() {} },
-    'react/jsx-runtime': { jsx() {}, jsxs() {}, Fragment: {} },
-    '../shared/api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile: async () => ({}) },
-    '../shared/sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 },
-    '../shared/project-files': load('project-files.ts', {}), // #1454: the real name helper (pure, no imports at runtime)
-    '../shared/user-preferences': { appLocale: () => undefined },
-    './ShellIcon': { ShellIcon() {} },
-    '../shared/source-status': { uploadFailureText: (err, _t, fallback) => err?.message || fallback, uploadWaitingReason: () => '', uploadUnreadableReason: () => '' },
-    '../shared/number-format': { formatPercent: () => '' },
-    '../shared/i18n': { useT: () => t },
-    '../shared/toolbox-copy': { toolboxCopy() {} },
-    '../tools-mode': { toolsModeOf: () => 'manual' },
-    './SegmentedControl': { SegmentedControl() {} },
-  });
-  const statuses = [], busy = [];
-  const sink = { project: { id: 'p1', name: 'Synthetic' }, disabled: false, chatOnly: true, onChanged: async () => { throw Error('refresh failed (synthetic)'); }, onBusy: (b) => busy.push(b), onStatus: (s) => statuses.push(s) };
-  await assert.doesNotReject(actions.uploadAttachments(sink, [{ name: 'a.txt', size: 3 }], t));
-  const last = statuses.at(-1);
-  assert.match(last, /^composer\.upload\.partial /);
-  assert.match(last, /"saved":1,"total":1/);
-  assert.match(last, /composer\.upload\.failed: refresh failed \(synthetic\)/);
-  assert.deepEqual(busy, [true, false]);
-});

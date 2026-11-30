@@ -1,4 +1,4 @@
-/* COPY of the classic fonts stylesheet (review B1): v2 must not depend on the classic stylesheet tree. At classic removal, delete the originals (src/styles/system/fonts/ and its fonts.css).
+/* The self-hosted fonts (the classic stylesheet tree they were copied from was removed).
    Self-hosted variable faces (#951), SIL Open Font License 1.1 (THIRD_PARTY_NOTICES.md).
    Inter Variable for the interface; Source Serif 4 (weight + optical size) for the home
    greeting and display text only. No third-party font server; swap so text never waits. */

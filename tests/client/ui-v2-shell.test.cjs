@@ -81,13 +81,11 @@ test('lint:v2 rejects literals, z-index, hand-rolled overlays and glass', () => 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('the legacy client build is isolated from the v2 shell', () => {
-  const legacy = fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8');
-  assert.doesNotMatch(legacy, /tailwind|ui-v2/);
-  for (const file of fs.readdirSync(path.join(ROOT, 'src'))) {
-    if (!/\.tsx?$/.test(file)) continue;
-    assert.doesNotMatch(fs.readFileSync(srcPath(file), 'utf8'), /from ['"]\.\/v2\//, file);
+test('the classic client is gone: no classic entry, config or page is left, and src holds only v2 and shared', () => {
+  for (const gone of ['vite.config.ts', 'index.html', 'src/App.tsx', 'src/main.tsx', 'src/components', 'src/styles', 'public/theme.js']) {
+    assert.equal(fs.existsSync(path.join(ROOT, gone)), false, `${gone} was removed with the classic UI`);
   }
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'src')).sort(), ['global.d.ts', 'shared', 'v2']);
 });
 
 test('the five core surfaces, the two the server may add (Spaces, Coworkers), and the mobile tab bar are fixed', () => {
@@ -314,12 +312,17 @@ test('Phase 2: the rail lists Projects once (the surface row hides while the Pro
   assert.match(rail, /hideProjects=\{projectsShown\}/);
 });
 
-test('Phase 2: npm run build ships v2 beside the legacy client without touching legacy files', () => {
+test('npm run build is the v2 build only: it empties dist/ and also writes the same page as index.html', () => {
   const build = fs.readFileSync(path.join(ROOT, 'scripts', 'build.cjs'), 'utf8');
-  assert.match(build, /vite\.v2\.config\.ts[\s\S]*'--emptyOutDir', 'false'/);
+  assert.match(build, /'--config', path\.join\(__dirname, '\.\.', 'vite\.v2\.config\.ts'\)/);
+  assert.doesNotMatch(build, /emptyOutDir|NOEVIA_SKIP_V2/);
+  assert.match(build, /copyFileSync\(page, path\.join\(outDir, 'index\.html'\)\)/);
   const cfg = fs.readFileSync(path.join(ROOT, 'vite.v2.config.ts'), 'utf8');
-  assert.match(cfg, /publicDir: resolve\(import\.meta\.dirname, 'public'\)/, 'public/ is copied beside the page (A4): the same files the legacy build copies, so a merged dist/ holds one identical copy');
+  assert.match(cfg, /publicDir: resolve\(import\.meta\.dirname, 'public'\)/, 'public/ is copied beside the page (A4)');
   assert.match(cfg, /assetsDir: 'v2-assets'/);
+  assert.match(cfg, /outDir: 'dist'/);
+  assert.match(cfg, /emptyOutDir: true/);
+  assert.match(cfg, /__NOEVIA_BUILD__/);
 });
 
 // Round 2 (2026-11-28): Agent Workspace Mode, away summary, AG-UI cards, parity fixes.

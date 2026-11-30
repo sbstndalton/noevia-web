@@ -1,6 +1,6 @@
 'use strict';
 // Performance pass: the heavy screens are fetched on first use (one chunk each), the first paint carries only the sign-in or the chat home, and
-// nothing polls while the tab is hidden or after the screen is closed. jsdom through Vite SSR; chunk sizes are measured by `npm run build:v2`.
+// nothing polls while the tab is hidden or after the screen is closed. jsdom through Vite SSR; chunk sizes are measured by `npm run build`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

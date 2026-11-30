@@ -40,19 +40,3 @@ test('every interface locale defines the renamed Settings section label', () => 
   const en = await server.ssrLoadModule('/src/shared/i18n/settings/en-GB.ts');
   assert.equal(en.EN_GB_SETTINGS['settings.section.data'], 'Your data and privacy', 'the English label is the renamed one');
 }));
-
-test('the archived view names the section only once its Settings catalogue is registered, then uses the renamed label', () => withServer(async (server) => {
-  const React = require('react');
-  const { renderToStaticMarkup } = require('react-dom/server');
-  const view = await server.ssrLoadModule('/src/components/data/ArchivedChats.tsx');
-  const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
-  const render = () => renderToStaticMarkup(React.createElement(view.ArchivedChatsView, { onDelete: async () => true, onOpenData() {} }));
-  const before = render();
-  assert.doesNotMatch(before, /Export from/, 'no link before the Settings catalogue is registered (the chunk stays out of the first load)');
-  assert.doesNotMatch(before, /Your data &amp; privacy|Your data and privacy/);
-  await server.ssrLoadModule('/src/shared/i18n/settings/index.ts');
-  assert.ok(core.activeSegments().includes('settings'), 'the Settings segment is registered');
-  const after = render();
-  assert.match(after, /Export from Your data and privacy/, 'the link names the renamed section');
-  assert.doesNotMatch(after, /Your data &amp; privacy/, 'the old label is gone');
-}));

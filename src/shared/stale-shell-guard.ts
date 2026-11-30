@@ -1,7 +1,7 @@
 // Guards against a stale cached app shell (issue #311): iOS Safari's cache for a
 // standalone/home-screen web app can keep serving an old index.html + JS bundle
 // well past a deploy, even though our server sends `Cache-Control: no-cache` with
-// an ETag for index.html and hashed, immutable URLs for /assets/*.js — WebKit's
+// an ETag for index.html and hashed, immutable URLs for /v2-assets/*.js — WebKit's
 // cache for the top-level navigation of a standalone app has been observed to
 // skip revalidation entirely. A stale shell means a stale sidebar Logo and a stale
 // seasonal favicon (both are built by the bundled JS, favicon.ts), because that JS
@@ -11,7 +11,7 @@
 // page: it fetches a tiny same-origin resource with `cache: 'no-store'`, which
 // forces a real network round trip regardless of any HTTP or platform cache, and
 // compares the version it reports to the version baked into *this* running
-// bundle (`__NOEVIA_BUILD__`, set at build time — see vite.config.ts). A mismatch
+// bundle (`__NOEVIA_BUILD__`, set at build time — see vite.v2.config.ts). A mismatch
 // means the page now executing is not the one the server would serve today, so
 // we force a single, cache-busting reload. A sessionStorage guard keeps this to
 // at most one reload per tab per detected mismatch, so a flaky network or an

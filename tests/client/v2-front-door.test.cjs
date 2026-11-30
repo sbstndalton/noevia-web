@@ -56,14 +56,6 @@ test('review B5: v2 loads the same viewport script classic does (keyboard-aware 
   assert.match(tokens, /@utility max-h-sheet \{ max-height: calc\(var\(--visible-viewport-height, 100dvh\) \* 0\.85\); \}/);
 });
 
-test('the v2 build serves public/ and bakes in the build stamp the stale-page guard compares', () => {
-  const cfg = read('vite.v2.config.ts');
-  assert.match(cfg, /publicDir: resolve\(import\.meta\.dirname, 'public'\)/);
-  assert.doesNotMatch(cfg, /publicDir: false/);
-  assert.match(cfg, /__NOEVIA_BUILD__: JSON\.stringify\(process\.env\.STAMP_VERSION \|\| pkg\.version\)/);
-  assert.match(read('vite.config.ts'), /__NOEVIA_BUILD__: JSON\.stringify\(process\.env\.STAMP_VERSION \|\| pkg\.version\)/, 'the same value as the legacy build, so version.json matches both');
-});
-
 test('stamp-icons stamps ui-v2.html as well as index.html and writes version.json', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-v2-'));
   try {

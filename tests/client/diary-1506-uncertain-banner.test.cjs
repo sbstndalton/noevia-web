@@ -9,17 +9,6 @@ const path = require('node:path');
 
 const SRC = path.join(__dirname, '../../src');
 
-test('"put back in the composer" is offered for one uncertain exchange or several', () => {
-  const src = fs.readFileSync(srcPath('components/DiaryView.tsx'), 'utf8');
-  assert.doesNotMatch(src, /uncertain\.length === 1 && <button/, 'the action is still gated on a single exchange');
-  assert.match(src, /onClick=\{\(\) => void reuseUncertain\(uncertain\[0\]\)\}>\{t\('diary\.uncertain\.reuse'\)\}/);
-});
-
-test('the banner\'s time is the earliest of the listed exchanges, for one or several', () => {
-  const src = fs.readFileSync(srcPath('components/DiaryView.tsx'), 'utf8');
-  assert.match(src, /time: new Date\(Math\.min\(\.\.\.uncertain\.map\(x => x\.startedAt\)\)\)\.toLocaleTimeString/);
-});
-
 test('every locale\'s plural banner names the count, the day and the time', () => {
   const dir = srcPath('i18n/diary');
   // en-US is an empty catalogue that falls back to en-GB, so it has no strings of its own to check.

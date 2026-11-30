@@ -36,12 +36,6 @@ const LOCALES = { 'de-DE': 'DE_DE', 'es-ES': 'ES_ES', 'fr-FR': 'FR_FR', 'it-IT':
 core.registerSegment('settings', 'en-GB', load('i18n/settings/en-GB', '.').EN_GB_SETTINGS);
 for (const [locale, name] of Object.entries(LOCALES)) core.registerSegment('settings', locale, load(`i18n/settings/${locale}`, '.')[`${name}_SETTINGS`]);
 
-test('McpStatus.tsx tags every server built-in or added — no row is left unlabelled', () => {
-  const src = fs.readFileSync(srcPath('components/McpStatus.tsx'), 'utf8');
-  assert.match(src, /server\.directory\s*\?\s*t\('serviceStatus\.mcp\.added'\)\s*:\s*t\('serviceStatus\.mcp\.builtIn'\)/, 'every row must resolve to one label or the other, not just internal-auth servers');
-  assert.doesNotMatch(src, /server\.auth\s*===\s*'internal'\s*&&/, 'the old internal-only condition should be gone: nextcloud/tavily rows were left unlabelled by it');
-});
-
 test('serviceStatus.mcp.added and .builtIn are distinct, real text in every locale', () => {
   for (const locale of ['en-GB', ...Object.keys(LOCALES)]) {
     const added = core.translate(locale, 'serviceStatus.mcp.added');
