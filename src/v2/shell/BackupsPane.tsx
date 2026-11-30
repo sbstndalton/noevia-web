@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { httpsUrl } from '../lib/safe-url';
 import { Check, Copy, Eye, EyeOff } from 'lucide-react';
 import { Button, buttonVariants } from '../components/ui/button';
 import { Textarea } from '../components/ui/textarea';
@@ -304,14 +305,14 @@ export function DriveSection({ google: g, working, locked, reload, onConnect, on
       {g.state === 'pending' && !g.userCode && <p role="status" className="text-xs text-fg-muted">{sentence(g.message, t('account.backups.otherAdmin'))}</p>}
       {g.state === 'pending' && g.userCode && (
         <div className="flex flex-col gap-2" aria-live="polite">
-          <p className="text-sm text-fg-muted">{g.verificationUrl ? <>{t('account.backups.openGoogleAt')} <a className="break-all text-brand underline-offset-4 hover:underline" href={g.verificationUrl} target="_blank" rel="noreferrer">{g.verificationUrl.replace(/^https?:\/\//, '')}</a>. </> : null}{t('account.backups.typeCode')}</p>
+          <p className="text-sm text-fg-muted">{httpsUrl(g.verificationUrl) ? <>{t('account.backups.openGoogleAt')} <a className="break-all text-brand underline-offset-4 hover:underline" href={httpsUrl(g.verificationUrl)} target="_blank" rel="noreferrer">{(httpsUrl(g.verificationUrl) ?? '').replace(/^https?:\/\//, '')}</a>. </> : null}{t('account.backups.typeCode')}</p>
           <div className="flex flex-wrap items-center gap-2">
             <output aria-label={t('account.backups.googleCode')} className="rounded-md border border-border bg-surface px-3 py-1.5 font-mono text-base tracking-widest text-fg">{g.userCode}</output>
             <Button variant="secondary" onClick={() => { void navigator.clipboard?.writeText(g.userCode ?? '').then(() => setCodeCopied(true), () => undefined); }}>{codeCopied ? t('common.copied') : t('account.backups.copyCode')}</Button>
           </div>
           <p className="text-xs text-fg-subtle">{t('account.backups.waitingAllow')}</p>
           <div className="flex flex-wrap gap-2">
-            {g.verificationUrl && <a className={buttonVariants({ variant: 'default' })} href={g.verificationUrl} target="_blank" rel="noreferrer">{t('account.backups.openGoogle')}</a>}
+            {httpsUrl(g.verificationUrl) && <a className={buttonVariants({ variant: 'default' })} href={httpsUrl(g.verificationUrl)} target="_blank" rel="noreferrer">{t('account.backups.openGoogle')}</a>}
             <Button variant="secondary" disabled={!!working} onClick={onCancel}>{t('common.cancel')}</Button>
             <Button variant="ghost" disabled={!!working} onClick={() => void reload()}>{t('account.backups.checkNow')}</Button>
           </div>

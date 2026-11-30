@@ -1,5 +1,8 @@
 import { apiFetch } from '../../shared/api';
 import type { GoogleState } from '../../shared/offsite-backup-types';
+import '../i18n/account';
+import { t } from '../i18n';
+import { httpsUrl } from '../lib/safe-url';
 
 // G16 Backups: the requests of classic's Settings > Backups (components/offsite-backup/OffsiteBackupSettings.tsx and
 // GoogleDriveSetup.tsx), on the same /api/admin/offsite-backup/* routes and with the same bodies. Administrators only
@@ -31,7 +34,9 @@ async function call<T>(url: string, method: 'GET' | 'POST' = 'GET'): Promise<T> 
   return body as T;
 }
 
-export const fetchBackupStatus = () => call<BackupStatus>(BASE);
+/** A Google sign-in address that is not https is dropped before any screen can link to it (review A3). */
+const withSafeGoogle = (s: BackupStatus): BackupStatus => (s.google?.verificationUrl && !httpsUrl(s.google.verificationUrl) ? { ...s, google: { ...s.google, verificationUrl: undefined } } : s);
+export const fetchBackupStatus = () => call<BackupStatus>(BASE).then(withSafeGoogle);
 export const runBackup = () => call(`${BASE}/run`, 'POST');
 /** "Test restore": the server restores a sample into a scratch place and checks it. It changes nothing that is live. */
 export const verifyBackup = () => call(`${BASE}/verify`, 'POST');
@@ -49,6 +54,7 @@ export async function connectDrive(): Promise<void> {
   const tab = window.open('about:blank', '_blank');
   try {
     const started = await call<GoogleState>(`${BASE}/google/connect`, 'POST');
+    if (started.verificationUrl && !httpsUrl(started.verificationUrl)) throw new Error(t('account.link.refused'));
     if (tab && started.verificationUrl) { tab.opener = null; tab.location.href = started.verificationUrl; }
     else tab?.close();
   } catch (e) { tab?.close(); throw e; }

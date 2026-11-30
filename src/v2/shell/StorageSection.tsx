@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { cancelNextcloud, fetchStorage, pollNextcloud, saveStorage, startNextcloud, testStorage, type StorageConnection, type StorageSaveResult } from '../../shared/api';
 import { Button } from '../components/ui/button';
+import { webUrl } from '../lib/safe-url';
 import { Input } from '../components/ui/input';
 import { SessionContext } from '../data/session';
 import '../i18n/common';
@@ -62,6 +63,8 @@ function StorageEditor({ onSaved, pollMs }: { onSaved: (c: StorageConnection) =>
     setStarting(true);
     try {
       const started = await startNextcloud(server.trim());
+      // Only a web address is ever opened (a home Nextcloud is often plain http); anything else closes the tab and fails plainly.
+      if (!webUrl(started.loginUrl)) { popup?.close(); setProblem(tNow('account.link.refused')); return; }
       if (popup && !popup.closed) { popup.opener = null; popup.location.href = started.loginUrl; } else setPopupBlocked(true);
       setFlow({ flowId: started.flowId, loginUrl: started.loginUrl, expiresAt: started.expiresAt });
     } catch (e) { popup?.close(); setProblem(nextcloudProblem(e)); } finally { setStarting(false); }

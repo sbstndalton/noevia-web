@@ -55,4 +55,7 @@ export const IT_IT_AUTH: Record<AuthKey, string> = {
   "auth.session.signInFailed": "Accesso non riuscito. Controlla nome utente e password e riprova.",
   "auth.session.passkeyFailed": "L’accesso con passkey non ha funzionato. Riprova oppure usa la password.",
   "auth.session.passwordChanged": "La tua password è stata cambiata. Accedi con quella nuova. Le passkey e le password per le app create in precedenza andranno configurate di nuovo.",
+  "auth.accountChanged.title": "Account cambiato",
+  "auth.accountChanged.body": "Questa scheda appartiene a un altro account. Hai effettuato l’accesso come un’altra persona in un’altra scheda, quindi questa non può più essere usata. Ricarica per continuare con l’account attuale. Ciò che non è salvato qui non può essere salvato con quell’account.",
+  "auth.accountChanged.reload": "Ricarica",
 };

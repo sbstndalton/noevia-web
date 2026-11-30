@@ -54,5 +54,8 @@ export const EN_GB_AUTH = {
   "auth.session.signInFailed": "Sign-in failed. Check your username and password and try again.",
   "auth.session.passkeyFailed": "Passkey sign-in did not work. Try again, or use your password.",
   "auth.session.passwordChanged": "Your password is changed. Sign in with the new one. Passkeys and app passwords you had set up before will need setting up again.",
+  "auth.accountChanged.title": "Account changed",
+  "auth.accountChanged.body": "This tab belongs to another account. You signed in as someone else in another tab, so this tab can no longer be used. Reload to continue with the current account. Anything unsaved here cannot be saved under it.",
+  "auth.accountChanged.reload": "Reload",
 };
 export type AuthKey = keyof typeof EN_GB_AUTH;

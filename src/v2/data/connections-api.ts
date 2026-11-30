@@ -1,4 +1,7 @@
 import { apiFetch } from '../../shared/api';
+import '../i18n/account';
+import { t } from '../i18n';
+import { httpsUrl } from '../lib/safe-url';
 
 // Settings > Integrations (G9 storage, G10 Google Drive and Nextcloud, G12 providers): the requests of classic's
 // components/connectors/ConnectorsSettings.tsx, on the same routes with the same bodies (GET /api/connectors,
@@ -34,7 +37,7 @@ function drive(o: Record<string, unknown>): DriveInfo {
   const last = b?.lastBackup && typeof b.lastBackup === 'object' ? (b.lastBackup as Record<string, unknown>) : null;
   return {
     state: (str(o.state) || 'disconnected') as ConnState, email: str(o.email) || null,
-    userCode: str(o.userCode) || undefined, verificationUrl: str(o.verificationUrl) || undefined,
+    userCode: str(o.userCode) || undefined, verificationUrl: httpsUrl(o.verificationUrl),
     backup: b ? { copyEnabled: b.copyEnabled === true, copy: copy ? { state: str(copy.state), at: typeof copy.at === 'number' ? copy.at : null } : null, lastBackup: last && typeof last.at === 'number' ? { at: last.at, uploadedBytes: Number(last.uploadedBytes) || 0 } : null } : null,
     tools: tools(o.tools),
   };
@@ -71,7 +74,10 @@ export async function fetchConnections(): Promise<{ drive: DriveInfo | null; nex
 export async function connectDriveAccount(): Promise<DriveInfo> {
   const tab = window.open('about:blank', '_blank');
   try {
-    const next = drive(await call<Record<string, unknown>>('/api/connectors/gdrive/connect', 'POST', {}));
+    const raw = await call<Record<string, unknown>>('/api/connectors/gdrive/connect', 'POST', {});
+    const next = drive(raw);
+    // An address that is not https is never opened: the tab closes and the person sees a plain failure (review A3).
+    if (str(raw.verificationUrl) && !next.verificationUrl) throw new Error(t('account.link.refused'));
     if (tab && next.verificationUrl) { tab.opener = null; tab.location.href = next.verificationUrl; } else tab?.close();
     return next;
   } catch (e) { tab?.close(); throw e; }

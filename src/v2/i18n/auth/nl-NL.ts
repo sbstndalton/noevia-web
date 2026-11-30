@@ -55,4 +55,7 @@ export const NL_NL_AUTH: Record<AuthKey, string> = {
   "auth.session.signInFailed": "Inloggen is mislukt. Controleer je gebruikersnaam en wachtwoord en probeer het opnieuw.",
   "auth.session.passkeyFailed": "Inloggen met een toegangssleutel werkte niet. Probeer het opnieuw of gebruik je wachtwoord.",
   "auth.session.passwordChanged": "Je wachtwoord is gewijzigd. Log in met het nieuwe. Toegangssleutels en app-wachtwoorden die je eerder had ingesteld, moet je opnieuw instellen.",
+  "auth.accountChanged.title": "Account gewijzigd",
+  "auth.accountChanged.body": "Dit tabblad hoort bij een ander account. Je bent in een ander tabblad als iemand anders ingelogd, dus dit tabblad kan niet meer gebruikt worden. Laad opnieuw om verder te gaan met het huidige account. Wat hier niet is opgeslagen, kan niet onder dat account worden bewaard.",
+  "auth.accountChanged.reload": "Opnieuw laden",
 };

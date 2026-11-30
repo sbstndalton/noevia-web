@@ -604,4 +604,6 @@ export const DE_DE_ACCOUNT: Record<AccountKey, string> = {
   "account.web.saveAnywayAction": "Trotzdem speichern",
   "account.storage.saved": "Gespeichert.",
   "account.storage.couldNotLoad": "Das konnte gerade nicht geladen werden. Versuche es noch einmal.",
+  "account.link.refused": "Der Server hat eine Anmeldeadresse geschickt, die keine sichere Webadresse ist, deshalb hat Noevia sie nicht geöffnet. Versuche es noch einmal oder frage die Person, die dein Noevia betreibt.",
+  "account.memory.changedElsewhere": "Was der Assistent sich merkt, wurde inzwischen anderswo geändert, deshalb wurde nichts gespeichert. Unten steht die aktuelle Liste. Prüfe sie und mache deine Änderung noch einmal.",
 };

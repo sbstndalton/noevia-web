@@ -604,4 +604,6 @@ export const IT_IT_ACCOUNT: Record<AccountKey, string> = {
   "account.web.saveAnywayAction": "Salva comunque",
   "account.storage.saved": "Salvato.",
   "account.storage.couldNotLoad": "Al momento non è stato possibile caricarlo. Riprova.",
+  "account.link.refused": "Il server ha inviato un indirizzo di accesso che non è un indirizzo web sicuro, quindi Noevia non l’ha aperto. Riprova, oppure chiedi a chi gestisce il tuo Noevia.",
+  "account.memory.changedElsewhere": "Ciò che l’assistente ricorda è cambiato altrove da quando hai aperto questa pagina, quindi non è stato salvato nulla. L’elenco qui sotto è quello attuale. Controllalo e ripeti la modifica.",
 };

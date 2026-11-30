@@ -187,6 +187,8 @@ async function withDom(fn, { url = 'http://localhost/ui-v2.html', credentialApi 
   const submit = (form) => act(async () => { form.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); });
   const q = (sel) => w.document.querySelector(sel);
   const byText = (tag, text) => [...w.document.querySelectorAll(tag)].find((n) => n.textContent.includes(text));
+  // The tab's account binding is module state that outlives one test's window: each test starts as a tab bound to nobody (#1643).
+  (await ssr('/src/shared/account-session.ts')).releaseTabAccount();
   try {
     return await fn({ React, load: ssr, mount, settle, type, click, submit, q, byText, w, requests });
   } finally {

@@ -24,6 +24,17 @@ export function GetInCard({ title, children, onSubmit }: { title: string; childr
   );
 }
 
+/** #1643: another tab signed in as someone else and this tab's reload was declined. Nothing here can be saved under the new account. */
+export function AccountChangedScreen() {
+  const t = useT();
+  return (
+    <GetInCard title={t('auth.accountChanged.title')} onSubmit={(e) => { e.preventDefault(); window.location.reload(); }}>
+      <p role="alert" className="text-sm text-fg-muted">{t('auth.accountChanged.body')}</p>
+      <Button type="submit">{t('auth.accountChanged.reload')}</Button>
+    </GetInCard>
+  );
+}
+
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5 text-sm">

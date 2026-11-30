@@ -16,11 +16,19 @@ export async function diaryRequest<T>(path: string, body?: unknown, method = 'PO
   if (body === undefined) method = 'GET';
   const retry: Record<string, string> = storageRetry ? { [STORAGE_RETRY_HEADER]: '1' } : {};
   const r = await apiFetch('/api/diary/' + path, body === undefined ? { signal, ...(storageRetry ? { headers: retry } : {}) } : { signal, method, headers: { 'Content-Type': 'application/json', ...retry }, body: JSON.stringify(body) });
-  const value = await r.json();
+  // A proxy's 502 page is HTML, not JSON: read the text and parse it here, so the failure still carries its status and the write flag (review A4).
+  const write = method === 'PUT' || (method === 'POST' && path !== 'file');
+  let value: any = null;
+  if (typeof r.text === 'function') {
+    const raw = await r.text().catch(() => '');
+    try { value = raw ? JSON.parse(raw) : null; } catch { value = null; }
+  } else { value = await (r as Response).json().catch(() => null) }
   if (!r.ok) {
-    const wait = Number(value.retryAfter ?? r.headers?.get?.('Retry-After'));
-    throw new DiaryRequestError(value.error || 'Diary request failed', r.status, typeof value.code==='string' ? value.code : undefined, Number.isFinite(wait) && wait > 0 ? Math.ceil(wait) : undefined, method === 'PUT' || (method === 'POST' && path !== 'file'));
+    const info = value && typeof value === 'object' ? value : {};
+    const wait = Number(info.retryAfter ?? r.headers?.get?.('Retry-After'));
+    throw new DiaryRequestError(typeof info.error === 'string' && info.error ? info.error : 'Diary request failed', r.status, typeof info.code==='string' ? info.code : undefined, Number.isFinite(wait) && wait > 0 ? Math.ceil(wait) : undefined, write);
   }
+  if (value === null) throw new DiaryRequestError('Diary request failed', r.status, undefined, undefined, write);
   return value;
 }
 // The overview and file pane share directory reads. Writes/refreshes remove every

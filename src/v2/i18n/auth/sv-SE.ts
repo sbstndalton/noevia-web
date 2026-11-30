@@ -55,4 +55,7 @@ export const SV_SE_AUTH: Record<AuthKey, string> = {
   "auth.session.signInFailed": "Inloggningen misslyckades. Kontrollera användarnamn och lösenord och försök igen.",
   "auth.session.passkeyFailed": "Inloggningen med passnyckel fungerade inte. Försök igen eller använd ditt lösenord.",
   "auth.session.passwordChanged": "Ditt lösenord har ändrats. Logga in med det nya. Passnycklar och applösenord som du hade ställt in tidigare måste ställas in på nytt.",
+  "auth.accountChanged.title": "Kontot har bytts",
+  "auth.accountChanged.body": "Den här fliken tillhör ett annat konto. Du loggade in som någon annan i en annan flik, så den här fliken kan inte längre användas. Ladda om för att fortsätta med det aktuella kontot. Det som inte är sparat här kan inte sparas under det kontot.",
+  "auth.accountChanged.reload": "Ladda om",
 };

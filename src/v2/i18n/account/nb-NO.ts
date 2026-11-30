@@ -604,4 +604,6 @@ export const NB_NO_ACCOUNT: Record<AccountKey, string> = {
   "account.web.saveAnywayAction": "Lagre likevel",
   "account.storage.saved": "Lagret.",
   "account.storage.couldNotLoad": "Dette kunne ikke lastes akkurat nå. Prøv igjen.",
+  "account.link.refused": "Tjeneren sendte en påloggingsadresse som ikke er en sikker nettadresse, så Noevia åpnet den ikke. Prøv igjen, eller spør den som driver Noevia for deg.",
+  "account.memory.changedElsewhere": "Det assistenten husker, er endret et annet sted siden du åpnet dette, så ingenting ble lagret. Listen under er den gjeldende. Se over den og gjør endringen på nytt.",
 };

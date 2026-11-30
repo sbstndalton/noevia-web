@@ -55,4 +55,7 @@ export const DE_DE_AUTH: Record<AuthKey, string> = {
   "auth.session.signInFailed": "Anmeldung fehlgeschlagen. Prüfe Benutzernamen und Passwort und versuche es erneut.",
   "auth.session.passkeyFailed": "Die Anmeldung mit Passkey hat nicht funktioniert. Versuche es noch einmal oder nutze dein Passwort.",
   "auth.session.passwordChanged": "Dein Passwort wurde geändert. Melde dich mit dem neuen an. Passkeys und App-Passwörter, die du früher eingerichtet hattest, musst du neu einrichten.",
+  "auth.accountChanged.title": "Konto gewechselt",
+  "auth.accountChanged.body": "Dieser Tab gehört zu einem anderen Konto. Du hast dich in einem anderen Tab als jemand anderes angemeldet, deshalb kann dieser Tab nicht mehr benutzt werden. Lade neu, um mit dem aktuellen Konto weiterzumachen. Nicht Gespeichertes kann hier nicht unter diesem Konto gesichert werden.",
+  "auth.accountChanged.reload": "Neu laden",
 };

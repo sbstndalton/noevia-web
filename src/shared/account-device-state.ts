@@ -4,6 +4,7 @@
 // user-preferences.ts), which are the account's language, Enter behaviour and notification choices. Appearance and the other `noevia:` preferences are
 // per device on purpose and are not touched here.
 import { accountChangedElsewhere, bindTabAccount, releaseTabAccount } from './account-session';
+import { safeSession } from './safe-storage';
 import { claimDrafts, clearAllDrafts, guardDraftWrites } from './chat-drafts';
 import { clearLastPlace, guardLastPlaceWrites, readLastPlace } from './last-view';
 import { claimPreferences, clearPreferences } from './user-preferences';
@@ -14,6 +15,12 @@ import { clearAllPageDrafts, guardPageDraftWrites } from './page-drafts';
 guardDraftWrites(accountChangedElsewhere);
 guardLastPlaceWrites(accountChangedElsewhere);
 guardPageDraftWrites(accountChangedElsewhere);
+
+// The v2 Diary keeps unsent text per account in this tab's sessionStorage (v2/lib/diary-model.ts draftKey, diary-files-model.ts fileDraftKey).
+const V2_DIARY_DRAFT_PREFIXES = ['noevia.v2.diary.draft:', 'noevia.v2.diary.filedraft:'];
+function clearDiaryDrafts(): void {
+  try { for (const key of safeSession.keys()) if (V2_DIARY_DRAFT_PREFIXES.some((p) => key.startsWith(p))) safeSession.remove(key); } catch { /* nothing to clear */ }
+}
 
 /** Sign-in: called by AuthGate with the session's account before the app renders, so a different
  *  account's draft or last chat never shows, not even until the profile loads. */
@@ -32,6 +39,7 @@ export function clearDeviceState(): void {
   releaseTabAccount();
   clearAllDrafts();
   clearAllPageDrafts();
+  clearDiaryDrafts();
   clearLastPlace();
   clearPreferences();
 }

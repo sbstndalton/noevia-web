@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import { cancelChatGptLogin, disconnectChatGpt, fetchChatGptModels, fetchChatGptStatus, pollChatGptLogin, startChatGptLogin } from '../../shared/api';
 import type { ChatGptDeviceLogin, ChatGptStatus } from '../../shared/types';
 import { plainError } from '../lib/errors';
+import { httpsUrl } from '../lib/safe-url';
 import { Button, buttonVariants } from '../components/ui/button';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -62,7 +63,7 @@ export function ChatGptCard({ onChanged }: { onChanged?: () => void }) {
   const start = async () => {
     if (busy) return;
     setBusy(true); setError('');
-    try { const l = await startChatGptLogin(); loginRef.current = l; setLogin(l); poll(l, pollDelayMs(l.interval, 5)); }
+    try { const l = await startChatGptLogin(); if (!httpsUrl(l.verificationUrl)) { setError(tNow('account.link.refused')); return; } loginRef.current = l; setLogin(l); poll(l, pollDelayMs(l.interval, 5)); }
     catch (e) { setError(plainError(e, chatgptFailure('start'))); } finally { setBusy(false); }
   };
   const cancel = async () => {

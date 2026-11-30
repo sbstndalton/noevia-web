@@ -55,4 +55,7 @@ export const ES_ES_AUTH: Record<AuthKey, string> = {
   "auth.session.signInFailed": "No se pudo iniciar sesión. Revisa tu usuario y tu contraseña e inténtalo de nuevo.",
   "auth.session.passkeyFailed": "No funcionó el inicio de sesión con llave de acceso. Inténtalo de nuevo o usa tu contraseña.",
   "auth.session.passwordChanged": "Tu contraseña ha cambiado. Inicia sesión con la nueva. Las llaves de acceso y contraseñas de aplicación que habías configurado antes habrá que configurarlas de nuevo.",
+  "auth.accountChanged.title": "Cuenta cambiada",
+  "auth.accountChanged.body": "Esta pestaña pertenece a otra cuenta. Iniciaste sesión como otra persona en otra pestaña, así que esta ya no se puede usar. Recarga para continuar con la cuenta actual. Lo que no esté guardado aquí no se puede guardar en ella.",
+  "auth.accountChanged.reload": "Recargar",
 };

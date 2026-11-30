@@ -55,4 +55,7 @@ export const NB_NO_AUTH: Record<AuthKey, string> = {
   "auth.session.signInFailed": "Pålogging mislyktes. Sjekk brukernavn og passord og prøv igjen.",
   "auth.session.passkeyFailed": "Pålogging med tilgangsnøkkel fungerte ikke. Prøv igjen, eller bruk passordet ditt.",
   "auth.session.passwordChanged": "Passordet ditt er endret. Logg på med det nye. Tilgangsnøkler og apppassord du hadde satt opp tidligere, må settes opp på nytt.",
+  "auth.accountChanged.title": "Kontoen er byttet",
+  "auth.accountChanged.body": "Denne fanen tilhører en annen konto. Du logget inn som en annen i en annen fane, så denne fanen kan ikke brukes lenger. Last inn på nytt for å fortsette med gjeldende konto. Alt som ikke er lagret her, kan ikke lagres under den kontoen.",
+  "auth.accountChanged.reload": "Last inn på nytt",
 };

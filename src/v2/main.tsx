@@ -6,6 +6,7 @@ import { SignIn } from './shell/SignIn';
 import { SessionGate } from './data/session';
 import { Later, lazyNamed } from './shell/lazy';
 import { entryAction, setEntryNotice } from './lib/entry-routes';
+import { takeDeviceCodeOffAddress } from './lib/device-route';
 import { checkStaleShell } from '../shared/stale-shell-guard';
 import { startSeason } from './lib/season';
 import { startLanguage } from './i18n';
@@ -35,7 +36,7 @@ startLanguage();
 
 // /device is where a signed-in person approves a native app's sign-in (A6). It replaces the app, still behind the sign-in. The code is read once, here.
 const devicePage = entry.kind === 'device';
-const deviceCode = entry.kind === 'device' ? entry.code : '';
+const deviceCode = entry.kind === 'device' ? takeDeviceCodeOffAddress(window, entry.code) : '';
 
 // Noevia UI v2: a separate entry (ui-v2.html) served beside the legacy client. Phase 2 signs in
 // with the same session as the legacy UI and reads and writes the same chats (see data/).

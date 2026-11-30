@@ -55,4 +55,7 @@ export const PT_BR_AUTH: Record<AuthKey, string> = {
   "auth.session.signInFailed": "Não foi possível entrar. Confira seu nome de usuário e senha e tente de novo.",
   "auth.session.passkeyFailed": "O login com chave de acesso não funcionou. Tente de novo ou use sua senha.",
   "auth.session.passwordChanged": "Sua senha foi alterada. Entre com a nova. As chaves de acesso e senhas de app que você havia configurado antes precisarão ser configuradas de novo.",
+  "auth.accountChanged.title": "Conta alterada",
+  "auth.accountChanged.body": "Esta aba pertence a outra conta. Você entrou como outra pessoa em outra aba, então esta não pode mais ser usada. Recarregue para continuar com a conta atual. O que não foi salvo aqui não pode ser salvo nessa conta.",
+  "auth.accountChanged.reload": "Recarregar",
 };

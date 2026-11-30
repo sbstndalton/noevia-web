@@ -55,4 +55,7 @@ export const FR_FR_AUTH: Record<AuthKey, string> = {
   "auth.session.signInFailed": "La connexion a échoué. Vérifiez votre nom d’utilisateur et votre mot de passe, puis réessayez.",
   "auth.session.passkeyFailed": "La connexion avec une clé d’accès n’a pas fonctionné. Réessayez, ou utilisez votre mot de passe.",
   "auth.session.passwordChanged": "Votre mot de passe a été changé. Connectez-vous avec le nouveau. Les clés d’accès et les mots de passe d’application créés auparavant devront être recréés.",
+  "auth.accountChanged.title": "Compte changé",
+  "auth.accountChanged.body": "Cet onglet appartient à un autre compte. Vous vous êtes connecté sous un autre nom dans un autre onglet, donc celui-ci ne peut plus servir. Rechargez pour continuer avec le compte actuel. Ce qui n’est pas enregistré ici ne peut pas l’être sous ce compte.",
+  "auth.accountChanged.reload": "Recharger",
 };

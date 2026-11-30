@@ -604,4 +604,6 @@ export const PT_BR_ACCOUNT: Record<AccountKey, string> = {
   "account.web.saveAnywayAction": "Salvar mesmo assim",
   "account.storage.saved": "Salvo.",
   "account.storage.couldNotLoad": "Não foi possível carregar isto agora. Tente de novo.",
+  "account.link.refused": "O servidor enviou um endereço de entrada que não é um endereço web seguro, então o Noevia não o abriu. Tente de novo ou pergunte a quem cuida do seu Noevia.",
+  "account.memory.changedElsewhere": "O que o assistente lembra mudou em outro lugar desde que você abriu isto, então nada foi salvo. A lista abaixo é a atual. Confira e faça sua alteração de novo.",
 };

@@ -604,4 +604,6 @@ export const NL_NL_ACCOUNT: Record<AccountKey, string> = {
   "account.web.saveAnywayAction": "Toch opslaan",
   "account.storage.saved": "Opgeslagen.",
   "account.storage.couldNotLoad": "Dit kon nu niet worden geladen. Probeer het opnieuw.",
+  "account.link.refused": "De server stuurde een inlogadres dat geen beveiligd webadres is, dus Noevia heeft het niet geopend. Probeer het opnieuw of vraag het aan wie jouw Noevia beheert.",
+  "account.memory.changedElsewhere": "Wat de assistent onthoudt is ergens anders gewijzigd sinds je dit opende, dus er is niets opgeslagen. De lijst hieronder is de huidige. Controleer hem en doe je wijziging opnieuw.",
 };

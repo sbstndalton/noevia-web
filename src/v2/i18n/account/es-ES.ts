@@ -604,4 +604,6 @@ export const ES_ES_ACCOUNT: Record<AccountKey, string> = {
   "account.web.saveAnywayAction": "Guardar de todos modos",
   "account.storage.saved": "Guardado.",
   "account.storage.couldNotLoad": "No se pudo cargar ahora. Inténtalo de nuevo.",
+  "account.link.refused": "El servidor envió una dirección de inicio de sesión que no es una dirección web segura, así que Noevia no la abrió. Inténtalo de nuevo o pregunta a quien gestiona tu Noevia.",
+  "account.memory.changedElsewhere": "Lo que recuerda el asistente cambió en otro sitio desde que abriste esto, así que no se guardó nada. La lista de abajo es la actual. Revísala y repite tu cambio.",
 };

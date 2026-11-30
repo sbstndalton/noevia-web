@@ -67,6 +67,15 @@ export function MemoryPane() {
     setBusy(true);
     setMessage(null);
     try {
+      // The whole list is sent, so a list that changed elsewhere since this one was read (another tab, a device, the assistant itself) would be
+      // overwritten by an older one. Read it again first: if it differs from what the person is looking at, show the current list and save nothing.
+      const current = await fetchAccountMemory();
+      if (memory && (current.useProjectMemories !== memory.useProjectMemories || current.memories.length !== memory.memories.length || current.memories.some((m, i) => m !== memory.memories[i]))) {
+        setMemory(current);
+        setEditing(null);
+        setMessage({ ok: false, text: t('account.memory.changedElsewhere') });
+        return false;
+      }
       setMemory(await saveAccountMemory(memories, useProjectMemories));
       setMessage({ ok: true, text: done });
       return true;

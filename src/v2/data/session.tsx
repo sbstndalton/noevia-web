@@ -5,6 +5,10 @@ import '../i18n/auth';
 import { t } from '../i18n';
 import { addressWithoutEntryParams, currentPasskeySupport, entryLinkErrorMessage, hasEntryParams, readEntryLink, type EntryLink, type PasskeySupport } from '../lib/get-in-model';
 import { passkeyStepDeferred } from '../../shared/passkey-later';
+import { claimDeviceState, clearDeviceState } from '../../shared/account-device-state';
+import { ACCOUNT_CHANGED_EVENT, ACCOUNT_RELOAD_BLOCKED_EVENT, beginSignIn, watchAccountSession } from '../../shared/account-session';
+import { AccountChangedScreen } from '../shell/GetIn';
+import { StartupMark } from '../shell/StartupMark';
 import { signInWithPasskey } from './passkeys';
 import { readSetupState } from './setup-api';
 import { modeForUser, type WizardMode } from '../lib/setup-core';
@@ -37,7 +41,9 @@ type Phase =
   // Signed in, but this account has not finished its start (an invited member, or an administrator who left setup half done).
   | { kind: 'onboarding'; user: AuthUser }
   // Right after a password sign-in (B7): offer a passkey once, unless "Set up later" is still remembered in this browser.
-  | { kind: 'passkey-offer'; user: AuthUser };
+  | { kind: 'passkey-offer'; user: AuthUser }
+  // #1643: another tab changed the browser's account. `blocked` once the automatic reload did not happen (the Diary asks before leaving unsaved text).
+  | { kind: 'account-changed'; blocked: boolean };
 
 /** What the guided screen is told to show, and how to leave it. `mode` is classic's for the wizard: fresh, resume (administrator) or invited (member); 'passkey' is the one-off passkey offer after a sign-in. */
 export interface GuidedProps {
@@ -69,6 +75,9 @@ export interface SignInProps {
  *  password sign-in (`offerPasskey`: this browser can make one and the person has not said "later" in the last 30 days), else the app.
  *  Classic's order (AuthGate.tsx): unfinished start first, then the offer. */
 function nextPhase(user: AuthUser, guided: boolean, offerPasskey = false): Phase {
+  // #791 / #1643: this tab is now this account's. Its drafts and last place are claimed (another account's go) and the shared marker names it,
+  // so a tab left on a different account finds out before it writes anything.
+  claimDeviceState(user.id);
   if (guided && user.onboarded === false) return { kind: 'onboarding', user };
   if (guided && offerPasskey && !passkeyStepDeferred(user.id)) return { kind: 'passkey-offer', user };
   return { kind: 'signed-in', user };
@@ -100,50 +109,76 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
         const user = await session;
         if (!live) return;
         if (user) setLink(null);
+        if (phaseKind.current === 'account-changed') return;
         setPhase(user ? nextPhase(user, hasGuided.current) : { kind: 'signed-out' });
-      } catch { if (live) setPhase({ kind: 'signed-out', error: t('auth.session.unreachable') }); }
+      } catch { if (live && phaseKind.current !== 'account-changed') setPhase({ kind: 'signed-out', error: t('auth.session.unreachable') }); }
     })();
     // apiFetch raises this on any 401: the session ended (signed out elsewhere, expired). The first-run wizard has no session
     // to lose before its account exists, and a refused setup code must not throw the person out of it.
-    const dropped = () => { if (phaseKind.current !== 'setup') setPhase({ kind: 'signed-out', error: t('auth.session.ended') }); };
+    const dropped = () => {
+      if (phaseKind.current === 'setup' || phaseKind.current === 'account-changed') return;
+      // The session is gone, so what this account typed or opened must not wait on the device for the next person (as signing out does).
+      clearDeviceState();
+      setPhase({ kind: 'signed-out', error: t('auth.session.ended') });
+    };
+    // #1643: another tab signed in as someone else. Nothing of this tab's account stays on screen while the page reloads; if the
+    // reload is declined, the screen says why this tab is empty.
+    const changed = () => setPhase({ kind: 'account-changed', blocked: false });
+    const reloadBlocked = () => setPhase({ kind: 'account-changed', blocked: true });
     window.addEventListener('cowork:unauthorized', dropped);
-    return () => { live = false; window.removeEventListener('cowork:unauthorized', dropped); };
+    window.addEventListener(ACCOUNT_CHANGED_EVENT, changed);
+    window.addEventListener(ACCOUNT_RELOAD_BLOCKED_EVENT, reloadBlocked);
+    const stopWatching = watchAccountSession();
+    return () => {
+      live = false;
+      window.removeEventListener('cowork:unauthorized', dropped);
+      window.removeEventListener(ACCOUNT_CHANGED_EVENT, changed);
+      window.removeEventListener(ACCOUNT_RELOAD_BLOCKED_EVENT, reloadBlocked);
+      stopWatching();
+    };
   }, []);
 
   const failed = (error: string) => setPhase({ kind: 'signed-out', error });
 
   const onSubmit = useCallback(async (username: string, password: string) => {
+    // #1643: from the credential request on, other tabs of this browser send nothing; a refused credential puts the old marker back.
+    const restore = beginSignIn();
     try {
       const { user } = await passwordLogin(username, password);
       setPhase(nextPhase(user, hasGuided.current, passkeys === 'ok'));
     } catch (e) {
+      restore();
       failed(plainError(e, t('auth.session.signInFailed')));
     }
   }, [passkeys]);
 
   const onPasskey = useCallback(async (username: string) => {
+    const restore = beginSignIn();
     try { setPhase(nextPhase(await signInWithPasskey(username), hasGuided.current)); }
-    catch (e) { failed(e instanceof Error ? e.message : t('auth.session.passkeyFailed')); }
+    catch (e) { restore(); failed(e instanceof Error ? e.message : t('auth.session.passkeyFailed')); }
   }, []);
 
   // Same call and fields as classic's invitation form; a successful accept leaves the new account signed in.
   const onAcceptInvite = useCallback(async (form: InviteForm) => {
     if (link?.kind !== 'invite') return;
+    const restore = beginSignIn();
     try {
       const { user } = await acceptInvitation({ token: link.token, username: form.username, displayName: form.displayName || form.username, password: form.password, diaryEnabled: form.diaryEnabled });
       setLink(null);
       setPhase(nextPhase(user, hasGuided.current, passkeys === 'ok'));
-    } catch (e) { failed(entryLinkErrorMessage(e, 'invite')); }
+    } catch (e) { restore(); failed(entryLinkErrorMessage(e, 'invite')); }
   }, [link, passkeys]);
 
   // After a reset every session ends, so the person signs in again with the new password.
   const onResetPassword = useCallback(async (password: string) => {
     if (link?.kind !== 'recovery') return;
+    const restore = beginSignIn();
     try {
       await completeRecovery(link.token, password);
+      restore(); // every session ended: no account is signed in, so the previous marker stands until the next sign-in
       setLink(null);
       setPhase({ kind: 'signed-out', notice: t('auth.session.passwordChanged') });
-    } catch (e) { failed(entryLinkErrorMessage(e, 'recovery')); }
+    } catch (e) { restore(); failed(entryLinkErrorMessage(e, 'recovery')); }
   }, [link]);
 
   const onLeaveLink = useCallback(() => { setLink(null); setPhase({ kind: 'signed-out' }); }, []);
@@ -155,8 +190,10 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
   // The guided screen ends by reading the account again, so the page opens as what the server now says (finished, signed in).
   const finishGuided = async () => {
     const user = await probeSession().catch(() => null);
+    if (user) claimDeviceState(user.id);
     setPhase(user ? { kind: 'signed-in', user } : { kind: 'signed-out' });
   };
+  if (phase.kind === 'account-changed') return phase.blocked ? <AccountChangedScreen /> : <StartupMark />;
   if ((phase.kind === 'setup' || phase.kind === 'onboarding' || phase.kind === 'passkey-offer') && guided) {
     const mode: GuidedProps['mode'] = phase.kind === 'setup' ? 'fresh' : phase.kind === 'passkey-offer' ? 'passkey' : modeForUser(phase.user.role);
     return <>{guided({ mode, user: phase.kind === 'setup' ? undefined : phase.user, publicOrigin: phase.kind === 'setup' ? phase.publicOrigin : undefined, onFinished: () => void finishGuided(), onSignOut: signOut })}</>;

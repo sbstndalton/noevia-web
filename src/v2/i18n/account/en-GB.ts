@@ -603,5 +603,7 @@ export const EN_GB_ACCOUNT = {
   "account.web.saveAnywayAction": "Save anyway",
   "account.storage.saved": "Saved.",
   "account.storage.couldNotLoad": "This could not be loaded right now. Try again.",
+  "account.link.refused": "The server sent a sign-in address that is not a secure web address, so Noevia did not open it. Try again, or ask the person who runs your Noevia.",
+  "account.memory.changedElsewhere": "What the assistant remembers changed somewhere else since you opened this, so nothing was saved. The list below is the current one. Check it and make your change again.",
 };
 export type AccountKey = keyof typeof EN_GB_ACCOUNT;
