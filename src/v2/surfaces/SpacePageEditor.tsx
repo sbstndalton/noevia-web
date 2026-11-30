@@ -4,7 +4,7 @@ import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
-import { MarkdownPreview } from '../../components/DiaryModal';
+import { MarkdownPreview } from '../../markdown-preview';
 import { goPath } from '../shell/routes';
 import { PageAutosave, type SaveState } from '../../page-autosave';
 import { clearPageDraft, readPageDraft, writePageDraft } from '../../page-drafts';

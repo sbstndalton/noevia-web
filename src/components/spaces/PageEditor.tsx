@@ -28,7 +28,7 @@ import { PAGE_BYTES_MAX, PAGE_TITLE_MAX } from '../../spaces-limits';
 import type { SaveFault, SaveState } from '../../page-autosave';
 import { createPage, deletePage, type Page } from '../../spaces-api';
 import { ConfirmDialog } from '../ContextMenu';
-import { MarkdownPreview } from '../DiaryModal';
+import { MarkdownPreview } from '../../markdown-preview';
 import { ShellIcon } from '../ShellIcon';
 import { focusHeading } from '../../quiet-focus';
 import { usePageAutosave } from './usePageAutosave';

@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { cn } from '../lib/utils';
-import type { SkillPinOption } from '../../components/SkillPinPicker';
+import type { SkillPinOption } from '../../skill-pin-options';
 
 /** C28: choose one reviewed skill for the next message, or leave it on Automatic (Noevia picks by itself). A skill only adds instructions:
  *  it never grants tools or permissions. Nothing is shown for a chat that has no pinnable skill. */

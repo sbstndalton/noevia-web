@@ -25,7 +25,7 @@ import type { SetupStep } from '../setup-progress';
 import { ProviderForm } from './ProviderForm';
 import { StorageChoice } from './StorageChoice';
 import { GoogleDriveConnect, RecoveryKeyLink } from './offsite-backup/GoogleDriveSetup';
-import type { GoogleState } from './offsite-backup/GoogleDriveSetup';
+import type { GoogleState } from '../offsite-backup-types';
 import { ReasoningControl } from './ReasoningControl';
 import { TechnicalDetail } from './TechnicalDetail';
 import { useT } from '../i18n';

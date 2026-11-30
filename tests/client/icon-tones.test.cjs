@@ -116,7 +116,7 @@ test('the audit sees controls as controls (it would catch a decorative icon in o
   const at = (file, icon) => rows.filter((r) => r.file === file && r.icon === icon);
   assert.ok(at('src/components/CloseButton.tsx', 'close').every((r) => r.interactive && r.where === '<button>'));
   assert.ok(at('src/components/AccountMenu.tsx', 'settings').every((r) => r.interactive));
-  assert.ok(at('src/components/DiaryModal.tsx', 'external-link').every((r) => r.interactive && r.where === '<a>'));
+  assert.ok(at('src/markdown-preview.tsx', 'external-link').every((r) => r.interactive && r.where === '<a>'));
   assert.ok(rows.filter((r) => r.file === 'src/components/Sidebar.tsx').every((r) => r.interactive && r.tone === 'control'), 'every sidebar icon is pressable');
   assert.ok(rows.length >= 150, `${rows.length} icon elements found`);
 });

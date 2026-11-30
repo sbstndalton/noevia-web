@@ -32,7 +32,7 @@ const manifest = (over = {}) => ({
 
 test('only enabled, resolvable skills become options, each naming one exact version', async () => {
   await withSsr(async (server) => {
-    const { skillPinOptions } = await server.ssrLoadModule('/src/components/SkillPinPicker.tsx');
+    const { skillPinOptions } = await server.ssrLoadModule('/src/skill-pin-options.ts');
     const options = skillPinOptions([
       manifest(),
       manifest({ id: `skill_${'c'.repeat(32)}`, status: 'disabled', resolvable: false }),
@@ -55,7 +55,8 @@ test('the picker is a labelled select defaulting to Automatic, and absent with n
   await withSsr(async (server) => {
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
-    const { SkillPinSelect, skillPinOptions } = await server.ssrLoadModule('/src/components/SkillPinPicker.tsx');
+    const { SkillPinSelect } = await server.ssrLoadModule('/src/components/SkillPinPicker.tsx');
+    const { skillPinOptions } = await server.ssrLoadModule('/src/skill-pin-options.ts');
     assert.equal(renderToStaticMarkup(React.createElement(SkillPinSelect, { options: [], value: '', onChange() {} })), '');
     const options = skillPinOptions([manifest()]);
     const html = renderToStaticMarkup(React.createElement(SkillPinSelect, { options, value: options[0].value, onChange() {}, disabled: true }));

@@ -18,7 +18,7 @@ import { attachWhere, clipboardFiles, pastedName, pictureCapNote } from '../lib/
 import { useDraft } from '../data/chat-draft';
 import { SkillPinSelect } from './SkillPin';
 import { ToolsMenu } from './ToolsMenu';
-import type { SkillPinOption } from '../../components/SkillPinPicker';
+import type { SkillPinOption } from '../../skill-pin-options';
 
 interface Props {
   placeholder?: string;

@@ -4,17 +4,8 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { useT } from '../i18n';
-import type { RouteFlag, RouteReason, RouteTarget } from '../types';
-
-const REASON_KEY: Record<RouteReason, 'chat.routing.reason.mode' | 'chat.routing.reason.userChoice' | 'chat.routing.reason.forceLocal' | 'chat.routing.reason.sensitiveRule' | 'chat.routing.reason.failClosed' | 'chat.routing.reason.checkUnavailable' | 'chat.routing.reason.remembered'> = {
-  mode: 'chat.routing.reason.mode',
-  'user-choice': 'chat.routing.reason.userChoice',
-  'force-local': 'chat.routing.reason.forceLocal',
-  'sensitive-rule': 'chat.routing.reason.sensitiveRule',
-  'fail-closed': 'chat.routing.reason.failClosed',
-  'check-unavailable': 'chat.routing.reason.checkUnavailable',
-  remembered: 'chat.routing.reason.remembered',
-};
+import type { RouteFlag, RouteTarget } from '../types';
+import { REASON_KEY } from '../route-target';
 
 const FLAG_KEY: Record<RouteFlag, 'chat.routing.flag.diary' | 'chat.routing.flag.secret' | 'chat.routing.flag.iban' | 'chat.routing.flag.card' | 'chat.routing.flag.health' | 'chat.routing.flag.router' | 'chat.routing.flag.unavailable'> = {
   diary: 'chat.routing.flag.diary',
@@ -25,11 +16,6 @@ const FLAG_KEY: Record<RouteFlag, 'chat.routing.flag.diary' | 'chat.routing.flag
   router: 'chat.routing.flag.router',
   unavailable: 'chat.routing.flag.unavailable',
 };
-
-export function isRouteTarget(v: unknown): v is RouteTarget {
-  const o = v as RouteTarget | null;
-  return !!o && (o.route === 'local' || o.route === 'cloud') && typeof o.reason === 'string' && o.reason in REASON_KEY;
-}
 
 export function RouteBadge({ target }: { target: RouteTarget }): JSX.Element {
   const t = useT();

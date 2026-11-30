@@ -9,7 +9,7 @@ import {
 } from '../components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { invalidateFileListings, randomSessionId, readFile, writeFile, type DiaryFile } from '../../diary-workspace';
-import { MarkdownPreview } from '../../components/DiaryModal';
+import { MarkdownPreview } from '../../markdown-preview';
 import { wikiLinkNameFor, wikiLinkQueryAt } from '../../diary-markdown';
 import { saveFailure } from '../lib/diary-model';
 import {

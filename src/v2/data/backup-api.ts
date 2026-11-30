@@ -1,5 +1,5 @@
 import { apiFetch } from '../../api';
-import type { GoogleState } from '../../components/offsite-backup/GoogleDriveSetup';
+import type { GoogleState } from '../../offsite-backup-types';
 
 // G16 Backups: the requests of classic's Settings > Backups (components/offsite-backup/OffsiteBackupSettings.tsx and
 // GoogleDriveSetup.tsx), on the same /api/admin/offsite-backup/* routes and with the same bodies. Administrators only

@@ -46,7 +46,8 @@ import {
   apiFetch,
 } from './api';
 import type { RoutingModeSettings } from './api';
-import { ForceLocalToggle, isRouteTarget } from './components/RouteControls';
+import { ForceLocalToggle } from './components/RouteControls';
+import { isRouteTarget } from './route-target';
 import { NEW_PROJECT_TOOLS_MODE } from './tools-mode';
 import { FrameChips } from './components/FrameChips';
 import { acceptPlan, acceptedFrame, chatDestinationIds, chatDestinations, frameDraftReducer, startDraft } from './chat-frame';

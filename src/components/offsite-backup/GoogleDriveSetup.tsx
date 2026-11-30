@@ -6,15 +6,8 @@ import { useT } from '../../i18n';
 import type { MessageKey, Translate } from '../../i18n';
 import { around } from '../../text-around';
 
-/** What the server says about Google Drive. Tokens never leave the server. */
-export interface GoogleState {
-  configured: boolean;
-  state: 'not-configured' | 'disconnected' | 'pending' | 'connected' | 'error';
-  message?: string;
-  userCode?: string; verificationUrl?: string; expiresAt?: number;
-  email?: string | null;
-  copy?: { state: 'ok' | 'waiting' | 'refused' | 'failed' | 'stale' | 'unknown'; at: number | null; message: string; messageId?: string; messageParams?: Record<string, string | number> } | null;
-}
+
+import type { GoogleState } from '../../offsite-backup-types';
 
 const when = (t: Translate, ms?: number | null) => (ms ? new Date(ms).toLocaleString(appLocale()) : t('gdrive.never'));
 

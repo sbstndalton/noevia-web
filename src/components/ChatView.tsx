@@ -13,7 +13,7 @@ import { ShellIcon } from './ShellIcon';
 import { ChevronLeft, SendIcon, SlidersIcon } from './Icons';
 import { Icon } from './icons/Icon';
 import { ComposerModel } from './ComposerModel';
-import { MarkdownPreview } from './DiaryModal';
+import { MarkdownPreview } from '../markdown-preview';
 import { ModelPopup } from './ModelPopup';
 import { ToolCalls } from './ToolCalls';
 import { SourceChips } from './SourceChips';
@@ -44,7 +44,8 @@ import { addTurnImage, turnImageIdsToSend } from '../turn-images';
 import { onCancelEdit, focusAfterRender, type EditFocusState } from '../edit-focus';
 import { isCoarsePointerDevice } from '../composer-focus';
 import { useSpaceTier } from '../space-tier';
-import { SkillPinSelect, useSkillPinOptions } from './SkillPinPicker';
+import { SkillPinSelect } from './SkillPinPicker';
+import { useSkillPinOptions } from '../skill-pin-options';
 import type { SkillPin } from '../api-contract';
 import { formatDuration, formatNumber } from '../number-format';
 

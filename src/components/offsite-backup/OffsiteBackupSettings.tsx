@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { apiFetch } from '../../api';
 import { copyText, GoogleDriveConnect, RecoveryKeyLink } from './GoogleDriveSetup';
-import type { GoogleState } from './GoogleDriveSetup';
+import type { GoogleState } from '../../offsite-backup-types';
 import { formatBytes } from '../../number-format';
 import { useT } from '../../i18n';
 import type { MessageKey, Translate } from '../../i18n';

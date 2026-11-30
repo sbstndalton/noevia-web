@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Plus, X } from 'lucide-react';
 import { cancelResearch, fetchResearch, proposePlan, savePartialResearch, startResearch, type ResearchJob, type ResearchState } from '../../components/research/api';
-import { MarkdownPreview } from '../../components/DiaryModal';
+import { MarkdownPreview } from '../../markdown-preview';
 import { deleteProjectFile } from '../../api';
 import type { Project } from '../../types';
 import { Badge } from '../components/ui/badge';

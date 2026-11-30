@@ -13,7 +13,7 @@ import type { HistoryEntry, Message, ReplyVariant, TurnBranch } from './types';
 import { persistableMessage, storedFailure, storedPause } from './applied-writes';
 import { interruptedFlag, storedInterrupted } from './interrupted-reply';
 import { settleToolCalls } from './tool-call-state';
-import { isRouteTarget } from './components/RouteControls';
+import { isRouteTarget } from './route-target';
 import { capVariants } from './variant-cap';
 
 /** One saved history entry as a message. Used when the transcript loads, when another device's copy

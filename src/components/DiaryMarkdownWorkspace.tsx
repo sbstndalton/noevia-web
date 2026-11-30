@@ -5,7 +5,7 @@ import type { FileSearchReport, FileSearchFilters } from '../diary-file-search';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { DiaryFile, FileEntry } from '../diary-workspace';
 import { fillTemplate, markdownOutline, resolveMarkdownPath, wikiLinkCandidates, wikiLinkNameFor, wikiLinkQueryAt } from '../diary-markdown';
-import { MarkdownPreview } from './DiaryModal';
+import { MarkdownPreview } from '../markdown-preview';
 import { ShellIcon } from './ShellIcon';
 import { LocalGraph } from './diary-graph/LocalGraph';
 import { useT } from '../i18n';
