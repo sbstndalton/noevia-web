@@ -20,6 +20,7 @@ import { searchChatText } from '../../api';
 import { downloadChatExport } from '../../chat-export';
 import { archivePatch, restorePatch } from '../../chat-archive';
 import { chatMoveTargets } from '../../chat-move';
+import { t } from '../../i18n';
 import { go, useSubroute, useSurface, type Surface } from './routes';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { visibleRailSections, type RailEntry } from './layout-model';
@@ -375,7 +376,7 @@ export function AccountRow({ collapsed, onSettings }: { collapsed: boolean; onSe
           <DropdownMenuItem onSelect={onSettings}><Settings /> Settings</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { window.location.href = '/'; }}><ArrowLeft /> Classic Noevia</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => void signOut()}><LogOut /> Sign out</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void signOut().catch(() => window.alert(t('account.signOutError')))}><LogOut /> Sign out</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Button variant="ghost" size="icon-sm" aria-label="Settings" onClick={onSettings}>
