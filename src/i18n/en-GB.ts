@@ -855,6 +855,7 @@ export const EN_GB = {
   'chat.files.label': "Attached files",
   'composer.attached.label': "Attached to this message",
   'chat.stopped.sender': "Stopped",
+  'chat.stopped.note': "You stopped this reply.",
   'chat.cowork.starting': "starting a task…",
   'chat.cowork.failed': "Code task did not start — {reason}",
   'chat.cowork.unknownError': "unknown error",

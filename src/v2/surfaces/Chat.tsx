@@ -18,6 +18,7 @@ import { useWorkspace } from '../data/workspace';
 import { uid, useChat } from '../data/use-chat';
 import { peekProjectChat, takeProjectChat } from '../data/new-chat';
 import { answerCount, branchCount } from '../../transcript-variants';
+import { senderLabelText } from '../../chat-labels';
 import { t } from '../../i18n';
 import { MarkdownPreview } from '../../components/DiaryModal';
 import { sourceChips } from '../../source-chips';
@@ -136,17 +137,19 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
   const live = last && chat.streaming;
   const cutOff = !live && last && (m.interrupted || m.stopped);
   const answers = answerCount(prev);
+  const [actionError, setActionError] = useState<string | null>(null);
   return (
     <div className="group flex flex-col gap-2" data-role="assistant">
       {m.reasoning && <ThinkingPanel m={m} live={live} />}
-      {m.toolCalls && m.toolCalls.length > 0 && <ToolCalls calls={m.toolCalls} onDecide={(id, d) => void chat.decideTool(m.id, id, d).catch(() => undefined)} />}
+      {m.toolCalls && m.toolCalls.length > 0 && <ToolCalls calls={m.toolCalls} onDecide={(id, d) => void chat.decideTool(m.id, id, d).catch(() => setActionError(t('chat.approval.sendFailed')))} />}
+      {actionError && <p role="alert" className="text-sm text-danger">{actionError}</p>}
       {m.warning && <p className="text-sm text-warning">{m.warning}</p>}
       {m.routePending && (
         <div className="flex flex-col gap-2 rounded-md border border-warning p-3 text-sm">
           <span>This message looks sensitive. Where should it go?</span>
           <span className="flex gap-2">
-            <Button size="sm" variant="secondary" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'local')}>Keep local</Button>
-            <Button size="sm" variant="ghost" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'cloud')}>Send to cloud</Button>
+            <Button size="sm" variant="secondary" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'local').catch(() => setActionError(t('chat.routing.decideError')))}>Keep local</Button>
+            <Button size="sm" variant="ghost" onClick={() => void chat.decideRouting(m.id, m.routePending!.id, 'cloud').catch(() => setActionError(t('chat.routing.decideError')))}>Send to cloud</Button>
           </span>
         </div>
       )}
@@ -175,7 +178,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       )}
       {cutOff && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-          <span className="flex-1">{m.stopped ? 'You stopped this reply.' : t('chat.interrupted.note')}</span>
+          <span className="flex-1">{m.stopped ? t('chat.stopped.note') : t('chat.interrupted.note')}</span>
           <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.interrupted.retry')}</Button>
           {m.content && <Button size="sm" variant="secondary" onClick={chat.continueReply}><Play /> {t('chat.interrupted.continue')}</Button>}
         </div>
@@ -185,7 +188,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
           {m.content && <CopyButton text={m.content} />}
           {last && !m.error && <Button variant="ghost" size="icon-sm" aria-label="Regenerate" onClick={() => chat.regenerate(m.id)}><RotateCcw /></Button>}
           {prev && <Stepper label="Answer" index={prev.answer ?? 0} count={answers} onPick={(n) => chat.chooseAnswer(prev.id, n)} disabled={chat.streaming} />}
-          <span className="ml-1 truncate text-xs text-fg-subtle">{[m.senderLabel, statsLine(m)].filter(Boolean).join(' · ')}</span>
+          <span className="ml-1 truncate text-xs text-fg-subtle">{[m.senderLabel && senderLabelText(t, m.senderLabel), statsLine(m)].filter(Boolean).join(' · ')}</span>
         </div>
       )}
     </div>
@@ -229,9 +232,9 @@ export function ChatSurface() {
   useEffect(() => { if (!sub) setFreshId(uid()); }, [sub]);
   const chatId = sub || freshId;
   const row = chats.find((c) => c.id === chatId) ?? null;
-  // A chat started from a project page is filed in that project from its first message.
-  const [started] = useState(() => peekProjectChat(chatId));
-  const chat = useChat(chatId, row, !!sub && !started, started?.projectId ?? null);
+  // A chat started from a project page is filed in that project from its first message. Looked up for the chat open now.
+  const started = peekProjectChat(chatId);
+  const chat = useChat(chatId, row, !!sub && !started, row ? row.projectId ?? null : started?.projectId ?? null);
   const sendRef = useRef(chat.send);
   sendRef.current = chat.send;
   useEffect(() => { const s = takeProjectChat(chatId); if (s) void sendRef.current(s.text); }, [chatId]);
@@ -267,7 +270,7 @@ export function ChatSurface() {
     void chat.send(text);
   };
 
-  const empty = messages.length === 0 && !chat.loading;
+  const empty = messages.length === 0 && !chat.loading && !chat.historyFailed;
   const missing = !!sub && loaded && !row && !chat.loading && messages.length === 0;
   const transcript = () => messages.map((m) => `**${m.role === 'user' ? 'You' : `Noevia${m.senderLabel ? ` (${m.senderLabel})` : ''}`}**\n\n${m.content}`).join('\n\n');
   // Pin, rename, export and move live in the chat's rail menu; the header keeps only Copy chat.
