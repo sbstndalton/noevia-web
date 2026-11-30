@@ -16,6 +16,7 @@ import { useActiveTasks } from '../data/active-tasks';
 import { useEngineStats } from '../data/engine-status';
 import { useSession } from '../data/session';
 import { shortAge, useWorkspace, type ChatRow } from '../data/workspace';
+import { useT } from '../../i18n';
 import { searchChatText } from '../../api';
 import { downloadChatExport } from '../../chat-export';
 import { archivePatch, restorePatch } from '../../chat-archive';
@@ -196,12 +197,14 @@ function ChatRowMenu({
 
 function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   const { chats: rows, projects, loaded, error, patchChat, deleteChat, moveChat } = useWorkspace();
+  const t = useT();
   const surface = useSurface();
   const openId = useSubroute();
   const [activeOnly, setActiveOnly] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [query, setQuery] = useState<string | null>(null);
   const [textHits, setTextHits] = useState<Set<string>>(new Set());
+  const [searchFailed, setSearchFailed] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ChatRow | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -219,9 +222,10 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   const q = query?.trim().toLowerCase() ?? '';
   // #1450 parity: titles match here, message text on the server (debounced).
   useEffect(() => {
+    setSearchFailed(false);
     if (q.length < 2) { setTextHits(new Set()); return; }
     let live = true;
-    const id = window.setTimeout(() => { searchChatText(q).then((r) => { if (live) setTextHits(new Set(r.chats)); }).catch(() => undefined); }, 250);
+    const id = window.setTimeout(() => { searchChatText(q).then((r) => { if (live) setTextHits(new Set(r.chats)); }).catch(() => { if (live) { setTextHits(new Set()); setSearchFailed(true); } }); }, 250);
     return () => { live = false; window.clearTimeout(id); };
   }, [q]);
   const projectName = (c: ChatRow) => projects.find((p) => p.id === c.projectId)?.name;
@@ -310,8 +314,9 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
       {pinned.map(row)}
       {pinned.length > 0 && rest.length > 0 && <span className="px-2 pt-1 text-xs text-fg-subtle">Recent</span>}
       {rest.map(row)}
+      {searchFailed && <span role="alert" className="px-2 py-1.5 text-xs text-danger">{t('rail.searchChatsFailed')}</span>}
       {error && <span role="alert" className="px-2 py-1.5 text-xs text-danger">{error}</span>}
-      {visible.length === 0 && (
+      {visible.length === 0 && !error && (
         <span className="px-2 py-1.5 text-xs text-fg-subtle">{!loaded ? 'Loading chats…' : q ? `No chats match “${query}”` : showArchived ? 'Nothing archived' : 'No chats yet'}</span>
       )}
       <button type="button" onClick={() => setShowArchived(!showArchived)} className={cn(LIST_ROW, 'text-xs text-fg-subtle')}>
@@ -321,12 +326,12 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
       <AlertDialog open={confirmDelete !== null} onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{confirmDelete?.title}”?</AlertDialogTitle>
-            <AlertDialogDescription>The chat and its replies are removed. Archive it instead to keep it out of the list.</AlertDialogDescription>
+            <AlertDialogTitle>{t('sidebar.confirmDeleteChatTitle', { name: confirmDelete?.title ?? '' })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('rail.deleteChatBody')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { const c = confirmDelete; setConfirmDelete(null); if (c) { void deleteChat(c).catch(() => undefined); if (openId === c.id) go('chat'); } }}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const c = confirmDelete; setConfirmDelete(null); if (c) { void deleteChat(c).catch(() => undefined); if (openId === c.id) go('chat'); } }}>{t('rail.deleteChatConfirm')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -388,6 +393,7 @@ export function AccountRow({ collapsed, onSettings }: { collapsed: boolean; onSe
 export function Rail({
   surface, collapsed, rail, onToggle, onSettings,
 }: { surface: Surface; collapsed: boolean; rail: RailEntry[]; onToggle: () => void; onSettings: () => void }) {
+  const t = useT();
   return (
     <nav
       aria-label="Main"
@@ -401,7 +407,7 @@ export function Rail({
           <>
             <NoeviaMark className="text-fg" />
             <span className="flex-1 text-base font-medium tracking-tight">Noevia</span>
-            <Button variant="ghost" size="icon-sm" aria-label="Search chats" data-rail-search title="Search chats (⌘K)" onClick={() => window.dispatchEvent(new Event(RAIL_SEARCH_EVENT))}><Search strokeWidth={1.75} /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label={t('rail.searchChats')} data-rail-search title={t('rail.searchChatsShortcut')} onClick={() => window.dispatchEvent(new Event(RAIL_SEARCH_EVENT))}><Search strokeWidth={1.75} /></Button>
           </>
         )}
         <Button variant="ghost" size="icon-sm" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={onToggle}>

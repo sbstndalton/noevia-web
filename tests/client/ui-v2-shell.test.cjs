@@ -273,7 +273,7 @@ test('legacy parity: chat search, pin, rename, move, export, archive and delete;
   for (const label of ["'Unpin' : 'Pin'", 'Rename', 'Export as Markdown', 'Move to project', "'Unarchive' : 'Archive'", 'Delete', 'Archived chats', 'Search chats']) {
     assert.ok(rail.includes(label), label);
   }
-  assert.match(rail, /<AlertDialogAction[\s\S]*?\}\}>Delete<\/AlertDialogAction>/, 'delete asks first');
+  assert.match(rail, /<AlertDialogAction[\s\S]*?\}\}>\{t\('rail\.deleteChatConfirm'\)\}<\/AlertDialogAction>/, 'delete asks first');
   const composer = fs.readFileSync(path.join(V2, 'components', 'Composer.tsx'), 'utf8');
   assert.match(composer, /usePref\('webSearch', false\)/);
   assert.match(composer, /Connectors \(MCP\)/);
@@ -357,7 +357,7 @@ test('parity: Stop generating, global shortcuts, one Search chats button in the 
   const shell = fs.readFileSync(path.join(V2, 'shell', 'AppShell.tsx'), 'utf8');
   assert.match(shell, /k === 'k'[\s\S]*RAIL_SEARCH_EVENT[\s\S]*k === ','[\s\S]*setSettingsOpen\(true\)[\s\S]*k === 'o' && e\.shiftKey/);
   const rail = fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8');
-  assert.equal(rail.match(/aria-label="Search chats"/g).length, 1);
+  assert.equal(rail.match(/aria-label=\{t\('rail\.searchChats'\)\}/g).length, 1);
 });
 
 test('QA batch: replies render Markdown, the Thinking panel folds, sample-data pages say so, and real data feeds the badge, Engine, Projects and the Web chip', () => {

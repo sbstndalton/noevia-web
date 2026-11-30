@@ -80,7 +80,7 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
   }, [query, live]);
   const remove = async () => {
     if (!doomed) return;
-    try { await deleteProject(doomed.id); setDoomed(null); await refresh(); } catch (e) { setFailure(e instanceof Error ? e.message : 'Could not delete the project.'); setDoomed(null); }
+    try { await deleteProject(doomed.id); setDoomed(null); setFailure(null); await refresh(); } catch (e) { setFailure(e instanceof Error ? e.message : 'Could not delete the project.'); setDoomed(null); }
   };
   return (
     <Column width="page" className="flex flex-col gap-6 py-10">
@@ -123,8 +123,8 @@ function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew: () =>
             </Card>
           );
         })}
-        {loaded && live.length === 0 && !query && <p className="col-span-full py-6 text-center text-sm text-fg-subtle">No projects yet. Create one to group chats, instructions and files.</p>}
-        {filtered.length === 0 && query && (
+        {loaded && !error && live.length === 0 && !query && <p className="col-span-full py-6 text-center text-sm text-fg-subtle">No projects yet. Create one to group chats, instructions and files.</p>}
+        {filtered.length === 0 && query && !error && (
           <p className="col-span-full py-6 text-center text-sm text-fg-subtle">No projects match “{query}”.</p>
         )}
       </div>
