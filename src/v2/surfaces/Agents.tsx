@@ -116,7 +116,7 @@ function HarnessChooser({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }); }, []);
   return (
-    <div ref={ref} className="flex scroll-my-4 flex-col gap-3 rounded-md border border-border p-3" role="group" aria-label={t('agents.harness.runWith')}>
+    <div ref={ref} className="flex scroll-my-4 flex-col gap-3 rounded-md p-3 bg-field" role="group" aria-label={t('agents.harness.runWith')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{t('agents.harness.runWith')}</span>
@@ -211,7 +211,7 @@ function RemoteDesktop() {
         <span className="flex-1 font-medium">Desktop container</span>
         <Badge variant={control ? 'warning' : 'outline'}>{control ? 'You have control' : 'Agent driving'}</Badge>
       </div>
-      <div className={cn('flex aspect-video flex-col overflow-hidden rounded-md border bg-bg transition-colors duration-fast', control ? 'border-warning' : 'border-border')}>
+      <div className={cn('flex aspect-video flex-col overflow-hidden rounded-md bg-bg transition-colors duration-fast', control ? 'bg-warning/10' : '')}>
         <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-border bg-surface px-2 text-xs text-fg-subtle">
           <StatusDot state={control ? 'waiting' : 'running'} />
           <Globe className="size-3 shrink-0" />
@@ -225,7 +225,7 @@ function RemoteDesktop() {
           <span className="font-mono text-xs text-fg-subtle">1280×720 · Chromium sandbox</span>
         </div>
       </div>
-      <div className="flex min-h-touch items-center justify-between gap-2 rounded-md border border-border bg-bg px-3 py-2">
+      <div className="flex min-h-touch items-center justify-between gap-2 rounded-md bg-bg px-3 py-2">
         <label className="flex flex-1 cursor-pointer items-center justify-between gap-3 text-sm">
           <span className="flex items-center gap-2"><Hand className="size-4 text-fg-muted" strokeWidth={1.75} /> {control ? 'You have control' : 'Take control'}</span>
           <Switch checked={control} onCheckedChange={setControl} aria-label="You have control" />
@@ -286,7 +286,7 @@ function RunView({ harness, task }: { harness: string; task: string }) {
       </Card>
       {started && <FlowGate />}
       {started && (
-        <Card className="border-warning">
+        <Card className="bg-warning/10">
           <CardHeader><CardTitle>Researcher wants to write a file</CardTitle><StatusDot state="waiting" /></CardHeader>
           <pre className="overflow-x-auto rounded-md bg-bg p-2 font-mono text-xs text-fg-muted">{`write_file\n  path: HomeLab/pages/weekly-2026-48.md\n  bytes: 1,284`}</pre>
           <div className="flex flex-wrap gap-2">
@@ -401,7 +401,7 @@ function TaskChip({ link, onOpen }: { link: TaskLink; onOpen: (id: string) => vo
     <button
       type="button"
       onClick={() => onOpen(link.id)}
-      className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border bg-bg px-2.5 text-xs text-fg-muted transition-colors duration-instant hover:border-border-strong hover:text-fg"
+      className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-bg px-2.5 text-xs text-fg-muted transition-colors duration-instant hover:text-fg"
     >
       {link.state && <TaskDot state={link.state} />}
       <span className="truncate">{link.title}</span>
@@ -419,7 +419,7 @@ const FEED_ICON: Record<FeedItem['kind'], LucideIcon> = { briefing: Sun, alert: 
 function FeedCardShell({ item, children, tone, live, onDismiss }: { item: FeedItem; children: ReactNode; tone?: 'warning'; live?: boolean; onDismiss?: (id: string) => void }) {
   const Icon = FEED_ICON[item.kind];
   return (
-    <article className={cn('flex animate-message-in flex-col gap-2.5 rounded-lg border bg-surface p-4', tone === 'warning' ? 'border-warning' : 'border-border')}>
+    <article className={cn('flex animate-message-in flex-col gap-2.5 rounded-lg bg-surface p-4', tone === 'warning' ? 'bg-warning/10' : '')}>
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Icon className={cn('size-4 shrink-0', item.kind === 'briefing' ? 'text-brand' : 'text-fg-muted')} strokeWidth={1.75} />
         <h3 className="min-w-0 flex-1 basis-40 text-sm font-medium sm:truncate">{item.title}</h3>
@@ -545,8 +545,8 @@ function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]
       aria-checked={value === id}
       onClick={() => onChange(id)}
       className={cn(
-        'inline-flex h-7 shrink-0 items-center rounded-full border px-3 text-xs transition-colors duration-instant',
-        value === id ? 'border-transparent bg-selected font-medium text-fg' : 'border-border text-fg-muted hover:border-border-strong hover:text-fg',
+        'inline-flex h-7 shrink-0 items-center rounded-full px-3 text-xs transition-colors duration-instant bg-field',
+        value === id ? 'bg-selected font-medium text-fg' : 'text-fg-muted hover:text-fg',
       )}
     >
       {label}
@@ -561,7 +561,7 @@ function ChannelPills({ channels, value, onChange, onAdd }: { channels: string[]
           autoFocus
           aria-label="New channel name"
           placeholder="channel-name"
-          className="h-7 w-36 rounded-full border border-border-strong bg-bg px-3 font-mono text-xs text-fg outline-none"
+          className="h-7 w-36 rounded-full bg-field px-3 font-mono text-xs text-fg outline-none"
           onBlur={() => setAdding(false)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') setAdding(false);
@@ -753,7 +753,7 @@ function FeedTab({
         {rest.length > 0 && <h2 className="text-xs font-medium text-fg-subtle">Updates</h2>}
         {rest.map((f) => <FeedCard key={f.id} item={f} onTask={onTask} onBrowser={onBrowser} live={live} onDecide={onDecideApproval} onDismiss={live ? (id) => void dismiss(id) : undefined} />)}
         {items.length === 0 && (
-          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-fg-subtle">
+          <p className="rounded-lg px-4 py-6 text-center text-sm text-fg-subtle bg-surface">
             {channel === 'all' ? 'No updates yet. The always-on agent files updates here as it works.' : `Nothing in #${channel} yet. The always-on agent files updates here as it works.`}
           </p>
         )}
@@ -869,7 +869,7 @@ function CodeApprovalCard({ task, onDone }: { task: { id: string; projectId: str
   if (approval === undefined) return <p className="pb-2 text-xs text-fg-subtle">Loading the request…</p>;
   if (!approval) return <p role={error ? 'alert' : undefined} className="pb-2 text-xs text-fg-muted">{error || 'This task is not waiting on a request any more.'}</p>;
   return (
-    <div className="mb-2 flex flex-col gap-2 rounded-md border border-warning p-3 text-sm">
+    <div className="mb-2 flex flex-col gap-2 rounded-md p-3 text-sm bg-warning/10">
       <span className="font-medium">{approval.title}</span>
       {approval.command && <code className="break-words rounded-sm bg-surface px-2 py-1 font-mono text-xs">{approval.command}</code>}
       {approval.paths.length > 0 && <span className="break-words font-mono text-xs text-fg-muted">{approval.paths.join(', ')}</span>}
@@ -897,7 +897,7 @@ function LiveCodeTasks() {
     try { await cancelTask(t.projectId, t.id); await refresh(); } catch (e) { setFailure(e instanceof Error ? e.message : 'Could not cancel the task.'); } finally { setBusy(null); }
   };
   return (
-    <section aria-label="Live code tasks" className="flex flex-col gap-2 rounded-lg border border-border p-3">
+    <section aria-label="Live code tasks" className="flex flex-col gap-2 rounded-lg p-3 bg-surface">
       <h2 className="flex items-center gap-2 text-sm font-medium">Live code tasks <Badge variant="success">Live</Badge><span className="ml-auto text-xs font-normal text-fg-subtle">{tasks.length} active</span></h2>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
@@ -1023,7 +1023,7 @@ function TasksTab({
           <span className="flex items-center gap-1.5"><TaskDot state="needs-input" /> {counts.input} {counts.input === 1 ? 'needs' : 'need'} input</span>
         </span>
       </div>
-      <ul aria-label="Tasks" ref={listRef} tabIndex={-1} className="flex flex-col rounded-lg border border-border outline-none">
+      <ul aria-label="Tasks" ref={listRef} tabIndex={-1} className="flex flex-col rounded-lg outline-none bg-field">
         {shown.map((t) => (
           <li
             key={t.id}
@@ -1076,7 +1076,7 @@ function TasksTab({
       </ul>
       {!live && (
         <form
-          className="flex items-center gap-2 rounded-lg bg-elevated px-3 py-2 shadow-raised focus-within:ring-1 focus-within:ring-border-strong"
+          className="flex items-center gap-2 rounded-lg bg-elevated px-3 py-2 shadow-raised focus-within:ring-2 focus-within:ring-ring"
           onSubmit={(e) => { e.preventDefault(); add(); }}
         >
           <Plus className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} />
@@ -1152,8 +1152,8 @@ function OutputsTab({ onOpen, selected }: { onOpen: (o: AgentOutput) => void; se
               onClick={() => onOpen(o)}
               aria-pressed={selected === o.id}
               className={cn(
-                'flex flex-col gap-2 rounded-lg border bg-surface p-3 text-left transition-colors duration-instant hover:border-border-strong',
-                selected === o.id ? 'border-brand' : 'border-border',
+                'flex flex-col gap-2 rounded-lg bg-surface p-3 text-left transition-colors duration-instant',
+                selected === o.id ? 'ring-2 ring-brand' : '',
               )}
             >
               <span className="flex items-center gap-2">
@@ -1206,7 +1206,7 @@ function LiveTools() {
     return () => { live = false; window.clearTimeout(timer); };
   }, []);
   return (
-    <section aria-label="Tools this account can use" className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3">
+    <section aria-label="Tools this account can use" className="flex flex-col gap-1 rounded-lg bg-surface p-3">
       <header className="flex items-center gap-2 pb-1">
         <Wrench className="size-4 shrink-0 text-fg-muted" strokeWidth={1.75} />
         <h2 className="flex-1 text-sm font-medium">Tools this account can use</h2>
@@ -1252,7 +1252,7 @@ function AccessTab() {
       {ACCESS.map((g) => {
         const Icon = ACCESS_ICON[g.icon];
         return (
-          <section key={g.id} aria-label={g.title} className={cn('flex flex-col gap-1 rounded-lg border bg-surface p-3', g.icon === 'vault' ? 'border-brand' : 'border-border')}>
+          <section key={g.id} aria-label={g.title} className={cn('flex flex-col gap-1 rounded-lg bg-surface p-3', g.icon === 'vault' ? 'ring-2 ring-brand' : '')}>
             <header className="flex items-center gap-2 pb-1">
               <Icon className="size-4 shrink-0 text-fg-muted" strokeWidth={1.75} />
               <h3 className="flex-1 text-sm font-medium">{g.title}</h3>
@@ -1271,7 +1271,7 @@ function AccessTab() {
           </section>
         );
       })}
-      <section aria-label="Subscriptions" className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3">
+      <section aria-label="Subscriptions" className="flex flex-col gap-1 rounded-lg bg-surface p-3">
         <header className="flex items-center gap-2 pb-1">
           <Shield className="size-4 shrink-0 text-fg-muted" strokeWidth={1.75} />
           <h3 className="flex-1 text-sm font-medium">Subscriptions & harnesses</h3>
@@ -1290,7 +1290,7 @@ function AccessTab() {
       <section aria-label="Suggested connectors" className="flex flex-col gap-1">
         <h3 className="flex items-center gap-2 px-1 pb-1 text-sm font-medium"><Plug className="size-4 text-fg-muted" strokeWidth={1.75} /> Suggested connectors (MCP)</h3>
         {SUGGESTED_CONNECTORS.map((c) => (
-          <div key={c.id} className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
+          <div key={c.id} className="flex items-center gap-3 rounded-md px-3 py-2 bg-field">
             <span className="min-w-0 flex-1">
               <span className="block text-sm">{c.name}</span>
               <span className="block text-xs text-fg-subtle">{c.hint}</span>
@@ -1321,7 +1321,7 @@ function OutputPreview({ output }: { output: AgentOutput }) {
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{output.title}</span>
       </div>
       <span className="text-xs text-fg-subtle">{output.agent} · {output.when} · #{output.channel}</span>
-      <pre className="overflow-x-auto rounded-md border border-border bg-bg p-3 font-mono text-xs whitespace-pre-wrap text-fg-muted">{output.preview}</pre>
+      <pre className="overflow-x-auto rounded-md bg-bg p-3 font-mono text-xs whitespace-pre-wrap text-fg-muted">{output.preview}</pre>
       <div className="flex gap-2">
         <Button
           size="sm"
@@ -1363,7 +1363,7 @@ function DiffBlock({ diff }: { diff: { file: string; lines: { kind: 'same' | 'ad
   const add = diff.lines.filter((l) => l.kind === 'add').length;
   const del = diff.lines.filter((l) => l.kind === 'del').length;
   return (
-    <figure className="overflow-hidden rounded-md border border-border bg-bg">
+    <figure className="overflow-hidden rounded-md bg-bg">
       <figcaption className="flex items-center gap-2 border-b border-border px-2.5 py-1.5 font-mono text-xs text-fg-subtle">
         <FileText className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{diff.file}</span>
@@ -1381,11 +1381,11 @@ function DiffBlock({ diff }: { diff: { file: string; lines: { kind: 'same' | 'ad
 }
 
 const FLOW_TONE: Record<FlowStepState, string> = {
-  done: 'border-border text-fg-muted',
-  running: 'border-success text-fg',
-  gate: 'border-warning text-fg',
-  pending: 'border-dashed border-border text-fg-subtle',
-  failed: 'border-danger text-fg',
+  done: 'text-fg-muted',
+  running: 'text-fg bg-success/10',
+  gate: 'text-fg bg-warning/10',
+  pending: 'text-fg-subtle',
+  failed: 'text-fg bg-danger/10',
 };
 
 /** n8n-style flow with an approval gate: the run stops at the gate until you let it through. */
@@ -1405,7 +1405,7 @@ function FlowGate() {
       <ol aria-label="Run steps" className="flex flex-wrap items-center gap-1.5">
         {steps.map((st, i) => (
           <li key={st.id} className="flex items-center gap-1.5">
-            <span className={cn('flex flex-col rounded-md border px-2 py-1', FLOW_TONE[st.state])}>
+            <span className={cn('flex flex-col rounded-md px-2 py-1 bg-field', FLOW_TONE[st.state])}>
               <span className="flex items-center gap-1.5 text-xs font-medium">
                 {st.state === 'gate' ? <Lock className="size-3 text-warning" /> : st.state === 'done' ? <Check className="size-3 text-fg-subtle" /> : st.state === 'running' ? <StatusDot state="running" className="motion-safe:animate-pulse" /> : <Minus className="size-3" />}
                 {st.label}
@@ -1446,7 +1446,7 @@ function AwaySummary({
   const lines = live && summary ? summary.away.lines : AWAY.lines;
 
   return (
-    <section aria-label="While you were away" className="flex animate-message-in flex-col gap-3 rounded-lg border border-brand bg-surface p-4">
+    <section aria-label="While you were away" className="flex animate-message-in flex-col gap-3 rounded-lg p-4 bg-brand/10">
       <header className="flex items-center gap-2">
         <Coffee className="size-4 shrink-0 text-brand" strokeWidth={1.75} />
         <h2 className="flex-1 text-sm font-medium">
@@ -1648,7 +1648,7 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
               <TreeNode node={RUN_TREE} selected={node} onSelect={setNode} />
               <div className="flex flex-col gap-1">
                 <h3 className="px-1 text-xs font-medium text-fg-muted">Live tool calls</h3>
-                <ol aria-label="Tool calls" className="flex flex-col rounded-md border border-border bg-bg font-mono text-xs">
+                <ol aria-label="Tool calls" className="flex flex-col rounded-md bg-bg font-mono text-xs">
                   {TOOL_LOG.map((l) => (
                     <li key={l.id} className="flex items-center gap-2 border-b border-border px-2 py-1.5 last:border-b-0">
                       <span className="shrink-0 text-fg-subtle tabular-nums">{l.at}</span>
@@ -1685,7 +1685,7 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
             </ul>
             <div className="flex flex-col gap-2 border-t border-border pt-2">
               <span className="truncate px-1 font-mono text-xs text-fg-subtle">{current.path}</span>
-              <pre aria-label="File preview" className="overflow-x-auto rounded-md border border-border bg-bg p-3 font-mono text-xs whitespace-pre-wrap text-fg-muted">{current.preview}</pre>
+              <pre aria-label="File preview" className="overflow-x-auto rounded-md bg-bg p-3 font-mono text-xs whitespace-pre-wrap text-fg-muted">{current.preview}</pre>
               <Button size="sm" variant="outline" onClick={() => downloadText(current.path.split('/').pop()!, current.preview)}><Download /> Download</Button>
             </div>
           </Pane>

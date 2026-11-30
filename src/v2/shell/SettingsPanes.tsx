@@ -105,7 +105,7 @@ function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: s
   return (
     <Section title="Sending and notifications" hint="Saved to your account, so the classic page follows the same choices.">
       <Row label="Send with" hint={prefs.sendKey === 'enter' ? 'Enter sends; Shift+Enter adds a line.' : '⌘/Ctrl+Enter sends; Enter adds a line.'}>
-        <span role="radiogroup" aria-label="Send with" className="inline-flex rounded-md border border-border p-0.5 text-sm">
+        <span role="radiogroup" aria-label="Send with" className="inline-flex rounded-md p-0.5 text-sm bg-field">
           {([['enter', 'Enter'], ['mod-enter', '⌘/Ctrl+Enter']] as const).map(([id, label]) => (
             <button key={id} type="button" role="radio" aria-checked={prefs.sendKey === id} onClick={() => void act(() => savePreferences({ sendKey: id }), 'Send key saved.')}
               className={cn('h-7 rounded-sm px-2.5', prefs.sendKey === id ? 'bg-selected text-fg' : 'text-fg-muted hover:text-fg')}>{label}</button>

@@ -37,7 +37,7 @@ function ModelCard({ model }: { model: EngineModel }) {
         <div className="break-words text-lg font-heading">{model.name}</div>
         <div className="text-xs text-fg-subtle">{gb(model.sizeGB)} · {ctxLabel(model.maxContext)} context · {model.loaded ? 'loaded' : 'not loaded'}</div>
       </div>
-      <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-fg-muted"><strong className="font-medium text-fg">Preview.</strong> The values below are sample numbers and overrides are not saved yet. Change real model settings in the classic Models page.</p>
+      <p className="rounded-md bg-surface px-3 py-2 text-xs text-fg-muted"><strong className="font-medium text-fg">Preview.</strong> The values below are sample numbers and overrides are not saved yet. Change real model settings in the classic Models page.</p>
       <div className="flex flex-col gap-2">
         {CARD_DEFAULTS.map((c) => {
           const overridden = !!values[c.key];
@@ -52,7 +52,7 @@ function ModelCard({ model }: { model: EngineModel }) {
                 placeholder={c.card}
                 value={values[c.key]}
                 onChange={(e) => setValues({ ...values, [c.key]: e.target.value })}
-                className={cn('col-span-2 h-8 font-mono text-xs tabular-nums', overridden && 'border-brand/50')}
+                className={cn('col-span-2 h-8 font-mono text-xs tabular-nums', overridden && 'ring-2 ring-brand')}
               />
               <Button
                 variant="ghost"
@@ -75,11 +75,11 @@ const MODEL_HEADINGS = ['engine.models.col.name', 'engine.models.col.size', 'eng
 function Models({ models, error, onPick, selected }: { models: InstalledModel[] | null; error: { message: string | null } | null; onPick: (m: EngineModel) => void; selected: string | null }) {
   const { setInspectorOpen } = useShell();
   const t = useT();
-  if (error) return <p role="alert" className="rounded-lg border border-danger px-3 py-4 text-sm text-danger">{error.message || t('engine.models.error')}</p>;
+  if (error) return <p role="alert" className="rounded-lg px-3 py-4 text-sm text-danger bg-danger/10">{error.message || t('engine.models.error')}</p>;
   if (!models) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.models.loading')}</p>;
   if (models.length === 0) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.models.empty')}</p>;
   return (
-    <div className="overflow-x-auto rounded-lg border border-border focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label={t('engine.models.region')}>
+    <div className="overflow-x-auto rounded-lg focus-visible:ring-2 focus-visible:ring-ring bg-field" tabIndex={0} role="region" aria-label={t('engine.models.region')}>
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-fg-subtle">
           <tr className="border-b border-border">
@@ -155,7 +155,7 @@ function AutoTune() {
     <div className="flex flex-col gap-6">
       <div className="grid gap-3 md:grid-cols-3">
         {AUTOTUNE_CANDIDATES.map((c) => (
-          <Card key={c.id} className={cn(c.status === 'leader' && 'border-brand/50')}>
+          <Card key={c.id} className={cn(c.status === 'leader' && 'ring-2 ring-brand')}>
             <CardHeader>
               <CardTitle className="text-xs font-medium">{c.name}</CardTitle>
               {c.status === 'leader' ? <Badge variant="success">Leader</Badge>
@@ -179,7 +179,7 @@ function AutoTune() {
           </div>
         ))}
       </div>
-      <pre className="h-32 overflow-y-auto rounded-md border border-border bg-surface p-3 font-mono text-xs text-fg-muted">
+      <pre className="h-32 overflow-y-auto rounded-md bg-surface p-3 font-mono text-xs text-fg-muted">
 {`[ae-plan] Qwen3.8 27B Q8_0 · 2× B50 split 52/48
 [bench] cand 1  prompt 49152  pp 612 t/s  tg 41.2 t/s
 [bench] cand 2  prompt 49152  pp 590 t/s  tg 43.0 t/s
@@ -280,8 +280,8 @@ function TelemetryStrip() {
   const { stats, failed } = useEngineStatsState(15_000);
   const t = useT();
   if (!stats) return failed
-    ? <p role="alert" className="rounded-lg border border-danger bg-surface p-3 text-sm text-danger">{t('engine.strip.failed')}</p>
-    : <p className="rounded-lg border border-border bg-surface p-3 text-sm text-fg-subtle">{t('engine.strip.reading')}</p>;
+    ? <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{t('engine.strip.failed')}</p>
+    : <p className="rounded-lg bg-surface p-3 text-sm text-fg-subtle">{t('engine.strip.reading')}</p>;
   const cell = (label: string, value: string, pct: number | null) => (
     <div className="flex flex-col justify-center gap-1.5">
       <span className={cn('flex gap-x-3 text-xs tabular-nums', pct == null ? 'flex-col gap-y-1' : 'justify-between')}><span className="font-medium text-fg">{label}</span><span className="font-mono text-fg-muted">{value.split(' · ').map((v, i) => <span key={i} className="whitespace-nowrap">{i ? ' · ' : ''}{v}</span>)}</span></span>
@@ -289,7 +289,7 @@ function TelemetryStrip() {
     </div>
   );
   return (
-    <div className="grid gap-3 rounded-lg border border-border bg-surface p-3 md:grid-cols-3">
+    <div className="grid gap-3 rounded-lg bg-surface p-3 md:grid-cols-3">
       <div className="flex flex-col justify-center gap-0.5">
         <span className="flex items-center gap-1.5 text-sm font-medium">
           <StatusDot state={stats.up ? 'running' : 'disconnected'} /> {stats.up ? 'Engine up' : 'Engine down'}
