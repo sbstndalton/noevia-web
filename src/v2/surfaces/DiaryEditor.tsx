@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { plainError } from '../lib/errors';
+import { go } from '../shell/routes';
 import { Button } from '../components/ui/button';
 import { Textarea } from '../components/ui/textarea';
 import {
@@ -168,8 +169,8 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
       )}
       {load.phase === 'elsewhere' && (
         <div role="note" className="flex flex-col items-start gap-2 text-sm text-fg-muted">
-          <p>This day is kept in a different place in your Diary, so it cannot be changed from here without making a second copy. You can read it below.</p>
-          <Button asChild variant="outline" size="sm"><a href="/diary">Open the classic Diary</a></Button>
+          <p>This day is kept in a different place in your Diary, so it cannot be changed here without making a second copy. You can read it below, or find its file in Files.</p>
+          <Button variant="outline" size="sm" onClick={() => go('diary', 'files')}>Open Files</Button>
         </div>
       )}
 

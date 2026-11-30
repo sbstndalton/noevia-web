@@ -10,6 +10,7 @@ import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { go, useSubroute } from '../shell/routes';
 import { ImportOfferNote, StorageBanner, StorageCard, useStorageHealth } from './DiaryStorage';
+import { DiaryFiles } from './DiaryFiles';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { useSession } from '../data/session';
 import { dayBody, dayTitle, isDayId, listDraftDays, writeDraft } from '../lib/diary-model';
@@ -18,7 +19,7 @@ import { localDay, splitDays } from '../../diary-data';
 import { MarkdownPreview } from '../../components/DiaryModal';
 import { DiaryEditor } from './DiaryEditor';
 
-const TABS = ['journal', 'storage'];
+const TABS = ['journal', 'files', 'storage'];
 
 function draftStore(): Storage | null {
   try { return window.sessionStorage; } catch { return null; }
@@ -51,6 +52,9 @@ export function DiarySurface() {
   // Storage health: read when the Diary opens, on focus, and after a save (revision). A copy of the old Diary also moves the months.
   const [revision, setRevision] = useState(0);
   const storage = useStorageHealth(revision);
+  // The Files tab is built the first time it is opened, and then kept (hidden) so an open file and its unsaved text are not torn down.
+  const [filesSeen, setFilesSeen] = useState(false);
+  useEffect(() => { if (tab === 'files') setFilesSeen(true); }, [tab]);
 
   // Unsaved writing kept in this tab for days other than the one open: offered back after a reload.
   useEffect(() => {
@@ -101,7 +105,7 @@ export function DiarySurface() {
 
   return (
     <SurfaceLayout title="Diary">
-      <Column width="diary" className="flex flex-col gap-6 py-12">
+      <Column width={tab === 'files' ? 'page' : 'diary'} className="flex flex-col gap-6 py-12">
         <div className="flex flex-col gap-1">
           <span className="mb-2 flex items-center gap-2 text-xs text-fg-subtle"><NoeviaMark tone="mono" className="size-4" />Private journal</span>
           <h1 className="font-display font-display-greeting text-display">Diary</h1>
@@ -114,8 +118,14 @@ export function DiarySurface() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="max-w-full overflow-x-auto">
             <TabsTrigger value="journal">Journal</TabsTrigger>
+            <TabsTrigger value="files">Files</TabsTrigger>
             <TabsTrigger value="storage">Storage</TabsTrigger>
           </TabsList>
+          {filesSeen && (
+            <TabsContent value="files" forceMount className="data-[state=inactive]:hidden">
+              <DiaryFiles userId={userId} storage={storage} active={tab === 'files'} />
+            </TabsContent>
+          )}
           <TabsContent value="storage"><StorageCard storage={storage} onCopied={() => { setTick((n) => n + 1); setRevision((n) => n + 1); }} /></TabsContent>
           {/* The journal stays mounted while another tab is open, so a half-written entry is never torn down. */}
           <TabsContent value="journal" forceMount className="flex flex-col gap-6 data-[state=inactive]:hidden">

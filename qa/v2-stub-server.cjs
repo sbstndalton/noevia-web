@@ -177,7 +177,14 @@ const state = {
     list: [{ id: 'cw-writer', name: 'Writer', glyph: '✎', tint: 'primary', brief: 'You help me draft and tidy notes. Keep a calm, plain tone.', projectId: 'proj-cw-writer', chatId: 'qa-cw-chat', spaces: ['sp-notes'], defaultSpace: 'sp-notes', toolboxes: ['web-search'], createdAt: now - 3 * 86400000, updatedAt: now - 3 * 86400000 }],
   },
   diaryStorage: { health: ['down', 'slow', 'backup-failed'].includes(process.env.QA_STORAGE) ? process.env.QA_STORAGE : 'ok', mode: process.env.QA_STORAGE === 'legacy' ? 'legacy' : 'managed', backup: 'complete', importCalls: 0 },
-  diary: { files: { 'Entries/2026-11-20.md': { content: '# 2026-11-20\n\nSynthetic entry about a walk by the river.\n', version: 'v1' }, 'Entries/2026-10-31.md': { content: '# 2026-10-31\n\nSynthetic entry from the end of October.\n', version: 'v1' } }, counter: 1, failNext: null },
+  diary: { trash: [], files: {
+    'Garden plan.md': { content: '# Garden plan\n\nSynthetic plan: beans, tomatoes and a long row of herbs.\n\nSee also [[Notes/Ideas]] and [[Missing note]].\n', version: 'v1' },
+    'MEMORY.md': { content: '# Memory\n\nSynthetic standing notes.\n', version: 'v1' },
+    'Notes/Ideas.md': { content: '# Ideas\n\nA synthetic idea that links back to [[Garden plan]].\n', version: 'v1' },
+    'Notes/Reading list.md': { content: '# Reading list\n\n- A synthetic book\n', version: 'v1' },
+    'Notes/Deep/Deeper.md': { content: '# Deeper\n\nA note three folders down.\n', version: 'v1' },
+    ...Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`Archive/note-${String(i + 1).padStart(3, '0')}.md`, { content: `# Archive note ${i + 1}\n\nSynthetic.\n`, version: 'v1' }])),
+    'Entries/2026-11-20.md': { content: '# 2026-11-20\n\nSynthetic entry about a walk by the river.\n', version: 'v1' }, 'Entries/2026-10-31.md': { content: '# 2026-10-31\n\nSynthetic entry from the end of October.\n', version: 'v1' } }, counter: 1, failNext: null },
 };
 // The coworker's backing project (the server makes one per coworker); added last so the projects the other QA scripts count come first.
 state.projects.push({ id: 'proj-cw-writer', name: 'Writer (coworker)', goal: '', instructions: 'You help me draft and tidy notes.', memories: [], files: [], routing: 'auto', chats: [{ id: 'qa-cw-chat', title: 'Notes tidy-up', preview: 'notes', updatedAt: now - 7200000 }] });
@@ -751,6 +758,56 @@ http.createServer(async (req, res) => {
     if (b.fingerprint !== 'qa-fp-1') return json({ error: 'The files changed since you looked. Look again.' }, 409);
     ds.importCalls += 1; ds.mode = 'managed'; state.storage = { ...state.storage, kind: 'nextcloud' };
     return json({ ok: true, fileCount: files.length });
+  }
+  // E6 the Diary's files: a tree (one folder per read), Trash with Restore, whole-Diary ZIP export and ZIP import into a new folder (synthetic).
+  let dm;
+  if (p === '/api/diary/files' && req.method === 'GET') {
+    const dir = url.searchParams.get('path') || '';
+    const prefix = dir ? `${dir}/` : '';
+    const seen = new Map();
+    for (const f of Object.keys(state.diary.files)) {
+      if (!f.startsWith(prefix)) continue;
+      const rest = f.slice(prefix.length), slash = rest.indexOf('/');
+      if (slash === -1) seen.set(f, { path: f, name: rest, isDir: false });
+      else seen.set(prefix + rest.slice(0, slash), { path: prefix + rest.slice(0, slash), name: rest.slice(0, slash), isDir: true });
+    }
+    if (state.diaryStorage.health === 'down') return json({ error: 'The Diary storage is down.', code: 'diaryUnavailable' }, 503);
+    return json({ files: [...seen.values()] });
+  }
+  if (p === '/api/diary/workspace-trash' && req.method === 'GET') return json({ records: state.diary.trash.map(({ content: _c, ...r }) => r), next: null });
+  if (p === '/api/diary/workspace-trash' && req.method === 'POST') {
+    if (state.diaryStorage.mode !== 'managed') return json({ error: 'Trash is only available for Noevia’s own storage.' }, 409);
+    if (b.action === 'trash') {
+      if (/^Entries\/\d{4}-\d{2}-\d{2}\.md$|^INDEX\.md$/.test(b.path || '')) return json({ error: 'Diary capture files and the Diary index cannot be moved to Trash.' }, 409);
+      const f = state.diary.files[b.path];
+      if (!f || f.version !== b.version) return json({ error: 'That file changed. Open it again before moving it to Trash.' }, 409);
+      delete state.diary.files[b.path];
+      const rec = { id: b.id, path: b.path, version: b.version, state: 'trashed', trashedAt: Math.floor(Date.now() / 1000) };
+      if (!state.diary.trash.some((r) => r.id === b.id)) state.diary.trash.push({ ...rec, content: f.content });
+      return json(rec);
+    }
+    if (b.action === 'restore') {
+      const rec = state.diary.trash.find((r) => r.id === b.id);
+      if (!rec) return json({ error: 'That item is not in the Trash.' }, 404);
+      if (state.diary.files[rec.path]) return json({ error: 'A file is already at the original path, so it cannot be restored.' }, 409);
+      state.diary.counter += 1;
+      state.diary.files[rec.path] = { content: rec.content, version: `v${state.diary.counter}` };
+      rec.state = 'restored';
+      return json({ id: rec.id, path: rec.path, version: rec.version, state: 'restored', trashedAt: rec.trashedAt });
+    }
+  }
+  if (p === '/api/diary/workspace-export' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/zip' }); return res.end(zipStored('Garden plan.md', state.diary.files['Garden plan.md'].content)); }
+  if (p === '/api/diary/workspace-import' && req.method === 'POST') {
+    if (state.diaryStorage.mode !== 'managed') return json({ error: 'Import is only available for Noevia’s own storage.' }, 409);
+    const name = String(url.searchParams.get('name') || '').trim();
+    const taken = Object.keys(state.diary.files).some((f) => f.startsWith(`Imports/${name}/`));
+    if (url.searchParams.get('action') === 'apply') {
+      if (taken) return json({ error: 'That folder name is already taken.' }, 409);
+      state.diary.counter += 1;
+      state.diary.files[`Imports/${name}/Imported note.md`] = { content: '# Imported note\n\nSynthetic.\n', version: `v${state.diary.counter}` };
+      return json({ fileCount: 1, destination: `Imports/${name}` });
+    }
+    return json({ fingerprint: 'qa-zip-1', destination: `Imports/${name}`, fileCount: 1, bytes: 120, files: ['Imported note.md'], directories: [], conflicts: taken ? [`Imports/${name}`] : [], duplicates: [] });
   }
   if (p === '/api/diary/source' && req.method === 'GET') {
     const ids = [...new Set(Object.keys(state.diary.files).map((f) => /^Entries\/(\d{4}-\d{2})-\d{2}\.md$/.exec(f)).filter(Boolean).map((m) => m[1]))].sort().reverse();
