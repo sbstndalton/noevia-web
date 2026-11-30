@@ -433,7 +433,7 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
                 <GripVertical aria-hidden className="size-4 shrink-0 cursor-grab text-fg-subtle" strokeWidth={1.75} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm">{m?.label}</span>
-                  <span className="truncate text-xs text-fg-subtle">{m?.hint}</span>
+                  <span className="text-xs text-fg-subtle">{m?.hint}</span>
                 </span>
                 <Button
                   variant="ghost"

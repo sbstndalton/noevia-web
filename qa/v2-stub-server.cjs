@@ -564,7 +564,7 @@ http.createServer(async (req, res) => {
     }
     return json({ imported, skipped, projectsCreated: 0 });
   }
-  if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); if (Array.isArray(b.setupDone)) state.prefs.setupDone = b.setupDone; } return json({ ...state.prefs, updatedAt: null }); }
+  if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (typeof b.locale === 'string') state.prefs.locale = b.locale; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); if (Array.isArray(b.setupDone)) state.prefs.setupDone = b.setupDone; } return json({ ...state.prefs, updatedAt: null }); }
   // ── D8 research, D10 browser, D11 skills, D9 code (see the header: QA_RESEARCH, QA_BROWSER, QA_SKILLS, QA_CODE, QA_PIPELINE) ──
   if ((m = /^\/api\/projects\/proj-qa1\/research(?:\/(plan|[^/]+\/(?:cancel|save)))?$/.exec(p))) {
     if (!['1', 'fail', 'unavailable'].includes(RESEARCH)) return json({ error: 'Not found.' }, 404);

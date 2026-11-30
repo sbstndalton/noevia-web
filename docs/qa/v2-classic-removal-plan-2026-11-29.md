@@ -17,7 +17,7 @@ Nothing is deleted until step 4, and the last release that still has classic sta
 
 **Decisions the owner must make (nothing is assumed):**
 
-1. Ten languages or English only for v2 (matrix A11). Ten languages is several days of work.
+1. Ten languages or English only for v2 (matrix A11). **Built in part on 2026-11-29 (G15a):** the v2 language layer and the core screens (sign-in, shell, chat, Settings frame, Appearance, Layout, Account) are in all ten languages; the other screens are phases B and C (`node scripts/v2-i18n-todo.cjs` lists them). The decision is now "finish the remaining pages", not "start".
 2. Which of these does he use: Spaces, Coworkers, Customise (skills and tool servers), Code tasks, Research, the browser tool, chat organising (suggested projects and tags). Each "no" removes a large piece from the blocker list.
 3. How long the "classic switch" stays after v2 becomes the default (proposed: one release, at least 14 days).
 4. The final yes to delete (stage 3). Agents must not infer it.
@@ -103,7 +103,7 @@ Method: I followed every relative import from `src/v2/main.tsx` through the whol
 | `scripts/qa-ci/skip.txt` | 1 | 222 entries | Rewritten for the new suite; its own rule fails any entry whose script is gone |
 | Dependency `motion` in `package.json` | | | Remove with `src/motion/`. Keep `@simplewebauthn/browser` (needed by matrix B2, B8) and `katex` (math in chat, via `MathSpan`) |
 | `package.json` scripts `dev`, `build`, `lint:design` | | | `build` becomes the v2 build; `dev:v2`, `build:v2`, `preview:v2` are renamed. `scripts/build.cjs` is rewritten (its `NOEVIA_SKIP_V2` switch goes) |
-| `src/i18n/**` | 88 files | 3.19 MB, 42 553 lines | Not deletable yet: `src/api.ts:28` and `user-preferences.ts` import `t`. After removal v2 references 5 keys (`Chat.tsx:191-193,345`, `use-chat.ts:227`). Decision A11 decides: keep and extend for v2, or reduce to a small base catalogue |
+| `src/i18n/**` | 88 files | 3.19 MB, 42 553 lines | Not deletable yet: `src/api.ts:28` and `user-preferences.ts` import `t`. After removal v2 references 5 keys (`Chat.tsx:191-193,345`, `use-chat.ts:227`). Decision A11: v2 now has its own catalogues in `src/v2/i18n/` (634 strings in ten languages, G15a), so the shared set only needs to cover what shared helpers still read (`api.ts` failure sentences, `failure-copy`, `toolbox-copy`, `useRefreshNote`, the other Settings panes); when classic is deleted, cut it down to those keys |
 | Docs | | | `README.md` (classic dev instructions), `docs/design/*` where it describes classic; the v2 docs in `docs/qa/` stay |
 
 Total classic-only code: **323 files, 3.08 MB, about 41 000 lines** of TypeScript, TSX and CSS (167 components, 114 helpers, 20 stylesheets, `App.tsx`, `main.tsx`, 20 i18n files), plus the test and QA files above and up to 3 MB more of translations.
@@ -127,7 +127,7 @@ v2 imports 29 modules from outside `src/v2` directly (116 files once their own i
 | `diary-workspace.ts` (`readFile`, `writeFile`, `listFiles`, `diaryRequest`, `invalidateFileListings`, `randomSessionId`, `DiaryRequestError`), `diary-storage-poll.ts`, `diary-local-graph.ts`, `diary-file-search.ts`, `diary-markdown.ts` (added 2026-11-29, G12) | `data/diary-api.ts`, `lib/diary-files-model.ts`, `surfaces/DiaryEditor.tsx`, `DiaryFiles.tsx`, `DiaryFileEditor.tsx`, `DiaryLinks.tsx`, `DiaryStorage.tsx` | Stay; move to `src/shared/`. `diary-workspace.ts` also holds classic's browser-folder half (`scanLocal`, `saveLocal`, `syncFileChange`, `directoryPicker`); split that out and delete it with classic unless the owner wants the browser-folder Diary in v2 (matrix E11). `request-cache.ts` (already listed) is pulled in by `listFiles` |
 | `project-files.ts` (`filesAfterRemoval`), `components/features/*`, `sources.ts` (`fileToBase64`, via `project-uploads`), `types.ts` | `surfaces/DiaryExtras.tsx` (via the project upload helpers, G12) | Stay with the rest of the project helpers |
 | `markdown-image.ts` | via `DiaryModal` | Stay |
-| `i18n/**` | `use-chat.ts`, `Chat.tsx`, and `api.ts` | Stay until decision A11 |
+| `i18n/**` | `api.ts`, `failure-copy`, `toolbox-copy`, `use-chat.ts` (the continue prompt), `AdminPanes.tsx`, `main.tsx` (`startInterfaceLanguage`) | Stay until phases B and C move their strings into `src/v2/i18n/` (A11); `src/v2/i18n/` itself imports only `core.ts` (locale rules, `interpolate`) and `user-preferences.ts` |
 | `components/DiaryModal.tsx` (24 KB) | `Chat.tsx:23`, `Diary.tsx` for `MarkdownPreview` | **Move** `MarkdownPreview` (and its helpers) to `src/shared/markdown.tsx`. The rest of `DiaryModal` is classic-only |
 | `components/MathSpan.tsx`, `CloseButton.tsx`, `ShellIcon.tsx`, `icons/Icon.tsx`, `icons/accents.ts`, `icons/lucide.ts` | via `DiaryModal` | `MathSpan` moves with the markdown. The other four exist only because `DiaryModal` imports them; they can go once it is split |
 | `components/RouteControls.tsx` | via `transcript-variants.ts:16` (`isRouteTarget`) | **Move** `isRouteTarget` into `transcript-variants.ts` or a shared file; the rest of `RouteControls` (classic buttons) goes. A shared helper must not import a classic component |
@@ -309,7 +309,7 @@ Stage 1a: add the cookie and the `/ui/v2` and `/ui/classic` switches on the serv
 
 ## Risks to watch
 
-- **A rushed language decision.** Ten languages cost the most of any single item; deciding "English only" late would waste work on the shared catalogues. Ask the owner first.
+- **A rushed language decision.** Ten languages cost the most of any single item; the framework and the core screens are done (G15a), the rest is mechanical (`scripts/v2-i18n-add.cjs` writes a new string into all ten languages and checks placeholders; the test `v2-i18n.test.cjs` fails if any key is missing in any language or a converted file gains an English sentence). Deciding "English only" now would waste that work.
 - **Classic dependence hidden in shared code.** Two found: `transcript-variants.ts` imports `isRouteTarget` from a classic component, and `Chat.tsx` and `Diary.tsx` import `MarkdownPreview` from `DiaryModal.tsx`. A deleted classic file that a shared file imports breaks the v2 build; the cross-import check in stage 5b exists for that.
 - **Passkeys are tied to the host name, not the path.** They keep working when v2 is served at the same address; they will not if v2 is ever put on another host name.
 - **Home-screen apps cache the old page.** Without the stale-page guard in v2 (matrix A3) a phone can keep showing an old v2 for days. This is why A3 is in stage 0.

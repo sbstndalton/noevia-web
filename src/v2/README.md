@@ -68,3 +68,28 @@ A question the assistant asked ("may I change this file?") is shown again after 
 Two Settings pages for administrators, in `shell/AdminPanes.tsx`: **Members** (list, invitation link, recovery link, switch off or on, remove) and **Features** (the server's feature switches and experiments). Both are listed by `SettingsDialog.tsx` only for an administrator (`ADMIN_ONLY`), and each pane renders nothing and sends no `/api/admin/*` request for anyone else. They use classic's own calls (`src/api.ts`, `components/features/api.ts`). A made link is shown once, with a Copy button, and is gone when the page closes; Switch off and Remove ask first, and Remove needs the username typed. The older "Show unfinished features" switch is now labelled as this browser only. Tests: `tests/client/v2-admin.test.cjs`; the stub server has `qa-v2` (administrator) and `qa-member` (member).
 
 Three Settings pages for every signed-in member (none calls `/api/admin/*`): **Assistant** (`shell/AssistantPane.tsx`: answer style, reply language and custom instructions, `GET` and `PUT /api/account/instructions`; shows what is saved, keeps edits as a draft, and cannot save while the read has failed), **Memory** (`shell/MemoryPane.tsx`: list, edit, forget, clear, `GET` and `PUT /api/account/memory`) and **Your data** (`shell/DataPane.tsx`: export, import, retention with a confirmation that states how many chats go, and archived chats with Restore). Their requests are in `data/account-data.ts` (classic's own bodies). Tests: `tests/client/v2-assistant.test.cjs`, `v2-memory.test.cjs`, `v2-data.test.cjs`; the stub server answers all of these routes for both accounts (`QA_FAIL_ACCOUNT=1` makes the saves fail).
+
+## Languages (2026-11-29, phase A)
+
+The v2 screens speak the ten interface languages of classic (en-GB, en-US, de-DE, es-ES, fr-FR, it-IT, nb-NO, nl-NL, pt-BR, sv-SE). The language is the account `locale`
+preference (the same record classic saves), then the browser's languages, then en-GB. It applies at once when it is changed in Settings > Account. Dates and
+numbers follow it (`i18n/format.ts`: `formatDay`, `formatDateTime`, `formatPct`, `formatFixed`, ...; never `toLocaleString()` or the browser's own locale).
+
+How it is built (`src/v2/i18n/`):
+
+- **Areas.** Strings live in folders: `auth` (sign-in, in the first-paint chunk), `common` (Cancel, Save, ...), `shell`, `chat`, `settings`. Each has `en-GB.ts` (the source and the
+  fallback), one file per other language (`de-DE.ts` ...), `en-US.ts` (only the words spelled differently) and a generated `index.ts` that registers them. English is imported by
+  the screens that use it; every other language is its own build chunk, requested when the area's code has loaded. A key a language lacks shows the English, never the key.
+- **Use.** `const t = useT();` in a component (it re-renders on a language change), `t('chat.memory.title')`, `t('rail.waiting', { count })`, `t.plural('chat.thoughtFor', n)`
+  (keys `x.one` and `x.other`). Outside React (a model function, an event handler) `import { t } from '../i18n'`; it reads the language when called, so never keep a translated
+  string in a module constant (use a function or a getter). A file imports the areas it uses for their side effect: `import '../i18n/chat';`. Keys are typed (`keys.ts`), so a
+  mistyped key does not compile. Names that code keeps as English ids (Settings pages, surfaces) are shown through `i18n/labels.ts`.
+- **First paint.** The sign-in screen needs only the `auth` area (a few kB). The signed-in app (`SignedIn.tsx`) waits for the account's saved language and its words before it
+  shows, so there is no flash of English; a language changed later keeps the app on screen.
+- **Adding strings (phases B and C).** Write the English into your component as `t('area.key')`, then put the nine translations in a bundle and run
+  `node scripts/v2-i18n-add.cjs <area> <bundle.cjs>` (a bundle is `{ 'area.key': [en-GB, de-DE, es-ES, fr-FR, it-IT, nb-NO, nl-NL, pt-BR, sv-SE] }`; it writes all ten files, checks the
+  placeholders, derives en-US spelling and regenerates `index.ts`; a new area also gets its line in `keys.ts`). `node scripts/v2-i18n-reuse.cjs <english.json> <out.cjs>` first copies what
+  classic already says for the same English, so the same thing keeps the same word (Settings, Diary, Project). Tone follows classic: du, tú, vous, tu, du, je, você, du.
+  `node scripts/v2-i18n-todo.cjs` lists the English still written straight into the screens, per file.
+- **Tests.** `tests/client/v2-i18n.test.cjs`: every key in all ten languages with the same placeholders and plural forms, fallback, formatters, German and Norwegian screens, the live
+  switch, and the converted-files rule: a file listed in `CONVERTED` may not gain an English sentence, and every file that uses the layer must be listed.
