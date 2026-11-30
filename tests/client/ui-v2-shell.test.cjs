@@ -101,7 +101,7 @@ test('the five core surfaces, the two the server may add (Spaces, Coworkers), an
 test('Diary carries no model chip or agent chrome', () => {
   const diary = fs.readFileSync(path.join(V2, 'surfaces', 'Diary.tsx'), 'utf8') + fs.readFileSync(path.join(V2, 'surfaces', 'DiaryEditor.tsx'), 'utf8');
   assert.doesNotMatch(diary, /ModelPicker|Composer|StatusDot/);
-  assert.match(diary, /Save entry/);
+  assert.match(diary, /diary\.ed\.saveEntry/, 'the entry editor has its Save button (its words are in the diary catalogue)');
 });
 
 test('every curated preset has a dark and a light palette that meets the contrast floors', () => {
@@ -246,14 +246,14 @@ test('Agents is a hub with Feed (default), Tasks, Outputs and Access sub-tabs', 
   for (const tab of ['feed', 'tasks', 'outputs', 'access']) assert.match(agents, new RegExp(`<TabsContent value="${tab}"`));
   // The sample parts below show with "Show unfinished features" on (tests/client/v2-unfinished.test.cjs checks the off view).
   // Feed: channel pills, proactive cards, AG-UI approvals, inline harness chooser kept.
-  assert.match(agents, /'Everything'/);
+  assert.match(agents, /agents\.ch\.everything/);
   assert.match(agents, /New channel/);
   assert.match(agents, /Open in Remote Browser/);
   assert.match(agents, />Approve<\/Button>[\s\S]*>Deny<\/Button>/);
   assert.match(agents, /<HarnessChooser/);
   // Tasks: filters, statuses with the amber half-dot, quick add.
-  for (const f of ['Today', 'All', 'Resolved', 'Archived']) assert.match(agents, new RegExp(`label: '${f}'`));
-  assert.match(agents, /running: 'Running',\s+'needs-input': 'Needs input',\s+queued: 'Queued',\s+done: 'Done',\s+failed: 'Failed',\s+cancelled: 'Cancelled'/);
+  for (const f of ['fToday', 'fAll', 'fResolved', 'fArchived']) assert.match(agents, new RegExp(`key: 'agents\\.tasks\\.${f}'`));
+  assert.match(agents, /running: 'agents\.state\.running', 'needs-input': 'agents\.state\.needsInput', queued: 'agents\.state\.queued', done: 'agents\.state\.done',\s+failed: 'agents\.state\.failed', cancelled: 'agents\.state\.cancelled'/);
   assert.match(agents, /border-warning">\s*<span className="absolute inset-y-0 left-0 w-1\/2 bg-warning"/);
   assert.match(agents, /placeholder="Add a task\.\.\."/);
   // Outputs open in the inspector; Access lists the vault as never in model context.
@@ -344,8 +344,8 @@ test('Agent Workspace Mode: three presets, normalized, default Briefing Hub, pic
 
 test('Briefing Hub opens with what matters: away summary, approvals first, diff and gate cards', () => {
   const agents = fs.readFileSync(path.join(V2, 'surfaces', 'Agents.tsx'), 'utf8');
-  assert.match(agents, /While you were away/);
-  assert.match(agents, /aria-label="Needs you" role="feed"[\s\S]*aria-label="Proactive updates" role="feed"/);
+  assert.match(agents, /agents\.away\.title/);
+  assert.match(agents, /aria-label=\{t\('agents\.feed\.needsAria'\)\} role="feed"[\s\S]*aria-label=\{t\('agents\.feed\.updatesAria'\)\} role="feed"/);
   assert.match(agents, /\{item\.diff && <DiffBlock diff=\{item\.diff\} \/>\}/);
   assert.match(agents, /\{item\.browser && onBrowser && <Button[^>]*>.*Open in Remote Browser/, 'remote browser only where it is needed (and only with the switch on)');
   assert.match(agents, /Open the gate/);

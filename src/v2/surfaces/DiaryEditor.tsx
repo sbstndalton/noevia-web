@@ -11,6 +11,9 @@ import { readFile, writeFile, type DiaryFile } from '../../shared/diary-workspac
 import { splitDays } from '../../shared/diary-data';
 import { composeEntry, dayBody, dayTitle, entryPath, isEntryDirty, readDraft, saveFailure, splitEntry, writeDraft, type SaveFailure } from '../lib/diary-model';
 import { safeSession, type SafeStorage } from '../../shared/safe-storage';
+import { useT } from '../i18n';
+import '../i18n/diary';
+import '../i18n/common';
 
 type Load = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'elsewhere' } | { phase: 'ready' };
 type Ask = null | 'useSaved' | 'keepMine' | 'clear' | 'discard';
@@ -37,6 +40,7 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
   /** True while the day's text is in the writing box, so the reader does not show the same day twice. */
   onOpen?: (open: boolean) => void;
 }) {
+  const t = useT();
   const path = entryPath(day);
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -82,7 +86,7 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
         if (draft.version !== file.version) {
           setBase({ content: file.content, version: draft.version });
           setStored(file);
-          setFailure({ kind: 'conflict', message: 'This day was changed somewhere else since you started this text. Your text is still here and nothing was replaced.' });
+          setFailure({ kind: 'conflict', message: t('diary.ed.changedSinceStarted') });
         }
       } else {
         setText(parts.body);
@@ -90,7 +94,7 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
       }
       setLoad({ phase: 'ready' });
     }).catch((e: unknown) => {
-      if (live) setLoad({ phase: 'error', message: plainError(e, 'Could not open this day right now.') });
+      if (live) setLoad({ phase: 'error', message: plainError(e, t('diary.ed.openFailed')) });
     });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,14 +121,14 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
 
   const save = async (version: string | null = base.version) => {
     if (busy) return;
-    setBusy(true); setFailure(null); setStored(null); setStatus('Saving…');
+    setBusy(true); setFailure(null); setStored(null); setStatus(t('common.saving'));
     try {
       const content = composeEntry({ heading, body: text });
       const file = await writeFile({ path, content, version });
       const parts = adopt({ content: file.content ?? content, version: file.version });
       setText(parts.body);
       setRestored(false);
-      setStatus('Saved.');
+      setStatus(t('diary.ed.saved'));
       await onSaved(day);
     } catch (e) {
       const f = saveFailure(e);
@@ -145,33 +149,33 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
   const useSaved = () => {
     if (!stored) return;
     const parts = adopt(stored);
-    setText(parts.body); setRestored(false); setFailure(null); setStored(null); setStatus('Showing the version that was saved.');
+    setText(parts.body); setRestored(false); setFailure(null); setStored(null); setStatus(t('diary.ed.showingSaved'));
   };
   const keepMine = () => { if (stored) void save(stored.version); };
 
   const title = dayTitle(day, today);
 
   return (
-    <section aria-label="Write in your Diary" className="flex flex-col gap-3">
+    <section aria-label={t('diary.ed.aria')} className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="font-display font-display-greeting text-xl">{title}</h2>
-          {day === today && <p className="text-sm text-fg-muted">Take a breath. What stood out today?</p>}
+          {day === today && <p className="text-sm text-fg-muted">{t('diary.ed.breath')}</p>}
         </div>
-        {onClose && <Button variant="ghost" size="sm" onClick={onClose}>Back to today</Button>}
+        {onClose && <Button variant="ghost" size="sm" onClick={onClose}>{t('diary.ed.backToToday')}</Button>}
       </div>
 
-      {load.phase === 'loading' && <p role="status" className="text-sm text-fg-subtle">Opening this day…</p>}
+      {load.phase === 'loading' && <p role="status" className="text-sm text-fg-subtle">{t('diary.ed.opening')}</p>}
       {load.phase === 'error' && (
         <div role="alert" className="flex flex-col items-start gap-2 text-sm text-danger">
           <p>{load.message}</p>
-          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t('common.tryAgain')}</Button>
         </div>
       )}
       {load.phase === 'elsewhere' && (
         <div role="note" className="flex flex-col items-start gap-2 text-sm text-fg-muted">
-          <p>This day is kept in a different place in your Diary, so it cannot be changed here without making a second copy. You can read it below, or find its file in Files.</p>
-          <Button variant="outline" size="sm" onClick={() => go('diary', 'files')}>Open Files</Button>
+          <p>{t('diary.ed.elsewhere')}</p>
+          <Button variant="outline" size="sm" onClick={() => go('diary', 'files')}>{t('diary.ed.openFiles')}</Button>
         </div>
       )}
 
@@ -179,7 +183,7 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
         <>
           {restored && (
             <p role="note" className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg-muted">
-              Your unsaved writing from earlier is back. Save it, or discard it to go back to what is saved.
+              {t('diary.ed.restored')}
             </p>
           )}
           <div className="-mx-3 rounded-lg bg-elevated p-3 shadow-raised">
@@ -187,9 +191,9 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
               ref={box}
               value={text}
               readOnly={busy}
-              onChange={(e) => { setText(e.target.value); if (status === 'Saved.') setStatus(''); }}
-              placeholder={day === today ? 'Start writing…' : 'Write about this day…'}
-              aria-label="Diary entry"
+              onChange={(e) => { setText(e.target.value); if (status === t('diary.ed.saved')) setStatus(''); }}
+              placeholder={day === today ? t('diary.ed.startWriting') : t('diary.ed.writeAbout')}
+              aria-label={t('diary.ed.entryAria')}
               className="min-h-40 px-0 font-display font-display-body text-prose"
             />
           </div>
@@ -197,31 +201,31 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
           {failure && (
             <div role="alert" className="flex flex-col gap-2 text-sm text-danger">
               <p>{failure.message}</p>
-              {failure.kind === 'unsure' && <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>Reload this day to check</Button>}
+              {failure.kind === 'unsure' && <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>{t('diary.ed.reloadCheck')}</Button>}
             </div>
           )}
           {conflict && (
             <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 text-sm">
               {stored ? (
                 <>
-                  <p className="font-medium text-fg">What is saved now</p>
-                  <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted">{dayBody(stored.content ?? '', day) || 'Nothing is written for this day.'}</p>
+                  <p className="font-medium text-fg">{t('diary.ed.savedNow')}</p>
+                  <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted">{dayBody(stored.content ?? '', day) || t('diary.ed.nothingWritten')}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsk('useSaved')}>Use the saved version</Button>
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsk('keepMine')}>Keep mine and replace it</Button>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsk('useSaved')}>{t('diary.ed.useSavedVersion')}</Button>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsk('keepMine')}>{t('diary.ed.keepMineReplace')}</Button>
                   </div>
                 </>
-              ) : <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>Reload this day</Button>}
+              ) : <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>{t('diary.ed.reloadDay')}</Button>}
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button disabled={busy || !dirty || conflict} onClick={onSave}>{busy ? 'Saving…' : 'Save entry'}</Button>
+            <Button disabled={busy || !dirty || conflict} onClick={onSave}>{busy ? t('common.saving') : t('diary.ed.saveEntry')}</Button>
             <span role="status" className="text-sm text-fg-muted">
-              {status || (dirty ? 'Not saved yet.' : saved.trim() ? 'Saved.' : '')}
+              {status || (dirty ? t('diary.ed.notSavedYet') : saved.trim() ? t('diary.ed.saved') : '')}
             </span>
             <div className="flex-1" />
-            {dirty && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsk('discard')}>Discard changes</Button>}
+            {dirty && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsk('discard')}>{t('diary.ed.discardChanges')}</Button>}
           </div>
         </>
       )}
@@ -229,16 +233,16 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
       <AlertDialog open={ask !== null} onOpenChange={(o) => { if (!o) setAsk(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{ask === 'clear' ? 'Clear this day?' : ask === 'discard' ? 'Discard your changes?' : ask === 'useSaved' ? 'Use the saved version?' : 'Replace the saved version?'}</AlertDialogTitle>
+            <AlertDialogTitle>{ask === 'clear' ? t('diary.ed.clearTitle') : ask === 'discard' ? t('diary.ed.discardTitle') : ask === 'useSaved' ? t('diary.ed.useSavedTitle') : t('diary.ed.replaceTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {ask === 'clear' && 'The box is empty, so saving removes everything written for this day.'}
-              {ask === 'discard' && 'Your unsaved text will be thrown away and the box goes back to what is saved.'}
-              {ask === 'useSaved' && 'Your text in the box is replaced by what is saved. It cannot be brought back.'}
-              {ask === 'keepMine' && 'What is saved for this day is replaced by the text in the box. It cannot be brought back.'}
+              {ask === 'clear' && t('diary.ed.clearBody')}
+              {ask === 'discard' && t('diary.ed.discardBody')}
+              {ask === 'useSaved' && t('diary.ed.useSavedBody')}
+              {ask === 'keepMine' && t('diary.ed.keepMineBody')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel>{t('diary.ed.keepEditing')}</AlertDialogCancel>
             <AlertDialogAction onClick={() => {
               const what = ask; setAsk(null);
               if (what === 'clear') void save();
@@ -246,7 +250,7 @@ export function DiaryEditor({ userId, day, today, onSaved, onClose, onOpen }: {
               else if (what === 'useSaved') useSaved();
               else if (what === 'keepMine') keepMine();
             }}>
-              {ask === 'clear' ? 'Clear the day' : ask === 'discard' ? 'Discard' : ask === 'useSaved' ? 'Use saved version' : 'Replace it'}
+              {ask === 'clear' ? t('diary.ed.clearAction') : ask === 'discard' ? t('diary.discard') : ask === 'useSaved' ? t('diary.ed.useSavedAction') : t('diary.ed.replaceIt')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

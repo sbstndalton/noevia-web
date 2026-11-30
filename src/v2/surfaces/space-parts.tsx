@@ -7,7 +7,10 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { SPACE_NAME_MAX } from '../../shared/spaces-limits';
-import { NO_SPACE_ACTION, spaceNameProblem } from '../lib/spaces-model';
+import { noSpaceAction, spaceNameProblem } from '../lib/spaces-model';
+import { useT } from '../i18n';
+import '../i18n/spaces';
+import '../i18n/common';
 
 /** A back link that reads as a sentence: "← All Spaces". */
 export function BackLink({ label, onClick }: { label: string; onClick: () => void }) {
@@ -29,6 +32,7 @@ export function Notice({ title, children, action, alert }: { title: string; chil
 export function NameDialog({ title, confirmLabel, initial, onSubmit, onClose }: {
   title: string; confirmLabel: string; initial: string; onSubmit: (name: string) => Promise<void>; onClose: () => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,19 +44,19 @@ export function NameDialog({ title, confirmLabel, initial, onSubmit, onClose }: 
     if (problem) { setError(problem); return; }
     setBusy(true); setError('');
     try { await onSubmit(name.trim()); onClose(); }
-    catch (e) { setError(e instanceof Error ? e.message : NO_SPACE_ACTION); setBusy(false); }
+    catch (e) { setError(e instanceof Error ? e.message : noSpaceAction()); setBusy(false); }
   };
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>A Space is a folder of pages.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t('spaces.name.desc')}</DialogDescription></DialogHeader>
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <label htmlFor={field} className="text-sm">Space name</label>
+          <label htmlFor={field} className="text-sm">{t('spaces.name.label')}</label>
           <Input id={field} value={name} autoFocus disabled={busy} aria-invalid={!!error} aria-describedby={`${field}-count`} onChange={(e) => { setName(e.target.value); setError(''); }} />
-          <p id={`${field}-count`} className={length > SPACE_NAME_MAX ? 'text-xs text-danger' : 'text-xs text-fg-subtle'}>{length} of {SPACE_NAME_MAX}</p>
+          <p id={`${field}-count`} className={length > SPACE_NAME_MAX ? 'text-xs text-danger' : 'text-xs text-fg-subtle'}>{t('spaces.name.count', { length, max: SPACE_NAME_MAX })}</p>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
             <Button type="submit" variant="brand" disabled={busy}>{confirmLabel}</Button>
           </DialogFooter>
         </form>
@@ -63,12 +67,13 @@ export function NameDialog({ title, confirmLabel, initial, onSubmit, onClose }: 
 
 /** A confirmation that says what will be lost. */
 export function ConfirmDelete({ title, body, confirmLabel, onConfirm, onCancel }: { title: string; body: string; confirmLabel: string; onConfirm: () => void; onCancel: () => void }) {
+  const t = useT();
   return (
     <AlertDialog open onOpenChange={(o) => { if (!o) onCancel(); }}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle className="break-words">{title}</AlertDialogTitle><AlertDialogDescription>{body}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

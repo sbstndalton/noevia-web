@@ -65,7 +65,7 @@ test('a model that holds a chat or vision role: the confirm names the roles and 
     await d.settle(150);
     assert.equal(deleteCalls(d), 1);
     assert.match(d.text(), /qwen-27b was deleted/);
-    assert.match(d.text(), /Smart, Vision were cleared from auto-routing, which will pick another model/);
+    assert.match(d.text(), /Smart and Vision were cleared from auto-routing, which will pick another model/);
   });
 });
 
@@ -100,7 +100,7 @@ test('the service lets go slowly: Delete waits with a plain message and tries ag
     await open(d, 'plain-7b');
     await d.click(dialogButton(d, 'Delete for good'));
     await d.settle(1);
-    assert.match(d.text(), /Waiting for the service to let go of this model\.\.\./);
+    assert.match(d.text(), /Waiting for the service to let go of this model…/);
     await d.settle(200);
     assert.equal(deleteCalls(d), 4, 'three refusals, then the delete');
     assert.equal(st.models.some((m) => m.name === 'plain-7b'), false);

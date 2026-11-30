@@ -11,7 +11,10 @@ import { clearPageDraft, readPageDraft, writePageDraft } from '../../shared/page
 import { createPage, deletePage, readPage, writePage, type Page, type Space } from '../../shared/spaces-api';
 import { PAGE_BYTES_MAX, utf8Bytes } from '../../shared/spaces-limits';
 import { BackLink, ConfirmDelete, Notice, takeFresh } from './space-parts';
-import { bytesText, NO_SPACE_ACTION, SAVE_STATUS_TEXT, saveFaultText, statusOf, UNTITLED } from '../lib/spaces-model';
+import { bytesText, noSpaceAction, saveStatusText, saveFaultText, statusOf, untitled } from '../lib/spaces-model';
+import { useT } from '../i18n';
+import '../i18n/spaces';
+import '../i18n/common';
 
 // The page editor (H1): a title, text with a preview, and an autosave that says what it is doing. The save logic is classic's pure state machine
 // (src/page-autosave.ts): a save carries the version it is based on, and a refused write (the page changed somewhere else) is never overwritten silently:
@@ -19,6 +22,7 @@ import { bytesText, NO_SPACE_ACTION, SAVE_STATUS_TEXT, saveFaultText, statusOf, 
 
 /** Reads the page, then hands it to the editor. A page that is gone, or a read that failed, leaves the Space's other pages one click away. */
 export function SpacePageEditorRoute({ space, pageId }: { space: Space; pageId: string }) {
+  const t = useT();
   const [page, setPage] = useState<Page | null>(null);
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -30,9 +34,9 @@ export function SpacePageEditorRoute({ space, pageId }: { space: Space; pageId: 
     return () => controller.abort();
   }, [space.id, pageId, attempt]);
   if (page) return <PageEditor space={space} page={page} fresh={takeFresh(page.id)} onBack={back} />;
-  if (problem === 'missing') return <><BackLink label={space.name} onClick={back} /><Notice title="This page is not available" action={<Button variant="brand" onClick={back}>Back to {space.name}</Button>}>It may have been deleted, or the link belongs to a different account.</Notice></>;
-  if (problem === 'failed') return <><BackLink label={space.name} onClick={back} /><Notice alert title="The page could not be loaded" action={<Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}>Your page is still there. Check the connection and try again.</Notice></>;
-  return <p role="status" className="py-6 text-sm text-fg-subtle">Loading the page…</p>;
+  if (problem === 'missing') return <><BackLink label={space.name} onClick={back} /><Notice title={t('spaces.ed.missingTitle')} action={<Button variant="brand" onClick={back}>{t('spaces.ed.backTo', { name: space.name })}</Button>}>{t('spaces.missingBody')}</Notice></>;
+  if (problem === 'failed') return <><BackLink label={space.name} onClick={back} /><Notice alert title={t('spaces.ed.failedTitle')} action={<Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>{t('common.tryAgain')}</Button>}>{t('spaces.ed.failedBody')}</Notice></>;
+  return <p role="status" className="py-6 text-sm text-fg-subtle">{t('spaces.ed.loading')}</p>;
 }
 
 /** One controller per open page. Leaving never aborts a save in flight: whatever is unsaved is kept on this device first, and a last save is attempted. */
@@ -59,6 +63,7 @@ function useAutosave(spaceId: string, page: Page) {
 }
 
 function PageEditor({ space, page, fresh, onBack }: { space: Space; page: Page; fresh: boolean; onBack: () => void }) {
+  const t = useT();
   const { controller, state } = useAutosave(space.id, page);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
@@ -70,7 +75,7 @@ function PageEditor({ space, page, fresh, onBack }: { space: Space; page: Page; 
   const [deleteFailed, setDeleteFailed] = useState(false);
   const faultId = useId();
   const draft = state.draft ?? { title: page.title, content: page.content };
-  const title = draft.title.trim() || UNTITLED;
+  const title = draft.title.trim() || untitled();
 
   // Focus lands on the page when it opens (the title field for a page just made). A conflict or a failed save shows up while the person is typing, so it never
   // takes focus (that would swallow their next keystrokes); it is announced as an alert instead and sits before the text in reading order.
@@ -91,7 +96,7 @@ function PageEditor({ space, page, fresh, onBack }: { space: Space; page: Page; 
   // The page was deleted somewhere else: the text is not lost, it becomes a new page.
   const saveAsNew = async () => {
     setMoving(true);
-    try { const made = await createPage(space.id, draft.title.trim() || UNTITLED, draft.content); controller.discard(); goPath('spaces', space.id, made.id); }
+    try { const made = await createPage(space.id, draft.title.trim() || untitled(), draft.content); controller.discard(); goPath('spaces', space.id, made.id); }
     catch { setDeleteFailed(true); setMoving(false); }
   };
   const remove = async () => {
@@ -111,28 +116,28 @@ function PageEditor({ space, page, fresh, onBack }: { space: Space; page: Page; 
       <BackLink label={space.name} onClick={() => void tryLeave()} />
       <h1 ref={heading} tabIndex={-1} className="sr-only">{title}</h1>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor="space-page-title">Page title</label>
-        <Input id="space-page-title" ref={titleInput} value={draft.title} placeholder={UNTITLED} className="min-w-0 flex-1 text-lg font-medium"
+        <label className="sr-only" htmlFor="space-page-title">{t('spaces.ed.titleLabel')}</label>
+        <Input id="space-page-title" ref={titleInput} value={draft.title} placeholder={untitled()} className="min-w-0 flex-1 text-lg font-medium"
           aria-invalid={problemFault === 'title-empty' || problemFault === 'title-long'} aria-describedby={faultShown ? faultId : undefined}
           onChange={(e) => controller.edit({ title: e.target.value })} />
         <p role="status" aria-live="polite" data-save-state={state.status} className={cn('flex shrink-0 items-center gap-1.5 text-xs', state.status === 'error' || state.status === 'conflict' ? 'text-danger' : 'text-fg-subtle')}>
           <span aria-hidden className={cn('size-1.5 rounded-full', state.status === 'saved' ? 'bg-success' : state.status === 'error' || state.status === 'conflict' ? 'bg-danger' : 'bg-warning')} />
-          {SAVE_STATUS_TEXT[state.status]}
+          {saveStatusText(state.status)}
         </p>
       </div>
 
-      {state.restored && <p role="status" className="text-sm text-fg-muted">Unsaved changes from this device were restored.</p>}
+      {state.restored && <p role="status" className="text-sm text-fg-muted">{t('spaces.ed.restored')}</p>}
 
       {state.status === 'conflict' && (
         <div role="alert" className="flex flex-col gap-3 rounded-lg border border-border-strong bg-surface p-4">
-          <h2 className="text-base font-medium text-fg">This page changed somewhere else</h2>
-          <p className="text-sm text-fg-muted">This page was changed somewhere else after you opened it. Your unsaved changes are still here.</p>
-          {state.fault?.kind === 'load-failed' && <p id={faultId} className="text-sm text-danger">The newer version could not be loaded. Try again.</p>}
+          <h2 className="text-base font-medium text-fg">{t('spaces.ed.conflictTitle')}</h2>
+          <p className="text-sm text-fg-muted">{t('spaces.ed.conflictBody')}</p>
+          {state.fault?.kind === 'load-failed' && <p id={faultId} className="text-sm text-danger">{t('spaces.fault.loadFailed')}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button variant="brand" onClick={() => void resolved(controller.keepMine())}>Keep mine: replace the newer version</Button>
-            <Button variant="outline" onClick={() => void resolved(controller.takeTheirs())}>Use the newer one: discard my changes here</Button>
+            <Button variant="brand" onClick={() => void resolved(controller.keepMine())}>{t('spaces.ed.keepMine')}</Button>
+            <Button variant="outline" onClick={() => void resolved(controller.takeTheirs())}>{t('spaces.ed.useNewer')}</Button>
           </div>
-          <p className="text-xs text-fg-subtle">Nothing is replaced until you choose.</p>
+          <p className="text-xs text-fg-subtle">{t('spaces.ed.nothingReplaced')}</p>
         </div>
       )}
       {state.status === 'error' && (
@@ -141,28 +146,28 @@ function PageEditor({ space, page, fresh, onBack }: { space: Space; page: Page; 
           {/* Editing the text saves again by itself; a retry button for a refused draft could only fail the same way. */}
           {state.fault?.kind === 'problem' ? null
             : state.fault?.kind === 'server' && state.fault.code === 'not_found'
-              ? <div><Button variant="brand" disabled={moving} onClick={() => void saveAsNew()}>Save as a new page</Button></div>
-              : <div><Button variant="outline" onClick={() => void resolved(controller.flush(true))}>Try saving again</Button></div>}
+              ? <div><Button variant="brand" disabled={moving} onClick={() => void saveAsNew()}>{t('spaces.ed.saveAsNew')}</Button></div>
+              : <div><Button variant="outline" onClick={() => void resolved(controller.flush(true))}>{t('spaces.ed.trySaving')}</Button></div>}
         </div>
       )}
 
-      <div role="group" aria-label="Editor view" className="flex gap-1">
+      <div role="group" aria-label={t('spaces.ed.viewAria')} className="flex gap-1">
         {(['write', 'preview'] as const).map((m) => (
-          <Button key={m} size="sm" variant={mode === m ? 'secondary' : 'ghost'} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === 'write' ? 'Write' : 'Preview'}</Button>
+          <Button key={m} size="sm" variant={mode === m ? 'secondary' : 'ghost'} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === 'write' ? t('spaces.ed.write') : t('spaces.ed.preview')}</Button>
         ))}
       </div>
       {mode === 'write'
-        ? <Textarea ref={textArea} aria-label="Page content, in Markdown" spellCheck value={draft.content} aria-invalid={problemFault === 'too-large'} aria-describedby={faultShown ? faultId : undefined}
+        ? <Textarea ref={textArea} aria-label={t('spaces.ed.contentAria')} spellCheck value={draft.content} aria-invalid={problemFault === 'too-large'} aria-describedby={faultShown ? faultId : undefined}
             className="min-h-80 resize-y rounded-md border border-border p-3 text-prose focus-visible:border-brand" onChange={(e) => controller.edit({ content: e.target.value })} />
-        : <div role="region" aria-label="Preview" className="min-h-80 break-words rounded-md border border-border p-3 text-prose text-fg"><MarkdownPreview text={draft.content || 'Nothing to preview yet.'} /></div>}
+        : <div role="region" aria-label={t('spaces.ed.preview')} className="min-h-80 break-words rounded-md border border-border p-3 text-prose text-fg"><MarkdownPreview text={draft.content || t('spaces.ed.nothingPreview')} /></div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {nearLimit ? <span role="status" className="text-xs text-warning">{bytesText(bytes)} of {bytesText(PAGE_BYTES_MAX)}</span> : <span />}
-        <Button variant="ghost" size="sm" onClick={() => setDeleting(true)}><Trash2 /> Delete page</Button>
+        {nearLimit ? <span role="status" className="text-xs text-warning">{t('spaces.ed.bytesOf', { size: bytesText(bytes), max: bytesText(PAGE_BYTES_MAX) })}</span> : <span />}
+        <Button variant="ghost" size="sm" onClick={() => setDeleting(true)}><Trash2 /> {t('spaces.ed.deletePage')}</Button>
       </div>
-      {deleteFailed && <p role="alert" className="text-sm text-danger">{NO_SPACE_ACTION}</p>}
-      {deleting && <ConfirmDelete title={`Delete “${title}”?`} body="This page is deleted for good. That cannot be undone." confirmLabel="Delete page" onCancel={() => setDeleting(false)} onConfirm={() => void remove()} />}
-      {leaving && <ConfirmDelete title="Leave without saving?" confirmLabel="Leave" onCancel={() => setLeaving(false)} onConfirm={() => { setLeaving(false); onBack(); }}
-        body={kept ? 'Your edits stay on this device and come back when you reopen this page.' : 'This device could not keep a copy of your edits, so they will be lost.'} />}
+      {deleteFailed && <p role="alert" className="text-sm text-danger">{noSpaceAction()}</p>}
+      {deleting && <ConfirmDelete title={t('spaces.deleteTitle', { name: title })} body={t('spaces.ed.deleteBody')} confirmLabel={t('spaces.ed.deletePage')} onCancel={() => setDeleting(false)} onConfirm={() => void remove()} />}
+      {leaving && <ConfirmDelete title={t('spaces.ed.leaveTitle')} confirmLabel={t('spaces.ed.leave')} onCancel={() => setLeaving(false)} onConfirm={() => { setLeaving(false); onBack(); }}
+        body={kept ? t('spaces.ed.leaveKept') : t('spaces.ed.leaveLost')} />}
     </>
   );
 }

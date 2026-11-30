@@ -18,6 +18,9 @@ import { Later, lazyNamed } from '../shell/lazy';
 const DiaryFileEditor = lazyNamed(() => import('./DiaryFileEditor'), 'DiaryFileEditor');
 import { DiaryTrash } from './DiaryTrash';
 import { DiaryTransfer } from './DiaryTransfer';
+import { useT } from '../i18n';
+import '../i18n/diary';
+import '../i18n/common';
 
 type Dir = { phase: 'loading' | 'ready' | 'error'; rows: FileRow[]; error: string };
 const CHUNK = 100;
@@ -28,6 +31,7 @@ const CHUNK = 100;
  * the tab comes back into view or the window gets focus, and after anything that changes a file. Nothing polls.
  */
 export function DiaryFiles({ userId, storage, active }: { userId: string; storage: StorageHealth; active: boolean }) {
+  const t = useT();
   const [dirs, setDirs] = useState<Record<string, Dir>>({});
   const [expanded, setExpanded] = useState<string[]>([]);
   const [shown, setShown] = useState<Record<string, number>>({});
@@ -53,9 +57,9 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
       const r = await listFiles(path);
       if (live.current) setDirs((d) => ({ ...d, [path]: { phase: 'ready', rows: sortRows(r.files), error: '' } }));
     } catch (e) {
-      if (live.current) setDirs((d) => ({ ...d, [path]: { phase: 'error', rows: d[path]?.rows ?? [], error: plainError(e, 'Could not read this folder right now. Check the storage, then try again.') } }));
+      if (live.current) setDirs((d) => ({ ...d, [path]: { phase: 'error', rows: d[path]?.rows ?? [], error: plainError(e, t('diary.fi.readFolderFailed')) } }));
     }
-  }, []);
+  }, [t]);
   /** Reads the root and every folder that is open again, past the shared cache. */
   const reload = useCallback(() => {
     invalidateFileListings();
@@ -105,17 +109,17 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
   // A plain function, not a component: a component made here would be a new one on every render and lose the keyboard focus.
   const branch = (dir: string, depth: number) => {
     const d = dirs[dir];
-    if (!d || (d.phase === 'loading' && d.rows.length === 0)) return <li key="reading" role="status" className="px-2 py-1 text-xs text-fg-subtle" style={{ paddingLeft: `${depth * 0.75 + 0.5}rem` }}>Reading…</li>;
+    if (!d || (d.phase === 'loading' && d.rows.length === 0)) return <li key="reading" role="status" className="px-2 py-1 text-xs text-fg-subtle" style={{ paddingLeft: `${depth * 0.75 + 0.5}rem` }}>{t('diary.fi.reading')}</li>;
     const limit = shown[dir] ?? CHUNK;
     return (
       <>
         {d.phase === 'error' && (
           <li role="alert" className="flex flex-col items-start gap-1 px-2 py-1 text-xs text-danger" style={{ paddingLeft: `${depth * 0.75 + 0.5}rem` }}>
             <span>{d.error}</span>
-            <Button size="sm" variant="outline" onClick={() => void loadDir(dir)}>Try again</Button>
+            <Button size="sm" variant="outline" onClick={() => void loadDir(dir)}>{t('common.tryAgain')}</Button>
           </li>
         )}
-        {d.phase === 'ready' && d.rows.length === 0 && <li className="px-2 py-1 text-xs text-fg-subtle" style={{ paddingLeft: `${depth * 0.75 + 0.5}rem` }}>{dir ? 'This folder is empty.' : 'No files yet. Make one with New file.'}</li>}
+        {d.phase === 'ready' && d.rows.length === 0 && <li className="px-2 py-1 text-xs text-fg-subtle" style={{ paddingLeft: `${depth * 0.75 + 0.5}rem` }}>{dir ? t('diary.fi.folderEmpty') : t('diary.fi.noFiles')}</li>}
         {d.rows.slice(0, limit).map((r) => {
           const isOpenFolder = r.isDir && expanded.includes(r.path);
           return (
@@ -138,7 +142,7 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
           );
         })}
         {d.rows.length > limit && (
-          <li><Button size="sm" variant="ghost" onClick={() => setShown((s) => ({ ...s, [dir]: limit + CHUNK }))} style={{ marginLeft: `${depth * 0.75 + 0.5}rem` }}>Show {Math.min(CHUNK, d.rows.length - limit)} more ({d.rows.length - limit} not shown)</Button></li>
+          <li><Button size="sm" variant="ghost" onClick={() => setShown((s) => ({ ...s, [dir]: limit + CHUNK }))} style={{ marginLeft: `${depth * 0.75 + 0.5}rem` }}>{t('diary.fi.showMore', { count: Math.min(CHUNK, d.rows.length - limit), rest: d.rows.length - limit })}</Button></li>
         )}
       </>
     );
@@ -147,19 +151,19 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
   const root = dirs[''];
   return (
     <div className="flex flex-col gap-4 md:flex-row md:gap-6">
-      <nav aria-label="Diary files" className={cn('flex min-w-0 flex-col gap-3 md:w-72 md:shrink-0', open && 'max-md:hidden')}>
+      <nav aria-label={t('diary.fi.navAria')} className={cn('flex min-w-0 flex-col gap-3 md:w-72 md:shrink-0', open && 'max-md:hidden')}>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => setNewOpen(true)}>New file</Button>
-          <Button size="sm" variant="outline" onClick={reload}>Refresh</Button>
-          <Button size="sm" variant="outline" onClick={() => setTrashOpen(true)}>Trash</Button>
-          <Button size="sm" variant="outline" onClick={() => setTransferOpen(true)}>Import or export</Button>
+          <Button size="sm" onClick={() => setNewOpen(true)}>{t('diary.fi.newFile')}</Button>
+          <Button size="sm" variant="outline" onClick={reload}>{t('diary.fi.refresh')}</Button>
+          <Button size="sm" variant="outline" onClick={() => setTrashOpen(true)}>{t('diary.fi.trash')}</Button>
+          <Button size="sm" variant="outline" onClick={() => setTransferOpen(true)}>{t('diary.fi.importExport')}</Button>
         </div>
-        <label htmlFor="diary-file-filter" className="sr-only">Find a file by name</label>
-        <Input id="diary-file-filter" type="search" placeholder="Find a file by name" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <label htmlFor="diary-file-filter" className="sr-only">{t('diary.fi.find')}</label>
+        <Input id="diary-file-filter" type="search" placeholder={t('diary.fi.find')} value={filter} onChange={(e) => setFilter(e.target.value)} />
         {notice && <p role="status" className="text-sm text-fg-muted">{notice}</p>}
         {needle ? (
-          <ul className="flex max-h-96 list-none flex-col overflow-y-auto md:max-h-120" aria-label="Matching files">
-            {matches.length === 0 && <li className="px-2 py-1 text-xs text-fg-subtle">No file with that name in the folders you have opened.{listing ? ' Still reading…' : ''}</li>}
+          <ul className="flex max-h-96 list-none flex-col overflow-y-auto md:max-h-120" aria-label={t('diary.fi.matching')}>
+            {matches.length === 0 && <li className="px-2 py-1 text-xs text-fg-subtle">{t('diary.fi.noMatch')}{listing ? ` ${t('diary.fi.stillReading')}` : ''}</li>}
             {matches.map((p) => (
               <li key={p}>
                 <button type="button" title={p} onClick={() => goTo(p)} className={cn('flex min-h-9 w-full flex-col items-start justify-center rounded-md px-2 py-1 text-left text-sm hover:bg-hover', p === open ? 'bg-selected' : 'text-fg-muted')}>
@@ -170,11 +174,11 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
             ))}
           </ul>
         ) : (
-          <ul className="flex max-h-96 list-none flex-col overflow-y-auto md:max-h-120" aria-label="Folders and files">
+          <ul className="flex max-h-96 list-none flex-col overflow-y-auto md:max-h-120" aria-label={t('diary.fi.foldersAndFiles')}>
             {branch('', 0)}
           </ul>
         )}
-        {root?.phase === 'ready' && <p className="text-xs text-fg-subtle">Folders are read when you open them.</p>}
+        {root?.phase === 'ready' && <p className="text-xs text-fg-subtle">{t('diary.fi.foldersRead')}</p>}
       </nav>
 
       <div className={cn('min-w-0 flex-1', open ? '' : 'max-md:hidden')}>
@@ -189,14 +193,14 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
             onOpen={goTo}
             onDirty={(v) => { dirty.current = v; }}
             onSaved={reload}
-            onGone={(p) => { dirty.current = false; setNotice(`Moved “${p}” to Trash. You can restore it from Trash.`); setOpen(null); reload(); }}
-            onMoved={(from, to) => { dirty.current = false; setNotice(`Renamed to “${to}”. The old file “${from}” is in Trash.`); setOpen(to); reveal(to); reload(); }}
+            onGone={(p) => { dirty.current = false; setNotice(t('diary.fi.movedToTrash', { path: p })); setOpen(null); reload(); }}
+            onMoved={(from, to) => { dirty.current = false; setNotice(t('diary.fi.renamed', { to, from })); setOpen(to); reveal(to); reload(); }}
             onBack={() => goTo(null)}
           /></Later>
         ) : (
           <div className="hidden flex-col gap-2 rounded-lg border border-dashed border-border p-6 text-sm text-fg-subtle md:flex">
-            <p className="text-fg-muted">Pick a file on the left to read or change it.</p>
-            <p>Your daily entries live in the Entries folder. Every file here is plain Markdown, so other apps can read it too.</p>
+            <p className="text-fg-muted">{t('diary.fi.pick')}</p>
+            <p>{t('diary.fi.dailyEntries')}</p>
           </div>
         )}
       </div>
@@ -208,12 +212,12 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
       <AlertDialog open={leaveFor !== null} onOpenChange={(o) => { if (!o) setLeaveFor(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave this file with unsaved text?</AlertDialogTitle>
-            <AlertDialogDescription>Your unsaved text stays in this tab and comes back when you open this file again. It is not saved to your Diary until you press Save file.</AlertDialogDescription>
+            <AlertDialogTitle>{t('diary.fi.leaveTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('diary.fi.leaveBody')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { const to = leaveFor?.to ?? null; setLeaveFor(null); dirty.current = false; setNotice(''); setOpen(to); if (to) reveal(to); }}>Leave it for now</AlertDialogAction>
+            <AlertDialogCancel>{t('diary.ed.keepEditing')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const to = leaveFor?.to ?? null; setLeaveFor(null); dirty.current = false; setNotice(''); setOpen(to); if (to) reveal(to); }}>{t('diary.fi.leaveForNow')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -223,6 +227,7 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
 
 /** Makes a new Markdown file at a typed name, inside the folder that was last opened (a slash in the name makes more folders). */
 function NewFileDialog({ open, onOpenChange, folder, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; folder: string; onCreated: (path: string) => void }) {
+  const t = useT();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -234,30 +239,30 @@ function NewFileDialog({ open, onOpenChange, folder, onCreated }: { open: boolea
     try {
       // Never writes over a file that is already there.
       const there = await readFile(check.path);
-      if (there.content !== null) { setError('A file with that name already exists. Choose another name, or open it from the list.'); return; }
+      if (there.content !== null) { setError(t('diary.fi.exists')); return; }
       await writeFile({ path: check.path, content: newFileText(check.path), version: null });
       onOpenChange(false);
       onCreated(check.path);
     } catch (e) {
-      setError(fileSaveFailure(saveFailure(e)).message.replace(' Your text is still here.', ''));
+      { const f = fileSaveFailure(saveFailure(e)); setError(f.bare ?? f.message); }
     } finally { setBusy(false); }
   };
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!busy) onOpenChange(o); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New file</DialogTitle>
-          <DialogDescription>{folder ? `It is made in “${folder}”. ` : ''}Use a slash in the name to put it in another folder. The .md ending is added for you.</DialogDescription>
+          <DialogTitle>{t('diary.fi.newFile')}</DialogTitle>
+          <DialogDescription>{folder ? `${t('diary.fi.newDescIn', { folder })} ` : ''}{t('diary.fi.newDesc')}</DialogDescription>
         </DialogHeader>
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-          <label htmlFor="diary-new-name" className="text-sm text-fg">Name</label>
-          <Input id="diary-new-name" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} disabled={busy} placeholder="Garden plan" autoFocus />
-          {check.ok && name.trim() && <p className="text-sm text-fg-muted">It will be saved as “{check.path}”.</p>}
+          <label htmlFor="diary-new-name" className="text-sm text-fg">{t('diary.fi.name')}</label>
+          <Input id="diary-new-name" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} disabled={busy} placeholder={t('diary.fi.namePlaceholder')} autoFocus />
+          {check.ok && name.trim() && <p className="text-sm text-fg-muted">{t('diary.fi.willSaveAs', { path: check.path })}</p>}
           {!check.ok && name.trim() && <p className="text-sm text-fg-muted">{check.message}</p>}
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={busy || !check.ok}>{busy ? 'Making it…' : 'Make the file'}</Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
+            <Button type="submit" disabled={busy || !check.ok}>{busy ? t('diary.fi.making') : t('diary.fi.makeFile')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -52,9 +52,5 @@ export function usePhonePreview(): boolean {
   return phonePreview(mode, device);
 }
 
-export const LAYOUT_OPTIONS: readonly (readonly [LayoutMode, string])[] = [['auto', 'Automatic'], ['mobile', 'Phone layout'], ['desktop', 'Desktop layout']];
-
-/** What the choice does here depends on the device, so the sentence is not static. */
-export const layoutDescription = (device: Device) => (device === 'mobile'
-  ? 'Automatic follows this phone or tablet. Desktop layout shows the full-width screen, scaled to fit. Phone layout keeps the compact one.'
-  : 'Automatic follows the size of this window. Phone layout previews the compact screen on this computer.');
+/** The three choices, in the order Settings lists them (their words live in the language catalogue, `settings.screen.*`). */
+export const LAYOUT_OPTIONS: readonly (readonly [LayoutMode])[] = [['auto'], ['mobile'], ['desktop']];

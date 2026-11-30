@@ -2,6 +2,9 @@
 // text is ever logged here. Saving uses the Diary's own file routes (POST /api/diary/file to read, PUT /api/diary/file to
 // write with the version it read), the same ones classic's editor uses (src/diary-workspace.ts readFile / writeFile).
 import { dateInText } from '../../shared/diary-data';
+import { formatLongDay } from '../i18n/format';
+import { t, tPlural } from '../i18n';
+import '../i18n/diary';
 
 /** Where a day's entry lives in the Diary's files: the layout the Diary companion and the Markdown workspace use. */
 export const entryPath = (day: string): string => `Entries/${day}.md`;
@@ -45,10 +48,11 @@ export function isEntryDirty(saved: string, current: string): boolean {
 
 // ── Errors ────────────────────────────────────────────────────────────────────────────────────
 
+/** `message` speaks about a day. `file` says the same about a Markdown file; `bare` leaves out the "your text is still here" clause (a new file has no text yet). */
 export type SaveFailure =
-  | { kind: 'conflict'; message: string }
-  | { kind: 'unsure'; message: string }
-  | { kind: 'failed'; message: string };
+  | { kind: 'conflict'; message: string; file?: string; bare?: string }
+  | { kind: 'unsure'; message: string; file?: string; bare?: string }
+  | { kind: 'failed'; message: string; file?: string; bare?: string };
 
 interface Coded { status?: unknown; code?: unknown; retryAfter?: unknown; write?: unknown; saved?: unknown; message?: unknown }
 
@@ -57,20 +61,20 @@ interface Coded { status?: unknown; code?: unknown; retryAfter?: unknown; write?
  *  not be treated as lost or as saved; `failed` means nothing was written. Mirrors src/diary-errors.ts diaryErrorText. */
 export function saveFailure(e: unknown): SaveFailure {
   const c = (e && typeof e === 'object' ? e : {}) as Coded;
-  if (c.status === 409) return { kind: 'conflict', message: 'This day was changed somewhere else since you opened it. Your text is still here and nothing was replaced.' };
+  if (c.status === 409) return { kind: 'conflict', message: t('diary.fail.conflict'), file: t('diary.fail.conflictFile') };
   if (c.code === 'diaryUnavailable') {
-    if (c.saved === false || c.write === false) return { kind: 'failed', message: 'The Diary could not be reached. Nothing was saved, and your text is still here. Try again in a moment.' };
-    return { kind: 'unsure', message: 'The Diary is not answering, so your last change may not have been saved. Your text is still here. Reload this day to check what is saved before you save again.' };
+    if (c.saved === false || c.write === false) return { kind: 'failed', message: t('diary.fail.unreachable'), bare: t('diary.fail.bare.unreachable') };
+    return { kind: 'unsure', message: t('diary.fail.unsure'), file: t('diary.fail.unsureFile'), bare: t('diary.fail.bare.unsure') };
   }
-  if (c.code === 'storageLoginRejected') return { kind: 'failed', message: 'The Diary storage did not accept its saved sign-in, so nothing was saved. Your text is still here. Check the storage sign-in in Settings, then save again.' };
+  if (c.code === 'storageLoginRejected') return { kind: 'failed', message: t('diary.fail.login'), bare: t('diary.fail.bare.login') };
   if (c.code === 'storageThrottled') {
-    const wait = typeof c.retryAfter === 'number' && c.retryAfter > 0 ? ` Try again in about ${c.retryAfter >= 120 ? `${Math.ceil(c.retryAfter / 60)} minutes` : `${Math.ceil(c.retryAfter)} seconds`}.` : ' Wait a little, then try again.';
-    return { kind: 'failed', message: `The storage server is limiting sign-in attempts, so nothing was saved. Your text is still here.${wait}` };
+    const wait = typeof c.retryAfter === 'number' && c.retryAfter > 0 ? (c.retryAfter >= 120 ? t('diary.fail.waitMinutes', { count: Math.ceil(c.retryAfter / 60) }) : tPlural('diary.fail.waitSeconds', Math.ceil(c.retryAfter))) : t('diary.fail.waitLittle');
+    return { kind: 'failed', message: `${t('diary.fail.throttled')} ${wait}`, bare: `${t('diary.fail.bare.throttled')} ${wait}` };
   }
   const m = typeof c.message === 'string' ? c.message.trim() : '';
   const readable = m && m.length <= 160 && !/\/api\/|^stub:|^HTTP \d|^\w*Error:|\bat \S+:\d+/.test(m);
-  if (readable && c.status !== undefined) return { kind: 'failed', message: `${/[.!?]$/.test(m) ? m : `${m}.`} Your text is still here.` };
-  return { kind: 'failed', message: 'Could not save this entry. Your text is still here. Try again.' };
+  if (readable && c.status !== undefined) { const said = /[.!?]$/.test(m) ? m : `${m}.`; return { kind: 'failed', message: t('diary.fail.stillHere', { message: said }), bare: said }; }
+  return { kind: 'failed', message: t('diary.fail.generic'), file: t('diary.fail.genericFile'), bare: t('diary.fail.bare.generic') };
 }
 
 // ── Draft kept across a reload ─────────────────────────────────────────────────────────────────
@@ -120,6 +124,6 @@ export function listDraftDays(store: Pick<Storage, 'getItem' | 'key' | 'length'>
 export function dayTitle(day: string, today: string, locale?: string): string {
   const d = new Date(`${day}T12:00:00`);
   if (Number.isNaN(d.valueOf())) return day;
-  if (day === today) return `Today, ${d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}`;
-  return d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  if (day === today) return t('diary.today', { date: formatLongDay(d, false, locale) });
+  return formatLongDay(d, true, locale);
 }

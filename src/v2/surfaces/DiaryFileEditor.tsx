@@ -13,11 +13,14 @@ import { MarkdownPreview } from '../../shared/markdown-preview';
 import { wikiLinkNameFor, wikiLinkQueryAt } from '../../shared/diary-markdown';
 import { saveFailure } from '../lib/diary-model';
 import {
-  checkNewPath, fileSaveFailure, isFileDirty, listFileDraftPaths, moveConsequence, MOVE_HALF_DONE, readFileDraft, resolveWikiLink, titleOf, writeFileDraft,
+  checkNewPath, fileSaveFailure, isFileDirty, listFileDraftPaths, moveConsequence, moveHalfDone, readFileDraft, resolveWikiLink, titleOf, writeFileDraft,
 } from '../lib/diary-files-model';
 import { trashFile } from '../data/diary-api';
 import { LinkedNotes } from './DiaryLinks';
 import { safeSession, type SafeStorage } from '../../shared/safe-storage';
+import { useT } from '../i18n';
+import '../i18n/diary';
+import '../i18n/common';
 
 type Load = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready' };
 type Ask = null | 'useSaved' | 'keepMine' | 'discard' | 'trash';
@@ -49,6 +52,7 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
   onMoved: (from: string, to: string) => void;
   onBack: () => void;
 }) {
+  const t = useT();
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [base, setBase] = useState<DiaryFile>({ path, content: null, version: null });
@@ -85,14 +89,14 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
         if (draft.version !== file.version) {
           setBase({ ...file, version: draft.version });
           setStored(file);
-          setFailure({ kind: 'conflict', message: 'This file was changed somewhere else since you started this text. Your text is still here and nothing was replaced.' });
+          setFailure({ kind: 'conflict', message: t('diary.fe.changedSinceStarted') });
         }
       } else {
         setText(file.content ?? '');
         if (draft && store) writeFileDraft(store, userId, path, null);
       }
       setLoad({ phase: 'ready' });
-    }).catch((e: unknown) => { if (live) setLoad({ phase: 'error', message: plainError(e, 'Could not open this file right now.') }); });
+    }).catch((e: unknown) => { if (live) setLoad({ phase: 'error', message: plainError(e, t('diary.fe.openFailed')) }); });
     return () => { live = false; };
   }, [path, attempt, userId]);
 
@@ -115,13 +119,13 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
   useEffect(() => { if (failure) problem.current?.scrollIntoView?.({ block: 'nearest' }); }, [failure]);
   const save = async (version: string | null = base.version) => {
     if (busy) return;
-    setBusy(true); setFailure(null); setStored(null); setStatus('Saving…');
+    setBusy(true); setFailure(null); setStored(null); setStatus(t('common.saving'));
     try {
       const file = await writeFile({ path, content: text, version });
       setBase({ ...file, content: file.content ?? text });
       setText(file.content ?? text);
       setRestored(false);
-      setStatus('Saved.');
+      setStatus(t('diary.ed.saved'));
       onSaved();
     } catch (e) {
       const f = fileSaveFailure(saveFailure(e));
@@ -136,7 +140,7 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
   };
   const useSaved = () => {
     if (!stored) return;
-    setBase(stored); setText(stored.content ?? ''); setRestored(false); setFailure(null); setStored(null); setStatus('Showing the version that was saved.');
+    setBase(stored); setText(stored.content ?? ''); setRestored(false); setFailure(null); setStored(null); setStatus(t('diary.ed.showingSaved'));
   };
 
   // ── Trash (the file is saved at its version; a retry reuses the same operation id so it can never move two things) ──
@@ -144,7 +148,7 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
     if (!base.version) return;
     const key = `${path}@${base.version}`;
     if (trashId.current?.key !== key) trashId.current = { key, id: randomSessionId() };
-    setBusy(true); setFailure(null); setStatus('Moving to Trash…');
+    setBusy(true); setFailure(null); setStatus(t('diary.fe.movingTrash'));
     try {
       await trashFile({ id: trashId.current.id, path, version: base.version });
       invalidateFileListings();
@@ -153,7 +157,7 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
       onGone(path);
     } catch (e) {
       setStatus('');
-      setFailure({ kind: 'failed', message: plainError(e, 'Could not move this file to Trash. Nothing was changed. Try again.') });
+      setFailure({ kind: 'failed', message: plainError(e, t('diary.fe.trashFailed')) });
     } finally { setBusy(false); }
   };
 
@@ -162,15 +166,15 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
   const doMove = async () => {
     const check = checkNewPath('', moveTo);
     if (!check.ok) { setMoveError(check.message); return; }
-    if (check.path === path) { setMoveError('That is the name it already has.'); return; }
-    if (!base.version || base.content === null) { setMoveError('Save the file first, then rename it.'); return; }
+    if (check.path === path) { setMoveError(t('diary.fe.sameName')); return; }
+    if (!base.version || base.content === null) { setMoveError(t('diary.fe.saveFirst')); return; }
     setBusy(true); setMoveError('');
     try {
       const there = await readFile(check.path);
-      if (there.content !== null) { setMoveError('A file with that name already exists. Choose another name.'); setBusy(false); return; }
+      if (there.content !== null) { setMoveError(t('diary.fe.existsChoose')); setBusy(false); return; }
       await writeFile({ path: check.path, content: base.content, version: null });
     } catch (e) {
-      setMoveError(plainError(e, 'Could not copy the file to its new place. Nothing was changed.'));
+      setMoveError(plainError(e, t('diary.fe.copyFailed')));
       setBusy(false);
       return;
     }
@@ -185,7 +189,7 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
       invalidateFileListings();
       onSaved();
       setMoving(false);
-      setFailure({ kind: 'failed', message: MOVE_HALF_DONE });
+      setFailure({ kind: 'failed', message: moveHalfDone() });
     } finally { setBusy(false); }
   };
 
@@ -224,34 +228,34 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
 
   const ready = load.phase === 'ready';
   return (
-    <section aria-label={`Editing ${path}`} className="flex min-w-0 flex-col gap-3">
+    <section aria-label={t('diary.fe.editing', { path })} className="flex min-w-0 flex-col gap-3">
       <div className="flex items-start gap-2">
-        <Button variant="ghost" size="sm" className="md:hidden" onClick={onBack}>Back to files</Button>
+        <Button variant="ghost" size="sm" className="md:hidden" onClick={onBack}>{t('diary.fe.backToFiles')}</Button>
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate font-display font-display-greeting text-xl" title={path}>{titleOf(path)}</h2>
           <p className="break-all text-xs text-fg-subtle">{path}</p>
         </div>
       </div>
 
-      {load.phase === 'loading' && <p role="status" className="text-sm text-fg-subtle">Opening this file…</p>}
+      {load.phase === 'loading' && <p role="status" className="text-sm text-fg-subtle">{t('diary.fe.opening')}</p>}
       {load.phase === 'error' && (
         <div role="alert" className="flex flex-col items-start gap-2 text-sm text-danger">
           <p>{load.message}</p>
-          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t('common.tryAgain')}</Button>
         </div>
       )}
 
       {ready && (
         <>
-          {base.content === null && !dirty && <p role="note" className="text-sm text-fg-muted">This file does not exist yet. It is created when you save.</p>}
-          {restored && <p role="note" className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg-muted">Your unsaved text from earlier is back. Save it, or discard it to go back to what is saved.</p>}
-          {drafts.length > 0 && <p role="note" className="text-xs text-fg-subtle">You also have unsaved text in: {drafts.join(', ')}.</p>}
+          {base.content === null && !dirty && <p role="note" className="text-sm text-fg-muted">{t('diary.fe.notExist')}</p>}
+          {restored && <p role="note" className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg-muted">{t('diary.fe.restored')}</p>}
+          {drafts.length > 0 && <p role="note" className="text-xs text-fg-subtle">{t('diary.fe.alsoUnsaved', { files: drafts.join(', ') })}</p>}
 
-          <div role="group" aria-label="View" className="flex gap-1.5">
+          <div role="group" aria-label={t('diary.fe.view')} className="flex gap-1.5">
             {(['edit', 'preview'] as const).map((m) => (
               <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
                 className={cn('inline-flex h-7 items-center rounded-full border px-3 text-xs transition-colors duration-instant', mode === m ? 'border-transparent bg-selected font-medium text-fg' : 'border-border text-fg-muted hover:border-border-strong hover:text-fg')}>
-                {m === 'edit' ? 'Write' : 'Preview'}
+                {m === 'edit' ? t('diary.fe.write') : t('diary.fe.preview')}
               </button>
             ))}
           </div>
@@ -263,9 +267,9 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
                 value={text}
                 readOnly={busy}
                 spellCheck={false}
-                aria-label="Markdown text"
+                aria-label={t('diary.fe.markdownAria')}
                 aria-describedby={matches.length ? 'diary-link-suggestions' : undefined}
-                onChange={(e) => { setText(e.target.value); if (status === 'Saved.') setStatus(''); updateSuggest(e.currentTarget); }}
+                onChange={(e) => { setText(e.target.value); if (status === t('diary.ed.saved')) setStatus(''); updateSuggest(e.currentTarget); }}
                 onSelect={(e) => updateSuggest(e.currentTarget)}
                 onBlur={() => setSuggest(null)}
                 onKeyDown={(e) => {
@@ -283,8 +287,8 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
               />
               {matches.length > 0 && (
                 <div id="diary-link-suggestions" className="mt-1 rounded-md border border-border bg-elevated p-1 shadow-raised">
-                  <p role="status" className="px-2 py-1 text-xs text-fg-subtle">{matches.length === 1 ? '1 note matches' : `${matches.length} notes match`}. Arrow keys choose, Enter links it, Escape closes.</p>
-                  <ul role="listbox" aria-label="Notes you could link to">
+                  <p role="status" className="px-2 py-1 text-xs text-fg-subtle">{t.plural('diary.fe.notesMatch', matches.length)}. {t('diary.fe.matchHint')}</p>
+                  <ul role="listbox" aria-label={t('diary.fe.linkTo')}>
                     {matches.map((m, i) => (
                       <li key={m.path} role="option" aria-selected={i === (suggest?.active ?? 0)}>
                         <button type="button" onMouseDown={(e) => { e.preventDefault(); accept(m.name); }}
@@ -301,7 +305,7 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
           ) : (
             <div className="min-h-72 break-words rounded-md border border-border p-3 text-prose text-fg">
               <MarkdownPreview
-                text={text || 'This file is empty.'}
+                text={text || t('diary.fe.empty')}
                 properties
                 internalLink={(href) => { const to = href.replace(/^\.?\/?/, ''); return to && /\.md$/i.test(to) && knownSet.has(to) ? () => onOpen(to) : undefined; }}
                 wikiLink={(link) => { const to = resolveWikiLink({ from: path, target: link.target, known: knownSet, listing }); return to ? () => onOpen(to) : undefined; }}
@@ -312,36 +316,36 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
           {failure && (
             <div ref={problem} role="alert" className="flex flex-col gap-2 text-sm text-danger">
               <p>{failure.message}</p>
-              {failure.kind === 'unsure' && <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>Reload this file to check</Button>}
+              {failure.kind === 'unsure' && <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>{t('diary.fe.reloadCheck')}</Button>}
             </div>
           )}
           {conflict && (
             <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 text-sm">
               {stored ? (
                 <>
-                  <p className="font-medium text-fg">What is saved now</p>
-                  <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted">{stored.content ?? 'This file no longer exists.'}</p>
+                  <p className="font-medium text-fg">{t('diary.ed.savedNow')}</p>
+                  <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted">{stored.content ?? t('diary.fe.gone')}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsk('useSaved')}>Use the saved version</Button>
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsk('keepMine')}>Keep mine and replace it</Button>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsk('useSaved')}>{t('diary.ed.useSavedVersion')}</Button>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => setAsk('keepMine')}>{t('diary.ed.keepMineReplace')}</Button>
                   </div>
                 </>
-              ) : <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>Reload this file</Button>}
+              ) : <Button variant="outline" size="sm" className="self-start" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>{t('diary.fe.reloadFile')}</Button>}
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button disabled={busy || !dirty || conflict} onClick={() => void save()}>{busy ? 'Working…' : 'Save file'}</Button>
-            <span role="status" className="text-sm text-fg-muted">{status || (dirty ? 'Not saved yet.' : base.content !== null ? 'Saved.' : '')}</span>
+            <Button disabled={busy || !dirty || conflict} onClick={() => void save()}>{busy ? t('diary.fe.working') : t('diary.fe.saveFile')}</Button>
+            <span role="status" className="text-sm text-fg-muted">{status || (dirty ? t('diary.ed.notSavedYet') : base.content !== null ? t('diary.ed.saved') : '')}</span>
             <div className="flex-1" />
-            {dirty && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsk('discard')}>Discard changes</Button>}
+            {dirty && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsk('discard')}>{t('diary.ed.discardChanges')}</Button>}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <Button variant="outline" size="sm" disabled={busy || dirty || base.content === null || !managed} onClick={openMove}>Rename or move</Button>
-            <Button variant="outline" size="sm" disabled={busy || dirty || base.content === null || !managed} onClick={() => setAsk('trash')}>Move to Trash</Button>
-            {!managed && <span className="text-xs text-fg-subtle">Renaming and deleting work once your Diary is saved in Noevia’s own storage.</span>}
-            {managed && dirty && <span className="text-xs text-fg-subtle">Save or discard your changes first.</span>}
+            <Button variant="outline" size="sm" disabled={busy || dirty || base.content === null || !managed} onClick={openMove}>{t('diary.fe.rename')}</Button>
+            <Button variant="outline" size="sm" disabled={busy || dirty || base.content === null || !managed} onClick={() => setAsk('trash')}>{t('diary.fe.moveTrash')}</Button>
+            {!managed && <span className="text-xs text-fg-subtle">{t('diary.fe.needManaged')}</span>}
+            {managed && dirty && <span className="text-xs text-fg-subtle">{t('diary.fe.saveFirstHint')}</span>}
           </div>
 
           <LinkedNotes path={path} text={text} busy={busy} onOpen={onOpen} />
@@ -351,16 +355,16 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
       <AlertDialog open={ask !== null} onOpenChange={(o) => { if (!o) setAsk(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{ask === 'trash' ? 'Move this file to Trash?' : ask === 'discard' ? 'Discard your changes?' : ask === 'useSaved' ? 'Use the saved version?' : 'Replace the saved version?'}</AlertDialogTitle>
+            <AlertDialogTitle>{ask === 'trash' ? t('diary.fe.trashTitle') : ask === 'discard' ? t('diary.ed.discardTitle') : ask === 'useSaved' ? t('diary.ed.useSavedTitle') : t('diary.ed.replaceTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {ask === 'trash' && `“${path}” leaves the file list. You can restore it from Trash while nothing else is at its original name. Diary capture files and the Diary index cannot be moved to Trash.`}
-              {ask === 'discard' && 'Your unsaved text will be thrown away and the box goes back to what is saved.'}
-              {ask === 'useSaved' && 'Your text in the box is replaced by what is saved. It cannot be brought back.'}
-              {ask === 'keepMine' && 'What is saved in this file is replaced by the text in the box. It cannot be brought back.'}
+              {ask === 'trash' && t('diary.fe.trashBody', { path })}
+              {ask === 'discard' && t('diary.ed.discardBody')}
+              {ask === 'useSaved' && t('diary.ed.useSavedBody')}
+              {ask === 'keepMine' && t('diary.fe.keepMineBody')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{ask === 'trash' ? 'Keep the file' : 'Keep editing'}</AlertDialogCancel>
+            <AlertDialogCancel>{ask === 'trash' ? t('diary.fe.keepFile') : t('diary.ed.keepEditing')}</AlertDialogCancel>
             <AlertDialogAction onClick={() => {
               const what = ask; setAsk(null);
               if (what === 'trash') void moveToTrash();
@@ -368,7 +372,7 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
               else if (what === 'useSaved') useSaved();
               else if (what === 'keepMine' && stored) void save(stored.version);
             }}>
-              {ask === 'trash' ? 'Move to Trash' : ask === 'discard' ? 'Discard' : ask === 'useSaved' ? 'Use saved version' : 'Replace it'}
+              {ask === 'trash' ? t('diary.fe.moveTrash') : ask === 'discard' ? t('diary.discard') : ask === 'useSaved' ? t('diary.ed.useSavedAction') : t('diary.ed.replaceIt')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -377,17 +381,17 @@ export function DiaryFileEditor({ userId, path, known, listing, managed, onOpen,
       <Dialog open={moving} onOpenChange={(o) => { if (!o && !busy) setMoving(false); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename or move this file</DialogTitle>
-            <DialogDescription>Type the new name. Use a slash to put it in a folder, for example Notes/Plans.</DialogDescription>
+            <DialogTitle>{t('diary.fe.moveTitle')}</DialogTitle>
+            <DialogDescription>{t('diary.fe.moveDesc')}</DialogDescription>
           </DialogHeader>
           <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void doMove(); }}>
-            <label htmlFor="diary-move-to" className="text-sm text-fg">New name</label>
+            <label htmlFor="diary-move-to" className="text-sm text-fg">{t('diary.fe.newName')}</label>
             <Input id="diary-move-to" value={moveTo} onChange={(e) => { setMoveTo(e.target.value); setMoveError(''); }} disabled={busy} />
             {(() => { const c = checkNewPath('', moveTo); return c.ok && c.path !== path ? <p className="text-sm text-fg-muted">{moveConsequence(path, c.path)}</p> : null; })()}
             {moveError && <p role="alert" className="text-sm text-danger">{moveError}</p>}
             <DialogFooter>
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => setMoving(false)}>Cancel</Button>
-              <Button type="submit" disabled={busy || !checkNewPath('', moveTo).ok}>{busy ? 'Moving…' : 'Rename'}</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => setMoving(false)}>{t('common.cancel')}</Button>
+              <Button type="submit" disabled={busy || !checkNewPath('', moveTo).ok}>{busy ? t('diary.fe.moving') : t('diary.fe.renameBtn')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

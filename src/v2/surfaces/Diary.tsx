@@ -24,6 +24,9 @@ import { localDay, splitDays } from '../../shared/diary-data';
 import { MarkdownPreview } from '../../shared/markdown-preview';
 import { DiaryEditor } from './DiaryEditor';
 import { safeSession, type SafeStorage } from '../../shared/safe-storage';
+import { useT } from '../i18n';
+import '../i18n/diary';
+import '../i18n/common';
 
 const TABS = ['journal', 'files', 'sharing', 'extras', 'storage'];
 
@@ -37,6 +40,7 @@ function draftStore(): SafeStorage {
  * the Diary's own file routes (see DiaryEditor). Nothing is invented and no entry text is logged.
  */
 export function DiarySurface() {
+  const t = useT();
   const userId = useSession().user.id;
   const today = useMemo(() => localDay(), []);
   const [editing, setEditing] = useState(today);
@@ -54,7 +58,7 @@ export function DiarySurface() {
   const justSaved = useRef<string | null>(null);
   const sub = useSubroute();
   const tab = TABS.includes(sub) ? sub : 'journal';
-  const setTab = (t: string) => go('diary', t === 'journal' ? undefined : t);
+  const setTab = (v: string) => go('diary', v === 'journal' ? undefined : v);
   // Storage health: read when the Diary opens, on focus, and after a save (revision). A copy of the old Diary also moves the months.
   const [revision, setRevision] = useState(0);
   const storage = useStorageHealth(revision);
@@ -75,7 +79,7 @@ export function DiarySurface() {
       const rows = [...new Map(r.months.map((m) => [m.id, m])).values()].sort((a, b) => b.id.localeCompare(a.id));
       setMonths(rows);
       setOpen((cur) => cur ?? rows[0]?.id ?? null);
-    }).catch((e: unknown) => { if (live) setError(plainError(e, 'Could not read your Diary right now.')); });
+    }).catch((e: unknown) => { if (live) setError(plainError(e, t('diary.readFailed'))); });
     return () => { live = false; };
   }, [tick]);
   useEffect(() => {
@@ -91,9 +95,9 @@ export function DiarySurface() {
         // A saved day that the month does not list yet is said out loud rather than left to look lost.
         const day = justSaved.current;
         justSaved.current = null;
-        setNotice(day && day.startsWith(open) && !rows.some(([d]) => d === day) ? 'Saved. It is not in this month’s list yet; it can take a moment to appear.' : '');
+        setNotice(day && day.startsWith(open) && !rows.some(([d]) => d === day) ? t('diary.savedNotListed') : '');
       })
-      .catch((e: unknown) => { if (live) setMonthError(plainError(e, 'Could not read that month right now.')); });
+      .catch((e: unknown) => { if (live) setMonthError(plainError(e, t('diary.monthFailed'))); });
     return () => { live = false; };
   }, [open, tick]);
 
@@ -110,12 +114,12 @@ export function DiarySurface() {
   };
 
   return (
-    <SurfaceLayout title="Diary">
+    <SurfaceLayout title={t('diary.title')}>
       <Column width={tab === 'files' ? 'page' : 'diary'} className="flex flex-col gap-6 py-12">
         <div className="flex flex-col gap-1">
-          <span className="mb-2 flex items-center gap-2 text-xs text-fg-subtle"><NoeviaMark tone="mono" className="size-4" />Private journal</span>
-          <h1 className="font-display font-display-greeting text-display">Diary</h1>
-          <p className="text-base text-fg-muted">Write today’s entry, or read and change what you wrote before.</p>
+          <span className="mb-2 flex items-center gap-2 text-xs text-fg-subtle"><NoeviaMark tone="mono" className="size-4" />{t('diary.privateJournal')}</span>
+          <h1 className="font-display font-display-greeting text-display">{t('diary.title')}</h1>
+          <p className="text-base text-fg-muted">{t('diary.intro')}</p>
         </div>
 
         <StorageBanner storage={storage} />
@@ -123,11 +127,11 @@ export function DiarySurface() {
 
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="max-w-full overflow-x-auto">
-            <TabsTrigger value="journal">Journal</TabsTrigger>
-            <TabsTrigger value="files">Files</TabsTrigger>
-            <TabsTrigger value="sharing">Sharing</TabsTrigger>
-            <TabsTrigger value="extras">Extras</TabsTrigger>
-            <TabsTrigger value="storage">Storage</TabsTrigger>
+            <TabsTrigger value="journal">{t('diary.tab.journal')}</TabsTrigger>
+            <TabsTrigger value="files">{t('diary.tab.files')}</TabsTrigger>
+            <TabsTrigger value="sharing">{t('diary.tab.sharing')}</TabsTrigger>
+            <TabsTrigger value="extras">{t('diary.tab.extras')}</TabsTrigger>
+            <TabsTrigger value="storage">{t('diary.tab.storage')}</TabsTrigger>
           </TabsList>
           {filesSeen && (
             <TabsContent value="files" forceMount className="data-[state=inactive]:hidden">
@@ -141,9 +145,9 @@ export function DiarySurface() {
           <TabsContent value="journal" forceMount className="flex flex-col gap-6 data-[state=inactive]:hidden">
         {drafts.map((d) => (
           <div key={d} role="note" className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg-muted">
-            <span className="flex-1">You have unsaved writing for {dayTitle(d, today)}.</span>
-            <Button size="sm" variant="outline" onClick={() => setEditing(d)}>Continue it</Button>
-            <Button size="sm" variant="ghost" onClick={() => setDiscardDay(d)}>Discard</Button>
+            <span className="flex-1">{t('diary.unsavedFor', { day: dayTitle(d, today) })}</span>
+            <Button size="sm" variant="outline" onClick={() => setEditing(d)}>{t('diary.continueIt')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setDiscardDay(d)}>{t('diary.discard')}</Button>
           </div>
         ))}
 
@@ -161,20 +165,20 @@ export function DiarySurface() {
           className="flex flex-wrap items-center gap-2 text-sm text-fg-muted"
           onSubmit={(e) => { e.preventDefault(); if (isDayId(pick) && pick <= today) { setEditing(pick); setPick(''); } }}
         >
-          <label htmlFor="diary-other-day">Write for another day</label>
+          <label htmlFor="diary-other-day">{t('diary.writeOther')}</label>
           <Input id="diary-other-day" type="date" value={pick} max={today} onChange={(e) => setPick(e.target.value)} className="w-auto" />
-          <Button type="submit" size="sm" variant="outline" disabled={!isDayId(pick) || pick > today}>Open day</Button>
+          <Button type="submit" size="sm" variant="outline" disabled={!isDayId(pick) || pick > today}>{t('diary.openDay')}</Button>
         </form>
 
         <div className="flex flex-col gap-4 border-t border-border pt-6">
-          <h2 className="text-sm font-medium text-fg">Your entries</h2>
+          <h2 className="text-sm font-medium text-fg">{t('diary.entries')}</h2>
           {notice && <p role="status" className="text-sm text-fg-muted">{notice}</p>}
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           {monthError && <p role="alert" className="text-sm text-danger">{monthError}</p>}
-          {!error && months === null && <p className="text-sm text-fg-subtle">Reading your Diary…</p>}
-          {months?.length === 0 && <p className="text-sm text-fg-subtle">No Diary entries yet.</p>}
+          {!error && months === null && <p className="text-sm text-fg-subtle">{t('diary.reading')}</p>}
+          {months?.length === 0 && <p className="text-sm text-fg-subtle">{t('diary.none')}</p>}
           {months && months.length > 0 && (
-            <div role="radiogroup" aria-label="Month" className="flex flex-wrap gap-1.5">
+            <div role="radiogroup" aria-label={t('diary.month')} className="flex flex-wrap gap-1.5">
               {months.map((m) => (
                 <button key={m.id} type="button" role="radio" aria-checked={open === m.id} onClick={() => setOpen(m.id)}
                   className={cn('inline-flex h-7 items-center rounded-full border px-3 text-xs transition-colors duration-instant', open === m.id ? 'border-transparent bg-selected font-medium text-fg' : 'border-border text-fg-muted hover:border-border-strong hover:text-fg')}>
@@ -183,13 +187,13 @@ export function DiarySurface() {
               ))}
             </div>
           )}
-          {open && days === null && !error && !monthError && <p className="text-sm text-fg-subtle">Reading that month…</p>}
-          {days?.length === 0 && <p className="text-sm text-fg-subtle">Nothing written in this month.</p>}
+          {open && days === null && !error && !monthError && <p className="text-sm text-fg-subtle">{t('diary.readingMonth')}</p>}
+          {days?.length === 0 && <p className="text-sm text-fg-subtle">{t('diary.emptyMonth')}</p>}
           {days?.filter(([day]) => !(editorOpen && day === editing)).map(([day, text]) => (
             <article key={day} className="flex flex-col gap-1.5 border-t border-border pt-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-medium text-fg-muted">{dayTitle(day, today)}</h3>
-                <Button size="sm" variant="ghost" aria-label={`Edit ${dayTitle(day, today)}`} onClick={() => setEditing(day)}>Edit</Button>
+                <Button size="sm" variant="ghost" aria-label={t('diary.editDay', { day: dayTitle(day, today) })} onClick={() => setEditing(day)}>{t('common.edit')}</Button>
               </div>
               <div className="break-words text-prose text-fg"><MarkdownPreview text={dayBody(text, day)} /></div>
             </article>
@@ -201,12 +205,12 @@ export function DiarySurface() {
         <AlertDialog open={discardDay !== null} onOpenChange={(o) => { if (!o) setDiscardDay(null); }}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Discard this unsaved writing?</AlertDialogTitle>
-              <AlertDialogDescription>{discardDay ? `Your unsaved text for ${dayTitle(discardDay, today)} will be thrown away. What is already saved is not touched.` : ''}</AlertDialogDescription>
+              <AlertDialogTitle>{t('diary.discardTitle')}</AlertDialogTitle>
+              <AlertDialogDescription>{discardDay ? t('diary.discardBody', { day: dayTitle(discardDay, today) }) : ''}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Keep it</AlertDialogCancel>
-              <AlertDialogAction onClick={() => { if (discardDay) forget(discardDay); }}>Discard</AlertDialogAction>
+              <AlertDialogCancel>{t('diary.keepIt')}</AlertDialogCancel>
+              <AlertDialogAction onClick={() => { if (discardDay) forget(discardDay); }}>{t('diary.discard')}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

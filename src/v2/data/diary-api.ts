@@ -2,6 +2,8 @@ import { apiFetch, fetchStorage } from '../../shared/api';
 import { diaryRequest } from '../../shared/diary-workspace';
 import type { Project } from '../../shared/types';
 import { readPreview, readStatus, type ImportPreview, type StorageStatus } from '../lib/diary-storage-model';
+import { t } from '../i18n';
+import '../i18n/diary';
 
 // The Diary's own requests for v2 (parity rows E4 to E7), on the same routes with the same bodies as classic's DiaryStorageStatus,
 // DiaryWorkspaceTrash, DiaryWorkspaceImport, DiaryMarkdownWorkspace, DiaryConnectors and DiaryView (extras). A failed call keeps
@@ -65,7 +67,7 @@ async function slow<T>(path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 65000);
   try { return await diaryRequest<T>(path, body, 'POST', controller.signal); }
-  catch (e) { if (controller.signal.aborted) throw new Error('The answer took too long. Reload the Trash to check whether it went through.'); throw e; }
+  catch (e) { if (controller.signal.aborted) throw new Error(t('diary.api.slowTrash')); throw e; }
   finally { window.clearTimeout(timer); }
 }
 
@@ -100,7 +102,7 @@ export async function exportWorkspace(): Promise<Blob> {
     if (!r.headers.get('content-type')?.startsWith('application/zip')) throw new Error('export unreadable');
     return await r.blob();
   } catch (e) {
-    if (controller.signal.aborted) throw new Error('The export took too long. Try again when storage is available.');
+    if (controller.signal.aborted) throw new Error(t('diary.api.slowExport'));
     throw e;
   } finally { window.clearTimeout(timer); }
 }
@@ -126,7 +128,7 @@ export async function applyZip(file: File, name: string, fingerprint: string): P
 }
 
 async function sendZip(file: File, params: URLSearchParams): Promise<Record<string, unknown>> {
-  if (file.size > MAX_ZIP_BYTES) throw new Error('Choose a ZIP up to 32 MB. Larger archives need the administrator to restore them.');
+  if (file.size > MAX_ZIP_BYTES) throw new Error(t('diary.api.zipBig'));
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 120000);
   try {
@@ -134,7 +136,7 @@ async function sendZip(file: File, params: URLSearchParams): Promise<Record<stri
     if (!r.ok) return await fail(r, 'import');
     return ((await r.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   } catch (e) {
-    if (controller.signal.aborted) throw new Error('The answer took too long. Try the same file and folder name again to check whether the import finished.');
+    if (controller.signal.aborted) throw new Error(t('diary.api.slowImport'));
     throw e;
   } finally { window.clearTimeout(timer); }
 }

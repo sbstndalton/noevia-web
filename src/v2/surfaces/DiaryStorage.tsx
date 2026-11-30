@@ -8,11 +8,14 @@ import {
 } from '../components/ui/alert-dialog';
 import { commitStorageImport, fetchStorageKind, fetchStorageStatus, previewStorageImport } from '../data/diary-api';
 import {
-  backupLine, healthOf, importConsequence, plural, showsImportOffer, sizeText, storageNotice,
+  backupLine, filesText, healthOf, importConsequence, showsImportOffer, sizeText, storageNotice,
   type Health, type ImportPreview,
 } from '../lib/diary-storage-model';
 import { storagePollDelayMs } from '../../shared/diary-storage-poll';
 import { ShellContext } from '../shell/shell-context';
+import { formatDateTime } from '../i18n/format';
+import { useT } from '../i18n';
+import '../i18n/diary';
 
 /**
  * Watches whether the Diary's storage answers (GET /api/diary/storage-status). It reads once when the Diary opens, again when
@@ -73,6 +76,7 @@ export type StorageHealth = ReturnType<typeof useStorageHealth>;
 
 /** The warning over the Diary: shown only when the storage is down, slow, or its backup is failing. */
 export function StorageBanner({ storage }: { storage: StorageHealth }) {
+  const t = useT();
   const openSettings = useContext(ShellContext)?.openSettings;
   const n = storageNotice(storage.health);
   if (!n) return null;
@@ -82,8 +86,8 @@ export function StorageBanner({ storage }: { storage: StorageHealth }) {
       <p className="text-fg-muted">{n.body}</p>
       <p className="text-fg-muted">{n.hint}</p>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={storage.checkNow}>Check again</Button>
-        {openSettings && <Button size="sm" variant="ghost" onClick={() => openSettings('Integrations')}>Open storage settings</Button>}
+        <Button size="sm" variant="outline" onClick={storage.checkNow}>{t('diary.st.checkAgain')}</Button>
+        {openSettings && <Button size="sm" variant="ghost" onClick={() => openSettings('Integrations')}>{t('diary.st.openSettings')}</Button>}
       </div>
     </div>
   );
@@ -91,18 +95,20 @@ export function StorageBanner({ storage }: { storage: StorageHealth }) {
 
 /** One line pointing at the copy offer, shown over the Diary while it applies. */
 export function ImportOfferNote({ storage, onOpen }: { storage: StorageHealth; onOpen: () => void }) {
+  const t = useT();
   const status = storage.health.state === 'ok' || storage.health.state === 'slow' ? storage.health.status : null;
   if (!showsImportOffer(status?.mode, storage.kind)) return null;
   return (
     <div role="note" className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg-muted">
-      <span className="flex-1">Your Diary still uses its original storage on this server. You can copy it into Noevia’s own storage.</span>
-      <Button size="sm" variant="outline" onClick={onOpen}>Look at the copy</Button>
+      <span className="flex-1">{t('diary.st.offerNote')}</span>
+      <Button size="sm" variant="outline" onClick={onOpen}>{t('diary.st.lookCopy')}</Button>
     </div>
   );
 }
 
 /** Where the Diary is kept, its backup, and (for an old Diary on the server's own disk) the copy into Noevia's storage. */
 export function StorageCard({ storage, onCopied }: { storage: StorageHealth; onCopied: () => void }) {
+  const t = useT();
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -116,7 +122,7 @@ export function StorageCard({ storage, onCopied }: { storage: StorageHealth; onC
   const look = async () => {
     setBusy(true); setError(''); setDone('');
     try { const p = await previewStorageImport(); if (live.current) setPreview(p); }
-    catch (e) { if (live.current) setError(plainError(e, 'Could not look at the old files right now. Nothing was copied. Try again in a moment.')); }
+    catch (e) { if (live.current) setError(plainError(e, t('diary.st.lookFailed'))); }
     finally { if (live.current) setBusy(false); }
   };
   const copy = async () => {
@@ -125,52 +131,52 @@ export function StorageCard({ storage, onCopied }: { storage: StorageHealth; onC
     try {
       await commitStorageImport(preview.fingerprint);
       if (!live.current) return;
-      setDone(`Copied ${plural(preview.fileCount, 'file', 'files')}. Your Diary now saves in Noevia’s own storage.`);
+      setDone(t('diary.st.copied', { files: filesText(preview.fileCount) }));
       setPreview(null);
       storage.checkNow(); onCopied();
-    } catch (e) { if (live.current) setError(plainError(e, 'The copy did not finish. Your original files are unchanged. Look at the files again and retry.')); }
+    } catch (e) { if (live.current) setError(plainError(e, t('diary.st.copyFailed'))); }
     finally { if (live.current) setBusy(false); }
   };
 
   return (
-    <section aria-label="Where your Diary is kept" className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 text-sm">
-      <h2 className="text-sm font-medium text-fg">Where your Diary is kept</h2>
-      {storage.health.state === 'checking' && <p role="status" className="text-fg-subtle">Checking the storage…</p>}
-      {storage.health.state === 'down' && <p className="text-fg-muted">Noevia could not check the storage just now. See the notice above.</p>}
+    <section aria-label={t('diary.st.whereKept')} className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 text-sm">
+      <h2 className="text-sm font-medium text-fg">{t('diary.st.whereKept')}</h2>
+      {storage.health.state === 'checking' && <p role="status" className="text-fg-subtle">{t('diary.st.checking')}</p>}
+      {storage.health.state === 'down' && <p className="text-fg-muted">{t('diary.st.couldNotCheck')}</p>}
       {status?.mode === 'managed' && (
         <>
-          <p className="text-fg">Saved in Noevia’s own storage.</p>
+          <p className="text-fg">{t('diary.st.ownStorage')}</p>
           <p role="status" className="text-fg-muted">{backupLine(status)}</p>
-          {status.lastBackedUp && <p className="text-fg-subtle">Last backed up {new Date(status.lastBackedUp * 1000).toLocaleString()}.</p>}
+          {status.lastBackedUp && <p className="text-fg-subtle">{t('diary.st.lastBackedUp', { when: formatDateTime(status.lastBackedUp * 1000) })}</p>}
         </>
       )}
       {status?.mode === 'legacy' && (
         <>
-          <p className="text-fg">Your Diary still uses its original storage{storage.kind === 'local' ? ' on this server' : ''}.</p>
-          {!offer && <p className="text-fg-muted">It is kept in the storage you connected under Settings, so there is nothing to copy here.</p>}
+          <p className="text-fg">{storage.kind === 'local' ? t('diary.st.stillOriginalHere') : t('diary.st.stillOriginal')}</p>
+          {!offer && <p className="text-fg-muted">{t('diary.st.connected')}</p>}
         </>
       )}
       {done && <p role="status" className="text-fg">{done}</p>}
 
       {offer && !preview && (
         <div className="flex flex-col items-start gap-2">
-          <p className="text-fg-muted">Copy it into Noevia so your Diary no longer depends on the old storage. You see which files are copied first, and your originals stay as they are.</p>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void look()}>{busy ? 'Checking the files…' : 'Look at the files to copy'}</Button>
+          <p className="text-fg-muted">{t('diary.st.copyHint')}</p>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void look()}>{busy ? t('diary.st.checkingFiles') : t('diary.st.lookFiles')}</Button>
         </div>
       )}
       {offer && preview && (
         <div className="flex flex-col gap-2">
-          <p className="text-fg">{plural(preview.fileCount, 'file', 'files')} ({sizeText(preview.bytes)}) ready to copy.</p>
+          <p className="text-fg">{t('diary.st.ready', { files: filesText(preview.fileCount), size: sizeText(preview.bytes) })}</p>
           <details className="text-fg-muted">
-            <summary className="cursor-pointer text-fg">See the files</summary>
+            <summary className="cursor-pointer text-fg">{t('diary.st.seeFiles')}</summary>
             <ul className="mt-2 max-h-48 list-none overflow-y-auto break-all text-xs">
               {preview.files.slice(0, 200).map((f) => <li key={f.path}>{f.path}</li>)}
-              {preview.files.length > 200 && <li>…and {preview.files.length - 200} more.</li>}
+              {preview.files.length > 200 && <li>{t('diary.st.andMore', { count: preview.files.length - 200 })}</li>}
             </ul>
           </details>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={busy} onClick={() => setAsk(true)}>Copy and use Noevia’s storage</Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setPreview(null)}>Not now</Button>
+            <Button size="sm" disabled={busy} onClick={() => setAsk(true)}>{t('diary.st.copyUse')}</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setPreview(null)}>{t('diary.st.notNow')}</Button>
           </div>
         </div>
       )}
@@ -179,12 +185,12 @@ export function StorageCard({ storage, onCopied }: { storage: StorageHealth; onC
       <AlertDialog open={ask} onOpenChange={(o) => { if (!o) setAsk(false); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Copy your Diary into Noevia?</AlertDialogTitle>
+            <AlertDialogTitle>{t('diary.st.askTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{preview ? importConsequence(preview) : ''}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Not now</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { setAsk(false); void copy(); }}>Copy and switch</AlertDialogAction>
+            <AlertDialogCancel>{t('diary.st.notNow')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setAsk(false); void copy(); }}>{t('diary.st.copySwitch')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

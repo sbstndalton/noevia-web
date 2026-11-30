@@ -4,6 +4,8 @@
 import { wikiLinkCandidates } from '../../shared/diary-markdown';
 import { localGraph } from '../../shared/diary-local-graph';
 import type { SaveFailure } from './diary-model';
+import { t } from '../i18n';
+import '../i18n/diary';
 
 export interface FileRow { path: string; name: string; isDir: boolean }
 
@@ -26,14 +28,14 @@ export type PathCheck = { ok: true; path: string } | { ok: false; message: strin
  */
 export function checkNewPath(folder: string, typed: string): PathCheck {
   let name = typed.trim().replace(/^\/+/, '');
-  if (!name) return { ok: false, message: 'Type a name for the file.' };
+  if (!name) return { ok: false, message: t('diary.fi.typeName') };
   if (!/\.md$/i.test(name)) name += '.md';
   const path = folder && !typed.trim().startsWith('/') ? `${folder}/${name}` : name;
-  if (path.length > 500) return { ok: false, message: 'That name is too long. Use a shorter one.' };
-  if (/[\u0000-\u001f]/.test(path) || path.includes('\\')) return { ok: false, message: 'Use letters, numbers and spaces; slashes separate folders, and backslashes are not allowed.' };
+  if (path.length > 500) return { ok: false, message: t('diary.fi.tooLong') };
+  if (/[\u0000-\u001f]/.test(path) || path.includes('\\')) return { ok: false, message: t('diary.fi.badChars') };
   const parts = path.split('/');
-  if (parts.some((p) => !p || p.replace(/\.md$/i, '') === '')) return { ok: false, message: 'Every folder and file needs a name.' };
-  if (parts.some((p) => p.startsWith('.'))) return { ok: false, message: 'A name cannot start with a dot.' };
+  if (parts.some((p) => !p || p.replace(/\.md$/i, '') === '')) return { ok: false, message: t('diary.fi.needName') };
+  if (parts.some((p) => p.startsWith('.'))) return { ok: false, message: t('diary.fi.noDot') };
   return { ok: true, path };
 }
 
@@ -48,7 +50,7 @@ export function isFileDirty(saved: string | null, current: string): boolean {
 
 /** The day editor's failure words, said about a file instead of a day (the rules and the three kinds are the same). */
 export function fileSaveFailure(f: SaveFailure): SaveFailure {
-  return { kind: f.kind, message: f.message.replace(/\b([Tt])his day\b/g, (_m, t: string) => `${t}his file`).replace(/\b([Tt])his entry\b/g, (_m, t: string) => `${t}his file`) };
+  return { kind: f.kind, message: f.file ?? f.message, bare: f.bare };
 }
 
 // ── What a move or rename does ────────────────────────────────────────────────────────────────
@@ -59,10 +61,10 @@ export function fileSaveFailure(f: SaveFailure): SaveFailure {
  * exists and so does the original. This is the sentence the confirm shows before anything happens.
  */
 export function moveConsequence(from: string, to: string): string {
-  return `“${from}” is copied to “${to}”, and the old file goes to Trash, where you can restore it. Notes that link to the old name keep pointing at it and are not changed.`;
+  return t('diary.fi.moveConsequence', { from, to });
 }
 
-export const MOVE_HALF_DONE = 'The file was copied to its new place, but the old one could not be moved to Trash. Both exist now. Open the Trash section or delete the old file yourself.';
+export const moveHalfDone = (): string => t('diary.fi.moveHalfDone');
 
 // ── Unsaved text kept in this tab ─────────────────────────────────────────────────────────────
 

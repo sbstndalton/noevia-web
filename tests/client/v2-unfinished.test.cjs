@@ -276,7 +276,7 @@ test('Engine wiring: the routes the classic Models page already uses', () => {
   const engine = read('surfaces', 'Engine.tsx');
   assert.match(engine, /fetchUsage\(\)/);
   assert.match(engine, /fetchMachines\(\)/);
-  assert.match(engine, /No downloads right now\./);
+  assert.match(engine, /engine\.dl\.none/);
   assert.match(engine, /preview=\{unfinished && tab !== 'models'/);
 });
 
@@ -316,7 +316,7 @@ test('dedupe: the Chat row goes while New chat is in the rail, the Feed tab carr
   assert.match(rail, /!\(hideChat && s === 'chat'\)/);
   assert.match(rail, /const newChatShown = ids\.includes\('quick'\)/);
   assert.match(rail, /hideChat=\{newChatShown\}/);
-  assert.match(read('surfaces', 'Agents.tsx'), /<TabsTrigger value="feed">Feed<\/TabsTrigger>/);
+  assert.match(read('surfaces', 'Agents.tsx'), /<TabsTrigger value="feed">\{t\('agents\.tab\.feed'\)\}<\/TabsTrigger>/);
   assert.doesNotMatch(read('components', 'QuickToggles.tsx'), /Remote Browser|Globe|quickRemoteBrowser/);
 });
 
@@ -396,10 +396,10 @@ test('parseAutotune reads the classic job shape: models, steps under phases, oth
 
 test('Auto-tune status words: passed = Finished, interrupted = Interrupted; another model\'s job is not shown as this one', () => {
   const src = read('surfaces', 'Engine.tsx');
-  assert.match(src, /job\.status === 'passed'[^?]*\? 'Finished'/);
-  assert.match(src, /'interrupted' \? 'Interrupted'/);
+  assert.match(src, /job\.status === 'passed'[^?]*\? t\('engine\.tune\.finished'\)/);
+  assert.match(src, /'interrupted' \? t\('engine\.tune\.interrupted'\)/);
   assert.match(src, /m\.model === model \|\| m\.base === model/);
-  assert.match(src, /An auto-tune is running for another model\./);
+  assert.match(src, /engine\.tune\.otherModel/);
   assert.match(src, /<RealAutoTune key=\{model\}/, 'a late model change re-reads');
 });
 
@@ -432,7 +432,7 @@ test('members get a read-only Models page: only Models and Usage tabs, no change
   assert.match(src, /MEMBER_ENGINE_TABS = \['models', 'usage'\]/);
   assert.match(src, /allowedTabs\.includes\(sub\)/, 'a member deep link to #/engine/machines falls back to Models');
   for (const t of ['downloads', 'autotune', 'machines']) assert.match(src, new RegExp(`\\{isAdmin && <TabsTrigger value="${t}">`), t);
-  assert.match(src, /Only an administrator can add or change them\./);
+  assert.match(src, /engine\.memberNote/);
   assert.doesNotMatch(src, /ClassicModelsLink|href="\/models"/, 'no link to the classic Models page');
   assert.match(src, /session \? session\.user\.role === 'admin' : false/, 'no session = member, the safe side');
 });

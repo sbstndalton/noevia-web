@@ -34,7 +34,7 @@ const ssr = (p) => { if (!loaded.has(p)) loaded.set(p, server.ssrLoadModule(p));
 // ── 1. The catalogues ───────────────────────────────────────────────────────────────────────
 
 test('the v2 areas exist and are big enough that an empty comparison cannot pass', () => {
-  assert.deepEqual(areas, ['account', 'auth', 'chat', 'common', 'projects', 'settings', 'setup', 'shell', 'uploads']);
+  assert.deepEqual(areas, ['account', 'agents', 'auth', 'chat', 'common', 'diary', 'engine', 'projects', 'settings', 'setup', 'shell', 'spaces', 'uploads']);
   const total = areas.reduce((n, a) => n + Object.keys(table(a, 'en-GB')).length, 0);
   assert.ok(total > 600, `${total} strings in en-GB`);
 });
@@ -525,6 +525,20 @@ const CONVERTED = [
   { file: 'surfaces/ProjectBrowser.tsx' }, { file: 'surfaces/ProjectTabs.tsx' }, { file: 'components/PipelineCards.tsx' }, { file: 'components/TaskCard.tsx' }, { file: 'components/TaskApproval.tsx' },
   { file: 'components/UploadList.tsx' }, { file: 'lib/upload-words.ts' }, { file: 'lib/task-start-failure.ts' }, { file: 'components/ActiveTasksBanner.tsx' }, { file: 'lib/projects-model.ts' }, { file: 'lib/code-tab-model.ts' }, { file: 'lib/research-model.ts' }, { file: 'lib/browser-model.ts' },
   { file: 'lib/skills-model.ts' }, { file: 'lib/pipeline-model.ts' }, { file: 'lib/task-model.ts' }, { file: 'data/project-uploads.ts' }, { file: 'data/active-tasks.tsx' },
+  // Phase C: the Diary (all tabs), Agents, Engine (and its administrator controls), Spaces and Coworkers, with their model, API and rule files.
+  { file: 'surfaces/Diary.tsx' }, { file: 'surfaces/DiaryEditor.tsx' }, { file: 'surfaces/DiaryExtras.tsx' }, { file: 'surfaces/DiaryFileEditor.tsx' }, { file: 'surfaces/DiaryFiles.tsx' },
+  { file: 'surfaces/DiaryLinks.tsx' }, { file: 'surfaces/DiaryShare.tsx' }, { file: 'surfaces/DiaryStorage.tsx' }, { file: 'surfaces/DiaryTransfer.tsx' }, { file: 'surfaces/DiaryTrash.tsx' },
+  { file: 'lib/diary-model.ts' }, { file: 'lib/diary-files-model.ts' }, { file: 'lib/diary-storage-model.ts' }, { file: 'data/diary-api.ts' },
+  // The Agents sample screens (run, plan, remote browser, routines, outputs, access rules, console, stream) show only behind "Show unfinished features"; their words stay English.
+  { file: 'surfaces/Agents.tsx', allow: ["Choose how this agent asks for permission", "Run this with", "Run this with…", "Remember for this project", "Local model", "Your subscriptions", "Preview of the remote browser, not connected yet.", "Desktop container", "Reload page", "Live view of the sandboxed browser appears here in Phase 3.", "You have control", "Read this week's changed notes in the HomeLab vault", "Search the web with SearXNG for anything referenced but missing", "Draft a summary page and stage it for your approval", "Edit plan", "Researcher wants to write a file", "Approve once", "Always for this run", "Open in Remote Browser", "Sample card: no agent is connected yet", "New channel name", "New channel", "New task", "Choose project", "Sample tasks", "Open run", "Mark resolved", "Add a task...", "Add a task", "Task channel", "Scheduled routines", "Example outputs; agents do not file real ones here yet.", "Output type", "Sample access rules", "What an always-on agent could be given. These switches are samples and change nothing yet.", "Never in model context", "Subscriptions & harnesses", "Suggested connectors", "Suggested connectors (MCP)", "Add an MCP server by URL", "Run tree", "Remote browser", "Example run, not one of your agents.", "Run flow", "Run progress", "Run steps", "Open the gate", "Working in the background", "Agent stream", "Message the always-on agent…", "Console pane", "Live tool calls", "Tool calls", "Workspace files", "File preview", "Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Code tasks are under Tasks.", "Access & connectors", "Agents · Operator Console"] },
+  // These two files are reached by the always-loaded availability probe, so they do not register the `agents` words themselves (that would put them in the first-paint chunk): the Agents surface does.
+  { file: 'data/agents-parse.ts', registeredBy: 'surfaces/Agents.tsx' }, { file: 'data/agents-api.ts', registeredBy: 'surfaces/Agents.tsx' },
+  // The Engine sample tabs (downloads, auto-tune, usage with sample numbers) are the same kind of preview.
+  { file: 'surfaces/Engine.tsx', allow: ["The values below are sample numbers and overrides are not saved yet.", "Search Hugging Face or paste a GGUF link", "Search Hugging Face", "Start auto-tune", "Start an auto-tune run?", "Host MS02, both B50 GPUs. About 25 minutes. Chat on local models is paused while it runs.", "Start run", "Revert to last config", "Preview only: no run was started. Phase 2 wires this to the auto-tune script.", "Activity · last 20 weeks", "Usage over the last 20 weeks"] },
+  { file: 'surfaces/EngineAdmin.tsx' }, { file: 'data/engine-api.ts' }, { file: 'data/engine-admin.ts' },
+  { file: 'surfaces/Spaces.tsx' }, { file: 'surfaces/SpacePageEditor.tsx' }, { file: 'surfaces/space-parts.tsx' }, { file: 'lib/spaces-model.ts' },
+  { file: 'surfaces/Coworkers.tsx' }, { file: 'surfaces/CoworkerForm.tsx' }, { file: 'lib/coworkers-model.ts' },
+  { file: 'data/open-approvals.ts' }, { file: 'genui/Renderer.tsx' },
 ];
 
 test('converted files hold no English sentence in JSX text, text attributes, status setters or plainError fallbacks (the rule behind phases B and C)', () => {
@@ -545,7 +559,8 @@ test('a converted file imports every catalogue area whose keys it writes (a key 
     const full = read('src', 'v2', c.file);
     const src = c.only ? todo.extractFunctions(full, c.only) : full;
     const used = new Set([...src.matchAll(/\bt(?:Now|Plural)?(?:\.plural)?\(\s*['`]([a-zA-Z]+)\./g)].map((m) => AREA_OF[m[1]] || m[1]));
-    const imported = new Set([...full.matchAll(/import '(?:\.\.\/)+i18n\/([a-z]+)'/g)].map((m) => m[1]));
+    const importedIn = (text) => [...text.matchAll(/import '(?:\.\.\/)+i18n\/([a-z]+)'/g)].map((m) => m[1]);
+    const imported = new Set([...importedIn(full), ...(c.registeredBy ? importedIn(read('src', 'v2', c.registeredBy)) : [])]);
     for (const a of used) if (!imported.has(a)) missing.push(`${c.file} writes ${a}.* keys but does not import '../i18n/${a}'`);
   }
   assert.deepEqual(missing, []);
@@ -556,6 +571,39 @@ test('every v2 file that routes text through the language layer is on the conver
   const routed = [...todo.walk(todo.V2)].map((f) => path.relative(todo.V2, f)).filter((f) => /from '(?:\.\.\/)+i18n(?:\/(?!hints|format|labels)[a-z]+)?'/.test(read('src', 'v2', f)) && /\bt(?:\.plural)?\(\s*['`]/.test(read('src', 'v2', f)));
   const unlisted = routed.filter((f) => !listed.has(f) && f !== 'main.tsx');
   assert.deepEqual(unlisted, [], 'add these to CONVERTED (and make sure the todo script shows no English left in them)');
+});
+
+/** Files that hold English on purpose, with why. Everything else under src/v2 is checked by the whole-tree test below. */
+const SAMPLE_FILES = {
+  'data/mock.ts': 'sample data (briefings, tasks, runs, access rules) that only "Show unfinished features" puts on screen',
+};
+/** English sentences allowed in a file that is not on CONVERTED (so not checked by the list above): administrator-only "unfinished features" switches. */
+const WHOLE_TREE_ALLOW = {
+  'shell/SettingsPanes.tsx': ["Unfinished features (this browser only)", "For testing the parts of Noevia that are not connected yet. Saved in this browser only: it changes nothing on the server and nothing for anyone else. The server's own feature switches are under Features.", "Show unfinished features in this browser", "Shows previews with sample data (marked Sample or Preview): the Agents composer and access rules, the Diary preview, Vault notes and more. Off keeps only what works."],
+};
+
+test('NO file under src/v2 holds an English sentence in JSX text, a text attribute, a status setter or a plainError fallback, except the listed sample screens (whole tree, not only the converted list)', () => {
+  const converted = new Map(CONVERTED.map((c) => [c.file, c]));
+  const left = [];
+  for (const f of todo.walk(todo.V2)) {
+    const rel = path.relative(todo.V2, f);
+    if (SAMPLE_FILES[rel]) continue;
+    const c = converted.get(rel);
+    const allowed = new Set([...(c?.allow || []), ...(WHOLE_TREE_ALLOW[rel] || [])]);
+    const src = c?.only ? read('src', 'v2', rel) : read('src', 'v2', rel);
+    for (const h of todo.scan(src)) if (!allowed.has(h.text)) left.push(`${rel}:${h.line} [${h.kind}] ${h.text}`);
+  }
+  assert.deepEqual(left, [], 'route these through t() (see src/v2/README.md, Languages), or allow-list them with the reason');
+});
+
+test('the files that are allowed to keep English are sample or administrator-only screens, and every allow-listed sentence is still in its file (an old exception cannot hide a new sentence)', () => {
+  for (const c of CONVERTED) {
+    if (!c.allow) continue;
+    const src = read('src', 'v2', c.file);
+    const found = new Set(todo.scan(src).map((h) => h.text));
+    for (const a of c.allow) assert.ok(found.has(a) || src.includes(a), `${c.file}: "${a}" is allow-listed but no longer in the file; remove it from the list`);
+  }
+  for (const [file, texts] of Object.entries(WHOLE_TREE_ALLOW)) for (const a of texts) assert.ok(read('src', 'v2', file).includes(a), `${file}: "${a}" is allow-listed but no longer in the file`);
 });
 
 test('the heuristic finds English in a file that has not been converted, and leaves a translated one alone (the scanner itself works)', () => {

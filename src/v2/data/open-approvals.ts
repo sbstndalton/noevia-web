@@ -5,6 +5,8 @@ import { entriesFor } from '../../shared/transcript-variants';
 import { bareBlankReply, savedCopyExtends, savedCopyFillsReply } from '../../shared/transcript-merge';
 import { plainError } from '../lib/errors';
 import type { HistoryEntry, Message, ToolCallView } from '../../shared/types';
+import { t } from '../i18n';
+import '../i18n/chat';
 
 // C7: a question the assistant asked ("may I change this file?") must never become invisible. The server keeps it
 // while a turn waits; this asks for it again after a reload or when it was raised in another tab or on another
@@ -92,7 +94,7 @@ export function useOpenApprovals({ chatId, existing, streaming, loading, message
       // Shown as answered at once; the next ask finds nothing open and reads the finished reply.
       setState((s) => ({ ...s, cards: s.cards.map((c) => (c.approvalId === approvalId ? { ...c, status: decision === 'deny' ? 'denied' : 'running' } : c)) }));
     } catch (e) {
-      setError(plainError(e, 'Your answer did not go through. Try again.'));
+      setError(plainError(e, t('chat.approval.answerFailed')));
     }
   }, []);
 

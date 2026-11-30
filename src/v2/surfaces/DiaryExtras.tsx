@@ -11,12 +11,9 @@ import { fetchExtras, setUpExtras } from '../data/diary-api';
 import { deleteProjectFile, deleteProjectImage, fetchToolboxes, saveProjectConfig } from '../../shared/api';
 import { filesAfterRemoval } from '../../shared/project-files';
 import type { Project } from '../../shared/types';
-
-const LOAD_FAILED = 'The extra attachments could not be loaded. Try again.';
-const SETUP_FAILED = 'The extra attachments could not be set up. Nothing was changed. Try again.';
-const REMOVE_FAILED = 'That file could not be removed. Nothing was changed. Try again.';
-const TOOLS_FAILED = 'The tool list could not be loaded. Try again.';
-const TOOL_SAVE_FAILED = 'That change could not be saved. Try again.';
+import { useT } from '../i18n';
+import '../i18n/diary';
+import '../i18n/common';
 
 type ToolBox = { id: string; label: string; description: string };
 
@@ -27,6 +24,7 @@ type ToolBox = { id: string; label: string; description: string };
  * that same place. Nothing here touches the Diary's own files.
  */
 export function DiaryExtras({ api = realUploadApi }: { api?: UploadApi } = {}) {
+  const t = useT();
   const [project, setProject] = useState<Project | null | undefined>(undefined);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,7 +34,7 @@ export function DiaryExtras({ api = realUploadApi }: { api?: UploadApi } = {}) {
   const load = useCallback(async () => {
     setError('');
     try { const p = await fetchExtras(); if (live.current) setProject(p); }
-    catch (e) { if (live.current) { setError(plainError(e, LOAD_FAILED)); setProject((cur) => (cur === undefined ? null : cur)); } }
+    catch (e) { if (live.current) { setError(plainError(e, t('diary.ex.loadFailed'))); setProject((cur) => (cur === undefined ? null : cur)); } }
   }, []);
   // Read when the tab opens and when the window comes back into view; adding or removing something reads it again.
   useEffect(() => {
@@ -49,25 +47,25 @@ export function DiaryExtras({ api = realUploadApi }: { api?: UploadApi } = {}) {
   const setUp = async () => {
     setBusy(true); setError('');
     try { const p = await setUpExtras(); if (live.current) setProject(p); }
-    catch (e) { if (live.current) setError(plainError(e, SETUP_FAILED)); }
+    catch (e) { if (live.current) setError(plainError(e, t('diary.ex.setupFailed'))); }
     finally { if (live.current) setBusy(false); }
   };
 
   return (
-    <section aria-label="Extra attachments" className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium text-fg">Extra attachments for the Diary assistant</h2>
-      <p className="text-sm text-fg-muted">Off by default. The Diary assistant normally reads only your Diary. Here you can keep extra files and tool sets it may use as well. They are stored apart from your entries, and the assistant uses them only when you turn extras on while you talk to it.</p>
+    <section aria-label={t('diary.ex.aria')} className="flex flex-col gap-3">
+      <h2 className="text-sm font-medium text-fg">{t('diary.ex.title')}</h2>
+      <p className="text-sm text-fg-muted">{t('diary.ex.intro')}</p>
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-danger">{error}</p>
-          <Button size="sm" variant="secondary" onClick={() => void load()}>Try again</Button>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>{t('common.tryAgain')}</Button>
         </div>
       )}
-      {project === undefined && !error && <p role="status" className="text-sm text-fg-subtle">Loading the extra attachments…</p>}
+      {project === undefined && !error && <p role="status" className="text-sm text-fg-subtle">{t('diary.ex.loading')}</p>}
       {project === null && (
         <div className="flex flex-col items-start gap-2 text-sm">
-          <p className="text-fg-muted">Nothing extra is set up, so nothing extra is used. Setting it up makes a separate place for the files and tools. Your Diary is not touched.</p>
-          <Button variant="outline" disabled={busy} onClick={() => void setUp()}>{busy ? 'Setting up…' : 'Set up extra attachments'}</Button>
+          <p className="text-fg-muted">{t('diary.ex.notSetUp')}</p>
+          <Button variant="outline" disabled={busy} onClick={() => void setUp()}>{busy ? t('diary.ex.settingUp') : t('diary.ex.setUp')}</Button>
         </div>
       )}
       {project && (
@@ -81,6 +79,7 @@ export function DiaryExtras({ api = realUploadApi }: { api?: UploadApi } = {}) {
 }
 
 function ExtraFiles({ project, reload, api }: { project: Project; reload: () => Promise<void>; api: UploadApi }) {
+  const t = useT();
   const uploads = useProjectUploads(project, reload, api);
   const input = useRef<HTMLInputElement>(null);
   const [asking, setAsking] = useState<FileRow | null>(null);
@@ -95,7 +94,7 @@ function ExtraFiles({ project, reload, api }: { project: Project; reload: () => 
       else if (row.action === 'delete') await deleteProjectFile(project.id, row.path);
       else await saveProjectConfig(project.id, { files: filesAfterRemoval(project.files, row.path) });
       await reload();
-    } catch (e) { setError(plainError(e, REMOVE_FAILED)); }
+    } catch (e) { setError(plainError(e, t('diary.ex.removeFailed'))); }
     finally { setBusy(false); }
   };
   const copy = asking ? deleteCopy(asking) : null;
@@ -103,20 +102,20 @@ function ExtraFiles({ project, reload, api }: { project: Project; reload: () => 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-fg">Files</h3>
-        <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => input.current?.click()}><Upload /> {uploads.busy ? 'Adding…' : 'Add files'}</Button>
+        <h3 className="text-sm font-medium text-fg">{t('diary.ex.files')}</h3>
+        <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => input.current?.click()}><Upload /> {uploads.busy ? t('diary.ex.adding') : t('diary.ex.addFiles')}</Button>
       </div>
-      <input ref={input} type="file" multiple hidden aria-label="Choose files to add" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void uploads.addFiles(chosen); }} />
+      <input ref={input} type="file" multiple hidden aria-label={t('diary.ex.chooseFiles')} onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void uploads.addFiles(chosen); }} />
       <p className="text-xs text-fg-subtle">{uploadLimitsNote()}</p>
       <UploadList rows={uploads.rows} onClear={uploads.clear} />
-      {rows.length === 0 && uploads.rows.length === 0 && <p className="text-sm text-fg-subtle">No extra files yet.</p>}
+      {rows.length === 0 && uploads.rows.length === 0 && <p className="text-sm text-fg-subtle">{t('diary.ex.noFiles')}</p>}
       {rows.length > 0 && (
-        <ul aria-label="Extra files" className="flex list-none flex-col">
+        <ul aria-label={t('diary.ex.extraFiles')} className="flex list-none flex-col">
           {rows.map((r) => (
             <li key={r.key} className="flex items-center gap-2 border-t border-border py-2 text-sm first:border-t-0">
               <FileText className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-hidden />
               <span className="flex min-w-0 flex-1 flex-col"><span className="truncate" title={r.name}>{r.name}</span><span className="truncate text-xs text-fg-subtle">{r.status}</span></span>
-              {r.action !== 'none' && <Button variant="ghost" size="sm" disabled={busy} aria-label={`${r.action === 'delete' ? 'Delete' : 'Remove'} ${r.label}`} onClick={() => setAsking(r)}>{r.action === 'delete' ? 'Delete' : 'Remove'}</Button>}
+              {r.action !== 'none' && <Button variant="ghost" size="sm" disabled={busy} aria-label={t(r.action === 'delete' ? 'diary.ex.deleteLabel' : 'diary.ex.removeLabel', { name: r.label })} onClick={() => setAsking(r)}>{r.action === 'delete' ? t('common.delete') : t('common.remove')}</Button>}
             </li>
           ))}
         </ul>
@@ -126,7 +125,7 @@ function ExtraFiles({ project, reload, api }: { project: Project; reload: () => 
         open={asking !== null}
         title={copy?.title ?? ''}
         body={copy?.body ?? ''}
-        action={copy?.button ?? 'Remove'}
+        action={copy?.button ?? t('common.remove')}
         onConfirm={() => { const r = asking; setAsking(null); if (r) void remove(r); }}
         onClose={() => setAsking(null)}
       />
@@ -135,6 +134,7 @@ function ExtraFiles({ project, reload, api }: { project: Project; reload: () => 
 }
 
 function ExtraTools({ project, reload }: { project: Project; reload: () => Promise<void> }) {
+  const t = useT();
   const [boxes, setBoxes] = useState<ToolBox[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -149,16 +149,16 @@ function ExtraTools({ project, reload }: { project: Project; reload: () => Promi
     const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
     setBusy(true); setError('');
     try { await saveProjectConfig(project.id, { toolboxes: next }); await reload(); }
-    catch (e) { setError(plainError(e, TOOL_SAVE_FAILED)); }
+    catch (e) { setError(plainError(e, t('diary.ex.toolSaveFailed'))); }
     finally { setBusy(false); }
   };
   return (
     <fieldset className="flex min-w-0 flex-col gap-2 rounded-lg border border-border p-3">
-      <legend className="px-1 text-sm font-medium text-fg">Tool sets</legend>
-      <p className="text-xs text-fg-subtle">Groups of tools the Diary assistant may use when extras are on. Anything that changes something still asks you first.</p>
-      {failed && <p role="alert" className="text-sm text-danger">{TOOLS_FAILED}</p>}
-      {!boxes && !failed && <p role="status" className="text-xs text-fg-subtle">Loading tools…</p>}
-      {boxes && boxes.length === 0 && <p className="text-sm text-fg-subtle">There are no tool sets to choose from.</p>}
+      <legend className="px-1 text-sm font-medium text-fg">{t('diary.ex.toolSets')}</legend>
+      <p className="text-xs text-fg-subtle">{t('diary.ex.toolsHint')}</p>
+      {failed && <p role="alert" className="text-sm text-danger">{t('diary.ex.toolsFailed')}</p>}
+      {!boxes && !failed && <p role="status" className="text-xs text-fg-subtle">{t('diary.ex.loadingTools')}</p>}
+      {boxes && boxes.length === 0 && <p className="text-sm text-fg-subtle">{t('diary.ex.noToolSets')}</p>}
       {boxes && boxes.length > 0 && (
         <ul className="flex list-none flex-col gap-2">
           {boxes.map((b) => (

@@ -29,6 +29,14 @@ export function formatDay(v: When, locale: string = activeLocale()): string {
 export function formatDateTime(v: When, locale: string = activeLocale()): string {
   const d = asDate(v); return d ? dateFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(d) : '';
 }
+/** A long day: "Sunday 29 November" (or with the year: "Sunday 29 November 2026"). */
+export function formatLongDay(v: When, withYear = false, locale: string = activeLocale()): string {
+  const d = asDate(v); return d ? dateFormat(locale, withYear ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' }).format(d) : '';
+}
+/** A time of day, 24-hour: "09:30". */
+export function formatClock(v: When, locale: string = activeLocale()): string {
+  const d = asDate(v); return d ? dateFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: false }).format(d) : '';
+}
 /** Short weekday ("Tue"). */
 export function formatWeekday(v: When, locale: string = activeLocale()): string {
   const d = asDate(v); return d ? dateFormat(locale, { weekday: 'short' }).format(d) : '';
@@ -51,3 +59,8 @@ export function formatSize(bytes: number, locale: string = activeLocale()): stri
 export function formatSizeGB(gb: number, locale: string = activeLocale()): string { return formatSizeUnit(gb, 'GB', locale, { max: 1, min: 1 }); }
 /** A number with exactly `digits` decimals in the locale's format (the reply speed line: "41.2", "41,2"). */
 export function formatFixed(n: number, digits: number, locale: string = activeLocale()): string { return formatNumber(n, locale, { min: digits, max: digits }); }
+
+/** "A, B and C" in the language: a list of names joined the way that language writes it. */
+export function formatList(items: readonly string[], locale: string = activeLocale()): string {
+  try { return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items); } catch { return items.join(', '); }
+}

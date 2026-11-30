@@ -3,6 +3,8 @@ import { fetchAssignments } from '../../shared/models/assignments';
 import { mm } from '../../shared/models/mm';
 import { httpErrorMessage, readErrorBody, runDeleteModelFiles } from '../../shared/models/delete-model-sequence';
 import type { InstalledModel } from '../../shared/types';
+import { t } from '../i18n';
+import '../i18n/engine';
 
 // F3 load/unload, F4 delete and clean up, F10 memory budget, idle unload and preset reload: the requests of classic's Models page
 // (components/models/LibraryTab.tsx and ModelsSettings.tsx), on the same routes with the same bodies. Administrators only (the
@@ -97,7 +99,16 @@ export async function deleteModel(m: InstalledModel, kind: Exclude<DeleteKind, '
 // ---------- Roles a model holds, and waiting for a service to let go ----------
 
 const ROLE_ORDER = ['fast', 'smart', 'vision', 'code', 'creative'] as const;
-export const roleLabel = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
+export const roleLabel = (role: string): string => {
+  switch (role.toLowerCase()) {
+    case 'fast': return t('engine.role.fast');
+    case 'smart': return t('engine.role.smart');
+    case 'vision': return t('engine.role.vision');
+    case 'code': return t('engine.role.code');
+    case 'creative': return t('engine.role.creative');
+    default: return role.charAt(0).toUpperCase() + role.slice(1);
+  }
+};
 
 /** The chat and vision roles (Fast, Smart, Vision, Code, Creative) that name this model right now. The server clears them when the model is
  *  deleted and auto-routing then picks another model for them. Rejects when the roles cannot be read. */
