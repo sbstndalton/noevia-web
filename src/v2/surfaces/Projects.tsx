@@ -28,6 +28,7 @@ import { createProject, deleteProject } from '../../api';
 import type { Project } from '../../types';
 import { ArchiveDialog, InstructionsCard, MemoryCard, useSetArchived } from './ProjectCards';
 import { FilesCard } from './ProjectFiles';
+import { ProjectTabsHost } from './ProjectTabs';
 import { splitProjects } from '../lib/projects-model';
 
 const PROJECT_ICON: Record<string, LucideIcon> = {
@@ -184,7 +185,7 @@ export function ProjectHome({ project }: { project: Project }) {
   const chats = [...(project.chats || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 8);
   const archive = useSetArchived();
   const [confirming, setConfirming] = useState<Project | null>(null);
-  return (
+  const overview = (
     <Column width="page" className="grid grid-cols-1 gap-8 py-10 lg:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
         <div className="flex items-start justify-between gap-2">
@@ -222,6 +223,7 @@ export function ProjectHome({ project }: { project: Project }) {
       <CardStack project={project} />
     </Column>
   );
+  return <ProjectTabsHost project={project} overview={overview} />;
 }
 
 function properties(body: string) {
