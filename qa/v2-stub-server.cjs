@@ -10,6 +10,7 @@
 //   QA_VERSION=<id> makes /version.json report that build (a page built with another STAMP_VERSION then reloads once, as a phone home-screen app does after a deploy); old addresses such as /c/<chat> answer with the page.
 //   QA_SPACES=off|fail and QA_COWORKERS=off|fail: Spaces and Coworkers are on by default (two Spaces with pages, one coworker); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
 //   QA_STORAGE=down|slow|legacy|backup-failed sets the Diary's storage health (down: the status read and every Diary write answer 503; slow: the status read takes 3.5 s; legacy: the old Diary on the server's own disk, with the copy offer, 3 synthetic files; backup-failed: the backup line fails); POST /api/qa-diary {storage:'ok'|'down'|'slow'|'legacy'|'backup-failed'} changes it while the page is open.
+//   Project tabs (D8 to D11, synthetic; state in memory, QA project 'QA HomeLab'): QA_RESEARCH=1|off|fail|unavailable (deepResearch switch on / off / the research routes answer 500 / research cannot start; a started job runs 9 s: three questions, then a saved report file; stopping it offers a partial report; QA_FAIL_RESEARCH=1 makes a start answer 500); QA_BROWSER=1|off|noproxy|down (browserExecutor on / off / no network proxy set up / proxy not answering; a started task asks to submit a form after 3 s, then finishes 3 s after the answer); QA_SKILLS=1 also serves the skills list (a skill to review, one on, one with scripts, one that needs fixing; QA_SKILLS_CONFLICT=1 makes the first switch answer 409 with a changed file); QA_CODE=1 turns the code harness on and QA_PIPELINE=1 also adds a planned, audited task with its accept card (plan, audit, evidence, reviewer findings, merge offered); the harness's own start also works (POST /api/projects/proj-qa1/code).
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
@@ -39,6 +40,9 @@ const ONBOARD = process.env.QA_ONBOARD || '';
 if (ONBOARD === 'member' || ONBOARD === 'both') ACCOUNTS['qa-member'].onboarded = false;
 if (ONBOARD === 'admin' || ONBOARD === 'both') ACCOUNTS['qa-v2'].onboarded = false;
 let USER = ACCOUNTS['qa-v2'];
+const CODE_ON = process.env.QA_CODE === '1' || process.env.QA_PIPELINE === '1';
+const RESEARCH = process.env.QA_RESEARCH || '';
+const BROWSER = process.env.QA_BROWSER || '';
 const now = Date.now();
 const state = {
   signedIn: false,
@@ -131,6 +135,13 @@ const state = {
   // G2, G3, G5: each account's own records, kept per username (synthetic). QA_FAIL_ACCOUNT=1 makes every /api/account/{memory,instructions,retention} write answer 500 so the failure wording can be seen.
   mine: {},
   lastChat: null,
+  research: { jobs: [] }, browser: { tasks: [] }, pipeline: { status: 'waiting_approval' }, skillsConflictDone: false,
+  skills: [
+    { file: 'weekly-review.md', hash: 'a1b2c3d4e5f60718293a', content: 'Read the notes I select and draft a weekly review.\nName the file each point came from.', name: 'Weekly review', description: 'Review decisions and next actions', version: '2', valid: true, error: '', status: 'review', missingTools: [], origin: { kind: 'project-file' }, scripts: [] },
+    { file: 'meal-planner.md', hash: 'b2c3d4e5f6071829a3b4', content: 'Plan dinners for the week using what is in the pantry notes.', name: 'Meal planner', description: 'Weekly dinner plan', version: '2', valid: true, error: '', status: 'enabled', missingTools: ['nextcloud-notes'], origin: { kind: 'published', publisher: 'Example Skills', sourcePath: 'skills/meal-planner.md', retrievedAt: '2026-11-02T09:00:00Z' }, scripts: [] },
+    { file: 'deploy-helper.md', hash: 'c3d4e5f607182930b4c5', content: 'Run the deploy steps for the garage server.', name: 'Deploy helper', description: 'Runs scripts', version: '1', valid: true, error: '', status: 'disabled', missingTools: [], origin: { kind: 'project-file' }, scripts: ['deploy.sh'] },
+    { file: 'broken.md', hash: 'd4e5f60718293041c5d6', content: 'No header here.', name: '', description: '', version: '', valid: false, error: 'frontmatter missing', status: 'invalid', missingTools: [], origin: { kind: 'project-file' }, scripts: [] },
+  ],
   codeTasks: [{ id: 'qa-t1', projectId: 'proj-qa1', projectName: 'QA HomeLab', title: 'QA synthetic code task', status: 'waiting_approval', stage: 'edit', updatedAt: now - 60000, approvalAction: 'write file' }, { id: 'qa-t2', projectId: 'proj-qa1', projectName: 'QA HomeLab', title: 'QA second task', status: 'running', stage: 'test', updatedAt: now - 30000, approvalAction: null }],
   // Agents (noevia#3423, S1 real shapes). AGENTS_BACKEND=1 serves them, AGENTS_BACKEND=off404 404s every /api/agents/* path.
   agentsFeed: [
@@ -333,7 +344,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }] });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: process.env.QA_CODE === '1', chatgptOAuth: process.env.QA_CHATGPT === '1' } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1' } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
@@ -554,14 +565,105 @@ http.createServer(async (req, res) => {
     return json({ imported, skipped, projectsCreated: 0 });
   }
   if (p === '/api/account/preferences') { if (req.method === 'PUT') { if (b.sendKey) state.prefs.sendKey = b.sendKey; if (b.notifications) Object.assign(state.prefs.notifications, b.notifications); if (Array.isArray(b.setupDone)) state.prefs.setupDone = b.setupDone; } return json({ ...state.prefs, updatedAt: null }); }
-  if (p === '/api/projects/proj-qa1/code' && req.method === 'GET') return process.env.QA_CODE === '1' ? json({ repositories: [{ id: 'qa-api' }, { id: 'qa-web' }], capabilities: [], defaultCapabilities: [], harnesses: [], promptPreparation: [], sandboxed: true, tasks: [] }) : json({ error: 'Not found.' }, 404);
+  // ── D8 research, D10 browser, D11 skills, D9 code (see the header: QA_RESEARCH, QA_BROWSER, QA_SKILLS, QA_CODE, QA_PIPELINE) ──
+  if ((m = /^\/api\/projects\/proj-qa1\/research(?:\/(plan|[^/]+\/(?:cancel|save)))?$/.exec(p))) {
+    if (!['1', 'fail', 'unavailable'].includes(RESEARCH)) return json({ error: 'Not found.' }, 404);
+    if (RESEARCH === 'fail') return json({ error: 'boom' }, 500);
+    const R = state.research; const pr = state.projects[0];
+    const tick = () => {
+      for (const j of R.jobs) {
+        if (j.status !== 'running') continue;
+        const s = (Date.now() - j.startedAt) / 3000;
+        if (s >= 3) { j.status = 'completed'; j.checkpoint = null; j.artifacts = [`research-${j.id}.md`]; j.canSavePartial = false; j.result = { question: j.plan.question, partial: false, sections: 3, questions: 3, citationValidity: 0.92, citations: 9, webCalls: 14, sources: 9, markdown: `# ${j.plan.question}\n\nSynthetic report. Restic and Borg both work well on Unraid [1].\n\n## Sources\n\n1. https://example.invalid/backup-notes` }; if (!pr.files.some((f) => f.name === j.artifacts[0])) pr.files.push({ name: j.artifacts[0], chars: 2400 }); }
+        else { j.checkpoint = { step: Math.floor(s), question: j.plan.subQuestions[Math.floor(s)] || '' }; }
+      }
+    };
+    if (m[1] === 'plan') return json({ subQuestions: ['Which backup tools work with Unraid?', 'Which of them are free and open?', 'How do they handle a full restore?'] });
+    if (m[1] && /cancel$/.test(m[1])) { const j = R.jobs.find((x) => m[1].startsWith(x.id)); if (!j) return json({ error: 'gone' }, 404); j.status = 'cancelled'; j.canSavePartial = (j.checkpoint?.step ?? 0) >= 1; return json(j); }
+    if (m[1] && /save$/.test(m[1])) { const j = R.jobs.find((x) => m[1].startsWith(x.id)); if (!j || !j.canSavePartial) return json({ error: 'Nothing to save.' }, 409); j.status = 'completed'; j.canSavePartial = false; j.artifacts = [`research-${j.id}-partial.md`]; j.result = { question: j.plan.question, partial: true, sections: 1, questions: 3, citationValidity: 1, citations: 3, webCalls: 5, sources: 3, markdown: `# ${j.plan.question}\n\nPartial report: only the first question was answered.` }; pr.files.push({ name: j.artifacts[0], chars: 900 }); return json(j); }
+    if (req.method === 'POST') {
+      if (process.env.QA_FAIL_RESEARCH === '1') return json({ error: 'Stub: HTTP 500 /api/projects/proj-qa1/research' }, 500);
+      tick();
+      if (R.jobs.some((j) => j.status === 'running')) return json({ error: 'A job is already running.' }, 409);
+      const j = { id: `rj${R.jobs.length + 1}`, status: 'running', stage: 'Reading', startedAt: Date.now(), createdAt: Date.now(), updatedAt: Date.now(), error: null, checkpoint: { step: 0, question: '' }, artifacts: [], result: null, canSavePartial: false,
+        plan: { status: b.plan, question: b.question, subQuestions: b.subQuestions && b.subQuestions.length ? b.subQuestions : ['Which backup tools work with Unraid?', 'Which of them are free and open?', 'How do they handle a full restore?'] } };
+      R.jobs.unshift(j); return json(j);
+    }
+    tick();
+    return json({ budget: { maxWebCalls: 40, maxMs: 600000, resultsPerQuery: 5 }, available: RESEARCH !== 'unavailable', reason: RESEARCH === 'unavailable' ? 'No web search is set up on this server.' : null, jobs: R.jobs });
+  }
+  if ((m = /^\/api\/projects\/proj-qa1\/browser(?:\/(qb\d+)\/(approve|cancel))?$/.exec(p))) {
+    if (!['1', 'noproxy', 'down'].includes(BROWSER)) return json({ error: 'Not found.' }, 404);
+    const B = state.browser;
+    const view = (t) => {
+      if (t.status === 'running' && t.phase === 'ask' && Date.now() - t.at > 3000) { t.status = 'waiting_approval'; }
+      if (t.status === 'running' && t.phase === 'finish' && Date.now() - t.at > 3000) { t.status = 'completed'; }
+      return { id: t.id, status: t.status, stage: null, error: null, createdAt: t.at, updatedAt: Date.now(), domains: t.domains, capabilities: [], steps: [],
+        approval: t.status === 'waiting_approval' ? { id: 'bap-' + t.id, action: 'submit', reason: 'The page wants to send the order form.', origin: 'https://' + t.domains[0], element: { tag: 'button', type: 'submit', role: 'button', name: 'Place order', text: 'Place order' }, url: null, typed: '••••••••', file: null, screenshotOmitted: true, screenshotOmissionReason: 'The page is on a login form, so no picture is kept.' } : null, result: null };
+    };
+    if (m[1]) {
+      const t = B.tasks.find((x) => x.id === m[1]); if (!t) return json({ error: 'gone' }, 404);
+      if (m[2] === 'approve') { if (b.approvalId !== 'bap-' + t.id) return json({ error: 'gone' }, 409); t.phase = 'finish'; t.status = 'running'; t.at = Date.now(); return json({ ok: true }); }
+      t.status = 'cancelled'; return json(view(t));
+    }
+    if (req.method === 'POST') {
+      if (BROWSER !== '1') return json({ error: 'No proxy.' }, 409);
+      if (B.tasks.some((t) => ['running', 'waiting_approval'].includes(t.status))) return json({ error: 'busy' }, 409);
+      B.tasks.unshift({ id: `qb${B.tasks.length + 1}`, status: 'running', phase: 'ask', at: Date.now(), domains: b.domains }); return json({ taskId: B.tasks[0].id, domains: b.domains });
+    }
+    return json({ capabilities: [], network: BROWSER === '1', networkState: BROWSER === '1' ? 'ready' : BROWSER === 'down' ? 'unavailable' : 'unconfigured', tasks: B.tasks.map(view) });
+  }
+  if ((m = /^\/api\/projects\/proj-qa1\/instruction-skills$/.exec(p))) {
+    if (process.env.QA_SKILLS !== '1') return json({ skills: [] });
+    if (req.method === 'PUT') {
+      if (process.env.QA_SKILLS_CONFLICT === '1' && !state.skillsConflictDone) { state.skillsConflictDone = true; const k = state.skills.find((x) => x.file === b.file); if (k) { k.hash = 'f0e1d2c3b4a5968778695a4b3c2d1e0f'; k.status = 'updated'; k.content = 'Plan the week. NEW: also add a shopping list.'; } return json({ error: 'The file changed.' }, 409); }
+      const k = state.skills.find((x) => x.file === b.file && x.hash === b.hash); if (!k) return json({ error: 'The file changed.' }, 409);
+      k.status = b.enabled ? 'enabled' : 'disabled'; state.projects[0].updatedAt = Date.now(); return json({ skills: state.skills });
+    }
+    return json({ skills: state.skills });
+  }
+  const CODE_STATE = () => ({ repositories: [{ id: 'qa-api' }, { id: 'qa-web' }], capabilities: ['read_repository', 'edit_file', 'execute_command', 'install_dependency', 'network', 'delete', 'git_push'], defaultCapabilities: ['read_repository', 'edit_file'], harnesses: [{ id: 'pi', label: 'pi', version: '0.87.0' }],
+    promptPreparation: [{ id: 'direct', label: 'Direct', available: true, reason: 'x' }, { id: 'planner', label: 'Planner', available: true, reason: 'y' }], sandboxed: true, network: true, networkState: 'ready', tasks: state.codeTasks.map(codeTaskView).concat(process.env.QA_PIPELINE === '1' ? [pipelineView()] : []) });
+  const codeTaskView = (t) => ({ id: t.id, status: t.status, stage: t.stage || null, error: null, createdAt: t.updatedAt - 90000, updatedAt: t.updatedAt, task: t.title || null, branch: t.branch || null, steps: [{ id: 's1', title: 'Read the repository', status: 'done' }, { id: 's2', title: 'Plan the change', status: 'done' }], assistantOutput: { text: 'I read the code and plan to edit notes.md.', truncated: false }, capabilities: ['read_repository', 'edit_file'], plan: null, meta: null, result: null,
+    approval: t.status === 'waiting_approval' ? { id: 'ap-' + t.id, action: 'edit_file', title: 'Write notes.md', kind: 'write', command: '', paths: ['notes.md'], reason: 'The task wants to save its notes.', arguments: {}, diff: { path: 'notes.md', oldText: null, newText: 'hello from QA' } } : null });
+  const pipelineView = () => {
+    const P = state.pipeline; const t0 = Date.now() - 600000; const tests = { passed: true, exitCode: 0, signal: null, timedOut: false, headSha: '2222222cccc4444', durationMs: 5400, tail: '12 passing\n0 failing', truncated: false };
+    const findings = [{ severity: 'minor', file: 'src/login.js', message: 'The new name is easy to confuse with the old one.' }, { severity: 'note', message: 'A short test for the empty password case would help.' }];
+    const audit = { revision: 2, headSha: '2222222cccc4444', overall: 'complete', checks: [{ name: 'tests-measured', status: 'pass' }, { name: 'review-bound', status: 'pass' }, { name: 'nothing-unresolved', status: 'pass' }], writeUp: { summary: 'Every check passes for the reviewed commit.', gaps: [], evidence: [{ source: 'npm test', note: '12 passing' }] } };
+    return { id: 'qa-pipe', status: P.status, stage: null, error: null, createdAt: t0, updatedAt: Date.now() - 20000, task: 'Fix the login bug', branch: 'task/fix-login', capabilities: ['read_repository', 'edit_file', 'execute_command'], steps: [], plan: null, assistantOutput: { text: 'I fixed the check and the tests pass.', truncated: false }, meta: { harness: 'pi', harnessVersion: '0.87.0', protocolVersion: 1, usage: { input: 9000, output: 2100, total: 11100 }, context: { used: 11100, size: 65536, percent: 17 }, commands: 6, failedCommands: 1, messageChunks: 4, limitations: ['The assistant did not report its cost.'] }, identityHash: null,
+      lifecycle: P.status === 'completed' ? 'merged' : 'reviewing', revision: { n: 2, headSha: '2222222cccc4444', planHash: 'hhhhhhhhhhhhhhhhhh', at: t0 + 420000 },
+      stages: [{ from: null, to: 'planned', revision: 1, at: t0 }, { from: 'planned', to: 'implementing', revision: 1, at: t0 + 60000 }, { from: 'implementing', to: 'verifying', revision: 1, at: t0 + 240000 }, { from: 'verifying', to: 'reviewing', revision: 2, at: t0 + 420000 }].concat(P.status === 'completed' ? [{ from: 'reviewing', to: 'merged', revision: 2, at: Date.now() - 20000 }] : []),
+      pipeline: { maxLoops: 3, merge: true, plan: { revision: 1, planHash: 'h', plan: { goal: 'Make the login check reject an empty password.', steps: [{ n: 1, do: 'Add a failing test for the empty password.', done_when: 'The test fails for the right reason.' }, { n: 2, do: 'Change the check so the test passes.', done_when: 'All tests pass.' }], constraints: ['Do not change the database.', 'Keep the change small.'] } },
+        evidence: [{ revision: 1, headSha: '1111111aaaa3333', baseSha: '0000000bbbb2222', planHash: 'hhhhhhhhhhhhhhhhhh', tests: { passed: false, exitCode: 1, signal: null, timedOut: false, headSha: '1111111aaaa3333', durationMs: 3100, tail: '1 failing\n  empty password is accepted', truncated: false }, review: null, completeness: null },
+          { revision: 2, headSha: '2222222cccc4444', baseSha: '0000000bbbb2222', planHash: 'hhhhhhhhhhhhhhhhhh', tests, review: { verdict: 'approve', summary: 'The change does what the plan says.', findings }, completeness: null }], audit },
+      review: { status: 'completed', reviewer: 'planner', baseSha: '0000000bbbb2222', headSha: '2222222cccc4444', verdict: 'approve', summary: 'The change does what the plan says.', findings },
+      result: P.status === 'completed' ? { pipeline: true, accepted: true, tools: 14, allowed: 9, refused: 1, denied: 0, review: { reviewed: true, verdict: 'approve', accepted: true, decision: 'accept', headSha: '2222222cccc4444' } } : null,
+      approval: P.status === 'waiting_approval' ? { id: 'ap-qa-pipe', action: 'review_change', title: 'Accept the change', kind: 'review', command: '', paths: [], reason: '', arguments: { branch: 'task/fix-login', baseSha: '0000000bbbb2222', headSha: '2222222cccc4444', files: ['src/login.js', 'test/login.test.js'] }, diff: null,
+        review: { status: 'completed', reviewer: 'planner', baseSha: '0000000bbbb2222', headSha: '2222222cccc4444', verdict: 'approve', summary: 'The change does what the plan says.', findings }, verdict: { verdict: 'approve', summary: 'The change does what the plan says.', findings: 2 }, audit, evidence: { revision: 2, headSha: '2222222cccc4444', planHash: 'hhhhhhhhhhhhhhhhhh', tests, completeness: null }, merge: { into: 'main', from: 'task/fix-login', to: '2222222cccc4444' }, mergeWithheld: null } : null };
+  };
+  if (p === '/api/projects/proj-qa1/code' && req.method === 'GET') return CODE_ON ? json(CODE_STATE()) : json({ error: 'Not found.' }, 404);
+  if (p === '/api/projects/proj-qa1/code' && req.method === 'POST') {
+    if (!CODE_ON) return json({ error: 'Not found.' }, 404);
+    const id = `qa-tc${state.codeTasks.length + 1}`;
+    state.codeTasks.push({ id, projectId: 'proj-qa1', projectName: 'QA HomeLab', title: String(b.prompt || '').slice(0, 60), status: 'waiting_approval', stage: 'edit', updatedAt: Date.now(), approvalAction: 'edit_file', branch: 'task/qa-synthetic' });
+    return json({ taskId: id, branch: 'task/qa-synthetic' });
+  }
+  if (p === '/api/projects/proj-qa1/code/qa-pipe' && process.env.QA_PIPELINE === '1') {
+    const P = state.pipeline;
+    if (req.method === 'POST' && p.endsWith('/approve')) return json({ ok: true });
+    return json(pipelineView());
+  }
+  if (m = /^\/api\/projects\/proj-qa1\/code\/qa-pipe\/(approve|cancel)$/.exec(p)) {
+    if (m[1] === 'approve') { if (b.approvalId !== 'ap-qa-pipe') return json({ error: 'gone' }, 409); state.decisions.push(b.decision); state.pipeline.status = b.decision === 'approve' ? 'completed' : 'cancelled'; return json({ ok: true }); }
+    state.pipeline.status = 'cancelled'; return json(pipelineView());
+  }
   const codeTask = /^\/api\/projects\/([^/]+)\/code\/([^/]+)(?:\/(approve|cancel))?$/.exec(p);
   if (codeTask) {
     const t = state.codeTasks.find((x) => x.id === codeTask[2]);
     if (!t) return json({ error: 'not found' }, 404);
     if (codeTask[3] === 'approve') { if (b.approvalId !== 'ap-' + t.id) return json({ error: 'gone' }, 409); state.decisions.push(b.decision); t.status = t.id.startsWith('qa-tc') ? 'completed' : 'running'; t.stage = null; t.approvalAction = null; return json({ ok: true }); }
     if (codeTask[3] === 'cancel') { if (t.id.startsWith('qa-tc')) { t.status = 'cancelled'; t.stage = null; return json({ id: t.id, status: 'cancelled', steps: [], capabilities: [], approval: null }); } state.codeTasks = state.codeTasks.filter((x) => x.id !== t.id); return json({ id: t.id, status: 'cancelled' }); }
-    return json({ id: t.id, status: t.status, stage: t.stage || null, error: null, branch: t.branch || null, steps: [{ id: 's1', title: 'Read the repository', status: 'done' }, { id: 's2', title: 'Plan the change', status: 'done' }], assistantOutput: { text: 'I read the code and plan to edit notes.md.', truncated: false }, capabilities: [], plan: null, result: null, approval: t.status === 'waiting_approval' ? { id: 'ap-' + t.id, action: 'edit_file', title: 'Write notes.md', kind: 'write', command: '', paths: ['notes.md'], reason: 'The task wants to save its notes.', arguments: {}, diff: { path: 'notes.md', oldText: null, newText: 'hello from QA' } } : null });
+    return json(codeTaskView(t));
   }
   if (p === '/api/stats') return json({ up: true, tokensPerSecond: 38.5, timeToFirstToken: 0.4, inputTokens: 120, outputTokens: 46, inputTokensTotal: 1200, outputTokensTotal: 460, requestCount: state.chatCalls, cpuPercent: 12, gpuPercent: 63, vramGb: 17.9, memoryGb: 21.4 });
   if (p === '/api/code/active') return json({ tasks: state.codeTasks, total: state.codeTasks.length });

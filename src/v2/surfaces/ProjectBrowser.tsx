@@ -26,9 +26,9 @@ function ApprovalCard({ approval, busy, onDecide }: { approval: BrowserApproval;
     <div role="group" aria-label="The browser is asking permission" className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-3 text-sm">
       <p className="flex min-w-0 items-center gap-2 font-medium"><ShieldQuestion className="size-4 shrink-0" strokeWidth={1.75} aria-hidden /><span className="min-w-0 break-words">{actionWords(approval.action)}{approval.origin ? ` — ${approval.origin}` : ''}</span></p>
       {approval.reason && <p className="break-words text-fg-muted">{plainError(new Error(approval.reason), 'The browser wants to do this next.')}</p>}
-      {approval.element?.text && <pre aria-label="What it would act on" className={PRE}>{approval.element.text}</pre>}
-      {approval.typed !== null && approval.typed !== undefined && <pre aria-label="Text it would type" className={PRE}>{approval.typed}</pre>}
-      {approval.url && <pre aria-label="Address it would go to" className={PRE}>{approval.url}</pre>}
+      {approval.element?.text && <><span className="text-xs text-fg-subtle">What it would act on</span><pre aria-label="What it would act on" className={PRE}>{approval.element.text}</pre></>}
+      {approval.typed !== null && approval.typed !== undefined && <><span className="text-xs text-fg-subtle">Text it would type</span><pre aria-label="Text it would type" className={PRE}>{approval.typed}</pre></>}
+      {approval.url && <><span className="text-xs text-fg-subtle">Address it would go to</span><pre aria-label="Address it would go to" className={PRE}>{approval.url}</pre></>}
       {approval.file && <p className="break-all text-xs text-fg-muted">File: {approval.file}</p>}
       {approval.screenshotOmitted
         ? <p className="text-xs text-fg-subtle">No picture of the page was kept for this step.</p>

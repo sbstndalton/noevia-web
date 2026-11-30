@@ -33,7 +33,7 @@ export function TaskApproval({ approval, busy, onDecide }: { approval: CodeAppro
   const pipeline = review && isPipelineCard(approval);
   return (
     <div role="group" aria-label={review ? 'Accept the finished change' : plan ? 'Approve the plan' : 'The task is asking permission'} className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-3 text-sm">
-      <p className="flex min-w-0 items-center gap-2 font-medium"><ShieldQuestion className="size-4 shrink-0" strokeWidth={1.75} aria-hidden /><span className="min-w-0 break-words">{label}{approval.title && approval.title !== label ? ` — ${approval.title}` : ''}</span></p>
+      <p className="flex min-w-0 items-center gap-2 font-medium"><ShieldQuestion className="size-4 shrink-0" strokeWidth={1.75} aria-hidden /><span className="min-w-0 break-words">{label}{approval.title && approval.title !== label && !review && !plan ? ` — ${approval.title}` : ''}</span></p>
       {review && !noChange && approval.review && <ReviewVerdict review={approval.review} />}
       {review && !noChange && !approval.review && !pipeline && <p className="text-fg-muted">This change has not been reviewed.</p>}
       {review && !noChange && <AcceptWhat approval={approval} />}
