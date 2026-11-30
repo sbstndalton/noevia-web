@@ -176,7 +176,7 @@ export function AccountPane() {
         )}
       </Section>
       {(status || error) && <p role="status" className="text-xs text-fg-muted">{status || error}</p>}
-      <Button variant="secondary" className="self-start" onClick={() => void signOut()}><LogOut /> Sign out</Button>
+      <Button variant="secondary" className="self-start" onClick={() => void signOut().catch(() => window.alert(t('account.signOutError')))}><LogOut /> Sign out</Button>
     </>
   );
 }

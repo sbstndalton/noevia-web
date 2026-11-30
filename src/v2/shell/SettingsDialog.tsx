@@ -19,6 +19,9 @@ import {
 } from './theme';
 import { AccountPane, EnginePane, IntegrationsPane, PrivacyPane } from './SettingsPanes';
 import { useT, type Translate, type MessageKey } from '../../i18n';
+// Registers the English Settings segment: the v2 entry never loads the classic Settings shell, so the
+// settings.* strings are only in the lazy catalogue once this module is reachable from v2.
+import '../../i18n/settings';
 
 const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Integrations', 'Privacy', 'Engine'] as const;
 const COLOR_LABELS: Record<(typeof CUSTOM_KEYS)[number], string> = { bg: 'Background', surface: 'Surface', text: 'Text', accent: 'Accent' };
