@@ -28,6 +28,7 @@ import { EngineSurface } from '../surfaces/Engine';
 import { SpacesSurface } from '../surfaces/Spaces';
 import { CoworkersSurface } from '../surfaces/Coworkers';
 import { useRadioGroupKeys } from '../lib/radio-keys';
+import { ActiveTasksBanner } from '../components/ActiveTasksBanner';
 
 const TABS: Surface[] = ['chat', 'agents', 'projects', 'diary'];
 /** Surfaces the phone's More button holds (the tab bar has no room for them). */
@@ -176,6 +177,7 @@ export function AppShell() {
                 <Button size="sm" variant="ghost" onClick={() => setEntryNotice('')}>Dismiss</Button>
               </div>
             )}
+            <ActiveTasksBanner />
             {/* A hidden surface's deep link waits for the Agents probe instead of flashing Chat with that link's sub-route. */}
             {urlSurface === surface || probed ? <SurfaceView key={surface} surface={surface} /> : null}
           </main>

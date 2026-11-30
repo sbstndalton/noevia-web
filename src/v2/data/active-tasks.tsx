@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { apiFetch } from '../../api';
 import { useSession } from './session';
+import { useFeature } from './features';
 import { parseActiveTasks, type ActiveTask } from '../../components/code/active-tasks';
 
 // The one agent-like thing the server really runs today: code tasks (GET /api/code/active). The
@@ -32,6 +33,9 @@ const POLL_MS = 20_000;
 export function ActiveTasksProvider({ children }: { children: ReactNode }) {
   // The server shows code tasks to administrators only; asking as a member is a 403 on every page load.
   const isAdmin = useSession().user.role === 'admin';
+  // With the code harness switched off there are no code tasks to ask about (classic asks only while it is on): no request, nothing to show.
+  const harness = useFeature('codeHarness');
+  const asks = isAdmin && harness.known && harness.on;
   const [tasks, setTasks] = useState<ActiveTask[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +44,7 @@ export function ActiveTasksProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!isAdmin) { setRestricted(true); setLoaded(true); return; }
+    if (!asks) { setTasks([]); setTotal(0); setError(null); setLoaded(harness.known); return; }
     try {
       const r = await apiFetch('/api/code/active');
       if (r.status === 403) { setRestricted(true); setTasks([]); setTotal(0); setError(null); return; }
@@ -53,7 +58,7 @@ export function ActiveTasksProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoaded(true);
     }
-  }, [isAdmin]);
+  }, [isAdmin, asks, harness.known]);
 
   const restrictedRef = useRef(false);
   restrictedRef.current = restricted;
