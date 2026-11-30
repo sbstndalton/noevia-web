@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, lazy, Suspense } from 'react';
 import { Cpu, MoreHorizontal, Settings } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile, useIsTablet } from '../lib/use-mobile';
-import { useKeyboardOpen } from '../lib/use-keyboard-open';
+import { useKeyboardOpen, useVisualViewportFit } from '../lib/use-keyboard-open';
 import { usePref } from '../lib/persist';
 import { TooltipProvider } from '../components/ui/tooltip';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../components/ui/sheet';
@@ -40,6 +40,7 @@ export function AppShell() {
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
   const keyboardOpen = useKeyboardOpen();
+  useVisualViewportFit();
   const themeState = useTheme();
   const [railCollapsed, setRailCollapsed] = usePref('railCollapsed', false);
   const [inspectorOpen, setInspectorOpen] = usePref('inspectorOpen', true);
@@ -109,7 +110,7 @@ export function AppShell() {
   return (
     <TooltipProvider delayDuration={300} disableHoverableContent>
       <ShellContext.Provider value={shell}>
-        <div className="flex h-dvh-shell w-full flex-col bg-bg text-fg md:flex-row">
+        <div className="flex h-dvh-shell w-full flex-col bg-bg text-fg md:flex-row" style={{ height: 'var(--vv-height, 100dvh)' }}>
           {!isMobile && (
             <Rail
               surface={surface}
