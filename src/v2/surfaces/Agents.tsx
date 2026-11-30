@@ -28,7 +28,10 @@ import { useShell } from '../shell/shell-context';
 import { AGENT_MODES, type AgentMode } from '../shell/layout-model';
 import { Progress } from '../components/ui/progress';
 import { downloadText, slug } from '../lib/download';
+import { useT } from '../../i18n';
+import { appLocale } from '../../user-preferences';
 import { useActiveTasks } from '../data/active-tasks';
+import { toolListRetryDelay } from '../data/tool-list-retry';
 import {
   useAgentsBackend,
   type AgentsBackendState,
@@ -107,24 +110,25 @@ function HarnessChooser({
   const [localModel, setLocalModel] = useState(MODELS[0].id);
   const local = HARNESSES.filter((h) => h.group === 'local');
   const subs = PROVIDERS.filter((p) => p.id !== 'local-b50');
+  const t = useT();
   // The chooser grows the composer upward; on small screens that pushes it above the fold, so
   // bring it into view when it first appears.
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }); }, []);
   return (
-    <div ref={ref} className="flex scroll-my-4 flex-col gap-3 rounded-md border border-border p-3" role="group" aria-label="Run this with">
+    <div ref={ref} className="flex scroll-my-4 flex-col gap-3 rounded-md border border-border p-3" role="group" aria-label={t('agents.harness.runWith')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Run this with…</span>
+          <span className="block text-sm font-medium">{t('agents.harness.runWith')}</span>
           <span className="block truncate text-xs text-fg-subtle">“{task}”</span>
         </div>
         <label className="flex min-h-touch shrink-0 cursor-pointer items-center gap-2 text-xs text-fg-muted">
-          <Switch aria-label="Remember for this project" /> remember for this project
+          <Switch aria-label={t('agents.harness.remember')} /> {t('agents.harness.remember')}
         </label>
       </div>
       <RadioGroup value={value} onValueChange={onChange} className="grid gap-3 md:grid-cols-2">
         <div className="flex flex-col gap-1 rounded-md bg-surface p-2">
-          <span className="px-1.5 text-xs text-fg-subtle">Local</span>
+          <span className="px-1.5 text-xs text-fg-subtle">{t('agents.harness.local')}</span>
           {local.map((h) => (
             <label key={h.id} className={cn('flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 transition-colors duration-instant hover:bg-hover', value === h.id && 'bg-selected')}>
               <RadioGroupItem value={h.id} aria-label={h.name} />
@@ -132,9 +136,9 @@ function HarnessChooser({
             </label>
           ))}
           <div className="mt-1 flex items-center gap-2 border-t border-border px-1.5 pt-2 text-xs text-fg-muted">
-            <span>Model</span>
+            <span>{t('agents.harness.model')}</span>
             <Select value={localModel} onValueChange={setLocalModel}>
-              <SelectTrigger aria-label="Local model" className="h-6 px-1.5 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t('agents.harness.localModel')} className="h-6 px-1.5 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {MODELS.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
               </SelectContent>
@@ -142,21 +146,21 @@ function HarnessChooser({
           </div>
         </div>
         <div className="flex flex-col gap-1 rounded-md bg-surface p-2">
-          <span className="px-1.5 text-xs text-fg-subtle">Your subscriptions</span>
+          <span className="px-1.5 text-xs text-fg-subtle">{t('agents.harness.subscriptions')}</span>
           {subs.map((p) => (
             <label key={p.id} className={cn('flex items-center gap-2 rounded-md px-1.5 py-1.5 transition-colors duration-instant', p.state === 'connected' ? 'cursor-pointer hover:bg-hover' : 'opacity-70', value === p.id && 'bg-selected')}>
               <RadioGroupItem value={p.id} aria-label={p.name} disabled={p.state !== 'connected'} />
               <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
               <StatusDot state={p.state} />
-              <span className="shrink-0 text-xs text-fg-subtle">{p.state === 'connected' ? 'connected' : 'connect…'}</span>
+              <span className="shrink-0 text-xs text-fg-subtle">{p.state === 'connected' ? t('agents.harness.connected') : t('agents.harness.connect')}</span>
             </label>
           ))}
-          <span className="mt-auto border-t border-border px-1.5 pt-2 text-xs text-fg-subtle">uses your plan · no API key stored</span>
+          <span className="mt-auto border-t border-border px-1.5 pt-2 text-xs text-fg-subtle">{t('agents.harness.planOnly')}</span>
         </div>
       </RadioGroup>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" onClick={onStart}>Start ↵</Button>
+        <Button variant="ghost" size="sm" onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button size="sm" onClick={onStart}>{t('agents.harness.start')}</Button>
       </div>
     </div>
   );
@@ -592,6 +596,7 @@ function AgentControls({
   const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string; runId?: string } | null>(null);
   const [confirm, setConfirm] = useState<'pause' | 'stop' | null>(null);
   const paused = settings?.paused === true;
+  const t = useT();
   const fail = (e: unknown) => setNote({ tone: 'error', text: e instanceof Error ? e.message : 'That did not work. Try again.' });
 
   const runBrief = async () => {
@@ -628,7 +633,7 @@ function AgentControls({
         <Button size="sm" variant="ghost" className="text-danger" disabled={busy !== null} onClick={() => setConfirm('stop')}><Square /> Stop all</Button>
         {paused && <Badge variant="outline">Paused</Badge>}
         {settings && settings.dailyTokenCap > 0 && (
-          <span className="ml-auto text-xs text-fg-subtle tabular-nums">{settings.usedToday.toLocaleString()} of {settings.dailyTokenCap.toLocaleString()} tokens today</span>
+          <span className="ml-auto text-xs text-fg-subtle tabular-nums">{t('agents.tokensToday', { used: settings.usedToday.toLocaleString(appLocale()), cap: settings.dailyTokenCap.toLocaleString(appLocale()) })}</span>
         )}
       </div>
       {note && (
@@ -1179,12 +1184,22 @@ const PERMISSION_LABEL: Record<string, string> = { allowed: 'Allowed', 'needs-ap
 function LiveTools() {
   const [boxes, setBoxes] = useState<PermittedBox[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The server says "being prepared" with Retry-After; the wait is capped, then the page says so instead of polling forever.
+  const [stalled, setStalled] = useState(false);
+  const t = useT();
   useEffect(() => {
     let live = true;
     let timer = 0;
-    const load = () => fetchPermittedTools(null, 'chat').then((r) => { if (live) { setBoxes(r.boxes); setError(null); } }).catch((e: unknown) => {
+    let retries = 0;
+    const load = () => fetchPermittedTools(null, 'chat').then((r) => { if (live) { setBoxes(r.boxes); setError(null); setStalled(false); } }).catch((e: unknown) => {
       if (!live) return;
-      if (e instanceof ToolsPreparingError) { timer = window.setTimeout(load, Math.max(1000, e.retryAfterMs)); return; }
+      if (e instanceof ToolsPreparingError) {
+        const delay = toolListRetryDelay(retries, e.retryAfterMs);
+        if (delay === null) { setStalled(true); return; }
+        retries += 1;
+        timer = window.setTimeout(load, delay);
+        return;
+      }
       setError(e instanceof Error ? e.message : 'Could not read the tool list.');
     });
     void load();
@@ -1198,7 +1213,8 @@ function LiveTools() {
         <Badge variant="success">Live</Badge>
       </header>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {!error && !boxes && <p className="text-sm text-fg-subtle">Reading the tool list…</p>}
+      {stalled && <p role="alert" className="text-sm text-danger">{t('agents.tools.stillPreparing')}</p>}
+      {!error && !stalled && !boxes && <p className="text-sm text-fg-subtle">Reading the tool list…</p>}
       {boxes?.length === 0 && <p className="text-sm text-fg-subtle">No tools are set up yet.</p>}
       {boxes?.map((b) => (
         <Collapsible key={b.id}>
@@ -1690,6 +1706,7 @@ export function AgentsSurface() {
   const [focusTask, setFocusTask] = useState<string | null>(null);
 
   const backend = useAgentsBackend();
+  const t = useT();
   const live = backend.available;
   const liveFeedItems = useMemo(() => backend.feed.map(apiFeedToUiFeed), [backend.feed]);
   const liveRuns = useMemo(() => backend.runs.map((r) => ({ ...apiRunToUiTask(r), reason: backend.queuedReasons[r.id] })), [backend.runs, backend.queuedReasons]);
@@ -1712,9 +1729,10 @@ export function AgentsSurface() {
   const onTask = (id: string) => { setFocusTask(id); go('agents', 'tasks'); };
   const inspector = <Inspector tab={inspectorTab} onTab={setInspectorTab} output={output} />;
 
+  // A failed first read is not "no agent runner": show the real error in place of the sample claim.
   const previewBanner = live
     ? undefined
-    : 'Sample data: the server has no agent runner, scheduler, daily brief or notifications yet, so Approve/Deny here do nothing real. Live code tasks are under Tasks.';
+    : backend.error ? <span role="alert" className="text-danger">{backend.error}</span> : t('agents.preview.sample');
 
   const header = (
     <header className="flex items-center gap-3">
@@ -1741,7 +1759,7 @@ export function AgentsSurface() {
 
   const tabBody = (t: AgentTab) => (
     <>
-      {backend.error && <p role="alert" className="mb-2 text-sm text-danger">{backend.error}</p>}
+      {backend.error && live && <p role="alert" className="mb-2 text-sm text-danger">{backend.error}</p>}
       {t === 'feed' && (
         <FeedTab
           channels={channels}
