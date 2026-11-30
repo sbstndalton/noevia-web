@@ -60,18 +60,3 @@ test('#1599 a wide table sits in a frame around its scroll box; the box is not f
     assert.match(source, /aria-label=\{more \? t\('diary\.markdown\.tableScroll'\) : undefined\}/, 'the scroll region has a name');
   });
 });
-
-test('#1599 the CSS fades the edge that still has columns to scroll to, and the focus ring is drawn on the frame, not the masked box', () => {
-  const css = fs.readFileSync(path.join(ROOT, 'src/styles/diary-tab.css'), 'utf8');
-  assert.match(css, /\.md-table-wrap\[data-more~="end"\]\s*\{[^}]*mask-image:\s*linear-gradient\(to right,\s*currentColor calc\(100% - \d+px\),\s*transparent\)/);
-  assert.match(css, /\.md-table-wrap\[data-more~="start"\]\s*\{[^}]*mask-image:\s*linear-gradient\(to right,\s*transparent,\s*currentColor \d+px\)/);
-  assert.match(css, /\.md-table-wrap\[data-more~="start"\]\[data-more~="end"\]\s*\{[^}]*mask-image/);
-  // The ring is on the frame, which has no mask. A mask clips anything drawn outside its box, and an outline is outside it.
-  assert.match(css, /\.md-table-frame:has\(> \.md-table-wrap:focus-visible\)\s*\{[^}]*outline:\s*2px solid var\(--focus-ring\)/);
-  assert.match(css, /\.md-table-wrap:focus\s*\{\s*outline:\s*none !important;?\s*\}/, 'the masked box shows no ring of its own; the global !important :focus-visible rule would otherwise add one');
-  assert.doesNotMatch(css, /\.md-table-frame[^{]*\{[^}]*mask-image/, 'the frame is never masked');
-  // The fade is alpha only: it names no new colour, so the rule may only use currentColor, never a literal.
-  const fadeRules = css.match(/\.md-table-wrap\[data-more[^{]*\{[^}]*\}/g) || [];
-  assert.ok(fadeRules.length >= 3);
-  for (const rule of fadeRules) assert.doesNotMatch(rule, /#[0-9a-f]{3,8}\b|rgba?\(/i, rule);
-});

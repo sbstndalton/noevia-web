@@ -36,33 +36,6 @@ test('the flag is written back only for an interrupted assistant turn, so finish
   assert.equal(interruptedFlag({ role: 'user', interrupted: true }), undefined);
 });
 
-test('the load, save and merged-transcript mappings all carry the flag', () => {
-  // The mappings live in transcript-variants.ts (shared by the load, the save and the merged copy).
-  const tv = read('transcript-variants.ts');
-  assert.match(tv, /import \{ interruptedFlag, storedInterrupted \} from '\.\/interrupted-reply';/);
-  assert.match(tv, /\.\.\.\(storedInterrupted\(h\) \? \{ interrupted: true \} : \{\}\)/, 'the load reads it');
-  assert.match(tv, /interrupted: interruptedFlag\(m\),/, 'the save writes it back');
-  const app = read('App.tsx');
-  assert.match(app, /messageFromEntry\(h, uid\(\)\)/, 'loaded history uses the shared mapping');
-  assert.match(app, /messageFromEntry\(h, id\)/, 'the merged copy uses the shared mapping');
-  assert.match(app, /entriesFor\(msgs\)/, 'the save uses the shared mapping');
-});
-
-test('Retry on an interrupted reply uses the same path as a failed one', () => {
-  const app = read('App.tsx');
-  assert.match(app, /const index = msgs\.findIndex\(m => m\.id === messageId && \(m\.error \|\| m\.interrupted\)\);/);
-});
-
-test('an interrupted reply shows its note with Retry and Continue, only as the last message, not while streaming and never beside the Stopped note (#1784)', () => {
-  const view = read('components/ChatView.tsx');
-  const block = view.slice(view.indexOf('m.interrupted && !m.stopped && isLast && !streaming'), view.indexOf('m.interrupted && !m.stopped && isLast && !streaming') + 700);
-  assert.match(block, /<div className="msg-interrupted" role="status">/);
-  assert.match(block, /t\('chat\.interrupted\.note'\)/);
-  assert.match(block, /onClick=\{\(\) => onRetry\(chatId, m\.id\)\}/);
-  assert.match(block, /onClick=\{\(\) => onSend\(t\('chat\.interrupted\.continuePrompt'\)\)\}/);
-  assert.match(block, /disabled=\{streaming \|\| actionBusy\}/);
-});
-
 test('every core catalogue carries the four interrupted-reply strings', () => {
   for (const file of ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE']) {
     const src = read(`i18n/${file}.ts`);

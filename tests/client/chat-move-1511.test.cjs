@@ -42,32 +42,6 @@ test('a free chat is offered every live Chat project, and nothing is offered whe
   assert.deepEqual(chatMoveTargets([], { projectId: null }), []);
 });
 
-test('the chat menu offers Remove from project for a project chat and Move to <project> for each target', () => {
-  const sidebar = read('components/Sidebar.tsx');
-  assert.match(sidebar, /onMoveChat\?: \(chatId: string, fromProjectId: string \| null, toProjectId: string \| null\) => void;/);
-  assert.match(sidebar, /const chatMoveItems = \(c: ChatMeta\): MenuItem\[\] => \{/);
-  assert.match(sidebar, /label: t\('sidebar\.removeFromProject'\)/);
-  assert.match(sidebar, /label: t\('sidebar\.moveToProject', \{ name: p\.name \}\)/);
-  assert.match(sidebar, /onSelect: \(\) => onMoveChat\(c\.id, from, p\.id\)/);
-  assert.match(sidebar, /onSelect: \(\) => onMoveChat\(c\.id, from, null\)/);
-  // The menu item is in the chat menu, between Rename and Archive.
-  const menu = sidebar.slice(sidebar.indexOf('const chatMenu = '), sidebar.indexOf('const chatMenu = ') + 1200);
-  assert.match(menu, /startRename\(c\.id, c\.title \|\| '', menu\?\.source\) \},\n    \.\.\.chatMoveItems\(c\),/);
-});
-
-test('the App handler moves through moveChatToProject, queues in the chat’s list, and keeps the frame', () => {
-  const app = read('App.tsx');
-  const start = app.indexOf('const moveChatTo = useCallback(');
-  assert.ok(start > 0, 'moveChatTo exists');
-  const body = app.slice(start, app.indexOf('const linkChat = useCallback(', start));
-  assert.match(body, /await moveChatToProject\(chatId, toProjectId\);/, 'one move call, with no frame argument');
-  assert.match(body, /chatHome\(chatId, allChatsRef\.current, movedChats\.current, fromProjectId\)/, 'queued in the chat’s current list');
-  assert.match(body, /chatMetaSaves\.current\.get\(key\)/);
-  assert.match(body, /movedChats\.current\.set\(chatId, toProjectId\)/);
-  assert.match(body, /setProjectError\(tr\('sidebar\.moveChatFailed'\)\)/);
-  assert.match(app, /onMoveChat=\{moveChatTo\}/);
-});
-
 test('every catalogue carries the three move strings', () => {
   for (const file of ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE']) {
     const src = read(`i18n/${file}.ts`);

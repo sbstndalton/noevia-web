@@ -23,7 +23,7 @@ export const COWORKER_NAME_MAX = 60;
 export const COWORKER_BRIEF_MAX = 8000;
 export const COWORKER_GLYPH_MAX = 16;
 
-/** The tints a coworker may have: design-token names (src/styles/system/tokens.css `--md-<name>`). '' is the default. */
+/** The tints a coworker may have: design-token names. '' is the default. */
 export const TINTS = ['primary', 'secondary', 'tertiary', 'success', 'warning', 'info'] as const;
 export type Tint = (typeof TINTS)[number];
 export const tintOf = (value: string): Tint => (TINTS as readonly string[]).includes(value) ? value as Tint : 'secondary';

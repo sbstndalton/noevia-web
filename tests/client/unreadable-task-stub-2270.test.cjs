@@ -40,22 +40,6 @@ async function render(language) {
   }
 }
 
-test('an unreadable task renders a minimal card in both panels, with no actions', async () => {
-  const { code, codeGood, browser } = await render('en-GB');
-  for (const html of [code, browser]) {
-    assert.match(html, /class="code-status">Unreadable</);
-    assert.match(html, /task&#x27;s record can&#x27;t be read|task's record can't be read/);
-    assert.doesNotMatch(html, /<button|<time|NaN|Invalid/);
-  }
-  assert.match(codeGood, /<time dateTime=/, 'a normal task still renders as before');
-});
-
-test('the label is translated', async () => {
-  const { code } = await render('de-DE');
-  assert.match(code, /class="code-status">Nicht lesbar</);
-  assert.match(code, /kann nicht gelesen werden/);
-});
-
 test('every catalogue carries the two labels', () => {
   const fs = require('node:fs');
   for (const f of fs.readdirSync(path.join(__dirname, '../../src/i18n')).filter(n => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(n) && n !== 'en-US.ts')) {

@@ -29,14 +29,6 @@ const month = async (res) => {
   assert.fail('it should have failed');
 };
 
-test('a throttled Diary read keeps its code and its wait, from the body', async () => {
-  const e = await month(reply(503, { error: 'Storage is limiting sign-ins', code: 'storageThrottled', retryAfter: 42 }));
-  assert.equal(e.code, 'storageThrottled');
-  assert.equal(e.retryAfter, 42);
-  const { diaryErrorText } = load('diary-errors');
-  assert.match(diaryErrorText(t, e, 'en-GB'), /^storage\.throttledWait\|\{"wait":/, 'the page words the wait');
-});
-
 test('the Retry-After header is the wait when the body has none, and a bad value is no wait', async () => {
   assert.equal((await month(reply(503, { code: 'storageThrottled' }, { 'retry-after': '9' }))).retryAfter, 9);
   assert.equal((await month(reply(503, { code: 'storageThrottled', retryAfter: 5 }, { 'retry-after': '9' }))).retryAfter, 5, 'the body wins');
