@@ -1,7 +1,7 @@
 // #1545: the Recover panel's "Model loader" status, one line per engine. The model manager names each
 // engine with its container name (an internal service name), so a person sees "Engine 1" or "Engine 2"
 // instead; the loaded model's name is shown whole. Pure and free of React so the tests load it directly.
-import type { MessageKey, Params } from '../../i18n/core';
+import type { MessageKey, Params } from '../../shared/i18n/core';
 
 type Translator = (key: MessageKey, params?: Params) => string;
 

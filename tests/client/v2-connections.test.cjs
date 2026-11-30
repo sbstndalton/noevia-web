@@ -86,7 +86,7 @@ const dialogButton = (d, text) => d.qa('[role="alertdialog"] button').find((b) =
 const adminCalls = (d) => d.requests.filter((r) => r.url.startsWith('/api/admin/'));
 const stored = (d) => { const out = []; for (const store of [d.w.localStorage, d.w.sessionStorage]) for (let i = 0; i < store.length; i++) out.push(store.key(i), store.getItem(store.key(i))); return out.join('\n'); };
 const fakeTab = (d) => { const tab = { opener: 'x', closed: false, location: { href: '' }, close() { this.closed = true; } }; const opened = []; d.w.open = (...a) => { opened.push(a); return tab; }; return { tab, opened }; };
-async function fresh(d) { (await d.ssr('/src/request-cache.ts')).clearRequestCache(); d.w.localStorage.clear(); }
+async function fresh(d) { (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache(); d.w.localStorage.clear(); }
 async function openConnectors(d, props = {}) { await fresh(d); const { ConnectorsSection } = await d.ssr('/src/v2/shell/ConnectorsSection.tsx'); await d.mount(d.React.createElement(ConnectorsSection, props)); await d.settle(); }
 
 // ── 1. Pure rules ────────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
-import type { Space } from '../../spaces-api';
-import type { Specialist } from '../../specialists-api';
-import { COWORKER_BRIEF_MAX, COWORKER_GLYPH_MAX, COWORKER_NAME_MAX, type FormProblem } from '../../coworker-form';
+import type { Space } from '../../shared/spaces-api';
+import type { Specialist } from '../../shared/specialists-api';
+import { COWORKER_BRIEF_MAX, COWORKER_GLYPH_MAX, COWORKER_NAME_MAX, type FormProblem } from '../../shared/coworker-form';
 
 // Coworkers in v2: fixed wording and small pure rules, no React and no network. As in lib/spaces-model.ts, a server refusal is read only for its stable code.
 

@@ -1,6 +1,6 @@
-import { appLocale } from '../user-preferences';
+import { appLocale } from '../shared/user-preferences';
 import { passkeyDisplayName, providerDisplayName } from '../display-names';
-import { formatNumber } from '../number-format';
+import { formatNumber } from '../shared/number-format';
 import { McpStatus } from './McpStatus';
 import { openModelSettings } from '../models-open';
 import { ShellIcon } from './ShellIcon';
@@ -13,9 +13,9 @@ import SignedInDevices from './device/SignedInDevices';
 import { ModelsSummary } from './models/ModelsSummary';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import type { HealthState, InstalledModel, LiveStats, Project, Provider, RouteRule } from '../types';
-import { createInvitation, createRecovery, deleteProvider, deleteUser, fetchProfile, fetchProviders, fetchUsers, logout, passkeyRegistrationOptions, passkeyRegistrationVerify, removePasskey, revokeSession, setUserDisabled, updateFeatures } from '../api';
-import type { AuthUser, PasskeyInfo, SessionInfo } from '../api';
+import type { HealthState, InstalledModel, LiveStats, Project, Provider, RouteRule } from '../shared/types';
+import { createInvitation, createRecovery, deleteProvider, deleteUser, fetchProfile, fetchProviders, fetchUsers, logout, passkeyRegistrationOptions, passkeyRegistrationVerify, removePasskey, revokeSession, setUserDisabled, updateFeatures } from '../shared/api';
+import type { AuthUser, PasskeyInfo, SessionInfo } from '../shared/api';
 import { startRegistration } from '@simplewebauthn/browser';
 import { ProviderForm } from './ProviderForm';
 import { useFeatureFlags } from './features/useFeatureFlags';
@@ -23,9 +23,9 @@ import { DecisionServiceSettings } from './features/DecisionServiceSettings';
 import { FEATURES_CHANGED } from './features/api';
 import { afterLayoutSettles, pickFocusable } from '../focus-utils';
 import { StoragePicker } from './StoragePicker';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 import { liveEngineNote } from '../live-engine-note';
-import type { Translate } from '../i18n';
+import type { Translate } from '../shared/i18n';
 
 export interface SettingsViewProps {
   section?: string;

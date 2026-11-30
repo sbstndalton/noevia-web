@@ -15,15 +15,15 @@ import {
   fetchReasoningSettings, fetchRoutingDefault, fetchRoutingMode, fetchVaultMirrorPreferences, putRoutingDefault, revokeSession,
   removePasskey, saveFramingPreferences, saveRoutingMode, saveVaultMirrorPreferences, updateFeatures, updateProfile,
   type FramingPreferences, type PasskeyInfo, type RoutingModeSettings, type SessionInfo,
-} from '../../api';
-import { invalidateReasoningSettings } from '../../model-reads';
-import { modelDisplayName } from '../../model-display-name';
-import type { InstalledModel } from '../../types';
+} from '../../shared/api';
+import { invalidateReasoningSettings } from '../../shared/model-reads';
+import { modelDisplayName } from '../../shared/model-display-name';
+import type { InstalledModel } from '../../shared/types';
 import { useSession } from '../data/session';
 import { addPasskey } from '../data/passkeys';
 import { cleanPasskeyName, currentPasskeySupport, defaultPasskeyName, PASSKEY_IP_NOTE, PASSKEY_NAME_MAX } from '../lib/get-in-model';
 import { useUnfinishedSetting } from '../lib/unfinished';
-import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../user-preferences';
+import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../shared/user-preferences';
 import { notificationsEnabled, setNotificationsEnabled } from '../../components/notifications/notify';
 
 // Settings pages on the live endpoints. Connections (storage sign-in, Google Drive, Nextcloud, ChatGPT and AI services) are built here

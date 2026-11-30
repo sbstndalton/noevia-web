@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #548/#545: Load/Unload is an engine control. Laya (own sidecar), the in-use embedding/reranker
 // models (sidecarProtected) and presets whose model file is missing must not offer it, and a
 // missing-file preset is not offered for tuning either. Source-pattern test, like the other
@@ -6,7 +7,7 @@
 // qa/models-engine-controls.cjs.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const load = (f) => fs.readFileSync(path.join(__dirname, '../../src', f), 'utf8');
+const load = (f) => fs.readFileSync(srcPath(f), 'utf8');
 const src = load('components/models/LibraryTab.tsx');
 
 test('the Load/Unload button only renders when the model is not system, sidecar-protected or missing its file', () => {

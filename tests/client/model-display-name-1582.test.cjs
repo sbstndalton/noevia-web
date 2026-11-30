@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1582: Usage ("Favourite model") and Settings > Models & routing showed raw GGUF file identifiers
 // ("gemma-4-E2B_q4_0-it", "Qwen3.5-9B-UD-Q4_K_XL") as model labels.
 // The server sends no display name for an installed model (only its router id), so the fallback is:
@@ -12,7 +13,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 const SRC = path.join(__dirname, '../../src');
-const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+const read = (rel) => fs.readFileSync(srcPath(rel), 'utf8');
 
 function load(rel, requireMap = {}) {
   const exports_ = {};
@@ -81,13 +82,13 @@ test('#1582 two ids that would read the same keep their quantisation tag on the 
 
 test('#1582 the summary card and the Usage page show display names, not the raw ids', () => {
   const summary = read('components/models/ModelsSummary.tsx');
-  assert.match(summary, /import \{ displayNamer \} from '\.\.\/\.\.\/model-display-name';/);
+  assert.match(summary, /import \{ displayNamer \} from '\.\.\/\.\.\/shared\/model-display-name';/);
   assert.match(summary, /const nameOf = displayNamer\(/, 'one namer for the installed list and the roles, so clashes are seen together');
   assert.match(summary, /nameOf\(roles\.roles\.fast\)/);
   assert.match(summary, /nameOf\(roles\.roles\.smart\)/);
   assert.match(summary, /nameOf\(roles\.roles\.vision\)/);
   assert.match(summary, /installedSummary\(models\.map\(\(m\) => \(\{ \.\.\.m, name: nameOf\(m\.name\) \}\)\)/);
   const usage = read('components/UsageView.tsx');
-  assert.match(usage, /import \{ modelDisplayName \} from '\.\.\/model-display-name';/);
+  assert.match(usage, /import \{ modelDisplayName \} from '\.\.\/shared\/model-display-name';/);
   assert.match(usage, /value=\{data\.models\[0\]\?\.name \? modelDisplayName\(data\.models\[0\]\.name\) : '—'\}/);
 });

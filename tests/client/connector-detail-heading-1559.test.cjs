@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1559: a connector's own page (Google Drive, Nextcloud) kept the list heading "Connected" above its
 // back link, so it read as a list with one item open underneath. The heading is now the list's, and
 // only the list renders it. A layout is not measurable from Node, so these are source contracts on
@@ -8,8 +9,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '../../src');
-const connectors = fs.readFileSync(path.join(SRC, 'components/connectors/ConnectorsSettings.tsx'), 'utf8');
-const view = fs.readFileSync(path.join(SRC, 'components/plugins/PluginsView.tsx'), 'utf8');
+const connectors = fs.readFileSync(srcPath('components/connectors/ConnectorsSettings.tsx'), 'utf8');
+const view = fs.readFileSync(srcPath('components/plugins/PluginsView.tsx'), 'utf8');
 
 test('PluginsView no longer draws the Connected heading itself; it hands the heading to the connector list', () => {
   assert.doesNotMatch(view, /<h2 className="plugins-subhead">\{t\('customise\.connectedTitle'\)\}<\/h2>/, 'PluginsView still renders the heading above whatever the Connectors tab shows');

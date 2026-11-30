@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { invalidateCached } from '../../request-cache';
-import { WORKSPACE_KEY } from '../../api';
+import { invalidateCached } from '../../shared/request-cache';
+import { WORKSPACE_KEY } from '../../shared/api';
 
 /** Chats or projects changed outside the chat views (for example an import from Settings → Data).
  *  Same convention as noevia:models-changed: a window event, because App owns the lists and the

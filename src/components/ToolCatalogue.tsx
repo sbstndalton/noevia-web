@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FocusEvent, JSX, KeyboardEvent } from 'react';
-import { fetchPermittedTools, ToolsPreparingError } from '../api';
-import { filterCatalogue, placeCatalogue, type CatalogueEntry, type PermittedBox } from '../tool-catalogue';
-import type { ChatMode } from '../chat-mode';
+import { fetchPermittedTools, ToolsPreparingError } from '../shared/api';
+import { filterCatalogue, placeCatalogue, type CatalogueEntry, type PermittedBox } from '../shared/tool-catalogue';
+import type { ChatMode } from '../shared/chat-mode';
 import { ShellIcon } from './ShellIcon';
-import { useT } from '../i18n';
-import { isInAppBox, toolboxCopy, toolDescriptionText, toolReasonText } from '../toolbox-copy';
-import type { MessageKey } from '../i18n';
+import { useT } from '../shared/i18n';
+import { isInAppBox, toolboxCopy, toolDescriptionText, toolReasonText } from '../shared/toolbox-copy';
+import type { MessageKey } from '../shared/i18n';
 import { keepFocusOnMouseDown, shouldClosePanelOnBlur } from '../tool-catalogue-focus';
 
 const PERMISSION_LABEL: Record<CatalogueEntry['permission'], MessageKey> = {

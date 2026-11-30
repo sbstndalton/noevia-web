@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch, fetchWorkspace, saveProjectConfig } from '../../api';
-import { editOutcome, isCommitKey } from '../../memory-edit';
+import { apiFetch, fetchWorkspace, saveProjectConfig } from '../../shared/api';
+import { editOutcome, isCommitKey } from '../../shared/memory-edit';
 import { ConfirmDialog } from '../ContextMenu';
 import { notifyWorkspaceChanged, useWorkspaceChanged } from '../data/workspace-changed';
-import { useT } from '../../i18n';
+import { useT } from '../../shared/i18n';
 
 type Saved = { memories: string[]; useProjectMemories: boolean; updatedAt: number | null; maxItems: number; maxItemChars: number };
 type ProjectMemory = { id: string; name: string; memories: string[] };

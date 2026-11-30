@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Wrench } from 'lucide-react';
-import { fetchPermittedTools, ToolsPreparingError } from '../../api';
-import { t } from '../../i18n';
-import { isInAppBox, toolboxCopy } from '../../toolbox-copy';
-import type { PermittedBox } from '../../tool-catalogue';
+import { fetchPermittedTools, ToolsPreparingError } from '../../shared/api';
+import { t } from '../../shared/i18n';
+import { isInAppBox, toolboxCopy } from '../../shared/toolbox-copy';
+import type { PermittedBox } from '../../shared/tool-catalogue';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
 import { Input } from './ui/input';

@@ -9,7 +9,7 @@ import { useSpaceList } from '../data/spaces-data';
 import { shortAge, useWorkspace } from '../data/workspace';
 import { queueProjectChat } from '../data/new-chat';
 import { uid } from '../data/use-chat';
-import { listSpecialists, readSpecialist, type Specialist, type SpecialistList } from '../../specialists-api';
+import { listSpecialists, readSpecialist, type Specialist, type SpecialistList } from '../../shared/specialists-api';
 import { statusOf, validId } from '../lib/spaces-model';
 import { COWORKER_LOAD_FAILED, statusLine } from '../lib/coworkers-model';
 import { BackLink, Notice } from './space-parts';

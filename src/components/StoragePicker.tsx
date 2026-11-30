@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { cancelNextcloud, fetchStorage, pollNextcloud, saveStorage, startNextcloud, testStorage } from '../api';
-import type { NextcloudError, StorageConnection, StorageSaveResult } from '../api';
-import { useT } from '../i18n';
+import { cancelNextcloud, fetchStorage, pollNextcloud, saveStorage, startNextcloud, testStorage } from '../shared/api';
+import type { NextcloudError, StorageConnection, StorageSaveResult } from '../shared/api';
+import { useT } from '../shared/i18n';
 
 export interface StoragePickerProps {
   /** Called after storage is saved. Receives the saved connection. */

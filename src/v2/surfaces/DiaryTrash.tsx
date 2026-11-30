@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { plainError } from '../lib/errors';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { invalidateFileListings } from '../../diary-workspace';
+import { invalidateFileListings } from '../../shared/diary-workspace';
 import { listTrash, restoreFile, type TrashRecord } from '../data/diary-api';
 
 /**

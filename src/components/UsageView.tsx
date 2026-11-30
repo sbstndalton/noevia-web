@@ -1,14 +1,14 @@
-import { appLocale } from '../user-preferences';
+import { appLocale } from '../shared/user-preferences';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { fetchProfile, fetchUsage } from '../api';
-import type { UsageSummary, UsageTotals } from '../types';
-import { useT } from '../i18n';
-import { formatCompact } from '../number-format';
+import { fetchProfile, fetchUsage } from '../shared/api';
+import type { UsageSummary, UsageTotals } from '../shared/types';
+import { useT } from '../shared/i18n';
+import { formatCompact } from '../shared/number-format';
 import { revealLatestWeeks } from '../usage-heatmap-scroll';
 import { isCoarsePointerDevice } from '../composer-focus';
 import { groupUsageDaysByMonth } from '../usage-months';
-import { modelDisplayName } from '../model-display-name';
+import { modelDisplayName } from '../shared/model-display-name';
 import { UsageTouchMonths } from './UsageTouchMonths';
 
 const compact = (n: number): string => formatCompact(n, appLocale());

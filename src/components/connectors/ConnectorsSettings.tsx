@@ -1,15 +1,15 @@
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { ShellIcon } from '../ShellIcon';
 import { Switch } from '../Switch';
 import { MODE_LABEL, PermissionControl } from './PermissionControl';
 import type { ToolMode } from './PermissionControl';
-import { useT } from '../../i18n';
-import type { MessageKey, Translate } from '../../i18n';
-import '../../i18n/settings';
-import { formatNumber } from '../../number-format';
+import { useT } from '../../shared/i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
+import '../../shared/i18n/settings';
+import { formatNumber } from '../../shared/number-format';
 import { displayAddress } from '../../connector-address';
 import { TechnicalDetail } from '../TechnicalDetail';
 

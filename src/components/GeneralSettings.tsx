@@ -2,9 +2,9 @@ import { useEffect, useId, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import { SegmentedControl } from './SegmentedControl';
 import { LayoutModeChoice, layoutModeDescription } from './LayoutMode';
-import { fetchHealth, fetchProfile, fetchToolboxes, updateProfile } from '../api';
-import type { AuthUser } from '../api';
-import type { HealthState } from '../types';
+import { fetchHealth, fetchProfile, fetchToolboxes, updateProfile } from '../shared/api';
+import type { AuthUser } from '../shared/api';
+import type { HealthState } from '../shared/types';
 import { readPreference, writePreference } from '../preferences';
 import type { PreferenceName } from '../preferences';
 import { applyPalette, currentPalette, palettes } from '../appearance';
@@ -13,9 +13,9 @@ import { FAMILIES, FAMILY_SPECS } from '../theme-family';
 import type { Family } from '../theme-family';
 import { Logo } from './Icons';
 import { previewLogo } from '../logo-appearance';
-import { nextLogoPalette, type LogoPalette } from '../logo-calendar';
-import { useT } from '../i18n';
-import type { MessageKey, Translate } from '../i18n';
+import { nextLogoPalette, type LogoPalette } from '../shared/logo-calendar';
+import { useT } from '../shared/i18n';
+import type { MessageKey, Translate } from '../shared/i18n';
 
 /** The accent palettes, restored at the user's request (2026-09-18). Each name says what
  *  it looks like rather than what it is called internally. */

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ShellIcon } from './ShellIcon';
-import { calendarArrowStep, calendarDays, dayLabel, firstWeekday, localDay, monthLabel, shiftDay } from '../diary-data';
-import { useT } from '../i18n';
-import type { MessageKey } from '../i18n';
-import { appLocale } from '../user-preferences';
+import { calendarArrowStep, calendarDays, dayLabel, firstWeekday, localDay, monthLabel, shiftDay } from '../shared/diary-data';
+import { useT } from '../shared/i18n';
+import type { MessageKey } from '../shared/i18n';
+import { appLocale } from '../shared/user-preferences';
 type Props = { month: string; today: string; days: Record<string,string>; busy: boolean; ready?: boolean; failed?: boolean; navigate: (month: string, day?: string) => void;
   /** #1518: the day that last had focus (the one opened, when coming back from it). Owned by DiaryView so it survives the grid unmounting. */
   focusDay?: string | null; onFocusDay?: (day: string) => void; onRetry?: () => void };

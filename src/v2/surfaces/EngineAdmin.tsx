@@ -5,12 +5,12 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { isResident, isSleeping } from '../../model-residency';
-import { isSystemModel } from '../../model-system';
-import { bytesToModelSizeGB, formatModelSizeGB } from '../../model-size';
-import { notifyModelsChanged } from '../../models-changed';
-import { appLocale } from '../../user-preferences';
-import type { InstalledModel } from '../../types';
+import { isResident, isSleeping } from '../../shared/model-residency';
+import { isSystemModel } from '../../shared/model-system';
+import { bytesToModelSizeGB, formatModelSizeGB } from '../../shared/model-size';
+import { notifyModelsChanged } from '../../shared/models-changed';
+import { appLocale } from '../../shared/user-preferences';
+import type { InstalledModel } from '../../shared/types';
 import {
   ModelOpError, deleteKind, deleteModel, fetchBudget, fetchIdle, fetchModelFiles, fileForModel, loadOrUnload, pruneMissing,
   reloadPresets, roleLabel, rolesHeldBy, saveBudget, saveIdle, serviceIsReleasing, whileServiceHolds, type BudgetInfo, type DeleteKind, type IdleInfo, type ModelFile,

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { ShellIcon } from '../ShellIcon';
 import { ago, errorText, gib, mm, num, tokens, unitLabel } from './mm';
-import { fetchInstalledModels } from '../../api';
-import { splitChatSections } from '../../model-kind';
-import { useT } from '../../i18n';
+import { fetchInstalledModels } from '../../shared/api';
+import { splitChatSections } from '../../shared/model-kind';
+import { useT } from '../../shared/i18n';
 import { benchStatus } from './mm-text';
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 
 type Prompt = { id: number; name: string; body: string };
 type Job = { run_id: number; status: string; backend: string; total: number; done: number; current: string; error: string; unit: string; lines: string[]; pct: number; elapsed: number; eta: number; active: boolean };

@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
-const result={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'../../src/chat-title.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:result});
+const result={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'../../src/shared/chat-title.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:result});
 test('first-prompt edits update derived titles while later edits and custom names survive',()=>{
  const first={role:'user',content:'Original prompt'},reply={role:'assistant',content:'Answer'};
  assert.equal(result.titleAfterSend('Original prompt',[first,reply],[],'Corrected prompt'),'Corrected prompt');

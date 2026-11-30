@@ -32,7 +32,7 @@ test('#2475: Remove on a source stages a confirmation instead of patching the pr
 
 test('#2475: the confirm text exists in every shipped locale', () => {
   for (const loc of ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE']) {
-    const src = read(`src/i18n/${loc}.ts`);
+    const src = read(`src/shared/i18n/${loc}.ts`);
     for (const key of ['projects.view.removeSourceTitle', 'projects.view.removeSourceBody']) assert.match(src, new RegExp(`'${key.replace(/\./g, '\\.')}': `), `${loc} ${key}`);
     assert.match(src, /\{name\}/);
   }

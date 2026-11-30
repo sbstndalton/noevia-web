@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { JSX, RefObject } from 'react';
-import { listSpaces, type Space } from '../../spaces-api';
-import { readSpecialist, type Specialist } from '../../specialists-api';
+import { listSpaces, type Space } from '../../shared/spaces-api';
+import { readSpecialist, type Specialist } from '../../shared/specialists-api';
 import type { PageDraft } from '../../coworker-conversation';
-import { showDirectionControls } from '../../visible-controls';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
+import { showDirectionControls } from '../../shared/visible-controls';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
 
 /** The approval card of `space_page_save` in a coworker's conversation (#2446): the title, the Space it would be saved
  *  to and the whole draft, with "Approve & save" and "Decline". It is the card the person decides on, so the draft is

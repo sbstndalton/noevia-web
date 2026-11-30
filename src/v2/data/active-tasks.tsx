@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { useSession } from './session';
 import { useFeature } from './features';
 import { parseActiveTasks, type ActiveTask } from '../../components/code/active-tasks';

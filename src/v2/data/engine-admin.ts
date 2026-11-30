@@ -1,8 +1,8 @@
-import { apiFetch, fetchAutoRoles } from '../../api';
+import { apiFetch, fetchAutoRoles } from '../../shared/api';
 import { fetchAssignments } from '../../components/models/assignments';
 import { mm } from '../../components/models/mm';
 import { httpErrorMessage, readErrorBody, runDeleteModelFiles } from '../../components/models/delete-model-sequence';
-import type { InstalledModel } from '../../types';
+import type { InstalledModel } from '../../shared/types';
 
 // F3 load/unload, F4 delete and clean up, F10 memory budget, idle unload and preset reload: the requests of classic's Models page
 // (components/models/LibraryTab.tsx and ModelsSettings.tsx), on the same routes with the same bodies. Administrators only (the

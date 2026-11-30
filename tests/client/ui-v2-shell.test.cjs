@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // Noevia UI v2 Phase 1 shell (src/v2): locked token contract and the ⚙ anti-bug lint rules from
 // OPUS-DESIGN-SPEC §2 and §6.
 const test = require('node:test');
@@ -9,7 +10,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
-const V2 = path.join(ROOT, 'src', 'v2');
+const V2 = srcPath('v2');
 const LINT = path.join(ROOT, 'scripts', 'lint-v2.cjs');
 const tokens = fs.readFileSync(path.join(V2, 'tokens.css'), 'utf8');
 
@@ -85,7 +86,7 @@ test('the legacy client build is isolated from the v2 shell', () => {
   assert.doesNotMatch(legacy, /tailwind|ui-v2/);
   for (const file of fs.readdirSync(path.join(ROOT, 'src'))) {
     if (!/\.tsx?$/.test(file)) continue;
-    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'src', file), 'utf8'), /from ['"]\.\/v2\//, file);
+    assert.doesNotMatch(fs.readFileSync(srcPath(file), 'utf8'), /from ['"]\.\/v2\//, file);
   }
 });
 

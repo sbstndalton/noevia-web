@@ -1,4 +1,4 @@
-import type { Message } from '../../types';
+import type { Message } from '../../shared/types';
 
 // C16 The speed line under a reply. Classic's live stats bar (StatsBar.tsx) shows tokens per second, time to the first word, the GPU and the speed-up
 // ("MTP") acceptance. v2 shows the reply's own figures in one quiet line, in plain words; the engine and GPU figures stay in the Engine page's strip. A figure

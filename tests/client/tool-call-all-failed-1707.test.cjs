@@ -1,8 +1,9 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1707: a fetch/extract result where every URL is in failed_results (and none in results) is a failed
 // call, not "0 results"; some URLs failing stays a success with a note. Synthetic results only.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
-const src = (p) => fs.readFileSync(path.join(__dirname, '../../src', p), 'utf8');
+const src = (p) => fs.readFileSync(srcPath(p), 'utf8');
 const summary = {};
 new Function('exports', ts.transpileModule(src('tool-result-summary.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(summary);
 const { summariseToolResult } = summary;
@@ -39,7 +40,7 @@ test('#1707 row state: all failed is the error state, partial and empty successe
 });
 
 test('#1707 every catalogue words the all-failed and some-failed previews', () => {
-  for (const f of fs.readdirSync(path.join(__dirname, '../../src/i18n')).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts')) {
+  for (const f of fs.readdirSync(path.join(__dirname, '../../src/shared/i18n')).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts')) {
     for (const key of ['allFailed.one', 'allFailed.other', 'someFailed.one', 'someFailed.other']) {
       assert.match(src(`i18n/${f}`), new RegExp(`'chat\\.toolCalls\\.summary\\.${key.replace('.', '\\.')}': "[^"]*\\{count\\}[^"]*"`), `${f} ${key}`);
     }

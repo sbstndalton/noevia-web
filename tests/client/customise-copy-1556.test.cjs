@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1556: Customise copy used internal jargon ("Enabled versions guide replies", "instruction
 // skills", "this noevia", "this deployment", "Each MCP server is a toolbox a project chooses") and
 // the sidebar footer opened with "MCP ·" and closed with "(built-in)". The English reads plainly, the
@@ -17,7 +18,7 @@ function load(relPath, resolveDir) {
   if (cache[full]) return cache[full];
   const exports = {};
   cache[full] = exports;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, full + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(srcPath(full + '.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const here = path.posix.dirname(full);

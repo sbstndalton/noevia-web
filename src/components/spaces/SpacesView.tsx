@@ -4,9 +4,9 @@
 // (App.tsx's capability gate).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
-import { listSpaces, readPage, SpacesError, type Page, type SpaceList } from '../../spaces-api';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
+import { listSpaces, readPage, SpacesError, type Page, type SpaceList } from '../../shared/spaces-api';
 import { EmptyState } from '../EmptyState';
 import { PageEditor } from './PageEditor';
 import { SpaceLibrary } from './SpaceLibrary';

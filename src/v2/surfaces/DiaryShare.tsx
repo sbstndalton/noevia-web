@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 import { plainError } from '../lib/errors';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';

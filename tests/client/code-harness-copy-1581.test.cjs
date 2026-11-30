@@ -23,7 +23,7 @@ function load(rel) {
 const en = catalogue('en-GB');
 // The same contract as translate(): the key itself when a locale has no text for it.
 const t = (key) => en[key] ?? key;
-const copy = load('src/code-panel-copy.ts');
+const copy = load('src/shared/code-panel-copy.ts');
 const ENV_LIKE = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/;
 
 test('#1581 the harness is named in plain words, not by its product id and version', () => {
@@ -89,7 +89,7 @@ test('#1581 the sandbox note names no environment variable and no harness jargon
 
 test('#1581 the Code panel uses the plain names and offers only the modes that are available', () => {
   const src = read('src/components/code/CodePanel.tsx');
-  assert.match(src, /from '\.\/\.\.\/\.\.\/code-panel-copy'|from '\.\.\/\.\.\/code-panel-copy'/);
+  assert.match(src, /from '\.\/\.\.\/\.\.\/shared\/code-panel-copy'|from '\.\.\/\.\.\/shared\/code-panel-copy'/);
   assert.match(src, /harnessName\(/, 'the harness is named through the plain-name helper');
   assert.match(src, /offeredPreparations\(state\.promptPreparation\)/, 'the preparation list is filtered to the offered modes');
   assert.doesNotMatch(src, /h\.label\}\{h\.version/, 'the select no longer prints the version beside the label');

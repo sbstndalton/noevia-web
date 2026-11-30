@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #640 (sentences with sizes in the interface language), #643 (every stored sender token, including
 // the pending "Auto (Fast/Smart)"), #644 (the reply timer starts at 0 s), #645 (toolset names and French
 // wording). Loads the real catalogues and the small pure modules from source, like
@@ -12,7 +13,7 @@ function load(file) {
   file = path.posix.normalize(file);
   if (cache[file]) return cache[file];
   const exports_ = {}; cache[file] = exports_;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const here = path.posix.dirname(file);
   vm.runInNewContext(code, { exports: exports_, Intl, Map, Number, Object, Error, console, Promise, TextEncoder,
     require: (m) => { if (!/^\.\.?\//.test(m)) throw Error('unexpected import ' + m); return load(path.posix.join(here, m)); } });
@@ -74,7 +75,7 @@ test('#644 the start time is taken on the render where streaming turns on, and k
 });
 
 test('#644 ChatView takes the start while rendering, not in an effect', () => {
-  const src = fs.readFileSync(path.join(SRC, 'components/ChatView.tsx'), 'utf8');
+  const src = fs.readFileSync(srcPath('components/ChatView.tsx'), 'utf8');
   assert.match(src, /streamStart\.current = nextStreamStart\(/);
   assert.doesNotMatch(src, /useEffect\(\(\) => \{\s*if \(streaming\) streamStart\.current/);
 });
@@ -159,7 +160,7 @@ test('#640 the local Diary folder limits are worded in the interface language', 
 
 test('#640 the real throwers attach the limit, and an English caller still gets the sentence', async () => {
   const workspace = (() => {
-    const code = ts.transpileModule(fs.readFileSync(path.join(SRC, 'diary-workspace.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const code = ts.transpileModule(fs.readFileSync(srcPath('diary-workspace.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const exports_ = {};
     vm.runInNewContext(code, { exports: exports_, require: () => ({ apiFetch() {}, cached: (_k, run) => run(), invalidateCachedPrefix() {} }), TextEncoder, DOMException, window: {}, Date, console });
     return exports_;

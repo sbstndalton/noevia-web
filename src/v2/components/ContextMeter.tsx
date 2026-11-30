@@ -6,8 +6,8 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from './ui/alert-dialog';
-import { formatCompact, formatPercent } from '../../number-format';
-import { appLocale } from '../../user-preferences';
+import { formatCompact, formatPercent } from '../../shared/number-format';
+import { appLocale } from '../../shared/user-preferences';
 import type { ContextState } from '../data/context-meter';
 import { COMPACT_CONFIRM, meterSentence, partWord } from '../lib/context-model';
 

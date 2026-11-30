@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // sbstndalton/noevia#2115 review: the "waiting for the local model" and "loading the model" status lines describe a wait.
 // The server sends no further status once the model is granted or loaded, so the line must end when the answer starts,
 // not stay beside the streamed text until done. Runs the real reply-status and chat-labels from source and plays a
@@ -12,7 +13,7 @@ function load(file) {
   file = path.posix.normalize(file);
   if (cache[file]) return cache[file];
   const exports_ = {}; cache[file] = exports_;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const here = path.posix.dirname(file);
   vm.runInNewContext(code, { exports: exports_, Intl, Map, Number, Object, Error, TypeError, console, Promise, TextEncoder,
     require: (m) => { if (!/^\.\.?\//.test(m)) throw Error('unexpected import ' + m); return load(path.posix.join(here, m)); } });
@@ -137,7 +138,7 @@ test('noevia#2115 every locale words a wait with no place in the queue without a
 });
 
 test('noevia#2115 the chat view announces a wait once, politely, from a region whose text does not change with the tick', () => {
-  const view = fs.readFileSync(path.join(SRC, 'components/ChatView.tsx'), 'utf8');
+  const view = fs.readFileSync(srcPath('components/ChatView.tsx'), 'utf8');
   const region = view.match(/<span className="sr-only" role="status" aria-live="polite"[^>]*>\{m\.processingStatusId === 'waitingForModel'[^}]*\}<\/span>/);
   assert.ok(region, 'a polite status region for the waiting state');
   assert.doesNotMatch(region[0], /processingStatusDetail|waitedSeconds|autoFocus|focus\(/, 'the announcement does not change with the wait or take focus');

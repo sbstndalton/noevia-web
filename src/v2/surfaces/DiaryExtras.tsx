@@ -8,9 +8,9 @@ import { UploadList } from './ProjectFiles';
 import { UPLOAD_LIMITS_NOTE, deleteCopy, fileRows, type FileRow } from '../lib/projects-model';
 import { realUploadApi, useProjectUploads, type UploadApi } from '../data/project-uploads';
 import { fetchExtras, setUpExtras } from '../data/diary-api';
-import { deleteProjectFile, deleteProjectImage, fetchToolboxes, saveProjectConfig } from '../../api';
-import { filesAfterRemoval } from '../../project-files';
-import type { Project } from '../../types';
+import { deleteProjectFile, deleteProjectImage, fetchToolboxes, saveProjectConfig } from '../../shared/api';
+import { filesAfterRemoval } from '../../shared/project-files';
+import type { Project } from '../../shared/types';
 
 const LOAD_FAILED = 'The extra attachments could not be loaded. Try again.';
 const SETUP_FAILED = 'The extra attachments could not be set up. Nothing was changed. Try again.';

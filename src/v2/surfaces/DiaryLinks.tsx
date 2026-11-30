@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { plainError } from '../lib/errors';
 import { Button } from '../components/ui/button';
-import { listFiles, readFile } from '../../diary-workspace';
-import { searchMarkdownFolder } from '../../diary-file-search';
+import { listFiles, readFile } from '../../shared/diary-workspace';
+import { searchMarkdownFolder } from '../../shared/diary-file-search';
 import { linkedNotes, titleOf } from '../lib/diary-files-model';
 
 /**

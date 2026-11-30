@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { Message } from './types';
+import type { Message } from './shared/types';
 
 /** Chats whose transcript is saved once the render that holds their latest messages commits (kept
  *  out of state updaters, which StrictMode runs twice). A chat is marked after the update that

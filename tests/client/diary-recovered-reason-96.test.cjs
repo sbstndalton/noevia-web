@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #96: a recovered (reloaded) failed Diary row carries the same `code` and `reason` the live stream error
 // carried (core#231). recoverDiaryTurns words it through the same diary-errors.ts mapping as the live error, so
 // a reloaded chat_timeout or length_cap row shows the same sentence as live. A row without them keeps today's text.
@@ -9,7 +10,7 @@ const cache = {};
 function load(file) {
   if (cache[file]) return cache[file];
   const exports_ = {}; cache[file] = exports_;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports: exports_, Intl, Number, Object, Error, String, Set, require: (m) => load(path.posix.join(path.posix.dirname(file), m).replace(/^\.\//, '')) });
   return exports_;
 }
@@ -64,7 +65,7 @@ test('a row whose live sentence needs the model name keeps its own text, and row
   assert.equal(notice(complete), 'Diary entry saved.');
 });
 test('the Diary screen passes the live mapping when it recovers rows', () => {
-  const view = fs.readFileSync(path.join(SRC, 'components/DiaryView.tsx'), 'utf8');
+  const view = fs.readFileSync(srcPath('components/DiaryView.tsx'), 'utf8');
   assert.match(view, /recoverDiaryTurns\(exchanges,\s*failure\s*=>\s*diaryErrorText\(t,\s*failure,\s*appLocale\(\)\)\)/);
 });
 

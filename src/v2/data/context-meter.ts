@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchContextWindow, streamChat } from '../../api';
-import type { ContextMeter, Message } from '../../types';
+import { fetchContextWindow, streamChat } from '../../shared/api';
+import type { ContextMeter, Message } from '../../shared/types';
 import { meterView, COMPACTABLE_MESSAGES, type MeterView } from '../lib/context-model';
 
 export interface ContextState {

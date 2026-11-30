@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import type { ReactNode } from 'react';
-import { t } from '../i18n';
+import { t } from '../shared/i18n';
 
 /** Keep settings navigation and Close usable if an individual panel fails. */
 export class SettingsPanelBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {

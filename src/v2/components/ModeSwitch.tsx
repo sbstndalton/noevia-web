@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react';
-import { MODE_LABELS, decideDispatch, type ChatMode } from '../../chat-mode';
+import { MODE_LABELS, decideDispatch, type ChatMode } from '../../shared/chat-mode';
 import type { TaskAccess } from '../data/task-access';
 import { cn } from '../lib/utils';
 import { go } from '../shell/routes';

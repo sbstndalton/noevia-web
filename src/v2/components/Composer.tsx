@@ -7,8 +7,8 @@ import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { ModelPicker } from './ModelPicker';
-import type { Project } from '../../types';
-import { composerKeyAction, sendHint, useAccountPreferences } from '../../user-preferences';
+import type { Project } from '../../shared/types';
+import { composerKeyAction, sendHint, useAccountPreferences } from '../../shared/user-preferences';
 import { useShowUnfinished } from '../lib/unfinished';
 import { useShell } from '../shell/shell-context';
 import { ProjectUploadStrip, UploadList } from '../surfaces/ProjectFiles';
@@ -18,7 +18,7 @@ import { attachWhere, clipboardFiles, pastedName, pictureCapNote } from '../lib/
 import { useDraft } from '../data/chat-draft';
 import { SkillPinSelect } from './SkillPin';
 import { ToolsMenu } from './ToolsMenu';
-import type { SkillPinOption } from '../../skill-pin-options';
+import type { SkillPinOption } from '../../shared/skill-pin-options';
 
 interface Props {
   placeholder?: string;

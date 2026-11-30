@@ -4,11 +4,11 @@
 // routing modes are off on the server.
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { fetchRoutingMode, saveProjectConfig } from '../api';
-import type { RoutingModeId, RoutingModeSettings } from '../api';
-import type { Project } from '../types';
+import { fetchRoutingMode, saveProjectConfig } from '../shared/api';
+import type { RoutingModeId, RoutingModeSettings } from '../shared/api';
+import type { Project } from '../shared/types';
 import { RoutingModeChoice, ROUTING_MODES, useRoutingModeLabel } from './RoutingModeChoice';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 export function ProjectRoutingMode({ project, disabled = false, onChanged }: {
   project: Project; disabled?: boolean; onChanged: () => void | Promise<unknown>;

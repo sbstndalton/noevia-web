@@ -19,10 +19,10 @@ async function render(locale, project) {
     set('localStorage', { getItem: (key) => (key === 'noevia:account-preferences' ? JSON.stringify({ locale }) : null), setItem() {}, removeItem() {} });
     // Node has a read-only global navigator; define over it and restore it afterwards.
     set('navigator', { language: locale, languages: [locale] });
-    const core = await server.ssrLoadModule('/src/i18n/core.ts');
+    const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
     if (locale !== 'en-GB') {
       const name = locale.replace('-', '_').toUpperCase();
-      core.registerCatalogue(locale, (await server.ssrLoadModule(`/src/i18n/${locale}.ts`))[name]);
+      core.registerCatalogue(locale, (await server.ssrLoadModule(`/src/shared/i18n/${locale}.ts`))[name]);
     }
     const { ProjectView } = await server.ssrLoadModule('/src/components/ProjectView.tsx');
     const React = require('react');

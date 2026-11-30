@@ -1,5 +1,5 @@
-import { latestMeasurement, newerMeter, unmeasuredTokens } from '../../context-meter';
-import type { ContextMeter, Message } from '../../types';
+import { latestMeasurement, newerMeter, unmeasuredTokens } from '../../shared/context-meter';
+import type { ContextMeter, Message } from '../../shared/types';
 
 // C15: how full the model's memory for one chat is. The arithmetic is classic's (ChatContext.tsx): the server's measurement,
 // plus what has been written since it measured, against the limit. Pure so the thresholds are tested without a page.

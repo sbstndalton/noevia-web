@@ -4,8 +4,8 @@
 // in Settings it means "as before", in a chat it means "follow my default".
 import { useId } from 'react';
 import type { JSX } from 'react';
-import type { RoutingModeId } from '../api';
-import { useT } from '../i18n';
+import type { RoutingModeId } from '../shared/api';
+import { useT } from '../shared/i18n';
 
 export const ROUTING_MODES: RoutingModeId[] = ['local', 'cloud', 'hybrid'];
 const MODE_KEY = { local: 'rmode.local', cloud: 'rmode.cloud', hybrid: 'rmode.hybrid' } as const;

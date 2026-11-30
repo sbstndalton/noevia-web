@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { apiFetch, fetchProfile } from '../api';
-import type { InstalledModel } from '../types';
-import { useT } from '../i18n';
+import { apiFetch, fetchProfile } from '../shared/api';
+import type { InstalledModel } from '../shared/types';
+import { useT } from '../shared/i18n';
 export function MtpControl({model,onChanged}:{model:InstalledModel;onChanged:()=>void}) {
   const [enabled,setEnabled]=useState(model.mtp?.enabled ?? false);
   const [admin,setAdmin]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');

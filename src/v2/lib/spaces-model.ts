@@ -1,5 +1,5 @@
-import type { SaveFault, SaveStatus } from '../../page-autosave';
-import { PAGE_BYTES_MAX, PAGE_TITLE_MAX, SPACE_NAME_MAX } from '../../spaces-limits';
+import type { SaveFault, SaveStatus } from '../../shared/page-autosave';
+import { PAGE_BYTES_MAX, PAGE_TITLE_MAX, SPACE_NAME_MAX } from '../../shared/spaces-limits';
 
 // Spaces in v2: the plain-English wording and the small pure rules the screens share. No React and no network, so the node tests load this file directly.
 // Every sentence here is fixed. A refusal from the server is read only for its stable `code` (and status); its message text is never shown (that text can

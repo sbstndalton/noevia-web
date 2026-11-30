@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #2237: a document whose reading service was away is `queued` (one state), worded as waiting, never as
 // "Not readable · fetch failed". #2232: a Diary that is down answers 503 `diaryUnavailable`, which the page
 // words itself instead of showing "Internal error".
@@ -10,7 +11,7 @@ const cache = {};
 function load(file) {
   if (cache[file]) return cache[file];
   const exports_ = {}; cache[file] = exports_;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports: exports_, Intl, Number, Object, Error, String, Set, require: (m) => load(path.posix.join(path.posix.dirname(file), m).replace(/^\.\//, '')) });
   return exports_;
 }
@@ -52,20 +53,20 @@ test('a write that timed out says the change may not have been saved, never "try
   assert.doesNotMatch(EN_GB_DIARY['diary.errors.diaryDownWrite'], /Nothing was saved|Try again shortly/);
   assert.doesNotMatch(EN_GB_DIARY['diary.errors.diaryDown'], /saved/i, 'a read or listing has no save wording');
   // The request error marks a PUT and a non-read POST as writes, and a listing or file read as reads.
-  const src = fs.readFileSync(path.join(SRC, 'diary-workspace.ts'), 'utf8');
+  const src = fs.readFileSync(srcPath('diary-workspace.ts'), 'utf8');
   assert.match(src, /method === 'PUT' \|\| \(method === 'POST' && path !== 'file'\)/);
 });
 
 test('streamChat keeps the code of a refused Diary exchange so it is worded as a write', () => {
-  const api = fs.readFileSync(path.join(SRC, 'api.ts'), 'utf8');
+  const api = fs.readFileSync(srcPath('api.ts'), 'utf8');
   assert.match(api, /Object\.assign\(new Error\(message\), \{ code, write: !!body\.files \}\)/);
 });
 
 test('a queued record that still has earlier text says so first; the composer tells the person', () => {
   const stale = { name: 'a.pdf', content: 'earlier', document: { ...queued.document, stale: true } };
   assert.match(sourceStatus(stale), /^Using previous text · Waiting for document reading/);
-  assert.match(fs.readFileSync(path.join(SRC, 'components/ComposerActions.tsx'), 'utf8'), /uploadWaitingReason\(result, t\)[\s\S]{0,80}notices\.push/);
-  assert.match(fs.readFileSync(path.join(SRC, 'components/data/RetentionSetting.tsx'), 'utf8'), /if \(!r\.ok\) \{ notifyWorkspaceChanged\(\)/);
+  assert.match(fs.readFileSync(srcPath('components/ComposerActions.tsx'), 'utf8'), /uploadWaitingReason\(result, t\)[\s\S]{0,80}notices\.push/);
+  assert.match(fs.readFileSync(srcPath('components/data/RetentionSetting.tsx'), 'utf8'), /if \(!r\.ok\) \{ notifyWorkspaceChanged\(\)/);
 });
 
 test('the new sentences exist in every catalogue', () => {
@@ -77,21 +78,21 @@ test('the new sentences exist in every catalogue', () => {
 });
 
 test('GET helpers keep the server code so the Diary page can word it', () => {
-  const api = fs.readFileSync(path.join(SRC, 'api.ts'), 'utf8');
+  const api = fs.readFileSync(srcPath('api.ts'), 'utf8');
   const getJson = api.slice(api.indexOf('async function getJson'), api.indexOf('async function getJson') + 400);
   assert.match(getJson, /failureFromResponse\(res/);
 });
 
 // Runs the real uploadAttachments (composer) with fakes for its imports, as attachment-chip-stored-name does.
 test('a queued document attached from the composer gets a waiting notice, and a ready one none (#2237)', async () => {
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, 'components/ComposerActions.tsx'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath('components/ComposerActions.tsx'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const real = load('source-status');
   const fakes = {
     react: { useEffect() {}, useId() {}, useRef() {}, useState() {} }, 'react/jsx-runtime': { jsx() {}, jsxs() {}, Fragment: {} },
-    '../api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile: async (_id, body) => (body.name.startsWith('q') ? { document: queued.document, attachment: { state: 'queued', group: 'Documents' } } : { document: { state: 'ready' }, attachment: { state: 'ready', group: 'Documents' } }) },
-    '../sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 }, '../project-files': load('project-files'),
-    '../user-preferences': { appLocale: () => undefined }, './ShellIcon': { ShellIcon() {} }, '../source-status': real,
-    '../number-format': { formatPercent: () => '' }, '../i18n': { useT: () => t }, '../toolbox-copy': { toolboxCopy() {} },
+    '../shared/api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile: async (_id, body) => (body.name.startsWith('q') ? { document: queued.document, attachment: { state: 'queued', group: 'Documents' } } : { document: { state: 'ready' }, attachment: { state: 'ready', group: 'Documents' } }) },
+    '../shared/sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 }, '../shared/project-files': load('project-files'),
+    '../shared/user-preferences': { appLocale: () => undefined }, './ShellIcon': { ShellIcon() {} }, '../shared/source-status': real,
+    '../shared/number-format': { formatPercent: () => '' }, '../shared/i18n': { useT: () => t }, '../shared/toolbox-copy': { toolboxCopy() {} },
     '../tools-mode': { toolsModeOf: () => 'manual' }, './SegmentedControl': { SegmentedControl() {} },
   };
   const exports_ = {};

@@ -1,9 +1,9 @@
 import type { JSX } from 'react';
 import { ShellIcon } from '../ShellIcon';
 import { filterShortcuts, referenceShortcuts } from './shortcuts';
-import { useAccountPreferences } from '../../user-preferences';
-import { localiseKeys, useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { useAccountPreferences } from '../../shared/user-preferences';
+import { localiseKeys, useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 
 // The reference rows are built in English from the handler table; their text is looked up here.
 const LABEL_KEYS: Record<string, MessageKey> = {

@@ -1,6 +1,6 @@
 // D11: a project's instruction skills (Markdown files the person reviews and switches on). Pure wording and rules, loaded directly by
 // tests/client/v2-project-skills.test.cjs. The server decides what a skill is; this only turns its record into plain words.
-import type { SkillManifest } from '../../api-contract';
+import type { SkillManifest } from '../../shared/api-contract';
 import { plainError } from './errors';
 
 export type SkillStatus = 'review' | 'updated' | 'enabled' | 'disabled' | 'invalid';

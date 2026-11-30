@@ -40,7 +40,7 @@ test('a failed Task start shows its sentence once, in the failure card, with no 
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
     const { ChatView } = await server.ssrLoadModule('/src/components/ChatView.tsx');
-    const { coworkStartFailure } = await server.ssrLoadModule('/src/failure-copy.ts');
+    const { coworkStartFailure } = await server.ssrLoadModule('/src/shared/failure-copy.ts');
     const sentence = 'Cowork task did not start — repository not found';
     const reply = { id: 'a1', role: 'assistant', senderLabel: 'Cowork', ...coworkStartFailure(sentence, 'acme/app') };
     const html = renderToStaticMarkup(React.createElement(ChatView, props([{ id: 'u1', role: 'user', content: 'fix it' }, reply])));

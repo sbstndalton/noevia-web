@@ -20,7 +20,7 @@ async function withSettingsView(fn) {
     // lazy import of the segment does — without it, serviceStatus.* keys render as their own
     // literal key names (see i18n.test.cjs: "without the view code an unknown key renders as the
     // key"), which would make this test pass on a broken translation too.
-    await server.ssrLoadModule('/src/i18n/settings/index.ts');
+    await server.ssrLoadModule('/src/shared/i18n/settings/index.ts');
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
     const { SettingsView } = await server.ssrLoadModule('/src/components/SettingsView.tsx');

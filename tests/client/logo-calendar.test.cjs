@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,9 +8,9 @@ const vm = require('node:vm');
 const ts = require('typescript');
 function load(file, extra = {}, deps = {}) {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src', file), 'utf8'), {
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText, { exports, require: m => deps[m] ?? require(m), ...extra });
+  }).outputText, { exports, require: m => deps[m] ?? deps[m.replace('./shared/', './')] ?? require(m), ...extra });
   return exports;
 }
 const calendar = load('logo-calendar.ts');

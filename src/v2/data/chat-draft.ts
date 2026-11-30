@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react';
-import { claimDrafts, clearDraft, readDraft, writeDraft } from '../../chat-drafts';
-import { readLastPlace } from '../../last-view';
+import { claimDrafts, clearDraft, readDraft, writeDraft } from '../../shared/chat-drafts';
+import { readLastPlace } from '../../shared/last-view';
 import { SessionContext } from './session';
 
 // C23: a half-typed message is kept per chat (classic's chat-drafts.ts: localStorage, capped, cleared on sign-out) and comes

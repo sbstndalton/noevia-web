@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const sidebar = fs.readFileSync(path.join(__dirname, '../../src/components/Sidebar.tsx'), 'utf8');
-const api = fs.readFileSync(path.join(__dirname, '../../src/api.ts'), 'utf8');
+const api = fs.readFileSync(path.join(__dirname, '../../src/shared/api.ts'), 'utf8');
 
 test('the client asks the server for message-text matches, encoded, and keeps only the answer for the current query', () => {
   assert.match(api, /export function searchChatText\(text: string\): Promise<\{ chats: string\[\]; truncated: boolean \}> \{/);

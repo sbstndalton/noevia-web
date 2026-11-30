@@ -6,10 +6,10 @@
 // which account it will sign in to: on a shared browser that may not be theirs.
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, JSX } from 'react';
-import { useT } from '../../i18n';
-import { appLocale } from '../../user-preferences';
-import { fetchSession, logout } from '../../api';
-import type { AuthUser } from '../../api';
+import { useT } from '../../shared/i18n';
+import { appLocale } from '../../shared/user-preferences';
+import { fetchSession, logout } from '../../shared/api';
+import type { AuthUser } from '../../shared/api';
 import { DeviceApiError, decideDeviceCode, formatCodeInput, lookupDeviceCode } from './device-api';
 import type { DeviceRequest } from './device-api';
 

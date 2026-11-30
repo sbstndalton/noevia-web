@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #366: Plugins → Added's empty state ("No MCP servers added yet") used to read as a flat
 // contradiction next to the sidebar's server count, with no way to reconcile the two. It now says
 // built-in servers are always on and links to where they're listed (Service status). isAdmin and
@@ -20,7 +21,7 @@ function load(relPath, resolveDir) {
   if (cache[full]) return cache[full];
   const exports = {};
   cache[full] = exports;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, full + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(srcPath(full + '.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const here = path.posix.dirname(full);
@@ -37,8 +38,8 @@ for (const [locale, name] of Object.entries(LOCALES)) core.registerCatalogue(loc
 core.registerSegment('customise', 'en-GB', load('i18n/customise/en-GB', '.').EN_GB_CUSTOMISE);
 for (const [locale, name] of Object.entries(LOCALES)) core.registerSegment('customise', locale, load(`i18n/customise/${locale}`, '.')[`${name}_CUSTOMISE`]);
 
-const pluginsSrc = fs.readFileSync(path.join(SRC, 'components/plugins/PluginsView.tsx'), 'utf8');
-const appSrc = fs.readFileSync(path.join(SRC, 'App.tsx'), 'utf8');
+const pluginsSrc = fs.readFileSync(srcPath('components/plugins/PluginsView.tsx'), 'utf8');
+const appSrc = fs.readFileSync(srcPath('App.tsx'), 'utf8');
 
 test('PluginsView\'s empty state calls the built-in-servers explanation and the Service status link, and fires the event App.tsx listens for', () => {
   assert.match(pluginsSrc, /t\('customise\.noAddedServers'\)/);

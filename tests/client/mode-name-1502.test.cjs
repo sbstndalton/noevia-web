@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1502: "Cowork" stayed on screen as the name of a session mode after the rebrand to noevia: the Chat /
 // Cowork toggle (English, hard-coded), the Projects cards ("Chat · Cowork", in every locale), and the Settings
 // theme preview. The mode is now named Task on screen, translated in every locale, and the internal id
@@ -17,7 +18,7 @@ function load(relPath, resolveDir) {
   if (cache[full]) return cache[full];
   const exports = {};
   cache[full] = exports;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, full + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(srcPath(full + '.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const here = path.posix.dirname(full);
@@ -34,8 +35,8 @@ for (const [locale, name] of Object.entries(LOCALES)) core.registerCatalogue(loc
 core.registerCatalogue('en-US', load('i18n/en-US', '.').EN_US);
 
 const { MODE_LABELS, decideDispatch } = load('chat-mode', '.');
-const composer = fs.readFileSync(path.join(SRC, 'components/ComposerModeBar.tsx'), 'utf8');
-const general = fs.readFileSync(path.join(SRC, 'components/GeneralSettings.tsx'), 'utf8');
+const composer = fs.readFileSync(srcPath('components/ComposerModeBar.tsx'), 'utf8');
+const general = fs.readFileSync(srcPath('components/GeneralSettings.tsx'), 'utf8');
 
 test('the mode is named Task in English, and the internal cowork id is unchanged', () => {
   assert.equal(MODE_LABELS.cowork.label, 'Task');

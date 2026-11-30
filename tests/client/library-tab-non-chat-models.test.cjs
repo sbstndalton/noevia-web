@@ -10,7 +10,7 @@ const fs = require('node:fs'), path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../../src/components/models/LibraryTab.tsx'), 'utf8');
 
 test('ModelCard imports the chat-generation-model check and derives protectedModel from the distinct sidecarProtected field, not canDelete', () => {
-  assert.match(src, /import \{ isChatGenerationModel \} from '\.\.\/\.\.\/model-kind';/);
+  assert.match(src, /import \{ isChatGenerationModel \} from '\.\.\/\.\.\/shared\/model-kind';/);
   assert.match(src, /const chatModel = isChatGenerationModel\(m\.name, m\.labels\);/);
   assert.match(src, /const protectedModel = !system && m\.sidecarProtected === true;/);
   assert.doesNotMatch(src, /const protectedModel = .*canDelete/, 'protectedModel must not be derived from canDelete: canDelete can be false for unrelated reasons and DeleteModel already falls back to the folder-scan path in that case');
@@ -42,7 +42,7 @@ test('DeleteModel\'s own canDelete fallback (folder-scan delete path) is untouch
 });
 
 test('every new mm.card.* key referenced by LibraryTab is defined in the English base catalogue', () => {
-  const enGB = fs.readFileSync(path.join(__dirname, '../../src/i18n/models/en-GB.ts'), 'utf8');
+  const enGB = fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/models/en-GB.ts'), 'utf8');
   for (const key of ['mm.card.inUseLabel', 'mm.card.protectedTitle', 'mm.card.inUseNote', 'mm.card.nonChatNote']) {
     assert.match(src, new RegExp(key.replace(/[.]/g, '\\.')), `${key} referenced in LibraryTab.tsx`);
     assert.match(enGB, new RegExp(`'${key.replace(/[.]/g, '\\.')}':`), `${key} defined in en-GB.ts`);

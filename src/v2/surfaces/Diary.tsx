@@ -16,9 +16,9 @@ import { DiaryExtras } from './DiaryExtras';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { useSession } from '../data/session';
 import { dayBody, dayTitle, isDayId, listDraftDays, writeDraft } from '../lib/diary-model';
-import { fetchDiaryMonth, fetchDiarySource } from '../../api';
-import { localDay, splitDays } from '../../diary-data';
-import { MarkdownPreview } from '../../markdown-preview';
+import { fetchDiaryMonth, fetchDiarySource } from '../../shared/api';
+import { localDay, splitDays } from '../../shared/diary-data';
+import { MarkdownPreview } from '../../shared/markdown-preview';
 import { DiaryEditor } from './DiaryEditor';
 
 const TABS = ['journal', 'files', 'sharing', 'extras', 'storage'];

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
-import { browseStorage, fetchStorage, readStorageFile } from '../api';
-import type { StorageEntry } from '../api';
+import { browseStorage, fetchStorage, readStorageFile } from '../shared/api';
+import type { StorageEntry } from '../shared/api';
 import { useModalDialog } from './useModalDialog';
 import { CloseButton } from './CloseButton';
-import { formatBytes } from '../number-format';
-import { appLocale } from '../user-preferences';
+import { formatBytes } from '../shared/number-format';
+import { appLocale } from '../shared/user-preferences';
 
 export interface PickedFile { name: string; content: string }
 

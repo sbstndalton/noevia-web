@@ -19,13 +19,13 @@
 //   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
-import { appLocale } from '../../user-preferences';
-import { formatBytes } from '../../number-format';
-import { PAGE_LIST_LIMIT, PAGE_SEARCH_MAX, searchQuery } from '../../spaces-limits';
-import { pageName, relativeTime } from '../../spaces-format';
-import { createPage, listPages, SpacesError, type PageRow, type Space } from '../../spaces-api';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
+import { appLocale } from '../../shared/user-preferences';
+import { formatBytes } from '../../shared/number-format';
+import { PAGE_LIST_LIMIT, PAGE_SEARCH_MAX, searchQuery } from '../../shared/spaces-limits';
+import { pageName, relativeTime } from '../../shared/spaces-format';
+import { createPage, listPages, SpacesError, type PageRow, type Space } from '../../shared/spaces-api';
 import { EmptyState } from '../EmptyState';
 import { ShellIcon } from '../ShellIcon';
 import { focusHeading } from '../../quiet-focus';

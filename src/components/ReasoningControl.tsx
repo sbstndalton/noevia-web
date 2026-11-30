@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ContextMenu } from './ContextMenu';
 import { ShellIcon } from './ShellIcon';
-import { apiFetch, fetchReasoningSettings } from '../api';
-import { invalidateReasoningSettings } from '../model-reads';
-import { useT } from '../i18n';
-import type { Project } from '../types';
+import { apiFetch, fetchReasoningSettings } from '../shared/api';
+import { invalidateReasoningSettings } from '../shared/model-reads';
+import { useT } from '../shared/i18n';
+import type { Project } from '../shared/types';
 type Effort = 'default' | 'low' | 'high';
 type T = ReturnType<typeof useT>;
 /** The composer's thinking levels: value, name, what each is for. */

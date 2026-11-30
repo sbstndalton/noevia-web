@@ -1,4 +1,4 @@
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { parseAutotune, type TuneStatus } from './autotune-parse';
 
 // Engine tabs on the existing routes (the classic Models page proves them): download jobs

@@ -1,13 +1,13 @@
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../../api';
-import { useT } from '../../i18n';
-import type { MessageKey, Translate } from '../../i18n';
+import { apiFetch } from '../../shared/api';
+import { useT } from '../../shared/i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
 import { around } from '../../text-around';
 
 
-import type { GoogleState } from '../../offsite-backup-types';
+import type { GoogleState } from '../../shared/offsite-backup-types';
 
 const when = (t: Translate, ms?: number | null) => (ms ? new Date(ms).toLocaleString(appLocale()) : t('gdrive.never'));
 

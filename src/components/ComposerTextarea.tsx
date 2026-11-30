@@ -1,7 +1,7 @@
 import { forwardRef, useLayoutEffect, useRef } from 'react';
 import type { KeyboardEvent, TextareaHTMLAttributes } from 'react';
-import { composerKeyAction, useAccountPreferences } from '../user-preferences';
-import { sendHintText, useT } from '../i18n';
+import { composerKeyAction, useAccountPreferences } from '../shared/user-preferences';
+import { sendHintText, useT } from '../shared/i18n';
 import { isApple } from './shortcuts/shortcuts';
 
 /** Grows `el` to fit its content up to the CSS `max-height` already set for this composer

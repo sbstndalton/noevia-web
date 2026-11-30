@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #94: a Diary stream error `modelFailed` carries a `reason` when the model did not simply fail to
 // answer: `chat_timeout` (the answer took too long) and `length_cap` (the length limit was reached before
 // any text). Each gets its own plain sentence; an unknown or missing reason keeps the original wording.
@@ -9,7 +10,7 @@ const cache = {};
 function load(file) {
   if (cache[file]) return cache[file];
   const exports_ = {}; cache[file] = exports_;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports: exports_, Intl, Number, Object, Error, String, require: (m) => load(path.posix.join(path.posix.dirname(file), m).replace(/^\.\//, '')) });
   return exports_;
 }

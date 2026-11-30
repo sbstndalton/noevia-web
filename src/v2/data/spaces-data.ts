@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { listSpaces, type SpaceList } from '../../spaces-api';
+import { listSpaces, type SpaceList } from '../../shared/spaces-api';
 
 /** How long a list read stays fresh when the tab comes back to the front (no timer: nothing is fetched while the tab is hidden or idle). */
 export const SPACES_FRESH_MS = 30_000;

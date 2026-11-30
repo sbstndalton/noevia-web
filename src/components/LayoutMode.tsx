@@ -1,8 +1,8 @@
 import { SegmentedControl } from './SegmentedControl';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { t as translate, useT } from '../i18n';
-import type { MessageKey } from '../i18n';
+import { t as translate, useT } from '../shared/i18n';
+import type { MessageKey } from '../shared/i18n';
 
 export type LayoutMode = 'auto' | 'mobile' | 'desktop';
 

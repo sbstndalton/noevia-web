@@ -1,4 +1,4 @@
-import type { Translate } from '../../i18n';
+import type { Translate } from '../../shared/i18n';
 
 /** The reasons the import route gives for a skipped chat (crates/server-projects import.rs). */
 const ALREADY = 'already in this account';

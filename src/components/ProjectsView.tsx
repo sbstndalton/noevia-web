@@ -1,9 +1,9 @@
-import { appLocale } from '../user-preferences';
-import { formatBinaryBytes } from '../number-format';
+import { appLocale } from '../shared/user-preferences';
+import { formatBinaryBytes } from '../shared/number-format';
 import { useId, useRef, useState } from 'react';
 import { useModalDialog } from './useModalDialog';
 import type { JSX } from 'react';
-import type { Project } from '../types';
+import type { Project } from '../shared/types';
 import { ShellIcon } from './ShellIcon';
 import { CloseButton } from './CloseButton';
 import { ProjectIcon, ProjectIdentityPicker } from './ProjectIdentity';
@@ -11,11 +11,11 @@ import { ContextMenu, ConfirmDialog } from './ContextMenu';
 import { PlusIcon } from './Icons';
 import { StorageFileBrowser } from './StorageFileBrowser';
 import { EmptyState } from './EmptyState';
-import { readTextSources, describeRejection } from '../sources';
+import { readTextSources, describeRejection } from '../shared/sources';
 import { PROJECT_NAME_MAX_LENGTH } from '../project-limits';
-import { useT } from '../i18n';
-import type { Translate } from '../i18n';
-import '../i18n/projects';
+import { useT } from '../shared/i18n';
+import type { Translate } from '../shared/i18n';
+import '../shared/i18n/projects';
 import { countProjectChats } from '../project-chat-count';
 import { keepIdentifiersWhole } from '../no-break-identifiers';
 

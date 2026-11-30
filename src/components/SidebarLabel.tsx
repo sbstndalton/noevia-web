@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { highlightSegments } from '../sidebar-search';
+import { highlightSegments } from '../shared/sidebar-search';
 
 /** Measure the available width again when hover controls reserve their space.
  *  `highlight` (#439), when non-empty, wraps every case-insensitive match of it in `text`

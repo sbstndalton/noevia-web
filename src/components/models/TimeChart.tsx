@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '../../i18n';
+import { useT } from '../../shared/i18n';
 import { num, numUpTo, pct, unitLabel } from './mm';
 
 export type Series = { label: string; values: (number | null)[] };

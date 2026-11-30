@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1006 #1007 #1008 #1009 (owner review, 2026-10-07), the pure halves:
 //   #1008 every old Models & routing tab maps to a section of the four, and a saved old id lands there;
 //   #1006 Tools Automatic / Manual is derived the same way the server selects toolboxes;
@@ -9,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
 
-const src = (name) => path.join(__dirname, '../../src', name);
+const src = (name) => srcPath(name);
 const read = (name) => fs.readFileSync(src(name), 'utf8');
 function load(name, requireMap = {}) {
   const exports_ = {};
@@ -119,7 +120,7 @@ test('#1397: popup warning uses its own base-catalogue copy, escaped text and it
   const popup = read('components/ModelPopup.tsx');
   assert.match(popup, /useState<AutoRoleInfo \| null>/);
   assert.match(popup, /const showMissing = auto && missing\.length > 0/);
-  assert.ok(!popup.includes("import('../i18n/models')"));
+  assert.ok(!popup.includes("import('../shared/i18n/models')"));
   assert.match(popup, /showMissing && <p className="mp-note mm-warn" role="alert"/);
   assert.match(popup, /overflowWrap: 'anywhere'/);
   assert.match(popup, /\{missingAutoRolesText\(missing, t\)\}/);

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ShellIcon } from './ShellIcon';
 import type { JSX } from 'react';
-import { browseStorage, createStorageFolder } from '../api';
-import type { StorageEntry } from '../api';
+import { browseStorage, createStorageFolder } from '../shared/api';
+import type { StorageEntry } from '../shared/api';
 
 /** Pick a folder from connected storage to attach to a project. The existing
  *  StorageFileBrowser picks individual files and copies their contents; this

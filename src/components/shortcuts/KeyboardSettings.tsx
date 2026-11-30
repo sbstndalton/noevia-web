@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { SegmentedControl } from '../SegmentedControl';
-import { savePreferences, useAccountPreferences } from '../../user-preferences';
-import { keyNames, sendHintText, useT } from '../../i18n';
-import type { SendKey } from '../../user-preferences';
+import { savePreferences, useAccountPreferences } from '../../shared/user-preferences';
+import { keyNames, sendHintText, useT } from '../../shared/i18n';
+import type { SendKey } from '../../shared/user-preferences';
 import { isApple } from './shortcuts';
 import { ShortcutReference } from './ShortcutReference';
 

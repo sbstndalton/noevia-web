@@ -14,7 +14,7 @@ async function mount(t, section, routes) {
   bundle ??= build({
     stdin: { contents: `import {act} from 'react'; import {createRoot} from 'react-dom/client';
       import {InferenceBudgetSection, IdleUnloadSection} from './src/components/models/ModelsSettings';
-      import {notifyModelsChanged} from './src/models-changed';
+      import {notifyModelsChanged} from './src/shared/models-changed';
       const root=createRoot(document.getElementById('root'));
       export async function render(name){await act(async()=>{root.render(name==='budget'?<InferenceBudgetSection/>:<IdleUnloadSection/>);await new Promise(r=>setTimeout(r,0));});}
       export async function settle(ms){await act(async()=>{await new Promise(r=>setTimeout(r,ms));});}

@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // sbstndalton/noevia#2937: a member could open /models?section=routing and ?section=performance and see administrators' controls
 // (the server refuses the Performance reads). Performance is now an administrators' section; Routing stays, a member saves their own
 // workspace's routing there (PUT /api/auto-roles, /api/routing-default). The pure half: which sections an account sees and where an
@@ -10,7 +11,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 
 function load(name) {
   const exports_ = {};
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src', name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports: exports_, require: (id) => { throw Error(`unexpected require ${id}`); }, Object, Set });
   return exports_;
 }

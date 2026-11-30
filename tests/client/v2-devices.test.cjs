@@ -41,7 +41,7 @@ function world(over = {}) {
 
 async function open(d) {
   // The features read is cached for a short while across renders; every test starts with an empty cache.
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { DevicesPane } = await d.ssr('/src/v2/shell/DevicesPane.tsx');
   await d.mount(d.React.createElement(DevicesPane));
   await d.settle();
@@ -83,7 +83,7 @@ test('a member opens Settings > Devices and it asks for no administrator page', 
     const { SettingsDialog } = await d.ssr('/src/v2/shell/SettingsDialog.tsx');
     const { useTheme } = await d.ssr('/src/v2/shell/theme.ts');
     const { useLayout } = await d.ssr('/src/v2/shell/layout.ts');
-    (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const Host = () => { const themeState = useTheme(); const layoutState = useLayout(); return d.React.createElement(SettingsDialog, { open: true, category: 'Devices', onOpenChange() {}, themeState, layoutState, onResetUi() {} }); };
     await d.mount(d.React.createElement(Host));
     await d.settle();

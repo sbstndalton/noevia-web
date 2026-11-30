@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { apiFetch } from '../../api';
-import { isSystemModel } from '../../model-system';
-import { appLocale } from '../../user-preferences';
+import { apiFetch } from '../../shared/api';
+import { isSystemModel } from '../../shared/model-system';
+import { appLocale } from '../../shared/user-preferences';
 import { bytes, ctxShort, errorText, gib, mm, num, pct, tokens } from './mm';
 import { NativeCalibration } from '../NativeCalibration';
 import { AutoTune } from './AutoTune';
 import { dismissFolderModel } from './register';
 import { uniqueNames } from './guided';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 
 type Field = { id?: string; key: string; label: string; kind: 'int' | 'text' | 'bool' | 'select'; choices: string[]; placeholder: string; help: string };
 type Tier = { tier: string; tierId?: string | null; open: boolean; fields: Field[] };

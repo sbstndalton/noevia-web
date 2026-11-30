@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1505: only completed user+assistant pairs go into the Diary history sent to the model. A failed,
 // uncertain, dismissed or still-running exchange, a user turn with no answer, and an answer whose
 // question fell outside the window are left out, so a new message is never answered with an older
@@ -13,7 +14,7 @@ process.env.TZ = 'America/New_York';
 
 function load(name) {
   const exports = {};
-  const source = fs.readFileSync(path.join(__dirname, '../../src', name + '.ts'), 'utf8');
+  const source = fs.readFileSync(srcPath(name + '.ts'), 'utf8');
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
     { exports, Date, require: name => load(name.replace('./', '')) });
   return exports;

@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
-import type { UsageDay } from '../types';
-import { useT } from '../i18n';
-import { appLocale } from '../user-preferences';
+import type { UsageDay } from '../shared/types';
+import { useT } from '../shared/i18n';
+import { appLocale } from '../shared/user-preferences';
 
 export interface TouchMonth {
   key: string;

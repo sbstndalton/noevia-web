@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1453 (owner decision (b)): the Diary view searches the days it has already loaded, and nothing else.
 // There is no server index and no new request: the search reads only what the view holds in memory, and
 // its query and results never leave the page or touch storage. Covers the pure merge and search rules, the
@@ -8,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '../../src');
-const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
+const read = (f) => fs.readFileSync(srcPath(f), 'utf8');
 
 async function withModule(name, fn) {
   const { createServer } = require('./vite-ssr-server.cjs');
@@ -19,8 +20,8 @@ async function withModule(name, fn) {
   Object.defineProperty(global, 'navigator', { value: { language: 'en-GB', languages: ['en-GB'] }, configurable: true, writable: true });
   try {
     // The Diary segment is registered by its lazy chunk in the app; register it here so the strings resolve.
-    const core = await server.ssrLoadModule('/src/i18n/core.ts');
-    core.registerSegment('diary', 'en-GB', (await server.ssrLoadModule('/src/i18n/diary/en-GB.ts')).EN_GB_DIARY);
+    const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
+    core.registerSegment('diary', 'en-GB', (await server.ssrLoadModule('/src/shared/i18n/diary/en-GB.ts')).EN_GB_DIARY);
     return await fn(await server.ssrLoadModule(name));
   } finally {
     delete global.window; delete global.document; delete global.localStorage; delete global.navigator;

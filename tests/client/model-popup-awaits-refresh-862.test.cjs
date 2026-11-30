@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #862: ModelPopup stays busy only while its onProjectsChanged promise is pending, so every
 // call site must hand back its refresh instead of discarding it with `void`. A discarded
 // promise brings back the stale-toolbox-list race (a quick second toggle undoing the first).
@@ -13,7 +14,7 @@ const files = ['App.tsx', 'components/ChatView.tsx', 'components/DiaryView.tsx']
 test('every ModelPopup call site returns its refresh to the popup', () => {
   let sites = 0;
   for (const f of files) {
-    const text = fs.readFileSync(path.join(SRC, f), 'utf8');
+    const text = fs.readFileSync(srcPath(f), 'utf8');
     for (const m of text.matchAll(/<ModelPopup\b[\s\S]*?(?:\/>|<\/ModelPopup>)/g)) {
       sites++;
       const handler = /onProjectsChanged=\{([\s\S]*?)\}\s*(?:\/>|[a-zA-Z]+=|>)/.exec(m[0]);

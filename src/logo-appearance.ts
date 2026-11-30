@@ -1,5 +1,5 @@
-import { calendarLogo, type LogoPalette } from './logo-calendar';
-import { detectHemisphere } from './hemisphere';
+import { calendarLogo, type LogoPalette } from './shared/logo-calendar';
+import { detectHemisphere } from './shared/hemisphere';
 import { applyFavicon } from './favicon';
 
 // Retired settings (#698): the logo is automatic now, so any saved choice is just cleared.

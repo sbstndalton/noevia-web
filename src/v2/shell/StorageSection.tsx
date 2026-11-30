@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { cancelNextcloud, fetchStorage, pollNextcloud, saveStorage, startNextcloud, testStorage, type StorageConnection, type StorageSaveResult } from '../../api';
+import { cancelNextcloud, fetchStorage, pollNextcloud, saveStorage, startNextcloud, testStorage, type StorageConnection, type StorageSaveResult } from '../../shared/api';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { SessionContext } from '../data/session';

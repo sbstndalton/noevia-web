@@ -32,7 +32,7 @@ const manifest = (over = {}) => ({
 
 test('only enabled, resolvable skills become options, each naming one exact version', async () => {
   await withSsr(async (server) => {
-    const { skillPinOptions } = await server.ssrLoadModule('/src/skill-pin-options.ts');
+    const { skillPinOptions } = await server.ssrLoadModule('/src/shared/skill-pin-options.ts');
     const options = skillPinOptions([
       manifest(),
       manifest({ id: `skill_${'c'.repeat(32)}`, status: 'disabled', resolvable: false }),
@@ -56,7 +56,7 @@ test('the picker is a labelled select defaulting to Automatic, and absent with n
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
     const { SkillPinSelect } = await server.ssrLoadModule('/src/components/SkillPinPicker.tsx');
-    const { skillPinOptions } = await server.ssrLoadModule('/src/skill-pin-options.ts');
+    const { skillPinOptions } = await server.ssrLoadModule('/src/shared/skill-pin-options.ts');
     assert.equal(renderToStaticMarkup(React.createElement(SkillPinSelect, { options: [], value: '', onChange() {} })), '');
     const options = skillPinOptions([manifest()]);
     const html = renderToStaticMarkup(React.createElement(SkillPinSelect, { options, value: options[0].value, onChange() {}, disabled: true }));
@@ -102,7 +102,7 @@ test('Retry resends the pin its message was sent with, and the project home comp
   assert.match(app, /const pin = storablePin\(msgs\[index - 1\]\.skill\);[\s\S]{0,400}?void handleSend\(chatId, projectId, msgs\[index - 1\]\.content, rerunBase\(msgs, index\), \{ \.\.\.\(pin \? \{ skill: pin \} : \{\}\), turnImageIds: msgs\[index - 1\]\.turnImageIds, resend: resendOutcome\('retry', failed\) \}\)/);
   assert.doesNotMatch(app, /sentSkillPins/, 'no in-memory-only pin map: a reload would lose it');
   // The save mapping moved to transcript-variants.ts (#1517); the pin is still written with the turn.
-  const mapping = fs.readFileSync(path.join(__dirname, '../../src/transcript-variants.ts'), 'utf8');
+  const mapping = fs.readFileSync(path.join(__dirname, '../../src/shared/transcript-variants.ts'), 'utf8');
   assert.match(mapping, /skill: m\.role === 'user' \? m\.skill : undefined/, 'saved with the transcript');
   assert.match(app, /pendingFirstSend\.current = \{ chatId, projectId, text, \.\.\.\(skill \? \{ skill \} : \{\}\) \}/);
   assert.match(app, /pending\.skill \? \{ skill: pending\.skill \} : \{\}/);

@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,7 +8,7 @@ const ts = require('typescript');
 process.env.TZ = 'America/New_York';
 function load(name) {
   const exports = {};
-  const source = fs.readFileSync(path.join(__dirname, '../../src', name + '.ts'), 'utf8');
+  const source = fs.readFileSync(srcPath(name + '.ts'), 'utf8');
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
     { exports, Date, require: name => load(name.replace('./','')) });
   return exports;

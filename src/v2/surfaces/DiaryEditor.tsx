@@ -6,9 +6,9 @@ import { Textarea } from '../components/ui/textarea';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { fetchDiaryMonth } from '../../api';
-import { readFile, writeFile, type DiaryFile } from '../../diary-workspace';
-import { splitDays } from '../../diary-data';
+import { fetchDiaryMonth } from '../../shared/api';
+import { readFile, writeFile, type DiaryFile } from '../../shared/diary-workspace';
+import { splitDays } from '../../shared/diary-data';
 import { composeEntry, dayBody, dayTitle, entryPath, isEntryDirty, readDraft, saveFailure, splitEntry, writeDraft, type SaveFailure } from '../lib/diary-model';
 
 type Load = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'elsewhere' } | { phase: 'ready' };

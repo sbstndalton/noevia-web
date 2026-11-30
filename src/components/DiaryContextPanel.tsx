@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import type { FileEntry } from '../diary-workspace';
+import type { FileEntry } from '../shared/diary-workspace';
 import { ShellIcon } from './ShellIcon';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 type Props = {
   recovery?: ReactNode; storageStatus?: ReactNode; managed?: boolean;
   filesLoading?: boolean; filesError?: string; retryFiles?: () => void;

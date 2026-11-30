@@ -117,7 +117,7 @@ test('before paint: a preset, custom colours, fonts and reduced motion are appli
 // ── A3: the stale page guard ────────────────────────────────────────────────────────────────
 
 test('stale guard decision: reload only when the server reports a different build, once per exact mismatch, keeping the address', async () => {
-  const m = await server.ssrLoadModule('/src/stale-shell-guard.ts');
+  const m = await server.ssrLoadModule('/src/shared/stale-shell-guard.ts');
   const base = { build: '1.0+aaa', already: null, href: 'https://noevia.example/ui-v2.html#/chat/c9' };
   assert.equal(m.shellReloadTarget({ ...base, serverVersion: '1.0+aaa' }), null, 'same build: nothing');
   assert.equal(m.shellReloadTarget({ ...base, serverVersion: undefined }), null, 'no version reported: nothing');
@@ -132,7 +132,7 @@ test('stale guard decision: reload only when the server reports a different buil
 });
 
 test('stale guard: v2 passes the address it was opened with, so a one-time ?invite= taken off the visible address is not lost by the reload', async () => {
-  const m = await server.ssrLoadModule('/src/stale-shell-guard.ts');
+  const m = await server.ssrLoadModule('/src/shared/stale-shell-guard.ts');
   const hit = m.shellReloadTarget({ build: 'a', serverVersion: 'b', already: null, href: 'https://noevia.example/ui-v2.html?invite=tok123#/chat' });
   assert.match(hit.url, /\?invite=tok123&_shell=b#\/chat$/);
   const main = read('src', 'v2', 'main.tsx');
@@ -207,7 +207,7 @@ test('Settings > Appearance offers Automatic, Phone layout and Desktop layout, s
 
 test('the season: classic\'s calendar and hemisphere rules drive the spark colour and the tab icon, and a custom accent is left alone', async () => {
   const s = await server.ssrLoadModule('/src/v2/lib/season.ts');
-  const { PALETTE_COLOURS } = await server.ssrLoadModule('/src/logo-calendar.ts');
+  const { PALETTE_COLOURS } = await server.ssrLoadModule('/src/shared/logo-calendar.ts');
   assert.equal(s.sparkColour('summer', 'dark'), PALETTE_COLOURS.summer.mid);
   assert.equal(s.sparkColour('summer', 'light'), PALETTE_COLOURS.summer.dark, 'the darker shade on a light page');
   assert.equal(s.sparkColour('default', 'dark'), null);

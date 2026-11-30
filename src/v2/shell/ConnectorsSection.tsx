@@ -9,7 +9,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 import { SessionContext } from '../data/session';
 import {
   connectDriveAccount, disconnectDriveAccount, fetchConnections, setDriveBackupCopy, setDrivePolicy, setNextcloudPolicy,

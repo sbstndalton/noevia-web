@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react';
-import { saveStorage } from '../api';
+import { saveStorage } from '../shared/api';
 import { StoragePicker } from './StoragePicker';
 import DiarySharing from './DiarySharing';
 export function StorageChoice({ onContinue }: { onContinue:()=>void }): JSX.Element {

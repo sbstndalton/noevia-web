@@ -2,7 +2,7 @@
 // no-JS fallback and as the template here: its fixed fills are swapped for the palette's, so
 // the icon and the sidebar mark change together. The manifest and apple-touch icons are PNG/
 // static files and deliberately stay the default green (an installed icon cannot change daily).
-import { PALETTE_COLOURS, type LogoPalette } from './logo-calendar';
+import { PALETTE_COLOURS, type LogoPalette } from './shared/logo-calendar';
 
 const channel = (hex: string, i: number): number => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
 /** `colour` mixed with white or black by `percent`, like CSS color-mix in srgb. */

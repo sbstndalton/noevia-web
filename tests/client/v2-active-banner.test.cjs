@@ -15,7 +15,7 @@ const TASKS = [
 ];
 async function screen(d, flagsRole) {
   void flagsRole;
-  (await d.ssr('/src/request-cache.ts')).invalidateCached('noevia:features');
+  (await d.ssr('/src/shared/request-cache.ts')).invalidateCached('noevia:features');
   const { ActiveTasksProvider } = await d.ssr('/src/v2/data/active-tasks.tsx');
   const { ActiveTasksBanner } = await d.ssr('/src/v2/components/ActiveTasksBanner.tsx');
   await d.mount(d.React.createElement(ActiveTasksProvider, null, d.React.createElement(ActiveTasksBanner)));

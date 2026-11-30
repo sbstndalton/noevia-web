@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import type { HealthState, InstalledModel, LiveStats } from '../../types';
-import type { AutoRoles } from '../../api';
-import { fetchAutoRoles } from '../../api';
-import { notifyModelsChanged, useModelsChanged } from '../../models-changed';
+import type { HealthState, InstalledModel, LiveStats } from '../../shared/types';
+import type { AutoRoles } from '../../shared/api';
+import { fetchAutoRoles } from '../../shared/api';
+import { notifyModelsChanged, useModelsChanged } from '../../shared/models-changed';
 import { installedSummary } from '../../models-summary';
-import { displayNamer } from '../../model-display-name';
-import { useT } from '../../i18n';
-import { formatNumber } from '../../number-format';
-import { appLocale } from '../../user-preferences';
+import { displayNamer } from '../../shared/model-display-name';
+import { useT } from '../../shared/i18n';
+import { formatNumber } from '../../shared/number-format';
+import { appLocale } from '../../shared/user-preferences';
 
 /** Settings keeps only what answers "is the engine fine and where does Auto go";
  *  everything you act on lives in the model manager page. */

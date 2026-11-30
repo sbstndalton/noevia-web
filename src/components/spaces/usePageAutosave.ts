@@ -17,9 +17,9 @@
 //   DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 //   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { PageAutosave, type PageBase, type SaveState } from '../../page-autosave';
-import { clearPageDraft, readPageDraft, writePageDraft } from '../../page-drafts';
-import { readPage, writePage } from '../../spaces-api';
+import { PageAutosave, type PageBase, type SaveState } from '../../shared/page-autosave';
+import { clearPageDraft, readPageDraft, writePageDraft } from '../../shared/page-drafts';
+import { readPage, writePage } from '../../shared/spaces-api';
 
 /** One controller per open page. Leaving never aborts a save in flight: whatever is unsaved is
  *  kept on this device first, and a last save is attempted. */

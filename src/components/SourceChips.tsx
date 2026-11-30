@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
-import type { ProjectFile, SourceRef } from '../types';
-import { sourceChips } from '../source-chips';
-import { useT } from '../i18n';
+import type { ProjectFile, SourceRef } from '../shared/types';
+import { sourceChips } from '../shared/source-chips';
+import { useT } from '../shared/i18n';
 
 /** "Sources: note-a.md, note-b.md" under a project reply (#552). Each chip is a real button, so it
  *  is reachable and activated from the keyboard, and opens that file in the project's Sources tab. */

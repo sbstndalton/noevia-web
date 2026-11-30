@@ -19,16 +19,16 @@
 //   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import type { Translate } from '../../i18n';
-import '../../i18n/coworkers';
-import { formatBinaryBytes } from '../../number-format';
-import { appLocale } from '../../user-preferences';
-import { PAGE_BYTES_MAX, PAGE_TITLE_MAX } from '../../spaces-limits';
-import type { SaveFault, SaveState } from '../../page-autosave';
-import { createPage, deletePage, type Page } from '../../spaces-api';
+import { useT } from '../../shared/i18n';
+import type { Translate } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
+import { formatBinaryBytes } from '../../shared/number-format';
+import { appLocale } from '../../shared/user-preferences';
+import { PAGE_BYTES_MAX, PAGE_TITLE_MAX } from '../../shared/spaces-limits';
+import type { SaveFault, SaveState } from '../../shared/page-autosave';
+import { createPage, deletePage, type Page } from '../../shared/spaces-api';
 import { ConfirmDialog } from '../ContextMenu';
-import { MarkdownPreview } from '../../markdown-preview';
+import { MarkdownPreview } from '../../shared/markdown-preview';
 import { ShellIcon } from '../ShellIcon';
 import { focusHeading } from '../../quiet-focus';
 import { usePageAutosave } from './usePageAutosave';

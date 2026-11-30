@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1168: a storage throttle is worded with its wait; the wait uses the interface locale's own units;
 // a missing wait still gives a sentence; other codes are unchanged. Pure modules loaded from source.
 const test = require('node:test'), assert = require('node:assert/strict');
@@ -8,7 +9,7 @@ const cache = {};
 function load(file) {
   if (cache[file]) return cache[file];
   const exports_ = {}; cache[file] = exports_;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports: exports_, Intl, Number, Object, Error, String, require: (m) => load(path.posix.join(path.posix.dirname(file), m).replace(/^\.\//, '')) });
   return exports_;
 }

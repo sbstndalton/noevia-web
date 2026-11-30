@@ -1,6 +1,6 @@
-import type { McpStatus } from './api';
-import type { Translate } from './i18n';
-import { formatNumber } from './number-format';
+import type { McpStatus } from './shared/api';
+import type { Translate } from './shared/i18n';
+import { formatNumber } from './shared/number-format';
 
 export interface McpFooterSummary {
   /** The sidebar footer's one-line status text. */

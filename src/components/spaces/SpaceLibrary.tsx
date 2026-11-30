@@ -19,11 +19,11 @@
 import { useRef, useState } from 'react';
 import { CardNameButton } from './CardNameButton';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
-import { appLocale } from '../../user-preferences';
-import { relativeTime } from '../../spaces-format';
-import { createSpace, SpacesError, type SpaceList } from '../../spaces-api';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
+import { appLocale } from '../../shared/user-preferences';
+import { relativeTime } from '../../shared/spaces-format';
+import { createSpace, SpacesError, type SpaceList } from '../../shared/spaces-api';
 import { EmptyState } from '../EmptyState';
 import { ShellIcon } from '../ShellIcon';
 import { NameDialog } from './NameDialog';

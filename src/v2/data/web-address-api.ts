@@ -1,4 +1,4 @@
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 
 // G15 Web address: the requests of classic's Settings > Web address (components/web-address/WebAddressSettings.tsx), on the
 // same /api/admin/web-address routes with the same bodies. Administrators only (the server answers 403 to anyone else).

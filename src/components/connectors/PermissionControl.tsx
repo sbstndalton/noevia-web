@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import { useSegmentThumb } from '../SegmentedControl';
 import { ShellIcon } from '../ShellIcon';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 
 export type ToolMode = 'allow' | 'ask' | 'block';
 

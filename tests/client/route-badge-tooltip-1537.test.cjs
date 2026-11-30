@@ -64,7 +64,7 @@ test('#1537 the badge tooltip is styled by the app (data-tip on hover), not a br
 });
 
 test('#1537 the check-unavailable copy has no {detail} placeholder left in any locale', () => {
-  const dir = path.join(ROOT, 'src/i18n');
+  const dir = path.join(ROOT, 'src/shared/i18n');
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
     const src = fs.readFileSync(path.join(dir, file), 'utf8');
     const line = /'chat\.routing\.reason\.checkUnavailable': "([^"]*)"/.exec(src);

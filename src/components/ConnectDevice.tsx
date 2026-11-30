@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { apiFetch } from '../api';
-import { useT } from '../i18n';
+import { apiFetch } from '../shared/api';
+import { useT } from '../shared/i18n';
 
 type Sharing = { available: boolean; scope: 'off' | 'lan' | 'public'; endpointScope?: 'lan' | 'public'; cleartext: boolean; url: string; eligible: boolean };
 type Result = { url: string; username: string; password: string };

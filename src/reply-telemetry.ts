@@ -1,4 +1,4 @@
-import type { Message, ReplyTelemetry } from './types';
+import type { Message, ReplyTelemetry } from './shared/types';
 
 export interface ReplyTelemetryEvent {
   phase?: 'waiting' | 'streaming' | 'complete';

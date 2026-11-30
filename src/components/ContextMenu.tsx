@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { JSX, ReactNode } from 'react';
 import { ShellIcon } from './ShellIcon';
 import { shouldRefocusTrigger } from '../menu-focus';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 export interface MenuItem {
   label: string;

@@ -68,8 +68,8 @@ test('German catalogue translates both actions', async () => {
   await withSsr(async (server) => {
     global.navigator = { language: 'de-DE', languages: ['de-DE'] };
     global.localStorage.getItem = (key) => (key === 'noevia:account-preferences' ? JSON.stringify({ notifications: { replyFinished: true, approvalNeeded: true }, sendKey: 'enter', locale: 'de-DE' }) : null);
-    const core = await server.ssrLoadModule('/src/i18n/core.ts');
-    const { DE_DE } = await server.ssrLoadModule('/src/i18n/de-DE.ts');
+    const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
+    const { DE_DE } = await server.ssrLoadModule('/src/shared/i18n/de-DE.ts');
     core.registerCatalogue('de-DE', DE_DE);
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');

@@ -1,5 +1,5 @@
-import { isDisplayableRoutingDecision } from '../../current-routing';
-import type { RoutingDecision } from '../../types';
+import { isDisplayableRoutingDecision } from '../../shared/current-routing';
+import type { RoutingDecision } from '../../shared/types';
 
 // C8 Why Auto picked this model. Classic's RoutingDetails (ChatView.tsx) shows the same facts in the engine's words ("local logit", "decision service",
 // "uncalibrated preferences"); this says them for a person who has never heard of a router. The decision comes from the server on the reply

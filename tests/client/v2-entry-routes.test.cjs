@@ -178,7 +178,7 @@ test('hash commands: #/settings/<page> opens a page, an unknown page opens the f
 
 const WS = { projects: [], freeChats: [{ id: 'c1', title: 'Live chat', updatedAt: 2, createdAt: 1 }, { id: 'c2', title: 'Old archived chat', updatedAt: 1, createdAt: 1, archived: true }] };
 async function shell(d) {
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { AppShell } = await d.ssr('/src/v2/shell/AppShell.tsx');
   const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
   const { ActiveTasksProvider } = await d.ssr('/src/v2/data/active-tasks.tsx');

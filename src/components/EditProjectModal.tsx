@@ -1,15 +1,15 @@
 import { ProjectIdentityPicker } from './ProjectIdentity';
-import { isResident } from '../model-residency';
+import { isResident } from '../shared/model-residency';
 import { useState } from 'react';
 import type { JSX } from 'react';
-import type { InstalledModel, Project } from '../types';
+import type { InstalledModel, Project } from '../shared/types';
 import { useCodeAccess } from './code/useCodeAccess';
 import { ShellIcon } from './ShellIcon';
 import { CloseButton } from './CloseButton';
 import { FolderPicker } from './FolderPicker';
 import { useModalDialog } from './useModalDialog';
 import { PROJECT_NAME_MAX_LENGTH } from '../project-limits';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 /** Project identity and behavior. Reference files are managed on Sources. */
 export function EditProjectModal({

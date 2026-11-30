@@ -1,7 +1,7 @@
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { errorText, mm } from './mm';
-import { interfaceLocale, t } from '../../i18n';
-import { translatePlural } from '../../i18n/core';
+import { interfaceLocale, t } from '../../shared/i18n';
+import { translatePlural } from '../../shared/i18n/core';
 
 // Outside React: messages in the interface language at the moment the note is written.
 const plural = (key: string, count: number, params?: Record<string, string | number>) => translatePlural(interfaceLocale(), key, count, params);

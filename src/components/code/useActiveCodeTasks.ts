@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { ANSWERED_MAX_MS, CODE_TASK_ANSWERED, applyAnswered, parseActiveTasks } from './active-tasks';
 import type { AnsweredMark, CodeTaskAnswer } from './active-tasks';
 import type { ActiveTask } from './active-tasks';

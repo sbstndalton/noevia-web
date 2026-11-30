@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch, fetchProfile } from '../../api';
+import { apiFetch, fetchProfile } from '../../shared/api';
 import { ShellIcon } from '../ShellIcon';
 import { SegmentedControl } from '../SegmentedControl';
 import { ConnectorsSettings } from '../connectors/ConnectorsSettings';
-import { useT } from '../../i18n';
-import type { Translate } from '../../i18n';
-import '../../i18n/customise/index';
+import { useT } from '../../shared/i18n';
+import type { Translate } from '../../shared/i18n';
+import '../../shared/i18n/customise/index';
 
 /** Customise's three destinations (#238). The old tab ids stay accepted so a saved link lands on
  *  the right one: 'connected' was Connectors, 'mcp' was the MCP directory that now lives in Plugins. */

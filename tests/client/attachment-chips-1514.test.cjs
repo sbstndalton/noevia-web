@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1514: attached files had no chips in the composer or on the sent message; only a status line named them.
 // The names now show as chips in the composer, and the message they were sent with keeps them. Pure helper
 // and the chip markup are tested directly; the wiring (upload reports saved names, the send carries them,
@@ -18,7 +19,7 @@ function load(file) {
   file = path.posix.normalize(file);
   if (cache[file]) return cache[file];
   const exports_ = {}; cache[file] = exports_;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const here = path.posix.dirname(file);
   vm.runInNewContext(code, { exports: exports_, Object, Array, console,
     require: (m) => { if (!/^\.\.?\//.test(m)) throw Error('unexpected import ' + m); return load(path.posix.join(here, m)); } });

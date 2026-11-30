@@ -26,7 +26,7 @@ function world(over = {}) {
   return { st, handler };
 }
 async function open(d, initialCode = '') {
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   d.w.localStorage.clear();
   const { DeviceApprovalPage } = await d.ssr('/src/v2/shell/DeviceApprovalPage.tsx');
   await d.mount(d.React.createElement(DeviceApprovalPage, { initialCode }));

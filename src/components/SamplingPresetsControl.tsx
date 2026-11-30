@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../api';
-import { useT } from '../i18n';
+import { apiFetch } from '../shared/api';
+import { useT } from '../shared/i18n';
 
 // Issue #194: a single deployment-wide toggle for "Automatic sampling presets", default on.
 // Selection and precedence live server-side (sampling-presets.cjs); this only flips the

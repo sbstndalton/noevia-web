@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import {
   describeAgentsError, hasLiveRun, parseAudit, parseFeed, parseRunReason, parseRuns, parseSettings, parseSummary, pollDelayMs, sinceToSend,
   POLL_FAST_AFTER_RUN_MS,

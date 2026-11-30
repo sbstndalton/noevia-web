@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
-import type { Space } from '../../spaces-api';
-import type { Specialist } from '../../specialists-api';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
+import type { Space } from '../../shared/spaces-api';
+import type { Specialist } from '../../shared/specialists-api';
 import { ShellIcon } from '../ShellIcon';
 import { focusHeading } from '../../quiet-focus';
 import { CoworkerGlyph } from './Glyph';

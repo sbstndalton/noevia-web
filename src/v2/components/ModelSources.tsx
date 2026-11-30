@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
-import { fetchChatGptModels, refreshChatGptModels } from '../../api';
+import { fetchChatGptModels, refreshChatGptModels } from '../../shared/api';
 import { refreshOutcome } from '../../components/useRefreshNote';
-import type { InstalledModel, Project, Provider } from '../../types';
-import { modelDisplayName } from '../../model-display-name';
+import type { InstalledModel, Project, Provider } from '../../shared/types';
+import { modelDisplayName } from '../../shared/model-display-name';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { PICK_WORDS, providerName, refreshWords, type ModelSource } from '../lib/model-pick';
-import type { MachineModel } from '../../api';
+import type { MachineModel } from '../../shared/api';
 
 // C13 pieces of the model picker that only a project chat has: the provider (this server or a cloud service), the hosted model's name or the ChatGPT account's
 // own list, models served by other machines, and the Standard/Long context choice. Each saves through the project's own settings (the parent's `save`),

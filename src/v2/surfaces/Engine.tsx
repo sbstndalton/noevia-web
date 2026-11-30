@@ -17,12 +17,12 @@ import {
 import { StatusDot } from '../components/StatusDot';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { useShell } from '../shell/shell-context';
-import { fetchInstalledModels, fetchUsage } from '../../api';
+import { fetchInstalledModels, fetchUsage } from '../../shared/api';
 import { fetchMachines, type MachineServiceId, type MachinesView } from '../../components/machines/api';
-import type { InstalledModel, UsageSummary } from '../../types';
-import { isSleeping } from '../../model-residency';
+import type { InstalledModel, UsageSummary } from '../../shared/types';
+import { isSleeping } from '../../shared/model-residency';
 import { useShowUnfinished } from '../lib/unfinished';
-import { useModelsChanged } from '../../models-changed';
+import { useModelsChanged } from '../../shared/models-changed';
 import { CleanUpMissing, MemoryAndIdle, ModelAdminControls, type Notice } from './EngineAdmin';
 import { SessionContext } from '../data/session';
 import { EngineAccessError, cancelDownloadJob, fetchAutotuneStatus, fetchDownloadJobs, type DownloadJob, type TuneStatus } from '../data/engine-api';

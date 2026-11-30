@@ -1,6 +1,6 @@
-import { apiFetch, fetchStorage } from '../../api';
-import { diaryRequest } from '../../diary-workspace';
-import type { Project } from '../../types';
+import { apiFetch, fetchStorage } from '../../shared/api';
+import { diaryRequest } from '../../shared/diary-workspace';
+import type { Project } from '../../shared/types';
 import { readPreview, readStatus, type ImportPreview, type StorageStatus } from '../lib/diary-storage-model';
 
 // The Diary's own requests for v2 (parity rows E4 to E7), on the same routes with the same bodies as classic's DiaryStorageStatus,

@@ -1,5 +1,5 @@
-import { useT } from '../i18n';
-import type { SkillPinOption } from '../skill-pin-options';
+import { useT } from '../shared/i18n';
+import type { SkillPinOption } from '../shared/skill-pin-options';
 
 /** A plain labelled select: "Automatic" keeps the existing automatic matching. Hidden with nothing to pin. */
 export function SkillPinSelect({ options, value, onChange, disabled }: {

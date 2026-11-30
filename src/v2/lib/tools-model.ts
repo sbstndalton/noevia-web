@@ -1,7 +1,7 @@
 // C11 Tools for a message: rules for the composer's tool list. Pure, no React and no network. The server's /api/toolboxes/permitted decides what an
 // account may use; nothing here can make an unavailable tool available. Same rule as classic's tool catalogue (tool-catalogue.ts): a box that is
 // available, not already on for the chat and not the coding harness can be added for the next message.
-import type { PermittedBox } from '../../tool-catalogue';
+import type { PermittedBox } from '../../shared/tool-catalogue';
 
 export type BoxState = 'on-for-chat' | 'can-add' | 'unavailable';
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { apiFetch } from '../api';
-import { useT, type MessageKey } from '../i18n';
+import { apiFetch } from '../shared/api';
+import { useT, type MessageKey } from '../shared/i18n';
 import ConnectDevice from './ConnectDevice';
 type Sharing = { available:boolean; reason?:string; reasonId?:string; scope:'off'|'lan'|'public'; endpointScope?:'lan'|'public'; cleartext:boolean; port?:number; url:string; eligible:boolean };
 /** Why sharing is unavailable, in the interface language: the server sends an id it knows how to name, and the

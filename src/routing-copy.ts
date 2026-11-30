@@ -2,7 +2,7 @@
 // classifyFastOrSmart / heuristicWantsSmart; update both together. The role names and the
 // explanation are message keys (routing.* in the base catalogue for the summary the chat's model
 // picker shows; mm.route.* in the model manager segment for its Routing panel).
-import type { MessageKey, Params } from './i18n/core';
+import type { MessageKey, Params } from './shared/i18n/core';
 
 type T = (key: MessageKey, params?: Params) => string;
 

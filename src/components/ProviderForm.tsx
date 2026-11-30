@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from 'react';
 import type { JSX } from 'react';
-import { createProvider, testProvider, updateProvider } from '../api';
-import type { Provider, ProviderCapabilities } from '../types';
-import { useT } from '../i18n';
+import { createProvider, testProvider, updateProvider } from '../shared/api';
+import type { Provider, ProviderCapabilities } from '../shared/types';
+import { useT } from '../shared/i18n';
 // The setup wizard uses this form too, so it registers the Settings strings for its own chunk.
-import '../i18n/settings';
+import '../shared/i18n/settings';
 
 // A preset may declare what its API accepts (#675); the server stores it on the provider row.
 const PRESETS: Record<string, { label: string; url: string; capabilities?: ProviderCapabilities }> = {

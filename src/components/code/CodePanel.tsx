@@ -4,15 +4,15 @@ import { cancelTask, decideTask, fetchCode, PLANNER_PREPARATION, startTask } fro
 import { isUnreadableTask } from './api';
 import type { CodeAction, CodeApproval, CodeReview, CodeState, CodeTask, NetworkActivity, PreparationMode, UnreadableTask } from './api';
 import { isDecisionStale } from './decision-guard';
-import { effectivePreparationId, harnessName, harnessVersionNote, offeredPreparations } from '../../code-panel-copy';
-import { fetchProfile } from '../../api';
+import { effectivePreparationId, harnessName, harnessVersionNote, offeredPreparations } from '../../shared/code-panel-copy';
+import { fetchProfile } from '../../shared/api';
 import { TechnicalDetail } from '../TechnicalDetail';
 import { EmptyState } from '../EmptyState';
 import { ShellIcon } from '../ShellIcon';
-import { useT } from '../../i18n';
-import type { MessageKey, Translate } from '../../i18n';
-import { formatBinaryBytes, formatDuration, formatNumber, formatPercent } from '../../number-format';
-import { appLocale } from '../../user-preferences';
+import { useT } from '../../shared/i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
+import { formatBinaryBytes, formatDuration, formatNumber, formatPercent } from '../../shared/number-format';
+import { appLocale } from '../../shared/user-preferences';
 import { AcceptSummary, AcceptWhat, isPipelineCard, PipelineDetails, PipelineStrip, acceptLabel } from './pipeline';
 import './code.css';
 

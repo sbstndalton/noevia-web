@@ -1,11 +1,12 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // A file whose name the project already has is saved as a numbered copy (#1454, 'report (2).pdf'). The chip
 // (#1514) used to show the name the person picked ('report.pdf'), while the stored copy is what the model is
 // given, so the chip named a different file. Runs the real uploadAttachments with fakes for its imports.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
 
-const src = (name) => path.join(__dirname, '../../src', name);
+const src = (name) => srcPath(name);
 function load(name, requireMap) {
   const exports_ = {};
   const code = ts.transpileModule(fs.readFileSync(src(name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -18,15 +19,15 @@ function actionsWith(uploadProjectFile) {
   return load('components/ComposerActions.tsx', {
     react: { useEffect() {}, useId() {}, useRef() {}, useState() {} },
     'react/jsx-runtime': { jsx() {}, jsxs() {}, Fragment: {} },
-    '../api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile },
-    '../sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 },
-    '../project-files': load('project-files.ts', {}),
-    '../user-preferences': { appLocale: () => undefined },
+    '../shared/api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile },
+    '../shared/sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 },
+    '../shared/project-files': load('project-files.ts', {}),
+    '../shared/user-preferences': { appLocale: () => undefined },
     './ShellIcon': { ShellIcon() {} },
-    '../source-status': { uploadFailureText: (err, _t, fallback) => err?.message || fallback, uploadWaitingReason: () => '', uploadUnreadableReason: () => '' },
-    '../number-format': { formatPercent: () => '' },
-    '../i18n': { useT: () => t },
-    '../toolbox-copy': { toolboxCopy() {} },
+    '../shared/source-status': { uploadFailureText: (err, _t, fallback) => err?.message || fallback, uploadWaitingReason: () => '', uploadUnreadableReason: () => '' },
+    '../shared/number-format': { formatPercent: () => '' },
+    '../shared/i18n': { useT: () => t },
+    '../shared/toolbox-copy': { toolboxCopy() {} },
     '../tools-mode': { toolsModeOf: () => 'manual' },
     './SegmentedControl': { SegmentedControl() {} },
   });

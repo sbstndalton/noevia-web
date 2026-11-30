@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   WORKSPACE_KEY, deleteChat as deleteProjectChat, deleteFreeChat, fetchWorkspace, moveChatToProject, saveFreeChats, saveProjectChats,
-} from '../../api';
-import { invalidateCached } from '../../request-cache';
-import { enqueueKeyed, upsertChatMeta } from '../../chat-save';
-import { skippedChatIds, withoutSkipped } from '../../list-save';
-import type { ChatFrame, ChatMeta, Project } from '../../types';
+} from '../../shared/api';
+import { invalidateCached } from '../../shared/request-cache';
+import { enqueueKeyed, upsertChatMeta } from '../../shared/chat-save';
+import { skippedChatIds, withoutSkipped } from '../../shared/list-save';
+import type { ChatFrame, ChatMeta, Project } from '../../shared/types';
 
 // Phase 2: the person's real chat lists and projects from GET /api/workspace. Every list write is
 // the legacy whole-list save (POST /api/freechats, POST /api/projects/:id/chats), queued per list

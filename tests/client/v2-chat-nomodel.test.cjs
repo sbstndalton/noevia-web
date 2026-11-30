@@ -16,7 +16,7 @@ const handlerFor = (models, status = 200) => (rel) => {
   return undefined;
 };
 async function screen(d) {
-  (await d.ssr('/src/model-reads.ts')).invalidateModelReads();
+  (await d.ssr('/src/shared/model-reads.ts')).invalidateModelReads();
   const { ChatSurface } = await d.ssr('/src/v2/surfaces/Chat.tsx');
   const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
   await d.mount(d.React.createElement(WorkspaceProvider, null, d.React.createElement(ChatSurface)));

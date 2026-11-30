@@ -1,9 +1,10 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #942: the project delete flow. Loads src/project-patches.ts from source (like byte-format.test.cjs)
 // and drives its debounce with node:test fake timers; checks the new messages exist in every locale.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
-const src = (rel) => fs.readFileSync(path.join(__dirname, '../../src', rel), 'utf8');
+const src = (rel) => fs.readFileSync(srcPath(rel), 'utf8');
 const code = ts.transpileModule(src('project-patches.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 
 // Objects built inside the vm have another Object prototype; compare plain copies.
@@ -98,7 +99,7 @@ test('App routes the delete and save errors through those helpers, with no hardc
 
 test('every new message key is present and non-empty in every locale, with matching placeholders', () => {
   const keys = ['projectDelete.failed', 'projectSave.failed', 'projectSave.failedGeneric', 'projectSave.tooLarge', 'projectSave.syncFailed', 'projectSave.syncFailedGeneric'];
-  const dir = path.join(__dirname, '../../src/i18n');
+  const dir = path.join(__dirname, '../../src/shared/i18n');
   const locales = fs.readdirSync(dir).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts');
   assert.ok(locales.length >= 9, `found ${locales.join(', ')}`);
   const placeholders = (v) => (v.match(/\{\w+\}/g) || []).sort().join();

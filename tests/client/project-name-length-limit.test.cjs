@@ -51,8 +51,8 @@ test('the edit-project dialog also renders a visible near-limit counter for the 
 });
 
 test('every new nameLengthCounter(Label) key is defined in its catalogue', () => {
-  const projectsCatalogue = fs.readFileSync(path.join(__dirname, '../../src/i18n/projects/en-GB.ts'), 'utf8');
-  const baseCatalogue = fs.readFileSync(path.join(__dirname, '../../src/i18n/en-GB.ts'), 'utf8');
+  const projectsCatalogue = fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/projects/en-GB.ts'), 'utf8');
+  const baseCatalogue = fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/en-GB.ts'), 'utf8');
   assert.match(projectsCatalogue, /'projects\.nameLengthCounter':/);
   assert.match(projectsCatalogue, /'projects\.nameLengthCounterLabel':/);
   assert.match(baseCatalogue, /'projects\.edit\.nameLengthCounter':/);

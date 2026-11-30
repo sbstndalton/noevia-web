@@ -35,7 +35,7 @@ function world(over = {}) {
 }
 async function screen(d) {
   (await d.ssr('/src/v2/data/chat-draft.ts')).resetDraftClaim();
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { ChatSurface } = await d.ssr('/src/v2/surfaces/Chat.tsx');
   const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
   await d.mount(d.React.createElement(WorkspaceProvider, null, d.React.createElement(ChatSurface)));

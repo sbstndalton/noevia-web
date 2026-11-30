@@ -4,8 +4,8 @@
 // so opening one later is still instant.
 import { lazy } from 'react';
 import type { ComponentType } from 'react';
-import { useT } from './i18n';
-import type { MessageKey } from './i18n';
+import { useT } from './shared/i18n';
+import type { MessageKey } from './shared/i18n';
 
 type Loader<P> = () => Promise<ComponentType<P>>;
 

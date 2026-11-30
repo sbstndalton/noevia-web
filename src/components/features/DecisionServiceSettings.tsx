@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchDecisionChoices, fetchDecisionSettings, resetDecisionSettings, saveDecisionSettings, testDecisionSettings } from './api';
 import type { DecisionSettings } from './api';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 
 export function DecisionServiceSettings({ onSaved }: { onSaved: () => Promise<void> }) {
   const t = useT();

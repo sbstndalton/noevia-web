@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 /** The operator's technical name for a setting (an environment variable), shown to an administrator
  *  only (#1580 review). The main text stays in plain words for everyone; members render nothing here. */

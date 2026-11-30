@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { bytes, ctxShort, errorText, gb, human, mm, num, size, tokens } from './mm';
 import { registerSafeDefaults } from './register';
-import { useT } from '../../i18n';
-import type { MessageKey, Translate } from '../../i18n';
+import { useT } from '../../shared/i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
 
 type Option = { path: string; gb: number; quant: string | null; shards: number; fits: boolean; reasons: string[] };
 type Result = { id: string; owner: string; downloads: number; likes: number; lastModified: string; ageDays: number; license: string | null;

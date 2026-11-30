@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1895: the composer pill never names an embedding, reranking or system model. A Manual chat with no model pinned used
 // to take the first loaded model of the installed list, which can be the embedding model. Synthetic names only.
 const test = require('node:test');
@@ -9,7 +10,7 @@ const ts = require('typescript');
 
 const mods = {};
 function load(file) {
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const m = { exports: {} };
   new Function('module', 'exports', 'require', code)(m, m.exports, (id) => mods[id] || require(id));
   return m.exports;

@@ -2,8 +2,8 @@ import { sharedMemoryRisk } from '../../model-guidance';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TimeChart } from './TimeChart';
 import { duration, errorText, gib, human, mm, num, pct } from './mm';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 import { describeBackendError } from './backend-errors';
 
 type Card = { index: number; name: string; util_pct: number; vram_used_gb: number; vram_total_gb: number; temp_c: number; power_w: number; shared_used_gb: number; shared_total_gb: number; clock_mhz: number; device: string };

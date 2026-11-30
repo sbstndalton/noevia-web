@@ -7,7 +7,7 @@
 // with a toolboxes array and no toolsMode, so every new chat opened in Manual. The fallback stays
 // as it is because core still reads a list without a toolsMode as Manual, and the menu has to show
 // what is actually sent.
-import type { Project } from './types';
+import type { Project } from './shared/types';
 
 export type ToolsMode = 'auto' | 'manual';
 

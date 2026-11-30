@@ -3,8 +3,8 @@ import { PreviewPanel } from './PreviewPanel';
 import { ShellIcon } from './ShellIcon';
 import { PluginsView } from './plugins/PluginsView';
 import { useCodeAccess } from './code/useCodeAccess';
-import { useT } from '../i18n';
-import type { MessageKey } from '../i18n';
+import { useT } from '../shared/i18n';
+import type { MessageKey } from '../shared/i18n';
 
 // The page id stays English (App and Sidebar route on it); this maps it to the sidebar's own catalogue key (#617).
 const PAGE_KEYS: Record<string, MessageKey> = { 'New task': 'sidebar.newTask', 'Pull requests': 'sidebar.code.pullRequests', Scheduled: 'sidebar.code.scheduled', Plugins: 'sidebar.code.plugins', Explore: 'sidebar.code.explore' };

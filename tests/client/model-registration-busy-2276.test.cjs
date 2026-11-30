@@ -14,14 +14,14 @@ function fixture({ busy = true, conflict = false } = {}) {
   const state = { busy, writes: 0, reloads: 0 };
   const translate = (key, params) => key+' '+JSON.stringify(params ?? {});
   const imports = {
-    '../../api': { apiFetch: async () => { state.reloads++; return { ok: true, status: 200, json: async () => ({}) }; } },
+    '../../shared/api': { apiFetch: async () => { state.reloads++; return { ok: true, status: 200, json: async () => ({}) }; } },
     './mm': { mm: async () => {
       state.writes++;
       if (state.busy) throw Object.assign(Error('Models are busy; nothing was written.'), { status: 409, code: conflict ? undefined : 'modelsBusy', errorId: conflict ? undefined : 'modelsBusy' });
       return {};
     }, errorText: (e, fallback) => e instanceof Error ? e.message : fallback },
-    '../../i18n': { interfaceLocale: () => 'en-GB', t: translate },
-    '../../i18n/core': { translatePlural: (_locale, key, count) => key+':'+count },
+    '../../shared/i18n': { interfaceLocale: () => 'en-GB', t: translate },
+    '../../shared/i18n/core': { translatePlural: (_locale, key, count) => key+':'+count },
   };
   const mod = { exports: {} };
   new Function('module','exports','require','sessionStorage','localStorage',code)(mod,mod.exports,id => { assert.ok(imports[id],id); return imports[id]; },storage,storage);

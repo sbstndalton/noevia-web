@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/transcript-merge.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/shared/transcript-merge.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const mod = { exports: {} };
 vm.runInNewContext(code, { exports: mod.exports, require: () => ({}) });
 const { mergeTranscripts, foldDeferredMerge } = mod.exports;

@@ -16,7 +16,7 @@ test('the project card uses the split count and the archived plural key exists i
  assert.match(view,/countProjectChats\(p\.chats\)/);
  assert.doesNotMatch(view,/projects\.count\.chats', p\.chats\.length/);
  for(const loc of ['en-GB','de-DE','es-ES','fr-FR','it-IT','nb-NO','nl-NL','pt-BR','sv-SE']){
-  const cat=fs.readFileSync(path.join(__dirname,`../../src/i18n/${loc}.ts`),'utf8');
+  const cat=fs.readFileSync(path.join(__dirname,`../../src/shared/i18n/${loc}.ts`),'utf8');
   for(const k of ['projects.count.archivedChats.one','projects.count.archivedChats.other','storage.savedUnchecked'])assert.ok(cat.includes(`'${k}'`),`${loc} has ${k}`);
   assert.match(cat,/'storage\.savedUnchecked': "[^"]*\{status\}/,`${loc} savedUnchecked keeps {status}`);
  }

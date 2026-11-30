@@ -8,9 +8,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { invalidateFileListings, randomSessionId, readFile, writeFile, type DiaryFile } from '../../diary-workspace';
-import { MarkdownPreview } from '../../markdown-preview';
-import { wikiLinkNameFor, wikiLinkQueryAt } from '../../diary-markdown';
+import { invalidateFileListings, randomSessionId, readFile, writeFile, type DiaryFile } from '../../shared/diary-workspace';
+import { MarkdownPreview } from '../../shared/markdown-preview';
+import { wikiLinkNameFor, wikiLinkQueryAt } from '../../shared/diary-markdown';
 import { saveFailure } from '../lib/diary-model';
 import {
   checkNewPath, fileSaveFailure, isFileDirty, listFileDraftPaths, moveConsequence, MOVE_HALF_DONE, readFileDraft, resolveWikiLink, titleOf, writeFileDraft,

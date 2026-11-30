@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { SPACE_NAME_MAX } from '../../spaces-limits';
+import { SPACE_NAME_MAX } from '../../shared/spaces-limits';
 import { NO_SPACE_ACTION, spaceNameProblem } from '../lib/spaces-model';
 
 /** A back link that reads as a sentence: "← All Spaces". */

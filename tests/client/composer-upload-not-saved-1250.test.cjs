@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1250: the chat composer said "Saved 0/1. <file>: Storage login rejected…" for an upload the server
 // never stored. Leading with "Saved" for a file that was not kept contradicts the Sources result in the
 // same session. When nothing was saved the line leads with "Not saved"; a partial batch keeps "Saved N/M".
@@ -6,7 +7,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
 
-const src = (name) => path.join(__dirname, '../../src', name);
+const src = (name) => srcPath(name);
 function load(name, requireMap) {
   const exports_ = {};
   const code = ts.transpileModule(fs.readFileSync(src(name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -19,15 +20,15 @@ function actionsWith(uploadProjectFile) {
   return load('components/ComposerActions.tsx', {
     react: { useEffect() {}, useId() {}, useRef() {}, useState() {} },
     'react/jsx-runtime': { jsx() {}, jsxs() {}, Fragment: {} },
-    '../api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile },
-    '../sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 },
-    '../project-files': load('project-files.ts', {}),
-    '../user-preferences': { appLocale: () => undefined },
+    '../shared/api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile },
+    '../shared/sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 },
+    '../shared/project-files': load('project-files.ts', {}),
+    '../shared/user-preferences': { appLocale: () => undefined },
     './ShellIcon': { ShellIcon() {} },
-    '../source-status': { uploadFailureText: (err, _t, fallback) => err?.message || fallback, uploadWaitingReason: () => '', uploadUnreadableReason: () => '' },
-    '../number-format': { formatPercent: () => '' },
-    '../i18n': { useT: () => t },
-    '../toolbox-copy': { toolboxCopy() {} },
+    '../shared/source-status': { uploadFailureText: (err, _t, fallback) => err?.message || fallback, uploadWaitingReason: () => '', uploadUnreadableReason: () => '' },
+    '../shared/number-format': { formatPercent: () => '' },
+    '../shared/i18n': { useT: () => t },
+    '../shared/toolbox-copy': { toolboxCopy() {} },
     '../tools-mode': { toolsModeOf: () => 'manual' },
     './SegmentedControl': { SegmentedControl() {} },
   });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import type { RoutingDecision } from '../../types';
+import type { RoutingDecision } from '../../shared/types';
 import { cn } from '../lib/utils';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { routeFacts } from '../lib/route-why';

@@ -1,9 +1,10 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1886: pressing "Refresh from storage" (or anything that re-submits unchanged values) must not
 // POST /config. changedProjectPatch keeps only what differs from the stored project.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
-const rel = (p) => fs.readFileSync(path.join(__dirname, '../../src', p), 'utf8');
+const rel = (p) => fs.readFileSync(srcPath(p), 'utf8');
 const code = ts.transpileModule(rel('project-patches.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const ex = {}; vm.runInNewContext(code, { exports: ex, Error });
 const plain = (v) => JSON.parse(JSON.stringify(v));

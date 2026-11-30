@@ -3,8 +3,8 @@ import type { JSX } from 'react';
 import { FEATURES_CHANGED, fetchFeatureSettings, saveFeature } from './api';
 import type { FeatureInfo } from './api';
 import { TechnicalDetail } from '../TechnicalDetail';
-import { useT } from '../../i18n';
-import type { MessageKey, Translate } from '../../i18n';
+import { useT } from '../../shared/i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
 
 /** The catalogue's text for a server-supplied id, or the server's English when this build has none (#618). */
 const byId = (t: Translate, key: string, fallback: string): string => { const text = t(key as MessageKey); return text === key ? fallback : text; };

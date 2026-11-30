@@ -11,11 +11,11 @@
 // prompt-reading speed, speculative-decoding acceptance) and stop it; the result and the suggested flags show beside it.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, JSX } from 'react';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
-import { notifyModelsChanged } from '../../models-changed';
-import { formatNumber, formatPercent } from '../../number-format';
-import { appLocale } from '../../user-preferences';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
+import { notifyModelsChanged } from '../../shared/models-changed';
+import { formatNumber, formatPercent } from '../../shared/number-format';
+import { appLocale } from '../../shared/user-preferences';
 import { fetchMachineModels, fetchMachines, fetchMachineTune, machineAction, MachineError, machineTuneAction, parsePort } from './api';
 import type { EmbeddingTarget, Machine, MachineAction, MachineMeasured, MachineService, MachineServiceId, MachinesView, MachineTuneResult, MachineTuneStatus } from './api';
 import './machines.css';

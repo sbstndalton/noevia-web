@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // Parity group "Diary" (docs/qa/v2-parity-matrix-2026-11-29.md E2, E8): write today's entry and save it, edit a past day,
 // conflict and storage-down handling, unsaved text coming back after a reload, and the day heading shown once. Pure rules
 // live in src/v2/lib/diary-model.ts; the screen is rendered in jsdom through Vite's SSR pipeline against a small in-memory
@@ -431,7 +432,7 @@ test('another day can be opened by date, and the date box stops at today', async
 });
 
 test('the screen source holds no preview leftovers or logging, and reads errors through plainError', async () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src', 'v2', 'surfaces', 'Diary.tsx'), 'utf8') + fs.readFileSync(path.join(ROOT, 'src', 'v2', 'surfaces', 'DiaryEditor.tsx'), 'utf8');
+  const src = fs.readFileSync(srcPath('v2', 'surfaces', 'Diary.tsx'), 'utf8') + fs.readFileSync(srcPath('v2', 'surfaces', 'DiaryEditor.tsx'), 'utf8');
   assert.doesNotMatch(src, /DiaryPreview|MiniCalendar|ENTRY_DAYS|Writing a new entry is in the classic/);
   assert.doesNotMatch(src, /console\./, 'no logging anywhere near entry text');
   assert.match(src, /plainError\(/);

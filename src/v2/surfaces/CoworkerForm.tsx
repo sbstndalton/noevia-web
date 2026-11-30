@@ -8,13 +8,13 @@ import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ConfirmDelete } from './space-parts';
 import { CoworkerMark } from './CoworkerMark';
-import { fetchToolboxes } from '../../api';
-import type { Toolbox } from '../../types';
-import { listSpaces, type Space } from '../../spaces-api';
-import { createSpecialist, deleteSpecialist, patchSpecialist, readSpecialist, type Specialist } from '../../specialists-api';
+import { fetchToolboxes } from '../../shared/api';
+import type { Toolbox } from '../../shared/types';
+import { listSpaces, type Space } from '../../shared/spaces-api';
+import { createSpecialist, deleteSpecialist, patchSpecialist, readSpecialist, type Specialist } from '../../shared/specialists-api';
 import {
   afterStale, blankFields, changesFrom, COWORKER_BRIEF_MAX, COWORKER_GLYPH_MAX, COWORKER_NAME_MAX, countChars, fieldsOf, formProblems, GLYPHS, isDirty, pruneGrants, toggleGrant, type FormState,
-} from '../../coworker-form';
+} from '../../shared/coworker-form';
 import { codeOf, statusOf } from '../lib/spaces-model';
 import { COWORKER_DELETE_FAILED, COWORKER_SAVE_FAILED, formProblemText, saveFailureText, TINT_CHOICES } from '../lib/coworkers-model';
 

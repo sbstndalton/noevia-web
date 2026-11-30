@@ -8,7 +8,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { invalidateFileListings, listFiles, readFile, writeFile } from '../../diary-workspace';
+import { invalidateFileListings, listFiles, readFile, writeFile } from '../../shared/diary-workspace';
 import { saveFailure } from '../lib/diary-model';
 import { checkNewPath, fileSaveFailure, folderOf, newFileText, sortRows, type FileRow } from '../lib/diary-files-model';
 import type { StorageHealth } from './DiaryStorage';

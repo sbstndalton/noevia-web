@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { readDraft, writeDraft } = require('../../src/chat-drafts.ts');
+const { readDraft, writeDraft } = require('../../src/shared/chat-drafts.ts');
 
 async function withSsr(run) {
   const { createServer } = require('./vite-ssr-server.cjs');

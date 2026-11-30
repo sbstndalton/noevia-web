@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
 import { useModalDialog } from '../useModalDialog';
-import { SPACE_NAME_MAX } from '../../spaces-limits';
+import { SPACE_NAME_MAX } from '../../shared/spaces-limits';
 
 /** Name a Space (create or rename). The limit is shown as a count, never as a silent cut-off. */
 export function NameDialog({ title, confirmLabel, initial, onSubmit, onClose }: {

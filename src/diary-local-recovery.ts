@@ -1,4 +1,4 @@
-import type { DirectoryHandle, DiaryFile } from './diary-workspace';
+import type { DirectoryHandle, DiaryFile } from './shared/diary-workspace';
 import type { DiaryTurn } from './diary-conversation';
 export type PendingSave = { before: string | null; content: string };
 export type RecoveryState = {

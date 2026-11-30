@@ -42,7 +42,7 @@ function world({ project, ...over } = {}) {
 }
 const calls = (d, re) => d.requests.filter((r) => re.test(r.url));
 async function openPicker(d, w) {
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { ModelPicker } = await d.ssr('/src/v2/components/ModelPicker.tsx');
   const { WorkspaceProvider, useWorkspace } = await d.ssr('/src/v2/data/workspace.tsx');
   const Inner = () => { const { projects } = useWorkspace(); const p = projects.find((x) => x.id === 'p1') ?? null; return d.React.createElement(ModelPicker, { project: p }); };
@@ -77,7 +77,7 @@ test('the rules: which provider a project uses, where its models come from, and 
 test('nothing about providers is asked until the list is opened; a free chat asks for none', async () => {
   const w = world();
   await withDom(server, { handler: w.handler }, async (d) => {
-    (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const { ModelPicker } = await d.ssr('/src/v2/components/ModelPicker.tsx');
     const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
     await d.mount(d.React.createElement(WorkspaceProvider, null, d.React.createElement(ModelPicker, { project: null })));

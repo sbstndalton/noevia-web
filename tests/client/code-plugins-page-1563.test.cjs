@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1563: Code → Plugins was labelled "Interface preview · no execution" while it is the live Customise
 // page (Skills, Connectors, MCP servers, with real data and Add actions). The page no longer carries the
 // preview label, its header and nav name match Customise, and it lays out top-aligned and scrolling as
@@ -17,7 +18,7 @@ function load(relPath, resolveDir) {
   if (cache[full]) return cache[full];
   const exports = {};
   cache[full] = exports;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, full + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(srcPath(full + '.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const here = path.posix.dirname(full);
@@ -33,8 +34,8 @@ const LOCALES = { 'de-DE': 'DE_DE', 'es-ES': 'ES_ES', 'fr-FR': 'FR_FR', 'it-IT':
 for (const [locale, name] of Object.entries(LOCALES)) core.registerCatalogue(locale, load(`i18n/${locale}`, '.')[name]);
 core.registerCatalogue('en-US', load('i18n/en-US', '.').EN_US);
 
-const workspace = fs.readFileSync(path.join(SRC, 'components/CodingWorkspace.tsx'), 'utf8');
-const phoneCss = fs.readFileSync(path.join(SRC, 'styles/phone.css'), 'utf8');
+const workspace = fs.readFileSync(srcPath('components/CodingWorkspace.tsx'), 'utf8');
+const phoneCss = fs.readFileSync(srcPath('styles/phone.css'), 'utf8');
 
 test('the preview badge is not drawn on the Plugins page', () => {
   const header = workspace.slice(workspace.indexOf('<header className="coding-header">'), workspace.indexOf('</header>'));

@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1512: a chat turn names the project image sources it attaches (`turnImageIds`). The server loads
 // and describes only those, so a text, CSV, JSON or DOCX message sends `[]` and skips the vision pass.
 // Pure rules are checked behaviourally on synthetic ids; the wiring (composer -> ChatView -> App ->
@@ -9,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
-const src = (rel) => fs.readFileSync(path.join(__dirname, '../../src', rel), 'utf8');
+const src = (rel) => fs.readFileSync(srcPath(rel), 'utf8');
 
 function load(rel) {
   const exports = {};

@@ -6,12 +6,12 @@
 // picker (#1007); the cloud model fields list the provider's own models (#1009).
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { fetchProviderModels, fetchProviders, fetchRoutingMode, saveAllowedRoutingModes, saveRoutingMode } from '../../api';
-import type { RoutingModeSettings } from '../../api';
-import type { Provider } from '../../types';
+import { fetchProviderModels, fetchProviders, fetchRoutingMode, saveAllowedRoutingModes, saveRoutingMode } from '../../shared/api';
+import type { RoutingModeSettings } from '../../shared/api';
+import type { Provider } from '../../shared/types';
 import { RoutingModeChoice, ROUTING_MODES, useRoutingModeLabel } from '../RoutingModeChoice';
 import { ModelCombobox } from './ModelCombobox';
-import { useT } from '../../i18n';
+import { useT } from '../../shared/i18n';
 import { refreshOutcome, useRefreshNote } from '../useRefreshNote';
 
 type Mode = 'local' | 'cloud' | 'hybrid';

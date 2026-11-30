@@ -1,5 +1,5 @@
 // #1638: Settings → Inference machines (GET/POST /api/models/machines, administrators only). Kept React-free.
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 
 export type MachineServiceId = 'chatFast' | 'chatSmart' | 'chatCode' | 'chatCreative' | 'vision' | 'decision' | 'sensitivity' | 'embedding' | 'reranker' | 'ocr' | 'documents';
 /** How a service moves: 'runtime' at once, 'chat' at once with the model the machine serves (#1840), 'reindex' through the

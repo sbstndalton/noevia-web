@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch, fetchInstalledModels } from '../../api';
-import { isSystemModel } from '../../model-system';
-import { useT } from '../../i18n';
-import type { MessageKey, Translate } from '../../i18n';
-import { appLocale } from '../../user-preferences';
+import { apiFetch, fetchInstalledModels } from '../../shared/api';
+import { isSystemModel } from '../../shared/model-system';
+import { useT } from '../../shared/i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
+import { appLocale } from '../../shared/user-preferences';
 import { num, pct } from './mm';
 import { probeName, specLabel, stuckStatus } from './mm-text';
 import { appliedSettings, phaseState } from './guided';

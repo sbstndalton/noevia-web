@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { diaryRequest, type DiaryFile } from '../diary-workspace';
-import { useT } from '../i18n';
+import { diaryRequest, type DiaryFile } from '../shared/diary-workspace';
+import { useT } from '../shared/i18n';
 
 type Record = {id:string;path:string;version:string;state:'trashed'|'restored';trashedAt:number};
 type Page = {records:Record[];next:string|null};

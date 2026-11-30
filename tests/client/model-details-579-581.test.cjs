@@ -5,7 +5,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../../src/components/models/LibraryTab.tsx'), 'utf8');
-const cat = (loc) => fs.readFileSync(path.join(__dirname, '../../src/i18n/models', `${loc}.ts`), 'utf8');
+const cat = (loc) => fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/models', `${loc}.ts`), 'utf8');
 
 test('chat qualification evidence (and its Recheck) only renders for a model the engine runs', () => {
   assert.match(src, /\{engineControls && <EvidenceList model=\{m\.name\}\/>\}/);

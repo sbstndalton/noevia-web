@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { fetchResearch } from '../../components/research/api';
 import { fetchBrowser } from '../../components/browser/api';
 import { fetchCode } from '../../components/code/api';
-import type { Project } from '../../types';
+import type { Project } from '../../shared/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Column } from '../shell/SurfaceLayout';
 import { goPath, useHashParts } from '../shell/routes';

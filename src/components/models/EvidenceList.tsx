@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../../api';
-import { useT } from '../../i18n';
-import { appLocale } from '../../user-preferences';
+import { apiFetch } from '../../shared/api';
+import { useT } from '../../shared/i18n';
+import { appLocale } from '../../shared/user-preferences';
 import { num } from './mm';
 import { probeName } from './mm-text';
-import type { MessageKey } from '../../i18n';
+import type { MessageKey } from '../../shared/i18n';
 
 type LimitationKey = { id: string; params?: Record<string, number | string> };
 type Row = { category: string; state: string; value: { ctx?: number; rate?: number } | null; at: number | null; suite: { name: string; version: number } | null; limitations: string[]; limitationKeys?: (LimitationKey | null)[] };

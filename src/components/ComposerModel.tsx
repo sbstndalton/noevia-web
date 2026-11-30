@@ -1,6 +1,6 @@
 import { ChevronDown } from './Icons';
 import { MiddleTruncate } from './MiddleTruncate';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 import { LOCAL_MODEL_FALLBACK } from '../model-guidance';
 
 const AUTO_LABEL = 'Auto (Fast/Smart)';

@@ -1,13 +1,13 @@
 import { useCallback, useRef, useState, type DragEvent } from 'react';
-import { apiFetch, deleteProjectFile, uploadProjectFile } from '../../api';
-import { fileToBase64 } from '../../sources';
-import { uploadTakenNames, uploadUnderFreeName } from '../../project-files';
-import { dragHasFiles } from '../../folder-import';
+import { apiFetch, deleteProjectFile, uploadProjectFile } from '../../shared/api';
+import { fileToBase64 } from '../../shared/sources';
+import { uploadTakenNames, uploadUnderFreeName } from '../../shared/project-files';
+import { dragHasFiles } from '../../shared/folder-import';
 import { plainError } from '../lib/errors';
 import { stageText, uploadFailureMessage, uploadOutcome } from '../lib/projects-model';
 import { attachIssue, looksLikeImage, turnOf, withAttached, withoutAttached, type Attached } from '../lib/chat-attach';
 import type { UploadRow } from './project-uploads';
-import type { Project } from '../../types';
+import type { Project } from '../../shared/types';
 
 // Files and pictures on a chat message (parity matrix C10), the way classic's composer does it (ComposerActions.tsx):
 // the file is uploaded with uploadProjectFile into the chat's project (the open project, or for a free chat its own

@@ -6,7 +6,7 @@
 //
 // Two tabs here are two Vite SSR servers (two copies of every module, so two separate in-memory
 // states) over ONE localStorage and ONE fetch, the way two tabs of a browser share a cookie jar.
-// The real src/api.ts, account-session.ts, account-device-state.ts and chat-drafts.ts run; only the
+// The real src/shared/api.ts, account-session.ts, account-device-state.ts and chat-drafts.ts run; only the
 // browser globals and the network are fakes. Synthetic accounts only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,12 +74,12 @@ async function twoTabs(fn) {
     const load = (p) => server.ssrLoadModule(p);
     tabs[name] = {
       env,
-      api: await load('/src/api.ts'),
-      sessionMod: await load('/src/account-session.ts'),
-      device: await load('/src/account-device-state.ts'),
-      drafts: await load('/src/chat-drafts.ts'),
-      cache: await load('/src/request-cache.ts'),
-      prefs: await load('/src/user-preferences.ts'),
+      api: await load('/src/shared/api.ts'),
+      sessionMod: await load('/src/shared/account-session.ts'),
+      device: await load('/src/shared/account-device-state.ts'),
+      drafts: await load('/src/shared/chat-drafts.ts'),
+      cache: await load('/src/shared/request-cache.ts'),
+      prefs: await load('/src/shared/user-preferences.ts'),
       flags: await load('/src/components/features/useFeatureFlags.ts'),
       // Run code "inside" a tab: the module under test reads window/document at call time.
       in(run) { globalThis.window = env.window; globalThis.document = env.document; return run(); },
@@ -211,7 +211,7 @@ test('AuthGate unmounts the app on the change, watches for it, and the wizard pa
   assert.match(gate, /const stopWatching = watchAccountSession\(\);/);
   assert.match(gate, /const lock = \(\) => \{ unbindTabAccount\(\);/);
   assert.match(gate, /mode="fresh" onFinished=\{\(\) => \{ setScreen\('ready'\); void probeSession\(\)\.then\(\(user\) => \{ if \(user\) claimDeviceState\(user\.id\); \}\)/);
-  const api = fs.readFileSync(path.join(root, 'src/api.ts'), 'utf8');
+  const api = fs.readFileSync(path.join(root, 'src/shared/api.ts'), 'utf8');
   assert.match(api, /export async function apiFetch\([^)]*\)[^{]*\{\n(?:\s*\/\/.*\n)*\s*if \(accountChangedElsewhere\(\)\) throw new AccountChangedError\(\);/, 'every API call checks first');
   assert.match(api, /if \(accountChangedElsewhere\(\)\) \{ reject\(new AccountChangedError\(\)\); return; \}/, 'so does the upload');
 });
@@ -248,7 +248,7 @@ test('an answer still in flight for stale tab A cannot store A\'s preferences un
 
 test('the feature-flag cache write is guarded the same way', () => {
   const hook = fs.readFileSync(path.join(root, 'src/components/features/useFeatureFlags.ts'), 'utf8');
-  assert.match(hook, /import \{ accountChangedElsewhere \} from '\.\.\/\.\.\/account-session';/);
+  assert.match(hook, /import \{ accountChangedElsewhere \} from '\.\.\/\.\.\/shared\/account-session';/);
   assert.match(hook, /if \(accountChangedElsewhere\(\)\) return;\n\s*try \{ localStorage\.setItem\(CACHE_KEY/);
 });
 

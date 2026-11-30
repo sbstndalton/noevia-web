@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { apiFetch } from '../api';
-import type { StorageConnection } from '../api';
-import { storagePollDelayMs } from '../diary-storage-poll';
-import { useT } from '../i18n';
-import { formatNumber } from '../number-format';
-import { appLocale } from '../user-preferences';
+import { apiFetch } from '../shared/api';
+import type { StorageConnection } from '../shared/api';
+import { storagePollDelayMs } from '../shared/diary-storage-poll';
+import { useT } from '../shared/i18n';
+import { formatNumber } from '../shared/number-format';
+import { appLocale } from '../shared/user-preferences';
 
 type Status = { mode: 'managed' | 'legacy'; backup: 'not_configured' | 'pending' | 'failed' | 'complete'; lastBackedUp: number | null; error?: string };
 /** #1443: the import offer is for an old local diary only. A diary that already lives on connected

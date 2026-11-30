@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
-import { ADVANCED, ADVANCED_DEFAULT, isDefaultStyle, styleLines, type Advanced, type AdvancedKey, type Preset } from '../../response-style';
+import { ADVANCED, ADVANCED_DEFAULT, isDefaultStyle, styleLines, type Advanced, type AdvancedKey, type Preset } from '../../shared/response-style';
 import { fetchInstructions, saveInstructions, type AccountInstructions } from '../data/account-data';
 import { plainError } from '../lib/errors';
 import { cn } from '../lib/utils';

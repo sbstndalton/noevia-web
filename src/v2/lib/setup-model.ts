@@ -1,8 +1,8 @@
 // Rules for the v2 first-run and guided-start screens: pure, no React and no network, so they are unit-tested.
 // Classic's SetupWizard.tsx and AuthGate.tsx decide the same things; the step ids are classic's own because the server
 // keeps "which steps this account has passed" under those names (setup-progress.ts), so either UI resumes the other.
-import { classifyOrigin } from '../../browser-support';
-import { SETUP_STEPS, type SetupStep } from '../../setup-progress';
+import { classifyOrigin } from '../../shared/browser-support';
+import { SETUP_STEPS, type SetupStep } from '../../shared/setup-progress';
 import { plainError } from './errors';
 import { newPasswordProblem } from './get-in-model';
 

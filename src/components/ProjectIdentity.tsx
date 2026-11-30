@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import icons from '../../contracts/project-icons.json';
-import type { Project } from '../types';
-import { useT } from '../i18n';
+import type { Project } from '../shared/types';
+import { useT } from '../shared/i18n';
 
 export function ProjectIcon({ project, size = 20 }: { project: Pick<Project, 'icon' | 'color'>; size?: number }) {
   const icon = Object.hasOwn(icons, project.icon || '') ? icons[project.icon as keyof typeof icons] : icons.folder;

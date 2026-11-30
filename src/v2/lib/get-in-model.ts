@@ -1,6 +1,6 @@
 // "Get in" rules for the v2 sign-in screen: pure, no React and no network, so they are unit-tested.
 // Classic does the same in AuthGate.tsx (invite and recovery links, passkey sign-in); this keeps its rules.
-import { isIpAddressHost } from '../../browser-support';
+import { isIpAddressHost } from '../../shared/browser-support';
 import { plainError } from './errors';
 
 /** What the page address asks the sign-in screen to do. */

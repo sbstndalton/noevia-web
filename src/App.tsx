@@ -1,20 +1,20 @@
-import { adoptGeneratedTitle, deriveChatTitle, titleAfterSend } from './chat-title';
+import { adoptGeneratedTitle, deriveChatTitle, titleAfterSend } from './shared/chat-title';
 import { ShellIcon } from './components/ShellIcon';
 import { sourceRefresher } from './source-refresh';
-import { dismissSkippedToast, mentionsStorageLogin, resolveSkippedToast, skippedToastDismissed, sourceRefreshFailure, type SkippedToastState } from './source-status';
+import { dismissSkippedToast, mentionsStorageLogin, resolveSkippedToast, skippedToastDismissed, sourceRefreshFailure, type SkippedToastState } from './shared/source-status';
 import { useAppearance } from './useAppearance';
 import { useWorkspaceChanged } from './components/data/workspace-changed';
 import { useGlobalShortcuts, OPEN_SEARCH } from './components/shortcuts/useGlobalShortcuts';
 import { ShortcutsDialog } from './components/shortcuts/ShortcutsDialog';
 import { notifyIfAway } from './components/notifications/notify';
-import { notifyModelsChanged, useModelsChanged } from './models-changed';
+import { notifyModelsChanged, useModelsChanged } from './shared/models-changed';
 import { modelChoiceLabel } from './model-guidance';
-import { chatGenerationModels } from './model-kind';
+import { chatGenerationModels } from './shared/model-kind';
 import { applyReplyTelemetry, beginReplyTelemetry, finishReplyTelemetry, lastReplyTelemetry } from './reply-telemetry';
 import { shouldShowStatsBar } from './statsbar-visibility';
 import { useSpaceTier } from './space-tier';
 import { useDefaultProviderId } from './use-default-provider-id';
-import { planRegenerate, resendOutcome, type ResendOutcome } from './regenerate';
+import { planRegenerate, resendOutcome, type ResendOutcome } from './shared/regenerate';
 import { TOOL_RESULT_LIMIT } from './components/ToolCalls';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
@@ -44,18 +44,18 @@ import {
   decideRoute,
   fetchRoutingMode,
   apiFetch,
-} from './api';
-import type { RoutingModeSettings } from './api';
+} from './shared/api';
+import type { RoutingModeSettings } from './shared/api';
 import { ForceLocalToggle } from './components/RouteControls';
-import { isRouteTarget } from './route-target';
+import { isRouteTarget } from './shared/route-target';
 import { NEW_PROJECT_TOOLS_MODE } from './tools-mode';
 import { FrameChips } from './components/FrameChips';
-import { acceptPlan, acceptedFrame, chatDestinationIds, chatDestinations, frameDraftReducer, startDraft } from './chat-frame';
-import { frameWithLink, keepLinks, MAX_FRAME_LINKS } from './chat-organise';
+import { acceptPlan, acceptedFrame, chatDestinationIds, chatDestinations, frameDraftReducer, startDraft } from './shared/chat-frame';
+import { frameWithLink, keepLinks, MAX_FRAME_LINKS } from './shared/chat-organise';
 import { ChatLinks } from './components/ChatLinks';
-import type { FrameAction, FrameDraft } from './chat-frame';
-import { modeWithAccess, sessionMode, type ChatMode } from './chat-mode';
-import { COWORK_SENDER, STOPPED_SENDER } from './chat-labels';
+import type { FrameAction, FrameDraft } from './shared/chat-frame';
+import { modeWithAccess, sessionMode, type ChatMode } from './shared/chat-mode';
+import { COWORK_SENDER, STOPPED_SENDER } from './shared/chat-labels';
 import type {
   ChatMeta,
   HealthState,
@@ -67,14 +67,14 @@ import type {
   ReplyPause,
   ReplyTelemetry,
   ToolCallView,
-} from './types';
+} from './shared/types';
 import { ChatView } from './components/ChatView';
 import { ModelPopup } from './components/ModelPopup';
 import { rememberCreatedProject, withCreatedProjects } from './created-projects';
 import { ProjectView } from './components/ProjectView';
 import { ActiveCodeTasks } from './components/code/ActiveCodeTasks';
 import { Coding, Customise, Diary, DiaryNotice, ModelManager, Projects, Settings, Spaces, Coworkers, CoworkerChatHeader, ViewLoading, prefetchViewsWhenIdle } from './lazy-views';
-import { areaAvailable } from './area-gate';
+import { areaAvailable } from './shared/area-gate';
 import { KeptOffDocument } from './components/KeptOffDocument';
 import { diaryOpened, diaryPresence } from './diary-presence';
 import type { SettingsSection } from './components/SettingsShell';
@@ -86,31 +86,31 @@ import { Sidebar } from './components/Sidebar';
 import { EditProjectModal } from './components/EditProjectModal';
 import { Inspector } from './components/Inspector';
 import { StatsBar } from './components/StatsBar';
-import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from './tool-call-state';
+import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from './shared/tool-call-state';
 import { clearTransientStatus, statusStep } from './reply-status';
 import { chatHome } from './chat-home';
-import { declinedNames, editBase, modelHistory, rerunBase } from './applied-writes';
-import { bareBlankReply, foldDeferredMerge, mergeTranscripts, savedCopyExtends, savedCopyFillsReply, type DeferredMerge } from './transcript-merge';
-import { fetchOpenApprovals, nextElsewhere, OPEN_APPROVALS_POLL_MS, restoredCards } from './open-approvals';
-import { entriesFor, messageFromEntry, withStoredAnswers } from './transcript-variants';
-import { answersBeforeRegenerate, branchesBeforeEdit, selectAnswer, selectBranch, type VariantSource } from './transcript-variants';
-import { skippedChatIds, withoutSkipped } from './list-save';
+import { declinedNames, editBase, modelHistory, rerunBase } from './shared/applied-writes';
+import { bareBlankReply, foldDeferredMerge, mergeTranscripts, savedCopyExtends, savedCopyFillsReply, type DeferredMerge } from './shared/transcript-merge';
+import { fetchOpenApprovals, nextElsewhere, OPEN_APPROVALS_POLL_MS, restoredCards } from './shared/open-approvals';
+import { entriesFor, messageFromEntry, withStoredAnswers } from './shared/transcript-variants';
+import { answersBeforeRegenerate, branchesBeforeEdit, selectAnswer, selectBranch, type VariantSource } from './shared/transcript-variants';
+import { skippedChatIds, withoutSkipped } from './shared/list-save';
 import { useSaveAfterCommit } from './use-save-after-commit';
-import { adoptMergedTranscript, enqueueKeyed, latestGate, resolveLoadedHistory, shouldSaveChat, upsertChatMeta } from './chat-save';
-import { readLastPlace, writeLastPlace, markLastPlaceFresh, clearLastPlace, type LastPlace } from './last-view';
+import { adoptMergedTranscript, enqueueKeyed, latestGate, resolveLoadedHistory, shouldSaveChat, upsertChatMeta } from './shared/chat-save';
+import { readLastPlace, writeLastPlace, markLastPlaceFresh, clearLastPlace, type LastPlace } from './shared/last-view';
 import { holdFreshChat, releaseFreshChat, leasedByAnotherTab, ownNewChat, rememberOwnNewChat, LEASE_BEAT_MS } from './fresh-chat-lease';
 import { historyMode, matchPath, parsePath, routeForState, toPath, type CustomiseTab, type ProjectTab, type Route, type SyncedPlace } from './routes';
 import { EmptyState } from './components/EmptyState';
-import { currentRoutingDecision } from './current-routing';
+import { currentRoutingDecision } from './shared/current-routing';
 import { nextNavState, persistedView, resolveSettingsClose, restoreNavState, settingsOpenAtLoad, withoutChat, withoutProject, type NavState } from './settings-nav';
-import { useT, t as translateNow } from './i18n';
-import { coworkStartFailure, failedReply, failureCopy } from './failure-copy';
+import { useT, t as translateNow } from './shared/i18n';
+import { coworkStartFailure, failedReply, failureCopy } from './shared/failure-copy';
 import { createThinkingClock } from './thinking-time';
 import { changedProjectPatch, queueProjectPatch, restoreProjectPatch, takeProjectPatch, viewBelongsToProject, projectSaveErrorText, projectSyncErrorText, type PatchQueue } from './project-patches';
-import type { SkillPin } from './api-contract';
-import { storablePin } from './skill-pin-store';
-import { turnImageIdsToSend } from './turn-images';
-import { contextMeterFromEvent, utf8Bytes } from './context-meter';
+import type { SkillPin } from './shared/api-contract';
+import { storablePin } from './shared/skill-pin-store';
+import { turnImageIdsToSend } from './shared/turn-images';
+import { contextMeterFromEvent, utf8Bytes } from './shared/context-meter';
 
 type View =
   | { kind: 'diary' }

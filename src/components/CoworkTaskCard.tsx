@@ -4,8 +4,8 @@ import { cancelTask, decideTask, fetchTask } from './code/api';
 import type { CodeTask, UnreadableTask } from './code/api';
 import { ApprovalCard } from './code/CodePanel';
 import { isDecisionStale } from './code/decision-guard';
-import { TASK_FINAL } from '../chat-mode';
-import type { CoworkTaskRef } from '../types';
+import { TASK_FINAL } from '../shared/chat-mode';
+import type { CoworkTaskRef } from '../shared/types';
 
 const STATUS_LABEL: Record<CodeTask['status'] | UnreadableTask['status'], string> = {
   unreadable: 'Record unreadable',

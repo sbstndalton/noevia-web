@@ -373,7 +373,7 @@ test('source rules: the new Spaces and Coworkers files hold no route, no server 
     assert.doesNotMatch(code, /setInterval|refetchInterval/, `${f} does not poll`);
     for (const m of src.matchAll(/from '(\.\.\/\.\.\/[^']+)'/g)) classic.add(m[1].replace('../../', 'src/'));
   }
-  const allowed = ['src/spaces-api', 'src/specialists-api', 'src/spaces-limits', 'src/spaces-format', 'src/page-autosave', 'src/page-drafts', 'src/coworker-form', 'src/area-gate', 'src/api', 'src/types', 'src/markdown-preview'];
+  const allowed = ['src/shared/spaces-api', 'src/shared/specialists-api', 'src/shared/spaces-limits', 'src/shared/spaces-format', 'src/shared/page-autosave', 'src/shared/page-drafts', 'src/shared/coworker-form', 'src/shared/area-gate', 'src/shared/api', 'src/shared/types', 'src/shared/markdown-preview'];
   assert.deepEqual([...classic].filter((m) => !allowed.includes(m)), [], 'only the listed classic modules are imported');
 });
 

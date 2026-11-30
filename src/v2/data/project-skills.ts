@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import type { ProjectSkill } from '../lib/skills-model';
 import { CHANGED, CHANGED_RELOAD_FAILED, LOAD_FAILED, UPDATE_FAILED } from '../lib/skills-model';
 

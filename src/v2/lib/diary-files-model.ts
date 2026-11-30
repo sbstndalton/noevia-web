@@ -1,8 +1,8 @@
 // Pure rules for the Diary's Markdown files (parity row E6). No React and no network; no file text is ever logged here.
 // The file routes and the rules for a path are classic's (src/diary-workspace.ts, src/components/DiaryMarkdownWorkspace.tsx):
 // a file is saved with the version it was read at, a stale version is a 409 and nothing is replaced.
-import { wikiLinkCandidates } from '../../diary-markdown';
-import { localGraph } from '../../diary-local-graph';
+import { wikiLinkCandidates } from '../../shared/diary-markdown';
+import { localGraph } from '../../shared/diary-local-graph';
 import type { SaveFailure } from './diary-model';
 
 export interface FileRow { path: string; name: string; isDir: boolean }

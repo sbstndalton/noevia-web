@@ -1,4 +1,4 @@
-import type { ChatMeta, Project } from './types';
+import type { ChatMeta, Project } from './shared/types';
 
 export type ProjectSort = 'recent' | 'manual';
 export interface SidebarOrder { sort: ProjectSort; order: string[] }

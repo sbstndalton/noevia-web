@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #366: the sidebar's "N servers" count and Plugins → Added's count answer different questions
 // (every configured server vs only ones an admin added through the directory) and used to look
 // contradictory. mcpFooterSummary is the pulled-out, render-free logic Sidebar.tsx now calls;
@@ -17,7 +18,7 @@ function load(relPath, resolveDir) {
   if (cache[full]) return cache[full];
   const exports = {};
   cache[full] = exports;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, full + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(srcPath(full + '.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const here = path.posix.dirname(full);

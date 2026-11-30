@@ -8,7 +8,7 @@ const path = require('node:path');
 
 test('DiaryStorageStatus formats lastBackedUp with appLocale()', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../src/components/DiaryStorageStatus.tsx'), 'utf8');
-  assert.match(src, /import \{ appLocale \} from '\.\.\/user-preferences'/);
+  assert.match(src, /import \{ appLocale \} from '\.\.\/shared\/user-preferences'/);
   assert.match(src, /new Date\(status\.lastBackedUp \* 1000\)\.toLocaleString\(appLocale\(\)\)/);
   assert.doesNotMatch(src, /toLocaleString\(\)/, 'a bare toLocaleString() ignores the interface language');
 });

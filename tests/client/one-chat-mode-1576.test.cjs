@@ -106,9 +106,9 @@ test('every catalogue carries the New task picker strings, translated outside En
   const server = await createServer({ configFile: false, root, server: { middlewareMode: true }, appType: 'custom' });
   try {
     const FILES = { 'en-GB': 'EN_GB', 'de-DE': 'DE_DE', 'es-ES': 'ES_ES', 'fr-FR': 'FR_FR', 'it-IT': 'IT_IT', 'nb-NO': 'NB_NO', 'nl-NL': 'NL_NL', 'pt-BR': 'PT_BR', 'sv-SE': 'SV_SE' };
-    const en = (await server.ssrLoadModule('/src/i18n/en-GB.ts')).EN_GB;
+    const en = (await server.ssrLoadModule('/src/shared/i18n/en-GB.ts')).EN_GB;
     for (const [locale, name] of Object.entries(FILES)) {
-      const cat = (await server.ssrLoadModule(`/src/i18n/${locale}.ts`))[name];
+      const cat = (await server.ssrLoadModule(`/src/shared/i18n/${locale}.ts`))[name];
       for (const key of ['code.picker.taskTitle', 'code.picker.taskBody', 'code.picker.startTask', 'code.picker.startTaskIn', 'code.picker.taskNoProjects']) {
         assert.ok(cat[key] && cat[key].trim(), `${locale} ${key}`);
         if (locale !== 'en-GB') assert.notEqual(cat[key], en[key], `${locale} ${key} is translated`);
@@ -121,7 +121,7 @@ test('every catalogue carries the New task picker strings, translated outside En
   }
 });
 
-test('a pending Task choice is Chat on the client when Task is not offered, and held while access is unknown (#1839)', () => withModule('/src/chat-mode.ts', (chatMode) => {
+test('a pending Task choice is Chat on the client when Task is not offered, and held while access is unknown (#1839)', () => withModule('/src/shared/chat-mode.ts', (chatMode) => {
   const { modeWithAccess } = chatMode;
   assert.equal(modeWithAccess('cowork', { offered: false, known: true }), 'chat', 'demoted admin / codeHarness off');
   assert.equal(modeWithAccess('cowork', { offered: false }), 'chat', 'known by default');

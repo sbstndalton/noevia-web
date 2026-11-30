@@ -7,7 +7,7 @@ const ts = require('typescript');
 const { performance } = require('node:perf_hooks');
 
 function loadMarkdown() {
-  const file = path.join(__dirname, '../src/diary-markdown.ts');
+  const file = path.join(__dirname, '../src/shared/diary-markdown.ts');
   const module = { exports: {} };
   const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,

@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1560: Customise → Connectors → Nextcloud showed the same DAV address twice (the Destination row and an
 // Address card) and showed the path percent-encoded ("%20" where a space belongs). The address now appears
 // once, as the Destination, decoded for display; the reserved escapes stay encoded so the place is unchanged.
@@ -15,7 +16,7 @@ function load(relPath, resolveDir) {
   if (cache[full]) return cache[full];
   const exports = {};
   cache[full] = exports;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, full + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(srcPath(full + '.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const here = path.posix.dirname(full);
@@ -44,7 +45,7 @@ test('a malformed escape is shown exactly as it arrived, never thrown', () => {
 });
 
 test('the Nextcloud page shows the address once: no Address card, and the Destination uses the decoded address', () => {
-  const src = fs.readFileSync(path.join(SRC, 'components/connectors/ConnectorsSettings.tsx'), 'utf8');
+  const src = fs.readFileSync(srcPath('components/connectors/ConnectorsSettings.tsx'), 'utf8');
   const page = src.slice(src.indexOf('function NextcloudPage'));
   assert.doesNotMatch(page, /connectors\.nextcloud\.address/, 'the Address card is still rendered');
   assert.doesNotMatch(page, /<span className="row-desc">\{nc\.baseUrl\}<\/span>/, 'the raw address is still printed in a second place');

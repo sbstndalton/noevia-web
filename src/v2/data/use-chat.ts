@@ -1,27 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, startCowork, streamChat } from '../../api';
-import { turnBoxesFor } from '../../tool-catalogue';
-import { turnImageIdsToSend } from '../../turn-images';
-import { storablePin } from '../../skill-pin-store';
-import type { SkillPin } from '../../api-contract';
+import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, startCowork, streamChat } from '../../shared/api';
+import { turnBoxesFor } from '../../shared/tool-catalogue';
+import { turnImageIdsToSend } from '../../shared/turn-images';
+import { storablePin } from '../../shared/skill-pin-store';
+import type { SkillPin } from '../../shared/api-contract';
 import { notifyIfAway } from '../../components/notifications/notify';
 import { readPref } from '../lib/persist';
-import { declinedNames, editBase, modelHistory, rerunBase } from '../../applied-writes';
-import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../chat-title';
-import { STOPPED_SENDER, COWORK_SENDER } from '../../chat-labels';
-import { coworkStartFailure, failedReply, failureCopy } from '../../failure-copy';
+import { declinedNames, editBase, modelHistory, rerunBase } from '../../shared/applied-writes';
+import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../shared/chat-title';
+import { STOPPED_SENDER, COWORK_SENDER } from '../../shared/chat-labels';
+import { coworkStartFailure, failedReply, failureCopy } from '../../shared/failure-copy';
 import { startFailureText } from '../lib/task-model';
-import { t } from '../../i18n';
-import { planRegenerate, resendOutcome, type ResendOutcome } from '../../regenerate';
-import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../tool-call-state';
-import { mergeTranscripts } from '../../transcript-merge';
-import { contextMeterFromEvent, utf8Bytes } from '../../context-meter';
+import { t } from '../../shared/i18n';
+import { planRegenerate, resendOutcome, type ResendOutcome } from '../../shared/regenerate';
+import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../shared/tool-call-state';
+import { mergeTranscripts } from '../../shared/transcript-merge';
+import { contextMeterFromEvent, utf8Bytes } from '../../shared/context-meter';
 import { replyExtrasFromUsage } from '../lib/reply-stats';
 import {
   answersBeforeRegenerate, branchesBeforeEdit, entriesFor, messageFromEntry, selectAnswer, selectBranch, withStoredAnswers,
   type VariantSource,
-} from '../../transcript-variants';
-import type { HistoryEntry, Message, ReplyPause, ToolCallView } from '../../types';
+} from '../../shared/transcript-variants';
+import type { HistoryEntry, Message, ReplyPause, ToolCallView } from '../../shared/types';
 import { useOpenApprovals } from './open-approvals';
 import type { ChatRow } from './workspace';
 import { useWorkspace } from './workspace';

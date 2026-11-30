@@ -1,4 +1,4 @@
-import { fetchSession, passkeyLoginOptions, passkeyLoginVerify, passkeyRegistrationOptions, passkeyRegistrationVerify, type AuthUser } from '../../api';
+import { fetchSession, passkeyLoginOptions, passkeyLoginVerify, passkeyRegistrationOptions, passkeyRegistrationVerify, type AuthUser } from '../../shared/api';
 import { passkeyErrorMessage, type PasskeyPurpose, type PasskeyStep } from '../lib/get-in-model';
 
 // The two passkey ceremonies, on the same endpoints classic uses. Every failure leaves here as an Error whose message

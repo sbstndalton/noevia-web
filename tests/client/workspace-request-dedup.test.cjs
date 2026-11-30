@@ -5,7 +5,7 @@
 //
 // The Playwright job (qa/dup-fetches-456-457-459.cjs) drives a real page load against a synthetic
 // fixture and counts requests, the way the issue describes. This test exercises the same shared
-// cache (`src/request-cache.ts`) that fix depends on, loading the real `src/api.ts` and
+// cache (`src/shared/request-cache.ts`) that fix depends on, loading the real `src/shared/api.ts` and
 // `src/components/data/workspace-changed.ts` modules through Vite's SSR pipeline (same technique
 // tests/client/profile-features-request-dedup.test.cjs uses) with a synthetic `fetch`, so the
 // dedup/invalidation logic itself is covered by a fast Node test.
@@ -44,7 +44,7 @@ async function withWorkspaceModules(fn) {
     throw new Error(`unexpected synthetic fetch: ${method} ${url}`);
   };
   try {
-    const api = await server.ssrLoadModule('/src/api.ts');
+    const api = await server.ssrLoadModule('/src/shared/api.ts');
     const workspaceChanged = await server.ssrLoadModule('/src/components/data/workspace-changed.ts');
     return await fn({ api, workspaceChanged, calls, state });
   } finally {

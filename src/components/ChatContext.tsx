@@ -1,13 +1,13 @@
 import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ShellIcon } from './ShellIcon';
-import { apiFetch, streamChat } from '../api';
-import type { ContextMeter, Message } from '../types';
-import { latestMeasurement, newerMeter, unmeasuredTokens } from '../context-meter';
-import { formatCompact, formatNumber, formatPercent } from '../number-format';
-import { appLocale } from '../user-preferences';
-import { useT } from '../i18n';
-import type { MessageKey } from '../i18n';
+import { apiFetch, streamChat } from '../shared/api';
+import type { ContextMeter, Message } from '../shared/types';
+import { latestMeasurement, newerMeter, unmeasuredTokens } from '../shared/context-meter';
+import { formatCompact, formatNumber, formatPercent } from '../shared/number-format';
+import { appLocale } from '../shared/user-preferences';
+import { useT } from '../shared/i18n';
+import type { MessageKey } from '../shared/i18n';
 type Meter = ContextMeter;
 const CTX_LABELS:Record<string,MessageKey>={
  'Messages & summary':'chat.ctx.partMessages','Instructions, memory & sources':'chat.ctx.partInstructions','Tools':'chat.ctx.partTools',

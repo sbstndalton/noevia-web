@@ -1,4 +1,4 @@
-import type { InstalledModel } from './types';
+import type { InstalledModel } from './shared/types';
 
 /** The Settings summary's "Installed" line. Reads the same `/api/models/installed`
  *  `loaded` flag as the model manager's cards, so the two agree when both lists are fresh. */

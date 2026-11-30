@@ -6,8 +6,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { formatBytes } from '../../number-format';
-import { appLocale } from '../../user-preferences';
+import { formatBytes } from '../../shared/number-format';
+import { appLocale } from '../../shared/user-preferences';
 import { useSession } from '../data/session';
 import {
   RECOVERY_KEY_URL, connectDrive, copyToDrive, disconnectDrive, fetchBackupStatus, fetchRecoveryKey, runBackup, startNewStore,

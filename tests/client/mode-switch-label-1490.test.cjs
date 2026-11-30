@@ -11,7 +11,7 @@ test('#1490 the switch group is labelled through the catalogue, not a literal En
   const src = fs.readFileSync(path.join(__dirname, '../../src/components/ModeSwitch.tsx'), 'utf8');
   assert.doesNotMatch(src, /aria-label="Workspace mode"/);
   assert.match(src, /aria-label=\{t\('sidebar\.workspaceMode'\)\}/);
-  assert.match(src, /import \{ useT \} from '\.\.\/i18n';/);
+  assert.match(src, /import \{ useT \} from '\.\.\/shared\/i18n';/);
 });
 
 test('#1490 every locale words the switch name, differently from English outside en-GB', () => {

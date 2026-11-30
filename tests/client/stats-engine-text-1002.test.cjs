@@ -36,7 +36,7 @@ test('both engine rows of StatsBar use the rule, and the strings exist', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../src/components/StatsBar.tsx'), 'utf8');
   assert.equal(src.match(/: t\(engineEmptyKey\(reply\)\)/g).length, 2);
   assert.doesNotMatch(src, /: t\('stats\.unavailable'\)/);
-  const en = fs.readFileSync(path.join(__dirname, '../../src/i18n/en-GB.ts'), 'utf8');
+  const en = fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/en-GB.ts'), 'utf8');
   assert.match(en, /'stats\.notReported': /);
   assert.match(en, /'stats\.unavailable': 'Unavailable from engine'/);
 });

@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent, ReactNode } from 'react';
-import { decideDispatch, switchNeedsNewSession, type ChatMode } from '../chat-mode';
+import { decideDispatch, switchNeedsNewSession, type ChatMode } from '../shared/chat-mode';
 import { useFeatureFlagState } from './features/useFeatureFlags';
 import { fetchCode } from './code/api';
 import './composer-mode.css';
-import { useT } from '../i18n';
-import type { MessageKey } from '../i18n';
+import { useT } from '../shared/i18n';
+import type { MessageKey } from '../shared/i18n';
 import { ShellIcon } from './ShellIcon';
 
 const MODE_DESCRIPTIONS: Record<ChatMode, MessageKey> = { chat: 'mode.chatDesc', cowork: 'mode.coworkDesc' };

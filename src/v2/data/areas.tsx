@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { areaAvailable } from '../../area-gate';
-import { apiFetch } from '../../api';
+import { areaAvailable } from '../../shared/area-gate';
+import { apiFetch } from '../../shared/api';
 
 // Spaces and Coworkers exist only on a server that has their routes for this account. One probe each, when the app opens (the list route itself,
 // as classic does): a 404, an error, or a 200 that is not the list means "this server does not have it", and then nothing else is ever requested for it.

@@ -1,5 +1,5 @@
 import type { DiaryTurn } from './diary-conversation';
-import type { ToolCallView } from './types';
+import type { ToolCallView } from './shared/types';
 export interface DiaryRecord {
   id: string; kind?: 'capture' | 'preparation'; preparationId?: string;
   message: string; content: string; reasoning: string; startedAt: number;

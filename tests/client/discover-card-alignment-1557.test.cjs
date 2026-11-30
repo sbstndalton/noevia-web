@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1557: on Customise → Skills → Discover, the card's title and description started at one x, the
 // View chip at another and Add to project at a third, because the actions stacked under the text in
 // a column that right-aligned them. A layout is not measurable from Node, so this is a source
@@ -10,8 +11,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '../../src');
-const css = fs.readFileSync(path.join(SRC, 'styles/phone.css'), 'utf8');
-const view = fs.readFileSync(path.join(SRC, 'components/plugins/PluginsView.tsx'), 'utf8');
+const css = fs.readFileSync(srcPath('styles/phone.css'), 'utf8');
+const view = fs.readFileSync(srcPath('components/plugins/PluginsView.tsx'), 'utf8');
 
 // The declarations of every rule whose selector list contains `selector` (exact, after whitespace trim).
 function declarationsFor(selector) {

@@ -1,9 +1,9 @@
 import type { JSX } from 'react';
 import './active-code-tasks.css';
 import { useActiveCodeTasks } from './useActiveCodeTasks';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
-import { formatNumber } from '../../number-format';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
+import { formatNumber } from '../../shared/number-format';
 
 /** The always-on header widget. Its fetch/poll loop now lives in `useActiveCodeTasks` (#415), so
  *  the Code-mode sidebar's own "TASKS" section can read the same live state without a second,

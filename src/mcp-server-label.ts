@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchToolboxes } from './api';
+import { fetchToolboxes } from './shared/api';
 
 /** The name to show for an MCP server id on the approval card (#887): a directory server's title,
  *  else the id the server reported. Looked up once from /api/toolboxes; until it answers (or if it

@@ -7,7 +7,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
 
 const code = ts.transpileModule(
-  fs.readFileSync(path.join(__dirname, '../../src/sidebar-search.ts'), 'utf8'),
+  fs.readFileSync(path.join(__dirname, '../../src/shared/sidebar-search.ts'), 'utf8'),
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 // Run in *this* realm (not vm.runInNewContext's separate one) so the plain objects/arrays this

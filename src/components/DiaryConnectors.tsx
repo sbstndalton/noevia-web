@@ -1,8 +1,8 @@
 import { useEffect, useState, type JSX } from 'react';
-import { apiFetch } from '../api';
+import { apiFetch } from '../shared/api';
 import { ConfirmDialog } from './ContextMenu';
-import { useT } from '../i18n';
-import { appLocale } from '../user-preferences';
+import { useT } from '../shared/i18n';
+import { appLocale } from '../shared/user-preferences';
 
 type Connector = { id: string; name: string; createdAt: number };
 

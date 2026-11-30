@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { fetchProfile, logout } from '../api';
-import { useT } from '../i18n';
+import { fetchProfile, logout } from '../shared/api';
+import { useT } from '../shared/i18n';
 import { ShellIcon } from './ShellIcon';
 import { useMenuNav } from '../menu-nav';
 // Account, preferences and sign-out in one menu, as Claude's is (user review, 2026-09-18):

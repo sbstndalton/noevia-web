@@ -3,7 +3,7 @@
 // anything typed that the list does not hold can still be used as a custom model id.
 import { useId, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
-import { useT } from '../../i18n';
+import { useT } from '../../shared/i18n';
 
 const SHOWN_MAX = 60;
 

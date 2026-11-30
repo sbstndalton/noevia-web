@@ -1,5 +1,5 @@
-import { PALETTE_COLOURS, calendarLogo, type Hemisphere, type LogoPalette } from '../../logo-calendar';
-import { detectHemisphere } from '../../hemisphere';
+import { PALETTE_COLOURS, calendarLogo, type Hemisphere, type LogoPalette } from '../../shared/logo-calendar';
+import { detectHemisphere } from '../../shared/hemisphere';
 import faviconTemplate from '../assets/favicon.svg?raw';
 
 // A12 Seasonal logo and tab icon. Classic's calendar and hemisphere rules (src/logo-calendar.ts, src/hemisphere.ts, shared, unchanged): four seasons by

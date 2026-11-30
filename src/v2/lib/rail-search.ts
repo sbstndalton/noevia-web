@@ -1,4 +1,4 @@
-import type { Project } from '../../types';
+import type { Project } from '../../shared/types';
 import { SETTINGS_PAGES } from './entry-routes';
 import { searchSettings } from './settings-search';
 

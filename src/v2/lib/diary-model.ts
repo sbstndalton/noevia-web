@@ -1,7 +1,7 @@
 // Pure rules for writing in the Diary (parity group E: write and save, recovery). No React, no network, and no entry
 // text is ever logged here. Saving uses the Diary's own file routes (POST /api/diary/file to read, PUT /api/diary/file to
 // write with the version it read), the same ones classic's editor uses (src/diary-workspace.ts readFile / writeFile).
-import { dateInText } from '../../diary-data';
+import { dateInText } from '../../shared/diary-data';
 
 /** Where a day's entry lives in the Diary's files: the layout the Diary companion and the Markdown workspace use. */
 export const entryPath = (day: string): string => `Entries/${day}.md`;

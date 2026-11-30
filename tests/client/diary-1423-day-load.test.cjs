@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1423: a Diary day whose entries failed to load is not shown as a blank page. Until the entries have loaded
 // the day says it is loading; when the load failed it says so and offers a retry, and the calendar does too.
 // Source contracts plus a static render; synthetic data only.
@@ -10,7 +11,7 @@ const path = require('node:path');
 const SRC = path.join(__dirname, '../../src');
 
 test('the day view shows the load state, never the blank-page invitation, until entries have loaded', () => {
-  const src = fs.readFileSync(path.join(SRC, 'components/DiaryView.tsx'), 'utf8');
+  const src = fs.readFileSync(srcPath('components/DiaryView.tsx'), 'utf8');
   const day = src.slice(src.indexOf('{day && <section className="diary-day">'), src.indexOf('{day && <section className="diary-day">') + 900);
   assert.match(day, /\(overview\.ready\s*\n?\s*\? <p className="diary-intro">\{t\('diary\.day\.blankPage'\)\}<\/p>/, 'the blank page only shows once the overview is ready');
   assert.match(day, /overview\.failed \? t\('diary\.calendar\.loadFailed'\) : t\('diary\.calendar\.loading'\)/, 'a failed load says so, and a pending one says it is loading');
@@ -18,9 +19,9 @@ test('the day view shows the load state, never the blank-page invitation, until 
 });
 
 test('the calendar offers the same retry, and only when it has a handler', () => {
-  const src = fs.readFileSync(path.join(SRC, 'components/DiaryView.tsx'), 'utf8');
+  const src = fs.readFileSync(srcPath('components/DiaryView.tsx'), 'utf8');
   assert.match(src, /onRetry=\{bumpRevision\}/);
-  const cal = fs.readFileSync(path.join(SRC, 'components/DiaryCalendar.tsx'), 'utf8');
+  const cal = fs.readFileSync(srcPath('components/DiaryCalendar.tsx'), 'utf8');
   assert.match(cal, /\{!ready && failed && onRetry && <> <button className="popup-tab" disabled=\{busy\} onClick=\{onRetry\}>\{t\('diary\.calendar\.retryLoad'\)\}<\/button><\/>\}/);
 });
 

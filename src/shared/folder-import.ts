@@ -9,7 +9,7 @@
 // The skip list and the readable types are the server's (contracts/folder-import.json, pinned
 // from noevia-core). The browser applies them first only to keep a node_modules from being read
 // or hashed; the server decides again, and its plan is what the screen shows.
-import contract from '../contracts/folder-import.json';
+import contract from '../../contracts/folder-import.json';
 
 export interface FolderFile { file: File; path: string }
 export type SkipCode = 'invalidPath' | 'system' | 'hidden' | 'unsupported' | 'duplicate' | 'caseCollision' | 'empty' | 'tooLarge' | 'fileLimit' | 'sizeLimit' | 'sizeMismatch' | 'projectLimit' | 'documentLimit' | 'imageLimit' | 'failed';

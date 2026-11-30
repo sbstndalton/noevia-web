@@ -3,7 +3,7 @@
 // still be behind the create, so a project created here stays in the list until a workspace read
 // includes it. An entry is also dropped after a grace period, so a project deleted elsewhere is not
 // shown for long, and when this session deletes it.
-import type { Project } from './types';
+import type { Project } from './shared/types';
 
 export const CREATED_PROJECT_GRACE_MS = 15000;
 

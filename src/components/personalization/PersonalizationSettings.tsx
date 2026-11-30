@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch, fetchFramingPreferences, fetchVaultMirrorPreferences, saveFramingPreferences, saveVaultMirrorPreferences } from '../../api';
-import type { FramingPreferences as FramingPreferencesValue } from '../../api';
+import { apiFetch, fetchFramingPreferences, fetchVaultMirrorPreferences, saveFramingPreferences, saveVaultMirrorPreferences } from '../../shared/api';
+import type { FramingPreferences as FramingPreferencesValue } from '../../shared/api';
 import { useFeatureFlags } from '../features/useFeatureFlags';
 import { SegmentedControl } from '../SegmentedControl';
-import { ADVANCED, ADVANCED_DEFAULT, isDefaultStyle, normaliseStyle, styleLines } from '../../response-style';
-import type { Advanced, AdvancedKey, Preset } from '../../response-style';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { ADVANCED, ADVANCED_DEFAULT, isDefaultStyle, normaliseStyle, styleLines } from '../../shared/response-style';
+import type { Advanced, AdvancedKey, Preset } from '../../shared/response-style';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 
 type Saved = { text: string; style: Preset; advanced: Advanced; language: string; maxChars: number };
 const STYLE_OPTIONS: [Preset, MessageKey, MessageKey][] = [['default', 'style.preset.default', 'style.preset.defaultHint'], ['concise', 'style.preset.concise', 'style.preset.conciseHint'], ['detailed', 'style.preset.detailed', 'style.preset.detailedHint']];

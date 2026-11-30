@@ -1,5 +1,5 @@
-import { statusDetail } from './chat-labels';
-import type { StatusDetail } from './chat-labels';
+import { statusDetail } from './shared/chat-labels';
+import type { StatusDetail } from './shared/chat-labels';
 
 // noevia#2115: a status line that describes a wait is true only until the wait ends. The server sends no further
 // status once the model is granted or loaded, so the client ends the line itself when the answer starts.

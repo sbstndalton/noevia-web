@@ -23,12 +23,12 @@ test('an installed-but-unsuitable saved role also shows an inline warning under 
 });
 
 test('every locale defines the two new keys with the same {model} placeholder as English', () => {
-  const en = fs.readFileSync(path.join(__dirname, '../../src/i18n/models/en-GB.ts'), 'utf8');
+  const en = fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/models/en-GB.ts'), 'utf8');
   for (const key of ['mm.route.unsuitableOption', 'mm.route.unsuitableWarning']) {
     assert.match(en, new RegExp(`'${key.replace(/[.]/g, '\\.')}':`), `${key} defined in en-GB.ts`);
   }
   for (const locale of ['de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE']) {
-    const text = fs.readFileSync(path.join(__dirname, `../../src/i18n/models/${locale}.ts`), 'utf8');
+    const text = fs.readFileSync(path.join(__dirname, `../../src/shared/i18n/models/${locale}.ts`), 'utf8');
     for (const key of ['mm.route.unsuitableOption', 'mm.route.unsuitableWarning']) {
       const match = new RegExp(`'${key.replace(/[.]/g, '\\.')}':\\s*"([^"]*)"`).exec(text);
       assert.ok(match, `${locale} defines ${key}`);

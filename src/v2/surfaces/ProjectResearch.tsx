@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Plus, X } from 'lucide-react';
 import { cancelResearch, fetchResearch, proposePlan, savePartialResearch, startResearch, type ResearchJob, type ResearchState } from '../../components/research/api';
-import { MarkdownPreview } from '../../markdown-preview';
-import { deleteProjectFile } from '../../api';
-import type { Project } from '../../types';
+import { MarkdownPreview } from '../../shared/markdown-preview';
+import { deleteProjectFile } from '../../shared/api';
+import type { Project } from '../../shared/types';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';

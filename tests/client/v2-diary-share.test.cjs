@@ -19,7 +19,7 @@ const sharingPuts = (d) => d.requests.filter((r) => r.url === '/api/profile/shar
 const copied = (d) => { const out = []; Object.defineProperty(d.w.navigator, 'clipboard', { value: { writeText: async (v) => { out.push(v); } }, configurable: true }); return out; };
 
 async function mountShare(d, spies = {}) {
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { DiaryShare } = await d.ssr('/src/v2/surfaces/DiaryShare.tsx');
   const { ShellContext } = await d.ssr('/src/v2/shell/shell-context.tsx');
   const shell = { isMobile: false, isTablet: false, inspectorOpen: false, setInspectorOpen() {}, openHistory() {}, openSettings: spies.openSettings || (() => {}), closeSettings: spies.closeSettings, layout: {}, setLayout() {} };
@@ -191,7 +191,7 @@ test('the link goes both ways: Devices opens the Diary’s Sharing tab and close
   const orig = w.handler;
   const handler = (rel, method, body, req) => (rel === '/api/profile/app-passwords' ? { appPasswords: [] } : rel === '/api/features' ? { flags: {} } : orig(rel, method, body, req));
   await withDom(server, { role: 'member', hash: '#/chat', handler }, async (d) => {
-    (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const { DevicesPane } = await d.ssr('/src/v2/shell/DevicesPane.tsx');
     const { ShellContext } = await d.ssr('/src/v2/shell/shell-context.tsx');
     let closed = 0;
@@ -208,7 +208,7 @@ test('the link goes both ways: Devices opens the Diary’s Sharing tab and close
 test('the Sharing tab opens from the Diary’s address and the other tabs stay unbuilt until asked for', async () => {
   const w = world();
   await withDom(server, { role: 'member', hash: '#/diary/sharing', handler: w.handler }, async (d) => {
-    (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const { DiarySurface } = await d.ssr('/src/v2/surfaces/Diary.tsx');
     await d.mount(d.React.createElement(DiarySurface));
     await d.settle(150);
@@ -222,7 +222,7 @@ test('the Sharing tab opens from the Diary’s address and the other tabs stay u
 // ── E4 extra attachments ───────────────────────────────────────────────────────────────────
 
 async function mountExtras(d, api) {
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { DiaryExtras } = await d.ssr('/src/v2/surfaces/DiaryExtras.tsx');
   await d.mount(d.React.createElement(DiaryExtras, api ? { api } : {}));
   await d.settle(120);

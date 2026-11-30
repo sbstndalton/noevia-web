@@ -1,4 +1,4 @@
-import { setupStatus } from '../../api';
+import { setupStatus } from '../../shared/api';
 import { setupNeed, type SetupNeed } from '../lib/setup-model';
 
 // B3: the one read that decides whether the first-run wizard may be shown. It is the same GET /api/setup/status classic

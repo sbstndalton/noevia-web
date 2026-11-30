@@ -48,7 +48,7 @@ test('the confirm dialog reuses the sidebar\'s own delete-chat copy rather than 
 });
 
 test('those sidebar.* keys this dialog borrows are defined in the English base catalogue', () => {
-  const enGB = fs.readFileSync(path.join(__dirname, '../../src/i18n/en-GB.ts'), 'utf8');
+  const enGB = fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/en-GB.ts'), 'utf8');
   for (const key of ['sidebar.confirmDeleteChatTitle', 'sidebar.confirmDeleteChatBody', 'sidebar.deleteChat', 'sidebar.thisChat']) {
     assert.match(enGB, new RegExp(`'${key.replace(/[.]/g, '\\.')}':`), `${key} defined in en-GB.ts`);
   }

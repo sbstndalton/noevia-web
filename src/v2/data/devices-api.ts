@@ -1,4 +1,4 @@
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { fetchFeatureFlags } from '../../components/features/api';
 import { listDevices, revokeDevice, type SignedInDevice } from '../../components/device/device-api';
 

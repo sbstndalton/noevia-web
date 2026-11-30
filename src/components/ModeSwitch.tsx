@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { JSX } from 'react';
 import { ShellIcon } from './ShellIcon';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 type Mode = 'chat' | 'code';
 

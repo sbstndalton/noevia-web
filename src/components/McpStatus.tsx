@@ -1,9 +1,9 @@
-import { appLocale } from '../user-preferences';
+import { appLocale } from '../shared/user-preferences';
 import { useEffect, useState } from 'react';
-import { fetchProfile, fetchToolboxes } from '../api';
+import { fetchProfile, fetchToolboxes } from '../shared/api';
 import { TechnicalDetail } from './TechnicalDetail';
-import type { McpStatus as Status } from '../api';
-import { useT } from '../i18n';
+import type { McpStatus as Status } from '../shared/api';
+import { useT } from '../shared/i18n';
 
 export function McpStatus() {
   const [status,setStatus]=useState<Status|null>(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);

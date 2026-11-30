@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // noevia#2252 / #2245 (core#360 review): a Diary read the storage server throttles answers 503 `storageThrottled` with `retryAfter`
 // (seconds) in the body and in `Retry-After`. getJson kept the code but dropped the wait, so the Diary page said "try again later"
 // without how long. The error now carries `retryAfter`, and diaryErrorText words it. Synthetic responses only; no network.
@@ -10,7 +11,7 @@ const cache = {};
 function load(file, globals = {}) {
   if (cache[file] && file !== 'api') return cache[file];
   const exports_ = {}; cache[file] = exports_; // api is loaded afresh per response: it closes over its fetch
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const idle = new Proxy(function () {}, { get: () => idle, apply: () => undefined });
   const stubs = { './request-cache': { cached: (_k, f) => f(), invalidateCached() {}, clearRequestCache() {} } };
   vm.runInNewContext(code, {

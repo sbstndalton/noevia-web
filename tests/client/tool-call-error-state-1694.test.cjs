@@ -1,8 +1,9 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1694: a finished tool call whose result is an error has its own row state (x icon, danger colour,
 // "failed" label), never the success check. Synthetic results only.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
-const src = (p) => fs.readFileSync(path.join(__dirname, '../../src', p), 'utf8');
+const src = (p) => fs.readFileSync(srcPath(p), 'utf8');
 const summary = {};
 new Function('exports', ts.transpileModule(src('tool-result-summary.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(summary);
 // Only the pure state helper is evaluated; the component's React imports are not needed for it.
@@ -41,7 +42,7 @@ test('#1699 a plain-text "ERROR:" result is the error state', () => {
 test('#1694 the error state has an x icon, a danger colour and a "failed" label in every catalogue', () => {
   assert.match(component, /error: 'x'/);
   assert.match(src('styles/overlays.css'), /\.tool-call\.is-error \.tool-call-state \{ color: var\(--status-danger\); \}/);
-  for (const f of fs.readdirSync(path.join(__dirname, '../../src/i18n')).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts')) {
+  for (const f of fs.readdirSync(path.join(__dirname, '../../src/shared/i18n')).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts')) {
     assert.match(src(`i18n/${f}`), /'chat\.toolCalls\.state\.error': "[^"]+"/, `${f} names the error state`);
   }
 });

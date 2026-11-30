@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../../api';
-import { useT } from '../../i18n';
+import { apiFetch } from '../../shared/api';
+import { useT } from '../../shared/i18n';
 import { around } from '../../text-around';
 
 interface Address { origin: string; source: 'settings' | 'environment' | 'setup' | 'none'; previous: string[]; rpId: string }

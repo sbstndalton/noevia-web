@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { createProvider, deleteProvider, fetchProviders, testProvider, updateProvider } from '../../api';
-import type { Provider } from '../../types';
+import { createProvider, deleteProvider, fetchProviders, testProvider, updateProvider } from '../../shared/api';
+import type { Provider } from '../../shared/types';
 import { plainError } from '../lib/errors';
 import { Button, buttonVariants } from '../components/ui/button';
 import { Input } from '../components/ui/input';

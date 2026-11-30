@@ -1,8 +1,9 @@
+const srcPath = require('./src-path.cjs');
 // Pure rules of the guided model manager (#204): estimate math, verdict, recommendation,
 // the Q5 floor (#190), roles and the recovery list. Synthetic numbers in realistic ranges.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const loaded={};
-function load(file){file=path.normalize(file);if(loaded[file])return loaded[file].exports;const full=path.join(__dirname,'../../src',file);const code=ts.transpileModule(fs.readFileSync(full,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const m={exports:{}};loaded[file]=m;
+function load(file){file=path.relative(path.join(__dirname,'../../src'),srcPath(path.normalize(file)));if(loaded[file])return loaded[file].exports;const full=srcPath(file);const code=ts.transpileModule(fs.readFileSync(full,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const m={exports:{}};loaded[file]=m;
   const req=(id)=>id.startsWith('.')?load(path.relative(path.join(__dirname,'../../src'),path.join(path.dirname(full),id))+'.ts'):require(id);
   new Function('module','exports','require',code)(m,m.exports,req);return m.exports;}
 const g=load('components/models/guided.ts');
@@ -160,7 +161,7 @@ test('the sampling source and note translate from stable ids, and old server str
   assert.deepEqual(g.samplingPlanParts(other),{familyName:'Phi-4',note:null,rawNote:'something new'});
   assert.equal(g.samplingPlanParts(g.parseSamplingPlan({tier:'model-card',source:'generation_config.json',values:{temperature:1}})).familyName,null);
   // Every locale catalogue carries both keys, translated (a locale's tune.sampling.tier.family sentence is the English reference).
-  const dir=path.join(__dirname,'../../src/i18n/models');
+  const dir=path.join(__dirname,'../../src/shared/i18n/models');
   const en=fs.readFileSync(path.join(dir,'en-GB.ts'),'utf8');
   const enSentence=/'mm\.tune\.sampling\.tier\.familyNamed': '([^']+)'/.exec(en)[1];
   for(const locale of ['de-DE','es-ES','fr-FR','it-IT','nb-NO','nl-NL','pt-BR','sv-SE']){

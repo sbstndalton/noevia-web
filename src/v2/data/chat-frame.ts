@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
-import { fetchFramingPreferences, suggestChatFrame } from '../../api';
-import { acceptPlan, acceptedFrame, chatDestinationIds, frameDraftReducer, startDraft, type FrameAction, type FrameDraft } from '../../chat-frame';
-import { keepLinks } from '../../chat-organise';
+import { fetchFramingPreferences, suggestChatFrame } from '../../shared/api';
+import { acceptPlan, acceptedFrame, chatDestinationIds, frameDraftReducer, startDraft, type FrameAction, type FrameDraft } from '../../shared/chat-frame';
+import { keepLinks } from '../../shared/chat-organise';
 import { useWorkspace } from './workspace';
 
 /** C17: after a new chat's first message, Noevia may suggest a project and tags for it. Nothing is saved until the person accepts

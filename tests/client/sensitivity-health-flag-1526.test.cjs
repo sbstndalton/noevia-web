@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1526: the sensitivity card names the 'health' flag (a health or diagnosis pre-rule from the core's
 // routing-modes.cjs). The flag is part of the RouteFlag type and of the card's label map, and every
 // locale catalogue has a real label for it (not the English text copied into another language).
@@ -6,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const read = (rel) => fs.readFileSync(path.join(__dirname, '../../src', rel), 'utf8');
+const read = (rel) => fs.readFileSync(srcPath(rel), 'utf8');
 
 const LOCALES = ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE'];
 const labelFor = (locale) => {

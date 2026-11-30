@@ -1,6 +1,6 @@
 // Names the server or an earlier session stored in English, shown in the viewer's language.
 // Only the two shapes the app itself writes are translated; anything else is the user's own text.
-import type { MessageKey, Params } from './i18n';
+import type { MessageKey, Params } from './shared/i18n';
 
 type Translator = (key: MessageKey, params?: Params) => string;
 

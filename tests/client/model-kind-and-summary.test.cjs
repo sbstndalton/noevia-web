@@ -1,9 +1,10 @@
+const srcPath = require('./src-path.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
-function load(file){const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../../src',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const m={exports:{}};new Function('module','exports','require',code)(m,m.exports,require);return m.exports;}
+function load(file){const code=ts.transpileModule(fs.readFileSync(srcPath(file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const m={exports:{}};new Function('module','exports','require',code)(m,m.exports,require);return m.exports;}
 const {installedSummary}=load('models-summary.ts');
 // model-kind.ts imports ./model-system (#1179): hand it that module, loaded the same way.
 const systemMod=load('model-system.ts');
-const {isChatGenerationModel,splitChatSections}=(()=>{const file='model-kind.ts';const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../../src',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const m={exports:{}};new Function('module','exports','require',code)(m,m.exports,(id)=>id==='./model-system'?systemMod:require(id));return m.exports;})();
+const {isChatGenerationModel,splitChatSections}=(()=>{const file='model-kind.ts';const code=ts.transpileModule(fs.readFileSync(srcPath(file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const m={exports:{}};new Function('module','exports','require',code)(m,m.exports,(id)=>id==='./model-system'?systemMod:require(id));return m.exports;})();
 
 test('installed summary names every loaded model from the same flag the manager cards use (#205)',()=>{
   const models=[{name:'a',loaded:false},{name:'chat-syn',loaded:true},{name:'b',loaded:false}];

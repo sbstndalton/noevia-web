@@ -23,8 +23,8 @@ async function render(language, metas) {
   global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   global.navigator = { language, languages: [language] };
   try {
-    const core = await server.ssrLoadModule('/src/i18n/core.ts');
-    core.registerCatalogue('de-DE', (await server.ssrLoadModule('/src/i18n/de-DE.ts')).DE_DE);
+    const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
+    core.registerCatalogue('de-DE', (await server.ssrLoadModule('/src/shared/i18n/de-DE.ts')).DE_DE);
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
     const { TaskMeta } = await server.ssrLoadModule('/src/components/code/CodePanel.tsx');

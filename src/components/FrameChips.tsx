@@ -1,11 +1,11 @@
 import { useId, useState } from 'react';
 import type { JSX } from 'react';
-import type { ChatKind } from '../types';
-import { frameChips } from '../chat-frame';
-import type { FrameAction, FrameDraft } from '../chat-frame';
+import type { ChatKind } from '../shared/types';
+import { frameChips } from '../shared/chat-frame';
+import type { FrameAction, FrameDraft } from '../shared/chat-frame';
 import { Icon } from './icons/Icon';
-import { useT } from '../i18n';
-import type { MessageKey } from '../i18n';
+import { useT } from '../shared/i18n';
+import type { MessageKey } from '../shared/i18n';
 
 const KIND_ICON: Record<ChatKind, string> = { search: 'search', action: 'list-checks', idea: 'sparkles', question: 'message-square', code: 'code' };
 

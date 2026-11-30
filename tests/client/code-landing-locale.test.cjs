@@ -15,8 +15,8 @@ async function render(language, build) {
   // Node defines `navigator` as a getter-only global, so a plain assignment is ignored the first time.
   Object.defineProperty(global, 'navigator', { value: { language, languages: [language] }, configurable: true, writable: true });
   try {
-    const core = await server.ssrLoadModule('/src/i18n/core.ts');
-    for (const [locale, file, name] of [['de-DE', 'de-DE', 'DE_DE'], ['fr-FR', 'fr-FR', 'FR_FR']]) core.registerCatalogue(locale, (await server.ssrLoadModule(`/src/i18n/${file}.ts`))[name]);
+    const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
+    for (const [locale, file, name] of [['de-DE', 'de-DE', 'DE_DE'], ['fr-FR', 'fr-FR', 'FR_FR']]) core.registerCatalogue(locale, (await server.ssrLoadModule(`/src/shared/i18n/${file}.ts`))[name]);
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
     const mod = await server.ssrLoadModule('/src/components/CodingWorkspace.tsx');

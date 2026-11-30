@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1527 + #1548: the inference strip under the composer is one row (wide variant), the lower-priority
 // pairs open from a compact toggle, and the row reserves its height. The browser proof is
 // qa/strip-layout-1527.cjs; this file pins the contract that proof depends on, so a refactor that
@@ -7,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 
-const read = (name) => fs.readFileSync(path.join(__dirname, '../../src', name), 'utf8');
+const read = (name) => fs.readFileSync(srcPath(name), 'utf8');
 const phone = read('styles/phone.css');
 const statsBar = read('components/StatsBar.tsx');
 

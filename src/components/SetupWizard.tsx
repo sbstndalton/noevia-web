@@ -15,20 +15,20 @@ import {
   putRoutingDefault,
   fetchProfile,
   probeSession,
-} from '../api';
-import type { AuthUser } from '../api';
-import { classifyOrigin, isIpAddressHost } from '../browser-support';
+} from '../shared/api';
+import type { AuthUser } from '../shared/api';
+import { classifyOrigin, isIpAddressHost } from '../shared/browser-support';
 import { timezoneEnvSetting } from '../setup-timezone';
-import { deferPasskeyStep } from '../passkey-later';
-import { SETUP_STEPS, loadSetupSteps, resumeAt, saveSetupSteps, withStep } from '../setup-progress';
-import type { SetupStep } from '../setup-progress';
+import { deferPasskeyStep } from '../shared/passkey-later';
+import { SETUP_STEPS, loadSetupSteps, resumeAt, saveSetupSteps, withStep } from '../shared/setup-progress';
+import type { SetupStep } from '../shared/setup-progress';
 import { ProviderForm } from './ProviderForm';
 import { StorageChoice } from './StorageChoice';
 import { GoogleDriveConnect, RecoveryKeyLink } from './offsite-backup/GoogleDriveSetup';
-import type { GoogleState } from '../offsite-backup-types';
+import type { GoogleState } from '../shared/offsite-backup-types';
 import { ReasoningControl } from './ReasoningControl';
 import { TechnicalDetail } from './TechnicalDetail';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 type Step = 'welcome' | 'choice' | 'account' | 'provider' | 'diary' | 'backup' | 'prefs' | 'passkey' | 'done';
 

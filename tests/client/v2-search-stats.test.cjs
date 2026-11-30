@@ -41,7 +41,7 @@ test('search rules: places and Settings pages that match (a task word says why),
 const PROJECT = { id: 'p1', name: 'Kitchen', goal: '', instructions: '', memories: [], files: [{ name: 'dinner-plan.md' }, { name: 'shopping.csv' }], chats: [], createdAt: 1, updatedAt: 1 };
 const CHATS = [{ id: 'c1', title: 'Dinner ideas', updatedAt: 3, createdAt: 1 }, { id: 'c2', title: 'Budget', updatedAt: 2, createdAt: 1 }];
 async function rail(d) {
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { RailSections } = await d.ssr('/src/v2/shell/Rail.tsx');
   const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
   const { TooltipProvider } = await d.ssr('/src/v2/components/ui/tooltip.tsx');
@@ -128,7 +128,7 @@ test('a reply\'s speed line shows what the stream reported, in words; it is not 
   };
   await withDom(server, { hash: '#/chat/c1', handler: h }, async (d) => {
     (await d.ssr('/src/v2/data/chat-draft.ts')).resetDraftClaim();
-    (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const { ChatSurface } = await d.ssr('/src/v2/surfaces/Chat.tsx');
     const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
     await d.mount(d.React.createElement(WorkspaceProvider, null, d.React.createElement(ChatSurface)));

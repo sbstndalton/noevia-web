@@ -8,10 +8,10 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { createInvitation, createRecovery, deleteUser, fetchUsers, setUserDisabled, type AuthUser } from '../../api';
+import { createInvitation, createRecovery, deleteUser, fetchUsers, setUserDisabled, type AuthUser } from '../../shared/api';
 import { FEATURES_CHANGED, fetchFeatureSettings, saveFeature, type FeatureInfo } from '../../components/features/api';
-import { t } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { t } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 import { useSession } from '../data/session';
 import { plainError } from '../lib/errors';
 import { Choice, Row, Section } from './SettingsPanes';

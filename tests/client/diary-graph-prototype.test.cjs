@@ -8,7 +8,7 @@ const ts = require('typescript');
 const { PrototypeIndex, benchmark } = require('../../qa/diary-graph-prototype.cjs');
 
 function existingScanner() {
-  const source = fs.readFileSync(path.join(__dirname, '../../src/diary-file-search.ts'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../../src/shared/diary-file-search.ts'), 'utf8');
   const module = { exports: {} };
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(js, { module, exports: module.exports, TextEncoder,

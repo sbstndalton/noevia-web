@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import type { ChatMeta } from '../types';
-import { backlinks, chatGraph, outgoingLinks, TAG_NODE_PREFIX } from '../chat-organise';
+import type { ChatMeta } from '../shared/types';
+import { backlinks, chatGraph, outgoingLinks, TAG_NODE_PREFIX } from '../shared/chat-organise';
 import { GraphFigure } from './diary-graph/LocalGraph';
 import { ShellIcon } from './ShellIcon';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 import { linksPanelLeft } from '../links-panel-place';
 
 /**

@@ -57,7 +57,7 @@ test('ChatView wires the drop handlers onto the whole chat pane, not just the co
 test('the drop hint string is registered in every real locale catalogue, not only English', () => {
   const locales = ['de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE'];
   for (const locale of locales) {
-    const text = fs.readFileSync(path.join(__dirname, `../../src/i18n/${locale}.ts`), 'utf8');
+    const text = fs.readFileSync(path.join(__dirname, `../../src/shared/i18n/${locale}.ts`), 'utf8');
     assert.match(text, /'composer\.dropHint':/, `${locale}.ts is missing composer.dropHint`);
   }
 });

@@ -45,7 +45,7 @@ test('both halves fine, or no Diary configured: done', async () => {
 });
 
 test('every locale has the Diary pending and failed messages', () => {
-  const dir = path.join(__dirname, '../../src/i18n/models');
+  const dir = path.join(__dirname, '../../src/shared/i18n/models');
   const locales = ['de-DE', 'en-GB', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE'].map((l) => `${l}.ts`);
   assert.equal(locales.length, 9);
   for (const f of locales) {

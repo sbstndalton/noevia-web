@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1511: "Move to <project>" and "Remove from project" in the chat menu, through the one move path
 // (POST /api/chats/:id/move, moveChatToProject). The pure target rule mirrors the server's (#810):
 // a project takes chats when it is not archived and has Chat mode. The menu and the App handler are
@@ -9,13 +10,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '../../src');
-const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
+const read = (f) => fs.readFileSync(srcPath(f), 'utf8');
 
 async function loadMove() {
   const { createServer } = require('./vite-ssr-server.cjs');
   const server = await createServer({ configFile: false, root: path.resolve(__dirname, '../..'), server: { middlewareMode: true }, appType: 'custom' });
   try {
-    return await server.ssrLoadModule('/src/chat-move.ts');
+    return await server.ssrLoadModule('/src/shared/chat-move.ts');
   } finally {
     await server.close();
   }

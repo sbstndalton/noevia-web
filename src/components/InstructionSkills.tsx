@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../api';
-import { t as tNow, useT } from '../i18n';
-import type { MessageKey } from '../i18n';
-import type { SkillManifest } from '../api-contract';
-import { formatBinaryUnit } from '../number-format';
+import { apiFetch } from '../shared/api';
+import { t as tNow, useT } from '../shared/i18n';
+import type { MessageKey } from '../shared/i18n';
+import type { SkillManifest } from '../shared/api-contract';
+import { formatBinaryUnit } from '../shared/number-format';
 
 /** The server's per-file limit for an instruction skill (server/instruction-skills.cjs MAX_BODY, 32768 bytes). */
 const SKILL_LIMIT_KIB = 32;

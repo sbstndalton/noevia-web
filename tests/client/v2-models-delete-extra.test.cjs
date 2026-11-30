@@ -38,7 +38,7 @@ function world(over = {}) {
 }
 const dialogButton = (d, label) => [...d.w.document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent.trim() === label);
 async function engine(d) {
-  const { invalidateModelReads } = await d.ssr('/src/model-reads.ts');
+  const { invalidateModelReads } = await d.ssr('/src/shared/model-reads.ts');
   invalidateModelReads();
   const { EngineSurface } = await d.ssr('/src/v2/surfaces/Engine.tsx');
   const { ShellContext } = await d.ssr('/src/v2/shell/shell-context.tsx');

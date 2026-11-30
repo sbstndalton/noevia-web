@@ -1,6 +1,6 @@
-import { isChatGenerationModel } from './model-kind';
-import { isResident } from './model-residency';
-import type { InstalledModel, Project } from './types';
+import { isChatGenerationModel } from './shared/model-kind';
+import { isResident } from './shared/model-residency';
+import type { InstalledModel, Project } from './shared/types';
 
 /** #1829: what the chat side panel's Model line shows, and where it came from. */
 export type InspectorModel =

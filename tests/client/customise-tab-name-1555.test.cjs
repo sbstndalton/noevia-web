@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1555: Customise's third tab was labelled "Plugins" but holds the MCP servers, so the tab, the
 // page title and the sidebar disagreed. The tab now says what it holds ("MCP servers", the same
 // noun the Connectors page and the Settings directory already use), and every sentence that gives
@@ -17,7 +18,7 @@ function load(relPath, resolveDir) {
   if (cache[full]) return cache[full];
   const exports = {};
   cache[full] = exports;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, full + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(srcPath(full + '.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const here = path.posix.dirname(full);
@@ -38,7 +39,7 @@ for (const [locale, name] of Object.entries(LOCALES)) {
 core.registerSegment('settings', 'en-GB', load('i18n/settings/en-GB', '.').EN_GB_SETTINGS);
 core.registerSegment('customise', 'en-GB', load('i18n/customise/en-GB', '.').EN_GB_CUSTOMISE);
 
-const pluginsSrc = fs.readFileSync(path.join(SRC, 'components/plugins/PluginsView.tsx'), 'utf8');
+const pluginsSrc = fs.readFileSync(srcPath('components/plugins/PluginsView.tsx'), 'utf8');
 
 test('the third Customise tab is named for what it holds: MCP servers, in English', () => {
   assert.equal(core.translate('en-GB', 'customise.tab.plugins'), 'MCP servers');

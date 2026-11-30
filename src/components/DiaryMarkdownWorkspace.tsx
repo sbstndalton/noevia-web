@@ -1,14 +1,14 @@
 import { DiaryWorkspaceTrash } from './DiaryWorkspaceTrash';
 import { DiaryWorkspaceImport } from './DiaryWorkspaceImport';
-import { apiFetch } from '../api';
-import type { FileSearchReport, FileSearchFilters } from '../diary-file-search';
+import { apiFetch } from '../shared/api';
+import type { FileSearchReport, FileSearchFilters } from '../shared/diary-file-search';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import type { DiaryFile, FileEntry } from '../diary-workspace';
-import { fillTemplate, markdownOutline, resolveMarkdownPath, wikiLinkCandidates, wikiLinkNameFor, wikiLinkQueryAt } from '../diary-markdown';
-import { MarkdownPreview } from '../markdown-preview';
+import type { DiaryFile, FileEntry } from '../shared/diary-workspace';
+import { fillTemplate, markdownOutline, resolveMarkdownPath, wikiLinkCandidates, wikiLinkNameFor, wikiLinkQueryAt } from '../shared/diary-markdown';
+import { MarkdownPreview } from '../shared/markdown-preview';
 import { ShellIcon } from './ShellIcon';
 import { LocalGraph } from './diary-graph/LocalGraph';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 type Props = {
   navigationKey: number; file: DiaryFile; text: string; busy: boolean; error: string; status: string;

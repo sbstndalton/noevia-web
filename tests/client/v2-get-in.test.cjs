@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // Parity group 1, "Get in" (docs/qa/v2-parity-matrix-2026-11-29.md B2, B5, B6, B8): passkey sign-in, invitation links,
 // password recovery links and adding a passkey in Settings > Security, all inside v2. Pure rules live in
 // src/v2/lib/get-in-model.ts and the ceremonies in src/v2/data/passkeys.ts (plain TypeScript, loaded directly);
@@ -10,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const V2 = path.join(ROOT, 'src', 'v2');
+const V2 = srcPath('v2');
 const read = (...p) => fs.readFileSync(path.join(V2, ...p), 'utf8');
 
 // One Vite SSR server loads every module (the sources import each other without file extensions).

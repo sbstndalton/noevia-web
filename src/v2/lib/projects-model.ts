@@ -2,12 +2,12 @@
 // Plain TypeScript with no React, so tests/client/v2-projects.test.cjs loads it directly. Limits and wording of the
 // server's answers come from the same modules classic uses (sources.ts, project-files.ts, source-status.ts,
 // folder-import.ts); this file only turns them into plain words for a person who is not an expert.
-import type { Project, ProjectFile } from '../../types';
-import type { UploadProgress } from '../../api';
-import { uploadLimit } from '../../sources';
-import { formatBytes } from '../../number-format';
-import { attachmentReason, isUnreadableSource, sourceCounts, storageCodeText, uploadUnreadableReason, uploadWaitingReason } from '../../source-status';
-import { FOLDER_IMPORT_DEFAULTS, sourceDisplayPath, type SkippedItem } from '../../folder-import';
+import type { Project, ProjectFile } from '../../shared/types';
+import type { UploadProgress } from '../../shared/api';
+import { uploadLimit } from '../../shared/sources';
+import { formatBytes } from '../../shared/number-format';
+import { attachmentReason, isUnreadableSource, sourceCounts, storageCodeText, uploadUnreadableReason, uploadWaitingReason } from '../../shared/source-status';
+import { FOLDER_IMPORT_DEFAULTS, sourceDisplayPath, type SkippedItem } from '../../shared/folder-import';
 import { plainError } from './errors';
 
 export const sizeText = (bytes: number): string => formatBytes(bytes, 'en');

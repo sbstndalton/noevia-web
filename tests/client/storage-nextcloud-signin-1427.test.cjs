@@ -34,7 +34,7 @@ test('the sign-in address is the https server root of whatever was saved', () =>
   assert.equal(looksLikeNextcloud('https://dav.example.test/dav/'), false);
 }));
 
-test('the poll treats 202 as pending and keeps the error code, reason and wait', () => withModules(['/src/api.ts'], async ({ pollNextcloud, startNextcloud }) => {
+test('the poll treats 202 as pending and keeps the error code, reason and wait', () => withModules(['/src/shared/api.ts'], async ({ pollNextcloud, startNextcloud }) => {
   const calls = [];
   let reply;
   global.fetch = async (url, init) => { calls.push([String(url), init]); return reply(); };
@@ -48,7 +48,7 @@ test('the poll treats 202 as pending and keeps the error code, reason and wait',
   await assert.rejects(startNextcloud('https://drive.example.test'), (e) => e.code === 'nextcloudUnreachable' && e.reason === 'timeout' && !/^Error:/.test(e.message));
 }));
 
-test('#1433: cancel tells the server which flow to end', () => withModules(['/src/api.ts'], async ({ cancelNextcloud }) => {
+test('#1433: cancel tells the server which flow to end', () => withModules(['/src/shared/api.ts'], async ({ cancelNextcloud }) => {
   const calls = [];
   global.fetch = async (url, init) => { calls.push([String(url), init]); return new Response(JSON.stringify({ cancelled: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
   assert.deepEqual(await cancelNextcloud('flow-9'), { cancelled: true });

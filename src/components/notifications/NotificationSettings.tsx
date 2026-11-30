@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { notificationsEnabled, setNotificationsEnabled } from './notify';
-import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences } from '../../user-preferences';
-import type { NotificationEvent } from '../../user-preferences';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences } from '../../shared/user-preferences';
+import type { NotificationEvent } from '../../shared/user-preferences';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 
 type Permission = 'granted' | 'denied' | 'default' | 'unsupported';
 const readPermission = (): Permission => (typeof window !== 'undefined' && 'Notification' in window ? Notification.permission as Permission : 'unsupported');

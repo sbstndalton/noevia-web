@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1558: Customise → Skills → Discover's "View" link opens github.com in a new tab, and the card did
 // not say so: the visible word was only "View", and the accessible name replaced even that. The link
 // now carries an external-link icon, a tooltip, and an accessible name that says it opens in a new
@@ -16,7 +17,7 @@ function load(relPath, resolveDir) {
   if (cache[full]) return cache[full];
   const exports = {};
   cache[full] = exports;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, full + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(srcPath(full + '.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const here = path.posix.dirname(full);
@@ -32,7 +33,7 @@ const LOCALES = { 'de-DE': 'DE_DE', 'es-ES': 'ES_ES', 'fr-FR': 'FR_FR', 'it-IT':
 for (const [locale, name] of Object.entries(LOCALES)) core.registerSegment('customise', locale, load(`i18n/customise/${locale}`, '.')[`${name}_CUSTOMISE`]);
 core.registerSegment('customise', 'en-GB', load('i18n/customise/en-GB', '.').EN_GB_CUSTOMISE);
 
-const view = fs.readFileSync(path.join(SRC, 'components/plugins/PluginsView.tsx'), 'utf8');
+const view = fs.readFileSync(srcPath('components/plugins/PluginsView.tsx'), 'utf8');
 
 test('the View link keeps its visible word and adds an external-link icon, a tooltip and a new-tab accessible name', () => {
   const link = view.match(/<a className="btn btn-secondary btn-sm plugin-card-link"[^>]*>[\s\S]*?<\/a>/);

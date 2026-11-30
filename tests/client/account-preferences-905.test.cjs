@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #905: the cached account preferences (`noevia:account-preferences`: language, Enter behaviour,
 // notification choices) belong to one account. Sign-out removes them from the device and from
 // memory; a sign-in by a different account resets them to the defaults before the app renders, so
@@ -8,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
 
-const src = (name) => path.join(__dirname, '../../src', name);
+const src = (name) => srcPath(name);
 function fakeLocalStorage() {
   const store = new Map();
   return { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } };
@@ -129,15 +130,15 @@ test('an upload whose refresh throws reports a failure status instead of rejecti
   const actions = load('components/ComposerActions.tsx', {
     react: { useEffect() {}, useId() {}, useRef() {}, useState() {} },
     'react/jsx-runtime': { jsx() {}, jsxs() {}, Fragment: {} },
-    '../api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile: async () => ({}) },
-    '../sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 },
-    '../project-files': load('project-files.ts', {}), // #1454: the real name helper (pure, no imports at runtime)
-    '../user-preferences': { appLocale: () => undefined },
+    '../shared/api': { fetchToolboxes() {}, saveProjectConfig() {}, uploadProjectFile: async () => ({}) },
+    '../shared/sources': { fileToBase64: async () => 'AA==', uploadLimit: () => 1e9 },
+    '../shared/project-files': load('project-files.ts', {}), // #1454: the real name helper (pure, no imports at runtime)
+    '../shared/user-preferences': { appLocale: () => undefined },
     './ShellIcon': { ShellIcon() {} },
-    '../source-status': { uploadFailureText: (err, _t, fallback) => err?.message || fallback, uploadWaitingReason: () => '', uploadUnreadableReason: () => '' },
-    '../number-format': { formatPercent: () => '' },
-    '../i18n': { useT: () => t },
-    '../toolbox-copy': { toolboxCopy() {} },
+    '../shared/source-status': { uploadFailureText: (err, _t, fallback) => err?.message || fallback, uploadWaitingReason: () => '', uploadUnreadableReason: () => '' },
+    '../shared/number-format': { formatPercent: () => '' },
+    '../shared/i18n': { useT: () => t },
+    '../shared/toolbox-copy': { toolboxCopy() {} },
     '../tools-mode': { toolsModeOf: () => 'manual' },
     './SegmentedControl': { SegmentedControl() {} },
   });

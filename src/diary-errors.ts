@@ -3,8 +3,8 @@
 // the limit's stable code and raw numbers as `limit`; the screen words it in the interface language
 // with the locale's own byte units. The throwers (diary-workspace.ts, diary-local-recovery.ts) carry
 // no imports because their tests load them in isolation, so the shape is a plain property.
-import type { MessageKey } from './i18n/core';
-import { formatBinaryBytes } from './number-format';
+import type { MessageKey } from './shared/i18n/core';
+import { formatBinaryBytes } from './shared/number-format';
 
 export type DiaryLimit = { code: 'nesting' | 'items' | 'folder' | 'fileTooLarge' | 'recovery'; params: Record<string, number> };
 type Translator = (key: MessageKey, params?: Record<string, string | number>) => string;

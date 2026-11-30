@@ -11,7 +11,7 @@ import {
   backupLine, healthOf, importConsequence, plural, showsImportOffer, sizeText, storageNotice,
   type Health, type ImportPreview,
 } from '../lib/diary-storage-model';
-import { storagePollDelayMs } from '../../diary-storage-poll';
+import { storagePollDelayMs } from '../../shared/diary-storage-poll';
 import { ShellContext } from '../shell/shell-context';
 
 /**

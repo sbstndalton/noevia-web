@@ -13,9 +13,9 @@ async function loadHelpers() {
   global.document = { documentElement: { dataset: {}, lang: '' } };
   global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   global.navigator = { language: 'en-GB', languages: ['en-GB'] };
-  await server.ssrLoadModule('/src/i18n/settings/index.ts');
+  await server.ssrLoadModule('/src/shared/i18n/settings/index.ts');
   const mod = await server.ssrLoadModule('/src/components/GeneralSettings.tsx');
-  const { core } = { core: await server.ssrLoadModule('/src/i18n/core.ts') };
+  const { core } = { core: await server.ssrLoadModule('/src/shared/i18n/core.ts') };
   const t = (key, params) => core.translate('en-GB', key, params);
   t.plural = (key, count, params) => core.translatePlural('en-GB', key, count, params);
   t.locale = 'en-GB';

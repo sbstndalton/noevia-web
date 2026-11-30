@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { fetchSession, logout, type AuthUser } from '../../api';
+import { fetchSession, logout, type AuthUser } from '../../shared/api';
 import { decideDeviceCode, formatCodeInput, lookupDeviceCode, type DeviceRequest } from '../../components/device/device-api';
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { Button, buttonVariants } from '../components/ui/button';
 import { Input } from '../components/ui/input';

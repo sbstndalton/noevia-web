@@ -1,5 +1,5 @@
 import { cn } from '../lib/utils';
-import { glyphOf } from '../../coworker-form';
+import { glyphOf } from '../../shared/coworker-form';
 import { tintClasses } from '../lib/coworkers-model';
 
 /** A coworker's mark: its symbol (or the first letter of its name) in its colour. */

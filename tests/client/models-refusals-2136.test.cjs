@@ -18,7 +18,7 @@ async function mount(t, handlers) {
   bundle ??= build({
     stdin: { contents: `import {act} from 'react'; import {createRoot} from 'react-dom/client';
       import {LibraryTab} from './src/components/models/LibraryTab';
-      import {notifyModelsChanged} from './src/models-changed';
+      import {notifyModelsChanged} from './src/shared/models-changed';
       const root=createRoot(document.getElementById('root'));
       export async function render(){await act(async()=>{root.render(<LibraryTab onConfigure={()=>{}} onChanged={()=>{}}/>);await new Promise(r=>setTimeout(r,0));});}
       export async function settle(ms){await act(async()=>{await new Promise(r=>setTimeout(r,ms));});}

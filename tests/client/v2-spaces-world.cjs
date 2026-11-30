@@ -88,7 +88,7 @@ function makeWorld({ spaces = true, coworkers = true, workspace } = {}) {
 
 /** The whole shell with the providers main.tsx mounts, so the rail, the route fallback and the probes are the real ones. */
 async function mountShell(d) {
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { AppShell } = await d.ssr('/src/v2/shell/AppShell.tsx');
   const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
   const { ActiveTasksProvider } = await d.ssr('/src/v2/data/active-tasks.tsx');

@@ -21,9 +21,9 @@ async function render(locale, base, models) {
   global.localStorage = { getItem: (k) => (k === 'noevia:account-preferences' ? JSON.stringify({ notifications: { replyFinished: true, approvalNeeded: true }, sendKey: 'enter', locale }) : null), setItem() {}, removeItem() {} };
   global.navigator = { language: locale, languages: [locale] };
   try {
-    const core = await server.ssrLoadModule('/src/i18n/core.ts');
-    core.registerCatalogue(locale, (await server.ssrLoadModule(`/src/i18n/${locale}.ts`))[base]);
-    core.registerSegment('models', locale, (await server.ssrLoadModule(`/src/i18n/models/${locale}.ts`))[models]);
+    const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
+    core.registerCatalogue(locale, (await server.ssrLoadModule(`/src/shared/i18n/${locale}.ts`))[base]);
+    core.registerSegment('models', locale, (await server.ssrLoadModule(`/src/shared/i18n/models/${locale}.ts`))[models]);
     const { RunView } = await server.ssrLoadModule('/src/components/models/BenchmarksTab.tsx');
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');

@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
-import { planFolderImport, uploadProjectFile } from '../../api';
-import { fileToBase64 } from '../../sources';
-import { uploadTakenNames, uploadUnderFreeName } from '../../project-files';
-import { FOLDER_IMPORT_DEFAULTS, sha256, sortFolder, type FolderFile, type SkippedItem } from '../../folder-import';
+import { planFolderImport, uploadProjectFile } from '../../shared/api';
+import { fileToBase64 } from '../../shared/sources';
+import { uploadTakenNames, uploadUnderFreeName } from '../../shared/project-files';
+import { FOLDER_IMPORT_DEFAULTS, sha256, sortFolder, type FolderFile, type SkippedItem } from '../../shared/folder-import';
 import { fileProblem, folderSummary, stageText, uploadFailureMessage, uploadOutcome, type FolderResult } from '../lib/projects-model';
-import type { Project } from '../../types';
+import type { Project } from '../../shared/types';
 
 // Adding files to a project from the v2 screens. The server work is classic's own: uploadProjectFile (progress,
 // busy retries, the stored copy), uploadUnderFreeName (a taken name is saved as a numbered copy, never over the

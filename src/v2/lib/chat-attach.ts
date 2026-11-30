@@ -2,8 +2,8 @@
 // so tests/client/v2-chat-attach.test.cjs loads it directly. The limits are classic's own: the per-file size
 // (sources.ts uploadLimit, through the Projects screen's fileProblem), at most 12 pictures per message with the
 // newest kept (turn-images.ts), and the names a message shows (attached-files.ts).
-import { addAttachedNames } from '../../attached-files';
-import { TURN_IMAGE_CAP, turnImageIdsToSend } from '../../turn-images';
+import { addAttachedNames } from '../../shared/attached-files';
+import { TURN_IMAGE_CAP, turnImageIdsToSend } from '../../shared/turn-images';
 import { fileProblem } from './projects-model';
 
 /** One file saved for the next message: the name it was stored under, where, and its picture id when it is one. */

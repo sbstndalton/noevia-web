@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SetStateAction } from 'react';
-import { apiFetch } from './api';
+import { apiFetch } from './shared/api';
 import { applyAppearance, parseAppearance, resolveMode, savedPalette, type Appearance, type Mode, type Palette, type Preference } from './appearance';
 
 export function useAppearance() {

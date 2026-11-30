@@ -42,7 +42,7 @@ function stampFile(relPath) {
 }
 
 // version.json: fetched at runtime with `cache: 'no-store'` by
-// src/stale-shell-guard.ts to detect a stale cached app shell (issue #311)
+// src/shared/stale-shell-guard.ts to detect a stale cached app shell (issue #311)
 // regardless of any HTTP or platform cache on index.html/the JS bundle
 // themselves. Must stay in sync with the __NOEVIA_BUILD__ define in
 // vite.config.ts, which uses the same STAMP_VERSION/package.json version.

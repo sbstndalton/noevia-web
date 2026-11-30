@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { listSpaces, type Space } from '../../spaces-api';
-import { readSpecialist, type Specialist } from '../../specialists-api';
+import { listSpaces, type Space } from '../../shared/spaces-api';
+import { readSpecialist, type Specialist } from '../../shared/specialists-api';
 import { CoworkerHeader } from './CoworkerHeader';
 
 /** The strip App.tsx draws above a coworker's conversation. It reads the record itself; if the record cannot be

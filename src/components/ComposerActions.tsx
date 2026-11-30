@@ -1,18 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, ReactNode } from 'react';
-import type { Project, Toolbox } from '../types';
-import { fetchToolboxes, saveProjectConfig, uploadProjectFile } from '../api';
-import { fileToBase64, uploadLimit } from '../sources';
-import { uploadTakenNames, uploadUnderFreeName } from '../project-files';
-import { appLocale } from '../user-preferences';
+import type { Project, Toolbox } from '../shared/types';
+import { fetchToolboxes, saveProjectConfig, uploadProjectFile } from '../shared/api';
+import { fileToBase64, uploadLimit } from '../shared/sources';
+import { uploadTakenNames, uploadUnderFreeName } from '../shared/project-files';
+import { appLocale } from '../shared/user-preferences';
 import { ShellIcon } from './ShellIcon';
-import { uploadFailureText, uploadStageText, uploadUnreadableReason, uploadWaitingReason } from '../source-status';
-import { formatPercent } from '../number-format';
-import { useT, type Translate } from '../i18n';
+import { uploadFailureText, uploadStageText, uploadUnreadableReason, uploadWaitingReason } from '../shared/source-status';
+import { formatPercent } from '../shared/number-format';
+import { useT, type Translate } from '../shared/i18n';
 import { toolsModeOf } from '../tools-mode';
 import type { ToolsMode } from '../tools-mode';
 import { SegmentedControl } from './SegmentedControl';
-import { toolboxCopy } from '../toolbox-copy';
+import { toolboxCopy } from '../shared/toolbox-copy';
 
 /** Everything the shared upload path needs, whether the files came from the hidden `<input
  *  type="file">` or a drop (#437) — same shape as the props {@link ComposerActions} already

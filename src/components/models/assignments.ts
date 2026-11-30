@@ -1,7 +1,7 @@
 // #1662: what each model-backed service uses (GET /api/models/assignments), and the one write
 // the overview and the delete flow share: switching the embedding model (#1636's
 // POST /api/embedding migration: set-next → switch → finish). Kept React-free.
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 
 export type ServiceId = 'embedding' | 'reranker' | 'decision' | 'sensitivity' | 'ocr' | 'documents';
 /** 'unloaded' (#1795): embedding only, its model is installed but not loaded, as its card says. */

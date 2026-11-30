@@ -12,10 +12,10 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { useWorkspace } from '../data/workspace';
-import { deleteProjectFile, deleteProjectImage, saveProjectConfig } from '../../api';
-import { filesAfterRemoval } from '../../project-files';
-import { dragHasFiles, fromDrop, fromInput } from '../../folder-import';
-import type { Project } from '../../types';
+import { deleteProjectFile, deleteProjectImage, saveProjectConfig } from '../../shared/api';
+import { filesAfterRemoval } from '../../shared/project-files';
+import { dragHasFiles, fromDrop, fromInput } from '../../shared/folder-import';
+import type { Project } from '../../shared/types';
 
 /** One line per file being added: its name, what is happening, and a bar while it is sent. */
 export function UploadList({ rows, onClear }: { rows: UploadRow[]; onClear?: () => void }) {

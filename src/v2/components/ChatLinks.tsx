@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link2, MessageCircle } from 'lucide-react';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { backlinks, outgoingLinks } from '../../chat-organise';
+import { backlinks, outgoingLinks } from '../../shared/chat-organise';
 import type { ChatRow } from '../data/workspace';
 
 /** The Rail listens for this and filters the chat list by the tag (classic's own event name, so a tag chosen here and in classic act alike). */

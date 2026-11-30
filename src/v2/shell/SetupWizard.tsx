@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { completeOnboarding, completeSetup, type AuthUser } from '../../api';
-import { clearPasskeyStepDeferral, deferPasskeyStep } from '../../passkey-later';
-import { SETUP_STEPS, loadSetupSteps, resumeAt, saveSetupSteps, withStep, type SetupStep } from '../../setup-progress';
+import { completeOnboarding, completeSetup, type AuthUser } from '../../shared/api';
+import { clearPasskeyStepDeferral, deferPasskeyStep } from '../../shared/passkey-later';
+import { SETUP_STEPS, loadSetupSteps, resumeAt, saveSetupSteps, withStep, type SetupStep } from '../../shared/setup-progress';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';

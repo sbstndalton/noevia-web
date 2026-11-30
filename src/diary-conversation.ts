@@ -1,6 +1,6 @@
-import type { ModelHistoryEntry, ToolCallView } from './types';
-import { appliedCalls } from './applied-writes';
-import { localDay, localTimestamp } from './diary-data';
+import type { ModelHistoryEntry, ToolCallView } from './shared/types';
+import { appliedCalls } from './shared/applied-writes';
+import { localDay, localTimestamp } from './shared/diary-data';
 
 /** `exchangeId` marks the user turn of a recovered exchange (the banner's "Show it" finds it); `failed`
  *  marks both turns of an exchange the server knows saved nothing (#1422): shown, never sent as history.

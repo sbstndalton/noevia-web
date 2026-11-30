@@ -44,7 +44,7 @@ test('the route mapping still reads an unknown path as no place, so the App can 
 });
 
 test('every catalogue carries the not-found page strings (#1469)', () => {
-  const dir = path.join(__dirname, '../../src/i18n');
+  const dir = path.join(__dirname, '../../src/shared/i18n');
   // en-US only overrides spellings (it falls back to en-GB for the rest), so it is not checked.
   for (const file of fs.readdirSync(dir).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts')) {
     const src = fs.readFileSync(path.join(dir, file), 'utf8');

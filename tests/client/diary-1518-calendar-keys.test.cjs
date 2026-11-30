@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1518: the Diary calendar moves focus with the arrow keys (one roving tab stop, Left/Right a day, Up/Down a
 // week), and Escape leaves an open day for its calendar. Synthetic dates only; no Diary content is read.
 'use strict';
@@ -11,7 +12,7 @@ const ts = require('typescript');
 const SRC = path.join(__dirname, '../../src');
 
 function load(name) {
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
   vm.runInNewContext(code, { exports, Intl, Date });
   return exports;
@@ -70,7 +71,7 @@ test('the calendar grid is one tab stop, and each day names its id for the arrow
 });
 
 test('DiaryView: Escape leaves an open day, but not from a field or a dialog', () => {
-  const src = fs.readFileSync(path.join(SRC, 'components/DiaryView.tsx'), 'utf8');
+  const src = fs.readFileSync(srcPath('components/DiaryView.tsx'), 'utf8');
   assert.match(src, /const escapeDay = \(event: KeyboardEvent<HTMLDivElement>\) => \{/, 'the Escape handler is missing');
   const handler = src.slice(src.indexOf('const escapeDay'), src.indexOf('const escapeDay') + 500);
   assert.match(handler, /event\.key !== 'Escape'/);
@@ -81,7 +82,7 @@ test('DiaryView: Escape leaves an open day, but not from a field or a dialog', (
 });
 
 test('DiaryCalendar: the grid moves focus on arrow keys inside the month, and never onto a future day', () => {
-  const src = fs.readFileSync(path.join(SRC, 'components/DiaryCalendar.tsx'), 'utf8');
+  const src = fs.readFileSync(srcPath('components/DiaryCalendar.tsx'), 'utf8');
   assert.match(src, /<div className="diary-calendar" aria-label=\{monthLabel\(month, locale\)\} onKeyDown=\{moveFocus\}>/);
   const move = src.slice(src.indexOf('const moveFocus'), src.indexOf('const moveMonth'));
   assert.match(move, /if \(!inMonth\(to\) \|\| to > today\) return;/, 'a target outside the month or after today is not focused');

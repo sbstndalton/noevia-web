@@ -42,8 +42,8 @@ import {
 import { describeQueuedReason } from '../data/agents-parse';
 import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval } from '../../components/code/api';
 import { shortAge } from '../data/workspace';
-import { fetchPermittedTools, ToolsPreparingError } from '../../api';
-import type { PermittedBox } from '../../tool-catalogue';
+import { fetchPermittedTools, ToolsPreparingError } from '../../shared/api';
+import type { PermittedBox } from '../../shared/tool-catalogue';
 import {
   ACCESS, AGENTS, AWAY, CHANNELS, FEED, RUN_FLOW, TOOL_LOG, WORKSPACE, HARNESSES, MODELS, OUTPUTS, PROJECTS, PROVIDERS, ROUTINES, RUN_TREE, SUGGESTED_CONNECTORS, TASKS,
   type AccessGroup, type AgentOutput, type FlowStepState, type WorkspaceFile, type AgentTask, type FeedItem, type OutputKind, type RunNode, type TaskLink, type TaskState,

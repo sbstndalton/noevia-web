@@ -31,7 +31,7 @@ function world(over = {}) {
 
 const writes = (requests) => requests.filter((r) => r.method === 'PUT');
 const buttonIn = (d, root, label) => d.qa(`${root} button`).find((b) => b.textContent.trim() === label);
-const mountPane = async (d) => { (await d.ssr('/src/request-cache.ts')).clearRequestCache(); const m = await d.ssr('/src/v2/shell/MemoryPane.tsx'); await d.mount(d.React.createElement(m.MemoryPane)); await d.settle(); };
+const mountPane = async (d) => { (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache(); const m = await d.ssr('/src/v2/shell/MemoryPane.tsx'); await d.mount(d.React.createElement(m.MemoryPane)); await d.settle(); };
 
 test('a member sees what the assistant remembers, and no administrator request is sent', async () => {
   const { handler } = world();

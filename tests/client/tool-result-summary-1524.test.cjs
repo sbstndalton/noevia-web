@@ -50,7 +50,7 @@ test('#1524: the tool-call row uses the summary and never prints a running call\
   assert.match(component, /resultPreview\(c\.result, t, n\)/);
   assert.match(component, /state === 'running' \? t\('chat\.toolCalls\.summary\.running'\)/);
   assert.doesNotMatch(component, /c\.args \? oneLine\(c\.args\)/, 'the raw arguments are not the row text');
-  const base = fs.readFileSync(path.join(__dirname, '../../src/i18n/en-GB.ts'), 'utf8');
+  const base = fs.readFileSync(path.join(__dirname, '../../src/shared/i18n/en-GB.ts'), 'utf8');
   for (const key of ['chat.toolCalls.summary.listed.one', 'chat.toolCalls.summary.listed.other', 'chat.toolCalls.summary.search.one', 'chat.toolCalls.summary.search.other', 'chat.toolCalls.summary.error', 'chat.toolCalls.summary.received', 'chat.toolCalls.summary.running']) {
     assert.ok(base.includes(`'${key}':`), `${key} is in the base catalogue`);
   }

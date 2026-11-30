@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // "Show unfinished features" (docs/qa/v2-placeholder-audit-2026-11-29.md, v2-ia-proposal-2026-11-29.md):
 // with the switch OFF (the default) nothing that looks real but does nothing is shown; with it ON the
 // labelled previews return. The rules live in src/v2/lib/unfinished-model.ts (plain TypeScript, loaded
@@ -9,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const V2 = path.join(ROOT, 'src', 'v2');
+const V2 = srcPath('v2');
 const read = (...p) => fs.readFileSync(path.join(V2, ...p), 'utf8');
 const model = () => require(path.join(V2, 'lib', 'unfinished-model.ts'));
 

@@ -18,7 +18,7 @@ async function openProject(server, { role = 'admin', flags = {}, tab = '', proje
     return undefined;
   };
   return withDom(server, { role, hash: `#/projects/p1${tab ? `/${tab}` : ''}`, handler }, async (d) => {
-    (await d.ssr('/src/request-cache.ts')).invalidateCached('noevia:features');
+    (await d.ssr('/src/shared/request-cache.ts')).invalidateCached('noevia:features');
     if (shorten) { const { POLL } = await d.ssr('/src/v2/lib/poll.ts'); Object.assign(POLL, { baseMs: 25, fastMs: 20, maxMs: 60 }); }
     const { ProjectsSurface } = await d.ssr('/src/v2/surfaces/Projects.tsx');
     const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');

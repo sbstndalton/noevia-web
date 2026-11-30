@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // Theme families (#249): resolution, the migration from the retired materials, and agreement
 // between src/theme-family.ts (the app) and public/theme.js (before paint).
 const test = require('node:test');
@@ -10,7 +11,7 @@ const ts = require('typescript');
 
 const load = (file, extra = {}) => {
   const exports = {};
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports, require: (m) => (m === './theme-family' ? family : require(m)), ...extra });
   return exports;
 };

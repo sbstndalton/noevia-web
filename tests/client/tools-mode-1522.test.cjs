@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1522 (web side): a new project or chat reads as Automatic, and the Manual fallback is only for
 // projects that predate toolsMode. Pure: tools-mode.ts is loaded and run in a sandbox, no DOM.
 // The server half (create writes toolsMode: 'auto') is the noevia-core draft, not this repo.
@@ -6,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
 
-const read = (name) => fs.readFileSync(path.join(__dirname, '../../src', name), 'utf8');
+const read = (name) => fs.readFileSync(srcPath(name), 'utf8');
 function load(name) {
   const exports_ = {};
   const code = ts.transpileModule(read(name), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;

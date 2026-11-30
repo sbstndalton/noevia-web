@@ -3,20 +3,20 @@
 // controls; members see the same rows read-only.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import type { InstalledModel } from '../../types';
-import { fetchAutoRoles, setAutoRoles } from '../../api';
-import type { AutoRoles } from '../../api';
-import { isChatGenerationModel } from '../../model-kind';
+import type { InstalledModel } from '../../shared/types';
+import { fetchAutoRoles, setAutoRoles } from '../../shared/api';
+import type { AutoRoles } from '../../shared/api';
+import { isChatGenerationModel } from '../../shared/model-kind';
 import { matchesModelUse } from '../../model-guidance';
-import { notifyModelsChanged, useModelsChanged } from '../../models-changed';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { notifyModelsChanged, useModelsChanged } from '../../shared/models-changed';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 import { embeddingOptions, fetchAssignments, rerankerCurrent, finishEmbeddingSwitch, resetReranker, saveReranker, serviceSwitchEmbedding, switchEmbedding, turnEmbeddingOff } from './assignments';
 import type { Assignments, ServiceAssignment, ServiceId } from './assignments';
 import { errorText } from './mm';
 import { fetchMachines } from '../machines/api';
 import type { MachinesHealth } from '../machines/api';
-import { isSleeping } from '../../model-residency';
+import { isSleeping } from '../../shared/model-residency';
 
 const SERVICE: Record<ServiceId, MessageKey> = { embedding: 'mm.assign.svc.embedding', reranker: 'mm.assign.svc.reranker', decision: 'mm.assign.svc.decision', sensitivity: 'mm.assign.svc.sensitivity', ocr: 'mm.assign.svc.ocr', documents: 'mm.assign.svc.documents' };
 const ROLES = ['fast', 'smart', 'code', 'vision', 'creative'] as const;

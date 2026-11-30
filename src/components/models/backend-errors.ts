@@ -3,7 +3,7 @@
 // interface maps each known one to a catalogue id and words it in the interface language; anything
 // it does not recognise ("sampler error: …", a Docker exception) is shown as the service sent it.
 // Pure and free of React so the tests load it directly.
-import type { MessageKey } from '../../i18n/core';
+import type { MessageKey } from '../../shared/i18n/core';
 
 type Translator = (key: MessageKey, params?: Record<string, string | number>) => string;
 

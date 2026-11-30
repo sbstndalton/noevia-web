@@ -11,9 +11,9 @@ import { SpacePageEditorRoute } from './SpacePageEditor';
 import { BackLink, ConfirmDelete, markFresh, NameDialog, Notice } from './space-parts';
 import { codeOf, pageCountText, spaceActionText, statusOf, UNTITLED, validId } from '../lib/spaces-model';
 import { bytesText } from '../lib/spaces-model';
-import { createPage, createSpace, deleteSpace, listPages, renameSpace, type PageRow, type Space } from '../../spaces-api';
-import { PAGE_LIST_LIMIT, PAGE_SEARCH_MAX, searchQuery } from '../../spaces-limits';
-import { pageName, relativeTime } from '../../spaces-format';
+import { createPage, createSpace, deleteSpace, listPages, renameSpace, type PageRow, type Space } from '../../shared/spaces-api';
+import { PAGE_LIST_LIMIT, PAGE_SEARCH_MAX, searchQuery } from '../../shared/spaces-limits';
+import { pageName, relativeTime } from '../../shared/spaces-format';
 
 // Spaces (H1): folders of pages that you and your coworkers can write in. Routes: #/spaces (the library), #/spaces/<space> (its pages), #/spaces/<space>/<page> (the editor).
 // The data modules (spaces-api, spaces-limits, spaces-format) are classic's pure ones; every screen and every sentence is v2's own.

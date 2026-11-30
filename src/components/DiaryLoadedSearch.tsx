@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { searchLoadedDays, type LoadedDays } from '../diary-loaded-search';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 /** #1453: finds text in the Diary days this session has already loaded. Nothing is requested from the
  *  server and nothing is stored: the query lives in this component and the results only on screen. */

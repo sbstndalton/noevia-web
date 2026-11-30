@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { readConversationsFile } from './readExport';
 import { notifyWorkspaceChanged } from './workspace-changed';
 import { skippedSummary } from './import-summary';
 import { useArchivedCount } from './ArchivedChats';
 import { RetentionSetting } from './RetentionSetting';
-import { useT } from '../../i18n';
+import { useT } from '../../shared/i18n';
 
 /** Settings → Your data & privacy. Export is the user's own chats; nothing here reaches other
  *  accounts. Archived chats are managed in their own view (#232) so a long archive never buries

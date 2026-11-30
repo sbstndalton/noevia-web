@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { KeyRound, Monitor, Moon, Sun } from 'lucide-react';
-import { createProvider, putRoutingDefault, saveStorage, testProvider, updateFeatures } from '../../api';
+import { createProvider, putRoutingDefault, saveStorage, testProvider, updateFeatures } from '../../shared/api';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';

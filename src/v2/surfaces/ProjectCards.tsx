@@ -10,8 +10,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { useWorkspace } from '../data/workspace';
-import { saveProjectConfig } from '../../api';
-import type { Project } from '../../types';
+import { saveProjectConfig } from '../../shared/api';
+import type { Project } from '../../shared/types';
 
 const BOX = 'min-h-24 max-h-72 overflow-y-auto rounded-md border border-border px-3 py-2 text-sm focus-visible:border-brand';
 

@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../../api';
-import type { InstalledModel } from '../../types';
-import { isSystemModel } from '../../model-system';
-import { roundModelSizeGB } from '../../model-size';
+import { apiFetch } from '../../shared/api';
+import type { InstalledModel } from '../../shared/types';
+import { isSystemModel } from '../../shared/model-system';
+import { roundModelSizeGB } from '../../shared/model-size';
 import { EvidenceList } from './EvidenceList';
 import { ctxShort, gb, gib, num } from './mm';
 import type { EstimateInputs, Hardware, Verdict } from './guided';
 import { belowKvFloor, belowTuneFloor, budgetFor, canPromptSuite, estimateGib, KV_FLOOR, KV_GUIDED, KV_TUNE_FLOOR, kvCandidatesFrom, parseSamplingPlan, withoutFinalStop, samplingPlanParts, recommend, roleOf, samplingValueList, TUNE_STEPS, tuneMinutes, verdictFor } from './guided';
 import type { BudgetKind, Recommendation, SamplingPlan } from './guided';
-import { useT } from '../../i18n';
-import type { MessageKey, Translate } from '../../i18n';
-import { appLocale } from '../../user-preferences';
+import { useT } from '../../shared/i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
+import { appLocale } from '../../shared/user-preferences';
 import { ROLE_KEY, specLabel, stuckStatus } from './mm-text';
 
 const VERDICT: Record<Verdict, MessageKey> = { fits: 'mm.verdict.fits', tight: 'mm.verdict.tight', no: 'mm.verdict.no' };

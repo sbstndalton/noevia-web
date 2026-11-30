@@ -1,11 +1,11 @@
 import type { JSX } from 'react';
-import type { InstalledModel, Project, RouteRule } from '../../types';
+import type { InstalledModel, Project, RouteRule } from '../../shared/types';
 import { ShellIcon } from '../ShellIcon';
 import { ModelsSettings } from './ModelsSettings';
-import { useT } from '../../i18n';
+import { useT } from '../../shared/i18n';
 // Registers the English model manager strings (#293); this lazy root is their only importer, so
 // they travel in this chunk and every panel below can rely on them being registered.
-import '../../i18n/models';
+import '../../shared/i18n/models';
 
 /** The model manager as a page of its own. It outgrew the settings dialog:
  *  catalogues, benchmarks and hardware charts need the full width. */

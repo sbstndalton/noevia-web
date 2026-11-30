@@ -8,7 +8,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 import {
   createAppPassword, enableSharing, fetchSharing, fetchUsername, listAppPasswords, listDevices, nativeAppsOn, revokeAppPassword, revokeDevice,
   type AppPassword, type Scope, type SignedInDevice, type Sharing,

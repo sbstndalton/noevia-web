@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #361: a hidden (mounted-but-inactive) Diary view must not fetch or poll
 // /api/diary/*. App.tsx keeps DiaryView mounted with display:none when the
 // chat view is active — that keeps the in-progress draft, open Markdown
@@ -26,7 +27,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 function readSrc(file) {
-  return fs.readFileSync(path.join(__dirname, '../..', 'src', file), 'utf8');
+  return fs.readFileSync(srcPath(file), 'utf8');
 }
 
 // Extracts the full text of every top-level `useEffect(...)` call in `src`,

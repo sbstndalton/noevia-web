@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FileSearchReport, FileSearchFilters } from '../../diary-file-search';
-import { localGraph } from '../../diary-local-graph';
-import type { GraphNode, LocalGraph as Graph } from '../../diary-local-graph';
-import { useT } from '../../i18n';
+import type { FileSearchReport, FileSearchFilters } from '../../shared/diary-file-search';
+import { localGraph } from '../../shared/diary-local-graph';
+import type { GraphNode, LocalGraph as Graph } from '../../shared/diary-local-graph';
+import { useT } from '../../shared/i18n';
 
 type Props = {
   path: string; text: string; root: string; busy: boolean;

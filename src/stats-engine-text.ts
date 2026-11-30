@@ -1,4 +1,4 @@
-import type { ReplyTelemetry } from './types';
+import type { ReplyTelemetry } from './shared/types';
 
 /** noevia#1002: the engine rows (Engine total, GPU) of the stats footer when the engine reported
  *  nothing. A reply that failed before the engine produced anything (no first token, no usage:

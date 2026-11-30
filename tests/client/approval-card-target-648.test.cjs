@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #648 review: the approval card's resolved file path. The Diary builds its pending card the same
 // way chat does, so it carries the path too; and invisible Unicode direction controls in a name,
 // path or argument are shown as visible escapes, so what the card displays is what the edit does.
@@ -10,7 +11,7 @@ const ts = require('typescript');
 
 const load = (file) => {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../..', 'src', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
   return exports;
 };
 

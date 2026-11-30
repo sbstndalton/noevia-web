@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #658/#659: what the approval card and the reply show. A repeated change is flagged on the card
 // (all three actions stay); a Google Drive write names the Drive file; a reply that ended after
 // saving a change says so as a note, not as a failed request.
@@ -10,7 +11,7 @@ const ts = require('typescript');
 
 const load = (file) => {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../..', 'src', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
   return exports;
 };
 
@@ -74,8 +75,8 @@ test('rendered cards: the repeat flag and the Drive file line, with every argume
     assert.doesNotMatch(drive, /This looks like the change/);
     assert.match(render({ name: 'drive_create_file', args: '{"name":"n.md"}', target: 'n.md', targetKind: 'drive-new' }), /New Google Drive file:/);
 
-    const core = await server.ssrLoadModule('/src/i18n/core.ts');
-    const { pausedNoteText } = await server.ssrLoadModule('/src/chat-labels.ts');
+    const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
+    const { pausedNoteText } = await server.ssrLoadModule('/src/shared/chat-labels.ts');
     const t = Object.assign((k, p) => core.translate('en-GB', k, p), { plural: (k, c, p) => core.translatePlural('en-GB', k, c, p) });
     assert.equal(pausedNoteText(t, { reason: 'supervision', applied: 1 }), '1 change was saved. Step checks paused this reply before any further steps.');
     assert.equal(pausedNoteText(t, { reason: 'supervision', applied: 2 }), '2 changes were saved. Step checks paused this reply before any further steps.');

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { cancelChatGptLogin, disconnectChatGpt, fetchChatGptModels, fetchChatGptStatus, pollChatGptLogin, startChatGptLogin } from '../../api';
-import type { ChatGptDeviceLogin, ChatGptStatus } from '../../types';
+import { cancelChatGptLogin, disconnectChatGpt, fetchChatGptModels, fetchChatGptStatus, pollChatGptLogin, startChatGptLogin } from '../../shared/api';
+import type { ChatGptDeviceLogin, ChatGptStatus } from '../../shared/types';
 import { plainError } from '../lib/errors';
 import { Button, buttonVariants } from '../components/ui/button';
 import {

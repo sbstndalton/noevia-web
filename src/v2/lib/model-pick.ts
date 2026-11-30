@@ -1,6 +1,6 @@
-import type { InstalledModel, Project, Provider } from '../../types';
-import type { MachineModel } from '../../api';
-import { machineModelRows } from '../../model-popup-machines';
+import type { InstalledModel, Project, Provider } from '../../shared/types';
+import type { MachineModel } from '../../shared/api';
+import { machineModelRows } from '../../shared/model-popup-machines';
 
 // C13 Choose the model for one chat (a project's): where the model comes from and what can be chosen. Pure, no React. Classic's ModelPopup.tsx decides the same
 // things; the sentences here are for a person who has never seen a server. A free chat holds no model of its own in classic either (the routing default

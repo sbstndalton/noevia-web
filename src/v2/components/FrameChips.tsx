@@ -3,9 +3,9 @@ import { Check, Folder, Link2, Pencil, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { frameChips, type FrameAction, type FrameDraft } from '../../chat-frame';
-import { useT } from '../../i18n';
-import type { MessageKey } from '../../i18n';
+import { frameChips, type FrameAction, type FrameDraft } from '../../shared/chat-frame';
+import { useT } from '../../shared/i18n';
+import type { MessageKey } from '../../shared/i18n';
 
 /** C17: the suggested project and tags under a new chat's first message. Dashed, because nothing is applied yet.
  *  Accept saves it, Edit changes the project or tags first, Dismiss throws it away. */

@@ -1,6 +1,6 @@
 // Archived chats as one list (#232): free chats and every project's chats, newest first, with a
 // search that matches the title or the project name. Pure, so tests pin the filter.
-import type { ChatMeta } from './types';
+import type { ChatMeta } from './shared/types';
 
 export type ArchivedRow = { chat: ChatMeta; projectId: string | null; projectName: string | null };
 type WorkspaceLike = { freeChats?: ChatMeta[]; projects?: { id: string; name: string; chats?: ChatMeta[] }[] };

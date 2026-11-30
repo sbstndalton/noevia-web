@@ -13,7 +13,7 @@ import { AgentsAvailabilityProvider } from './data/agents-availability';
 import { AreasProvider } from './data/areas';
 import { DeviceApprovalPage } from './shell/DeviceApprovalPage';
 import { entryAction, setEntryNotice } from './lib/entry-routes';
-import { checkStaleShell } from '../stale-shell-guard';
+import { checkStaleShell } from '../shared/stale-shell-guard';
 import { startSeason } from './lib/season';
 
 // An address classic used (a chat, a project, a Settings page, an invitation) lands on the matching v2 screen. It is rewritten before anything renders, so a

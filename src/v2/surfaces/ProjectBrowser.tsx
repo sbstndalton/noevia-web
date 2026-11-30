@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ban, ShieldQuestion } from 'lucide-react';
 import { cancelBrowserTask, decideBrowserTask, fetchBrowser, isUnreadableBrowserTask, startBrowserTask, type BrowserApproval, type BrowserState, type BrowserTask } from '../../components/browser/api';
 import { isDecisionStale } from '../../components/code/decision-guard';
-import type { Project } from '../../types';
+import type { Project } from '../../shared/types';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';

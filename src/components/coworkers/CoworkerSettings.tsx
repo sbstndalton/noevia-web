@@ -21,17 +21,17 @@
 //   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
-import { fetchToolboxes } from '../../api';
-import type { Toolbox } from '../../types';
-import { toolboxCopy } from '../../toolbox-copy';
-import { listSpaces, SpacesError, type Space } from '../../spaces-api';
-import { createSpecialist, deleteSpecialist, patchSpecialist, readSpecialist, type Specialist } from '../../specialists-api';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
+import { fetchToolboxes } from '../../shared/api';
+import type { Toolbox } from '../../shared/types';
+import { toolboxCopy } from '../../shared/toolbox-copy';
+import { listSpaces, SpacesError, type Space } from '../../shared/spaces-api';
+import { createSpecialist, deleteSpecialist, patchSpecialist, readSpecialist, type Specialist } from '../../shared/specialists-api';
 import {
   afterStale, blankFields, changesFrom, COWORKER_BRIEF_MAX, COWORKER_GLYPH_MAX, COWORKER_NAME_MAX, countChars, fieldsOf,
   formProblems, GLYPHS, isDirty, pruneGrants, TINTS, toggleGrant, type FormState,
-} from '../../coworker-form';
+} from '../../shared/coworker-form';
 import { useModalDialog } from '../useModalDialog';
 import { ConfirmDialog } from '../ContextMenu';
 import { CoworkerGlyph } from './Glyph';

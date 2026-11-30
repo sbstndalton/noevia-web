@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { ConfirmDialog } from '../ContextMenu';
 import { notifyWorkspaceChanged, useWorkspaceChanged } from './workspace-changed';
-import { useT } from '../../i18n';
+import { useT } from '../../shared/i18n';
 
 const LOAD_ERROR = 'load';
 type State = { days: number; periods: number[]; preview: Record<string, number> };

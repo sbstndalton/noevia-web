@@ -2,7 +2,7 @@
 // network, so they are unit-tested. Classic's StoragePicker.tsx, ProviderForm.tsx, ConnectorsSettings.tsx and ChatGptConnect.tsx decide
 // the same things; the sentences here are for a person who has never seen a server. The server's own words are never shown, only
 // sentences from this file chosen by the server's stable error codes (plainError lets a clean sentence through, nothing else).
-import type { StorageConnection, StorageSaveResult } from '../../api';
+import type { StorageConnection, StorageSaveResult } from '../../shared/api';
 import type { ConnTool, ToolMode } from '../data/connections-api';
 import { plainError } from './errors';
 

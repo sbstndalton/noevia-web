@@ -3,8 +3,8 @@
 // its very next request is refused. Rendered only while the nativeClientAuth feature is on.
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import { appLocale } from '../../user-preferences';
+import { useT } from '../../shared/i18n';
+import { appLocale } from '../../shared/user-preferences';
 import { listDevices, revokeDevice } from './device-api';
 import type { SignedInDevice } from './device-api';
 

@@ -16,7 +16,7 @@ const model = () => server.ssrLoadModule('/src/v2/lib/diary-files-model.ts');
 const LEAK = /\/api\/|HTTP \d|\bboom\b|diaryUnavailable|storageLoginRejected|TypeError/;
 
 async function open(d, hash = '#/diary/files') {
-  (await d.ssr('/src/request-cache.ts')).clearRequestCache();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   d.w.sessionStorage.clear();
   const { DiarySurface } = await d.ssr('/src/v2/surfaces/Diary.tsx');
   await d.mount(d.React.createElement(DiarySurface));

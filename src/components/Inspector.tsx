@@ -1,12 +1,12 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { pickInspectorModel } from '../inspector-model';
-import { fetchAutoRoles } from '../api';
+import { fetchAutoRoles } from '../shared/api';
 import { roleSummary } from '../routing-copy';
-import type { InstalledModel, Project } from '../types';
+import type { InstalledModel, Project } from '../shared/types';
 import { ShellIcon } from './ShellIcon';
-import { useT } from '../i18n';
-import { distinguishingNames } from '../source-chips';
-import { isUnreadableSource } from '../source-status';
+import { useT } from '../shared/i18n';
+import { distinguishingNames } from '../shared/source-chips';
+import { isUnreadableSource } from '../shared/source-status';
 
 function Section({
   title,

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { cancelChatGptLogin, disconnectChatGpt, fetchChatGptModels, fetchChatGptStatus, pollChatGptLogin, startChatGptLogin } from '../api';
-import type { ChatGptDeviceLogin, ChatGptStatus } from '../types';
-import { useT } from '../i18n';
+import { cancelChatGptLogin, disconnectChatGpt, fetchChatGptModels, fetchChatGptStatus, pollChatGptLogin, startChatGptLogin } from '../shared/api';
+import type { ChatGptDeviceLogin, ChatGptStatus } from '../shared/types';
+import { useT } from '../shared/i18n';
 // Its strings are in the Settings segment; it also renders in Models & routing (#1008).
-import '../i18n/settings';
+import '../shared/i18n/settings';
 
 /** Sign in with ChatGPT (#447), shown in Settings → Models & routing → Routing (#1008) only while the server's
  *  `chatgptOAuth` feature is on. Device-code sign-in: the person opens OpenAI's page, enters the

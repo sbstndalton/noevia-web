@@ -6,8 +6,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { fetchWorkspace, saveProjectConfig } from '../../api';
-import { editOutcome, isCommitKey } from '../../memory-edit';
+import { fetchWorkspace, saveProjectConfig } from '../../shared/api';
+import { editOutcome, isCommitKey } from '../../shared/memory-edit';
 import { fetchAccountMemory, saveAccountMemory, type AccountMemory } from '../data/account-data';
 import { plainError } from '../lib/errors';
 import { Row, Section } from './settings-ui';

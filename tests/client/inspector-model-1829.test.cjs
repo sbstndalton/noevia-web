@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1829: the chat side panel's Model line is the model that answered, never an embedding, reranking or system model.
 // Synthetic model names only.
 const test = require('node:test');
@@ -9,9 +10,9 @@ const ts = require('typescript');
 
 const mods = {};
 function load(file) {
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const m = { exports: {} };
-  new Function('module', 'exports', 'require', code)(m, m.exports, (id) => mods[id] || require(id));
+  new Function('module', 'exports', 'require', code)(m, m.exports, (id) => mods[id] || mods[id.replace('./shared/', './')] || require(id));
   return m.exports;
 }
 mods['./model-system'] = load('model-system.ts');

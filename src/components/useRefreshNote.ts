@@ -2,7 +2,7 @@
 // and Settings → Models → Routing. idle -> busy -> updated | wait | empty | failed -> (5 s) idle. Clearing it also
 // lets a repeat of the same outcome be announced again (busy -> same text is a fresh live-region change).
 import { useEffect, useState } from 'react';
-import { useT } from '../i18n';
+import { useT } from '../shared/i18n';
 
 export type RefreshState = 'idle' | 'busy' | 'updated' | 'wait' | 'empty' | 'failed';
 const NOTE_KEY = { updated: 'modelPopup.refreshUpdated', wait: 'modelPopup.refreshWait', empty: 'modelPopup.refreshEmpty', failed: 'modelPopup.refreshFailed' } as const;

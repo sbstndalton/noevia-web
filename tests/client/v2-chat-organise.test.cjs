@@ -41,7 +41,7 @@ function world({ flags = { chatFraming: true }, chats = CHATS, suggest = { frame
 }
 
 async function screen(d) {
-  (await d.ssr('/src/request-cache.ts')).invalidateCached('noevia:features');
+  (await d.ssr('/src/shared/request-cache.ts')).invalidateCached('noevia:features');
   (await d.ssr('/src/v2/data/chat-draft.ts')).resetDraftClaim();
   const { ChatSurface } = await d.ssr('/src/v2/surfaces/Chat.tsx');
   const { RailSections } = await d.ssr('/src/v2/shell/Rail.tsx');

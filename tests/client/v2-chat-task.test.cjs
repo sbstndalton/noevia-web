@@ -39,7 +39,7 @@ function world({ flags = { codeHarness: true }, repos = [{ id: 'api' }, { id: 'w
   return w;
 }
 async function screen(d) {
-  (await d.ssr('/src/request-cache.ts')).invalidateCached('noevia:features');
+  (await d.ssr('/src/shared/request-cache.ts')).invalidateCached('noevia:features');
   (await d.ssr('/src/v2/data/chat-draft.ts')).resetDraftClaim();
   const { ChatSurface } = await d.ssr('/src/v2/surfaces/Chat.tsx');
   const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');

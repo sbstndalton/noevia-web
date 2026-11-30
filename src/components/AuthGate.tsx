@@ -1,13 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { FormEvent, JSX, ReactNode } from 'react';
-import { acceptInvitation, completeRecovery, fetchSession, passkeyLoginOptions, passkeyLoginVerify, passkeyRegistrationOptions, passkeyRegistrationVerify, passwordLogin, probeSession, setupStatus } from '../api';
-import { isIpAddressHost } from '../browser-support';
+import { acceptInvitation, completeRecovery, fetchSession, passkeyLoginOptions, passkeyLoginVerify, passkeyRegistrationOptions, passkeyRegistrationVerify, passwordLogin, probeSession, setupStatus } from '../shared/api';
+import { isIpAddressHost } from '../shared/browser-support';
 import { safeReturnPath } from '../routes';
-import type { AuthUser } from '../api';
-import { checkApiCompatibility } from '../api-contract';
-import { claimDeviceState } from '../account-device-state';
-import { clearPasskeyStepDeferral, deferPasskeyStep, passkeyStepDeferred } from '../passkey-later';
-import { ACCOUNT_CHANGED_EVENT, ACCOUNT_RELOAD_BLOCKED_EVENT, beginSignIn, unbindTabAccount, watchAccountSession } from '../account-session';
+import type { AuthUser } from '../shared/api';
+import { checkApiCompatibility } from '../shared/api-contract';
+import { claimDeviceState } from '../shared/account-device-state';
+import { clearPasskeyStepDeferral, deferPasskeyStep, passkeyStepDeferred } from '../shared/passkey-later';
+import { ACCOUNT_CHANGED_EVENT, ACCOUNT_RELOAD_BLOCKED_EVENT, beginSignIn, unbindTabAccount, watchAccountSession } from '../shared/account-session';
 
 // Only first-run and resumed onboarding need the wizard, and only passkey
 // actions need WebAuthn, so neither delays the sign-in screen or the app.

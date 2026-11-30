@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../api';
-import { useT } from '../i18n';
+import { apiFetch } from '../shared/api';
+import { useT } from '../shared/i18n';
 
 type Preview = {alreadyApplied?:boolean; fingerprint:string; destination:string; fileCount:number; bytes:number; files:string[]; directories:string[]; conflicts:string[]; duplicates:string[]};
 export function DiaryWorkspaceImport({enabled, busy, onImported}:{enabled:boolean; busy:boolean; onImported:()=>void}) {

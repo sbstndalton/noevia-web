@@ -27,8 +27,8 @@ test('StatsBar renders the chat-shell footer in German once the base catalogue i
     global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
     global.navigator = { language: 'de-DE', languages: ['de-DE'] };
     try {
-      const core = await server.ssrLoadModule('/src/i18n/core.ts');
-      const { DE_DE } = await server.ssrLoadModule('/src/i18n/de-DE.ts');
+      const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
+      const { DE_DE } = await server.ssrLoadModule('/src/shared/i18n/de-DE.ts');
       core.registerCatalogue('de-DE', DE_DE);
       // The interface locale comes from the account preference, cached in localStorage; StatsBar
       // itself never reads locale directly.
@@ -53,7 +53,7 @@ test('StatsBar renders the chat-shell footer in German once the base catalogue i
 test("ReasoningControl's composer Thinking pill keys resolve to this PR's German text", async () => {
   const ts = require('typescript');
   const vm = require('node:vm');
-  const dir = path.join(__dirname, '../../src/i18n');
+  const dir = path.join(__dirname, '../../src/shared/i18n');
   const cache = {};
   function load(name) {
     name = path.posix.normalize(name);

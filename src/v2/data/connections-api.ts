@@ -1,4 +1,4 @@
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 
 // Settings > Integrations (G9 storage, G10 Google Drive and Nextcloud, G12 providers): the requests of classic's
 // components/connectors/ConnectorsSettings.tsx, on the same routes with the same bodies (GET /api/connectors,

@@ -4,10 +4,10 @@
 // shows the header and a plain note. Only mounted when the server has the coworker routes (App.tsx's capability gate).
 import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
-import { listSpaces, SpacesError, type Space } from '../../spaces-api';
-import { listSpecialists, readSpecialist, type Specialist, type SpecialistList } from '../../specialists-api';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
+import { listSpaces, SpacesError, type Space } from '../../shared/spaces-api';
+import { listSpecialists, readSpecialist, type Specialist, type SpecialistList } from '../../shared/specialists-api';
 import { EmptyState } from '../EmptyState';
 import { ShellIcon } from '../ShellIcon';
 import { CardNameButton } from '../spaces/CardNameButton';

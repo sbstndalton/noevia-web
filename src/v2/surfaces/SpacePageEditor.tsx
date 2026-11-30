@@ -4,12 +4,12 @@ import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
-import { MarkdownPreview } from '../../markdown-preview';
+import { MarkdownPreview } from '../../shared/markdown-preview';
 import { goPath } from '../shell/routes';
-import { PageAutosave, type SaveState } from '../../page-autosave';
-import { clearPageDraft, readPageDraft, writePageDraft } from '../../page-drafts';
-import { createPage, deletePage, readPage, writePage, type Page, type Space } from '../../spaces-api';
-import { PAGE_BYTES_MAX, utf8Bytes } from '../../spaces-limits';
+import { PageAutosave, type SaveState } from '../../shared/page-autosave';
+import { clearPageDraft, readPageDraft, writePageDraft } from '../../shared/page-drafts';
+import { createPage, deletePage, readPage, writePage, type Page, type Space } from '../../shared/spaces-api';
+import { PAGE_BYTES_MAX, utf8Bytes } from '../../shared/spaces-limits';
 import { BackLink, ConfirmDelete, Notice, takeFresh } from './space-parts';
 import { bytesText, NO_SPACE_ACTION, SAVE_STATUS_TEXT, saveFaultText, statusOf, UNTITLED } from '../lib/spaces-model';
 

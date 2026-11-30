@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1467: the Usage activity heat map cells are 10 px, so on touch a month opens its days as a list of
 // full-size (44 px or taller) rows. The compact grid is unchanged. Covers the pure month grouping, the
 // touch list rendered through Vite's SSR pipeline, the CSS contract for the rows, and the pointer test
@@ -8,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '../../src');
-const css = fs.readFileSync(path.join(SRC, 'styles/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = fs.readFileSync(srcPath('styles/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 const day = (d, replies = 1, input = 100, output = 50) => ({ day: d, input, output, replies });
 

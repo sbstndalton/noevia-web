@@ -1,5 +1,5 @@
-import { apiFetch } from '../../api';
-import { ADVANCED_DEFAULT, normaliseStyle, type Advanced, type Preset } from '../../response-style';
+import { apiFetch } from '../../shared/api';
+import { ADVANCED_DEFAULT, normaliseStyle, type Advanced, type Preset } from '../../shared/response-style';
 
 // G2 Assistant, G3 Memory and G5 Your data: the account's own records. Every request here is one classic already
 // makes (components/personalization, components/MemorySettings, components/data), with the same bodies. All of them

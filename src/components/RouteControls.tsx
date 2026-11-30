@@ -3,9 +3,9 @@
 // and the per-chat Force local toggle. All visible and changeable in the chat.
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../i18n';
-import type { RouteFlag, RouteTarget } from '../types';
-import { REASON_KEY } from '../route-target';
+import { useT } from '../shared/i18n';
+import type { RouteFlag, RouteTarget } from '../shared/types';
+import { REASON_KEY } from '../shared/route-target';
 
 const FLAG_KEY: Record<RouteFlag, 'chat.routing.flag.diary' | 'chat.routing.flag.secret' | 'chat.routing.flag.iban' | 'chat.routing.flag.card' | 'chat.routing.flag.health' | 'chat.routing.flag.router' | 'chat.routing.flag.unavailable'> = {
   diary: 'chat.routing.flag.diary',

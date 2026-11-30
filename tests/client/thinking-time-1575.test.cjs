@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1575: "Thought for 3s" on a one-minute turn. The reply's thinking was measured from its first thought to the
 // first tool call only, so a later stretch of thinking was lost. The figure is now the sum of every stretch. Also:
 // a tool result whose index was never announced joined as a new chip, so the count rose after the answer.
@@ -15,7 +16,7 @@ function load(file) {
   file = path.posix.normalize(file);
   if (cache[file]) return cache[file];
   const exports_ = {}; cache[file] = exports_;
-  const code = ts.transpileModule(fs.readFileSync(path.join(SRC, file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(file + '.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const here = path.posix.dirname(file);
   vm.runInNewContext(code, { exports: exports_, Math, Object, Array, console,
     require: (m) => { if (!/^\.\.?\//.test(m)) throw Error('unexpected import ' + m); return load(path.posix.join(here, m)); } });

@@ -1,12 +1,12 @@
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 import { copyText, GoogleDriveConnect, RecoveryKeyLink } from './GoogleDriveSetup';
-import type { GoogleState } from '../../offsite-backup-types';
-import { formatBytes } from '../../number-format';
-import { useT } from '../../i18n';
-import type { MessageKey, Translate } from '../../i18n';
+import type { GoogleState } from '../../shared/offsite-backup-types';
+import { formatBytes } from '../../shared/number-format';
+import { useT } from '../../shared/i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
 
 interface Status {
   enabled: boolean; ready: boolean; reason: string | null; busy: string | null; schedule: string; retention: string; destination: string | null; paths: number;

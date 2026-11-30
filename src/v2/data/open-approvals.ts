@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { decideToolApproval, fetchChatHistoryRevision } from '../../api';
-import { fetchOpenApprovals, nextElsewhere, OPEN_APPROVALS_POLL_MS, restoredCards } from '../../open-approvals';
-import { entriesFor } from '../../transcript-variants';
-import { bareBlankReply, savedCopyExtends, savedCopyFillsReply } from '../../transcript-merge';
+import { decideToolApproval, fetchChatHistoryRevision } from '../../shared/api';
+import { fetchOpenApprovals, nextElsewhere, OPEN_APPROVALS_POLL_MS, restoredCards } from '../../shared/open-approvals';
+import { entriesFor } from '../../shared/transcript-variants';
+import { bareBlankReply, savedCopyExtends, savedCopyFillsReply } from '../../shared/transcript-merge';
 import { plainError } from '../lib/errors';
-import type { HistoryEntry, Message, ToolCallView } from '../../types';
+import type { HistoryEntry, Message, ToolCallView } from '../../shared/types';
 
 // C7: a question the assistant asked ("may I change this file?") must never become invisible. The server keeps it
 // while a turn waits; this asks for it again after a reload or when it was raised in another tab or on another

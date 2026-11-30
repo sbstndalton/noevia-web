@@ -1,5 +1,5 @@
-import type { fetchAutoRoles } from './api';
-import type { MessageKey, Params } from './i18n/core';
+import type { fetchAutoRoles } from './shared/api';
+import type { MessageKey, Params } from './shared/i18n/core';
 
 export type AutoRoleInfo = Awaited<ReturnType<typeof fetchAutoRoles>>;
 type T = (key: MessageKey, params?: Params) => string;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchProviders } from './api';
+import { fetchProviders } from './shared/api';
 
 /** The id the server treats as the built-in local provider (DEFAULT_PROVIDER_ID, 'default' unless
  *  an operator changed it). modelChoiceLabel needs it to tell a local choice from another provider

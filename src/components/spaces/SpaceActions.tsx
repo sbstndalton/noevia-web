@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
-import { useT } from '../../i18n';
-import '../../i18n/coworkers';
-import { deleteSpace, listPages, renameSpace, SpacesError, type Space } from '../../spaces-api';
+import { useT } from '../../shared/i18n';
+import '../../shared/i18n/coworkers';
+import { deleteSpace, listPages, renameSpace, SpacesError, type Space } from '../../shared/spaces-api';
 import { ConfirmDialog } from '../ContextMenu';
 import { ShellIcon } from '../ShellIcon';
 import { NameDialog } from './NameDialog';

@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { acceptInvitation, completeRecovery, logout, passwordLogin, probeSession, type AuthUser } from '../../api';
+import { acceptInvitation, completeRecovery, logout, passwordLogin, probeSession, type AuthUser } from '../../shared/api';
 import { plainError } from '../lib/errors';
 import { addressWithoutEntryParams, currentPasskeySupport, entryLinkErrorMessage, hasEntryParams, readEntryLink, type EntryLink, type PasskeySupport } from '../lib/get-in-model';
-import { passkeyStepDeferred } from '../../passkey-later';
+import { passkeyStepDeferred } from '../../shared/passkey-later';
 import { signInWithPasskey } from './passkeys';
 import { readSetupState } from './setup-api';
 import { modeForUser, type WizardMode } from '../lib/setup-model';

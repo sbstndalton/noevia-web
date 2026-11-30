@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
-import { LOCALE_OPTIONS, resolveLocale, savePreferences, useAccountPreferences } from '../../user-preferences';
-import { useT } from '../../i18n';
+import { LOCALE_OPTIONS, resolveLocale, savePreferences, useAccountPreferences } from '../../shared/user-preferences';
+import { useT } from '../../shared/i18n';
 
 /** Settings → Appearance & language → Language and formats (#231). One locale, saved to the
  *  account, drives both the interface text and how dates and numbers are written; screens without

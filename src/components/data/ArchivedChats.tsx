@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { JSX } from 'react';
-import { fetchWorkspace, saveFreeChats, saveProjectChats } from '../../api';
-import { skippedChatIds } from '../../list-save';
+import { fetchWorkspace, saveFreeChats, saveProjectChats } from '../../shared/api';
+import { skippedChatIds } from '../../shared/list-save';
 import { collectArchived, filterArchived, rowKey } from '../../archived-chats';
 import type { ArchivedRow } from '../../archived-chats';
-import { appLocale } from '../../user-preferences';
+import { appLocale } from '../../shared/user-preferences';
 import { ConfirmDialog } from '../ContextMenu';
 import { ShellIcon } from '../ShellIcon';
 import { notifyWorkspaceChanged, useWorkspaceChanged } from './workspace-changed';
-import { restorePatch } from '../../chat-archive';
-import { useT } from '../../i18n';
-import { activeSegments } from '../../i18n/core';
+import { restorePatch } from '../../shared/chat-archive';
+import { useT } from '../../shared/i18n';
+import { activeSegments } from '../../shared/i18n/core';
 
 const PAGE = 50;
 
@@ -42,7 +42,7 @@ export function ArchivedChatsView({ onDelete, onOpenData }: { onDelete: (project
   const [sectionNamed, setSectionNamed] = useState(() => activeSegments().includes('settings'));
   useEffect(() => {
     let live = true;
-    if (!sectionNamed) void import('../../i18n/settings').then(() => { if (live) setSectionNamed(true); });
+    if (!sectionNamed) void import('../../shared/i18n/settings').then(() => { if (live) setSectionNamed(true); });
     return () => { live = false; };
   }, [sectionNamed]);
   const sectionName = sectionNamed ? t('settings.section.data') : null;

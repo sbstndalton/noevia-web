@@ -36,7 +36,7 @@ test('EngineCard shows uptime for a running engine only, and "Stopped" instead o
     global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
     global.navigator = { language: 'en-GB', languages: ['en-GB'] };
     try {
-      await server.ssrLoadModule('/src/i18n/models/index.ts');
+      await server.ssrLoadModule('/src/shared/i18n/models/index.ts');
       const React = require('react');
       const { renderToStaticMarkup } = require('react-dom/server');
       const { EngineCard } = await server.ssrLoadModule('/src/components/models/HardwareTab.tsx');
@@ -80,7 +80,7 @@ test('EngineCard model-state note: serving, unavailable-with-reason, and genuine
     global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
     global.navigator = { language: 'en-GB', languages: ['en-GB'] };
     try {
-      await server.ssrLoadModule('/src/i18n/models/index.ts');
+      await server.ssrLoadModule('/src/shared/i18n/models/index.ts');
       const React = require('react');
       const { renderToStaticMarkup } = require('react-dom/server');
       const { EngineCard } = await server.ssrLoadModule('/src/components/models/HardwareTab.tsx');

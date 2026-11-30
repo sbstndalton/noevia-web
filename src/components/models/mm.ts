@@ -1,6 +1,6 @@
-import { apiFetch } from '../../api';
-import { appLocale } from '../../user-preferences';
-import { binaryUnitLabel, formatBinaryBytes, formatBytes, formatBinaryUnit, formatDuration, formatNumber, formatPercent, formatSizeUnit, localizeSizeText } from '../../number-format';
+import { apiFetch } from '../../shared/api';
+import { appLocale } from '../../shared/user-preferences';
+import { binaryUnitLabel, formatBinaryBytes, formatBytes, formatBinaryUnit, formatDuration, formatNumber, formatPercent, formatSizeUnit, localizeSizeText } from '../../shared/number-format';
 
 type FractionDigitsArg = number | { min?: number; max: number };
 

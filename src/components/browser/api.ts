@@ -1,4 +1,4 @@
-import { apiFetch } from '../../api';
+import { apiFetch } from '../../shared/api';
 
 /** One browser action, in the same vocabulary as `server/browser-executor.cjs`. */
 export type BrowserActionType = 'navigate' | 'click' | 'type' | 'select' | 'press' | 'upload'

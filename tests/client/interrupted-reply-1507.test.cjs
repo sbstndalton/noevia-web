@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1507 (web half): a reply the server saved partway (interrupted: true on the assistant history entry,
 // the core side is draft b21) is shown after a reload as 'interrupted', with Retry and Continue. The flag
 // must survive every transcript mapping, so a later save does not drop it. Pure helpers are tested
@@ -9,13 +10,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '../../src');
-const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
+const read = (f) => fs.readFileSync(srcPath(f), 'utf8');
 
 async function loadFlags() {
   const { createServer } = require('./vite-ssr-server.cjs');
   const server = await createServer({ configFile: false, root: path.resolve(__dirname, '../..'), server: { middlewareMode: true }, appType: 'custom' });
   try {
-    return await server.ssrLoadModule('/src/interrupted-reply.ts');
+    return await server.ssrLoadModule('/src/shared/interrupted-reply.ts');
   } finally {
     await server.close();
   }

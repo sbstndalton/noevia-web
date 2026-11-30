@@ -1,7 +1,7 @@
-import { appLocale } from '../user-preferences';
+import { appLocale } from '../shared/user-preferences';
 import { useEffect, useState, type JSX } from 'react';
-import { apiFetch } from '../api';
-import { useT } from '../i18n';
+import { apiFetch } from '../shared/api';
+import { useT } from '../shared/i18n';
 
 type Credential = { id: string; name: string; scope: 'lan' | 'public'; createdAt: number; lastUsedAt: number | null };
 export default function AppPasswords({ onOpenSection }: { onOpenSection?: (id: string) => void }): JSX.Element {

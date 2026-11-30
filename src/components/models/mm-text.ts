@@ -1,6 +1,6 @@
 // Interface-language helpers shared by the model manager panels (#293). The pure rules in
 // guided.ts stay in English for their tests; these map their ids to message keys.
-import type { MessageKey, Translate } from '../../i18n';
+import type { MessageKey, Translate } from '../../shared/i18n';
 import type { Role } from './guided';
 
 export const ROLE_KEY: Record<Role, MessageKey> = { chat: 'mm.role.chat', vision: 'mm.role.vision', routing: 'mm.role.routing', embedding: 'mm.role.embedding', rerank: 'mm.role.rerank' };

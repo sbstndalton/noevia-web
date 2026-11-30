@@ -1,9 +1,9 @@
 import type { JSX } from 'react';
 import type { CodeApproval, CodeTask, PipelineCheckStatus, PipelineEvidence, PipelineLifecycle, PipelineTests } from './api';
-import { useT } from '../../i18n';
-import { formatDuration } from '../../number-format';
-import { appLocale } from '../../user-preferences';
-import type { MessageKey, Translate } from '../../i18n';
+import { useT } from '../../shared/i18n';
+import { formatDuration } from '../../shared/number-format';
+import { appLocale } from '../../shared/user-preferences';
+import type { MessageKey, Translate } from '../../shared/i18n';
 
 /* Pipeline tasks (#706): the stage strip, the evidence for a revision, and the sections behind it.
    Everything here renders server-supplied text as text. The test tail in particular is output from
