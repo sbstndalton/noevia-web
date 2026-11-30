@@ -312,7 +312,7 @@
 
   /* Font roles (Settings → Appearance). Faces are used when installed; each stack falls back cleanly. */
   --ui-font: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --display-font: "Fraunces Variable", Fraunces, "Iowan Old Style", Georgia, serif;
+  --display-font: "Fraunces Variable", Fraunces, "Source Serif 4 Variable", "Iowan Old Style", Georgia, serif;
   --mono-font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Layout measures (§2.4) */
