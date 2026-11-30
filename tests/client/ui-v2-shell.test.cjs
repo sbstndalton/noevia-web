@@ -139,7 +139,7 @@ test('Theme Studio derives roles from four picked colours and the controls map t
   const settings = fs.readFileSync(path.join(V2, 'shell', 'SettingsDialog.tsx'), 'utf8');
   assert.match(settings, /type="color"/);
   assert.match(settings, /Reset to preset/);
-  assert.match(settings, /Low contrast/);
+  assert.match(settings, /t\('settings\.theme\.lowContrast'/);
   const themeTs = fs.readFileSync(path.join(V2, 'shell', 'theme.ts'), 'utf8');
   assert.match(themeTs, /usePref<Appearance>\('appearance'/, 'appearance persists in localStorage');
   assert.match(themeTs, /root\.style\.setProperty\(`--\$\{k\}`/, 'custom colours apply on :root');
@@ -270,14 +270,15 @@ test('Agents is a hub with Feed (default), Tasks, Outputs and Access sub-tabs', 
 
 test('legacy parity: chat search, pin, rename, move, export, archive and delete; web search and connectors in the composer', () => {
   const rail = fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8');
-  for (const label of ["'Unpin' : 'Pin'", 'Rename', 'Export as Markdown', 'Move to project', "'Unarchive' : 'Archive'", 'Delete', 'Archived chats', 'Search chats']) {
+  for (const label of ["'Unpin' : 'Pin'", 'Rename', 'Export as Markdown', 'Move to project', "'Unarchive' : 'Archive'", 'Delete', 'Archived chats', 'rail.searchChats']) {
     assert.ok(rail.includes(label), label);
   }
-  assert.match(rail, /<AlertDialogAction[\s\S]*?\}\}>Delete<\/AlertDialogAction>/, 'delete asks first');
+  assert.match(rail, /<AlertDialogAction[\s\S]*?\}\}>\{t\('rail\.deleteChatConfirm'\)\}<\/AlertDialogAction>/, 'delete asks first');
   const composer = fs.readFileSync(path.join(V2, 'components', 'Composer.tsx'), 'utf8');
   assert.match(composer, /usePref\('webSearch', false\)/);
-  assert.match(composer, /Connectors \(MCP\)/);
-  assert.match(composer, /Add files/);
+  // The + menu labels are message keys now (composer.menu.*), not English literals.
+  assert.match(composer, /composer\.menu\.connectors/);
+  assert.match(composer, /composer\.menu\.addFiles/);
   const chat = fs.readFileSync(path.join(V2, 'surfaces', 'Chat.tsx'), 'utf8');
   // Phase 2: Pin and Export live once, in the chat's rail menu; the chat header keeps only Copy chat.
   assert.ok(chat.includes('Copy chat'));
@@ -352,12 +353,12 @@ test('Briefing Hub opens with what matters: away summary, approvals first, diff 
 
 test('parity: Stop generating, global shortcuts, one Search chats button in the rail', () => {
   const composer = fs.readFileSync(path.join(V2, 'components', 'Composer.tsx'), 'utf8');
-  assert.match(composer, /aria-label="Stop generating" onClick=\{onStop\}/);
+  assert.match(composer, /aria-label=\{t\('composer\.stop'\)\} onClick=\{onStop\}/);
   assert.match(fs.readFileSync(path.join(V2, 'surfaces', 'Chat.tsx'), 'utf8'), /streaming=\{chat\.streaming\} onStop=\{chat\.stop\}/);
   const shell = fs.readFileSync(path.join(V2, 'shell', 'AppShell.tsx'), 'utf8');
   assert.match(shell, /k === 'k'[\s\S]*RAIL_SEARCH_EVENT[\s\S]*k === ','[\s\S]*setSettingsOpen\(true\)[\s\S]*k === 'o' && e\.shiftKey/);
   const rail = fs.readFileSync(path.join(V2, 'shell', 'Rail.tsx'), 'utf8');
-  assert.equal(rail.match(/aria-label="Search chats"/g).length, 1);
+  assert.equal(rail.match(/aria-label=\{t\('rail\.searchChats'\)\}/g).length, 1);
 });
 
 test('QA batch: replies render Markdown, the Thinking panel folds, sample-data pages say so, and real data feeds the badge, Engine, Projects and the Web chip', () => {
@@ -380,7 +381,7 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   assert.doesNotMatch(projects, /PROJECTS\b/);
   // The Web chip adds the web-search toolbox to the turn; the + menu has no inert items.
   assert.match(read('data', 'use-chat.ts'), /readPref\('webSearch'[\s\S]*turnBoxesFor\(text,[\s\S]*\['web-search'\]/);
-  assert.match(read('components', 'Composer.tsx'), /disabled title="Attach files in the classic chat for now"/);
+  assert.match(read('components', 'Composer.tsx'), /disabled title=\{t\('composer\.menu\.attachInClassic'\)\}/);
   assert.match(chat, /The reply ended without any answer text/);
   assert.match(read('surfaces', 'Agents.tsx'), /function LiveTools[\s\S]*fetchPermittedTools\(null, 'chat'\)/);
   assert.match(read('surfaces', 'Agents.tsx'), /decideTask\(task\.projectId, task\.id, approval\.id, decision\)/);
@@ -388,5 +389,5 @@ test('QA batch: replies render Markdown, the Thinking panel folds, sample-data p
   assert.match(read('surfaces', 'Agents.tsx'), /disabled title="Sample card: no agent is connected yet" onClick=\{\(\) => setSampleDecided\('approved'\)\}/);
   assert.match(read('surfaces', 'Agents.tsx'), /disabled title="Sample card: no agent is connected yet" onClick=\{\(\) => setSampleDecided\('denied'\)\}/);
   assert.match(read('surfaces', 'Projects.tsx'), /queueProjectChat\(\{ chatId: id, projectId: project\.id, text \}\)/);
-  assert.match(read('surfaces', 'Chat.tsx'), /useChat\(chatId, row, !!sub && !started, started\?\.projectId \?\? null\)/);
+  assert.match(read('surfaces', 'Chat.tsx'), /useChat\(chatId, row, !!sub && !started, row \? row\.projectId \?\? null : started\?\.projectId \?\? null\)/);
 });

@@ -4,6 +4,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
+import { useT } from '../../i18n';
 import { validateSpec, type ApprovalNode, type ChartNode, type ChecklistNode, type ChoicesNode, type DiagramNode, type FormNode, type UiEvent, type UiNode, type UiSpec } from './schema';
 
 // Renders a validated generative-UI spec with the v2 design tokens. Everything is plain React text (no HTML,
@@ -15,6 +16,7 @@ const card = 'rounded-lg border border-border bg-surface p-3 sm:p-4';
 const heading = 'mb-2 text-sm font-medium text-fg';
 
 function Choices({ n, done, emit }: { n: ChoicesNode; done?: Record<string, unknown>; emit: Emit }) {
+  const t = useT();
   const [picked, setPicked] = useState<string[]>([]);
   const locked = !!done;
   const chosen = (done?.selected as string[] | undefined) ?? picked;
@@ -39,13 +41,14 @@ function Choices({ n, done, emit }: { n: ChoicesNode; done?: Record<string, unkn
           );
         })}
       </div>
-      {n.mode === 'multi' && !locked && <Button size="lg" className="self-start" disabled={picked.length === 0} onClick={() => emit('choice', { selected: picked, labels: picked.map(label) }, n.id)}>{n.submitLabel || 'Confirm'}</Button>}
-      {locked && <p role="status" className="text-xs text-fg-muted">You chose: {(done?.labels as string[] | undefined)?.join(', ')}</p>}
+      {n.mode === 'multi' && !locked && <Button size="lg" className="self-start" disabled={picked.length === 0} onClick={() => emit('choice', { selected: picked, labels: picked.map(label) }, n.id)}>{n.submitLabel || t('genui.confirm')}</Button>}
+      {locked && <p role="status" className="text-xs text-fg-muted">{t('genui.youChose', { choices: (done?.labels as string[] | undefined)?.join(', ') ?? '' })}</p>}
     </fieldset>
   );
 }
 
 function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; emit: Emit }) {
+  const t = useT();
   const uid = useId();
   const [vals, setVals] = useState<Record<string, string | boolean>>(() => Object.fromEntries(n.fields.map((f) => [f.id, f.kind === 'checkbox' ? false : ''])));
   const [errs, setErrs] = useState<Record<string, string>>({});
@@ -56,12 +59,12 @@ function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; 
     const out: Record<string, string | number | boolean> = {}; const bad: Record<string, string> = {};
     for (const f of n.fields) {
       const v = vals[f.id];
-      if (f.kind === 'checkbox') { out[f.id] = v === true; if (f.required && v !== true) bad[f.id] = 'Required'; continue; }
+      if (f.kind === 'checkbox') { out[f.id] = v === true; if (f.required && v !== true) bad[f.id] = t('genui.required'); continue; }
       const s = String(v).trim();
-      if (!s) { if (f.required) bad[f.id] = 'Required'; continue; }
+      if (!s) { if (f.required) bad[f.id] = t('genui.required'); continue; }
       if (f.kind === 'number') {
         const x = Number(s);
-        if (!Number.isFinite(x)) bad[f.id] = 'Enter a number'; else if (f.min !== undefined && x < f.min) bad[f.id] = `At least ${f.min}`; else if (f.max !== undefined && x > f.max) bad[f.id] = `At most ${f.max}`; else out[f.id] = x;
+        if (!Number.isFinite(x)) bad[f.id] = t('genui.enterNumber'); else if (f.min !== undefined && x < f.min) bad[f.id] = t('genui.atLeast', { min: f.min }); else if (f.max !== undefined && x > f.max) bad[f.id] = t('genui.atMost', { max: f.max }); else out[f.id] = x;
       } else out[f.id] = s;
     }
     setErrs(bad);
@@ -82,7 +85,7 @@ function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; 
                 <label htmlFor={fid} className="text-sm text-fg-muted">{f.label}{f.required && <span aria-hidden> *</span>}</label>
                 {f.kind === 'select' ? (
                   <select {...common} className="h-11 w-full rounded-md border border-border bg-elevated px-3 text-sm text-fg outline-none focus-visible:border-brand" value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.value }))}>
-                    <option value="">Select…</option>
+                    <option value="">{t('genui.select')}</option>
                     {f.options!.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                   </select>
                 ) : (
@@ -94,8 +97,8 @@ function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; 
           </div>
         );
       })}
-      {!locked && <Button size="lg" type="submit" className="self-start">{n.submitLabel || 'Submit'}</Button>}
-      {locked && <p role="status" className="text-xs text-fg-muted">Submitted.</p>}
+      {!locked && <Button size="lg" type="submit" className="self-start">{n.submitLabel || t('genui.submit')}</Button>}
+      {locked && <p role="status" className="text-xs text-fg-muted">{t('genui.submitted')}</p>}
     </form>
   );
 }
@@ -199,6 +202,7 @@ function Code({ title, text, diff }: { title?: string; text: string; diff?: bool
 }
 
 function Approval({ n, done, emit }: { n: ApprovalNode; done?: Record<string, unknown>; emit: Emit }) {
+  const t = useT();
   const decision = done?.decision as string | undefined;
   return (
     <section aria-label={n.title} className="flex flex-col gap-3">
@@ -206,10 +210,10 @@ function Approval({ n, done, emit }: { n: ApprovalNode; done?: Record<string, un
       <dl className="grid grid-cols-label-value gap-x-4 gap-y-1 text-sm">
         {n.rows.map((r, i) => <div key={i} className="contents"><dt className="text-fg-muted">{r.key}</dt><dd className="m-0 break-words text-fg">{r.value}</dd></div>)}
       </dl>
-      {decision ? <p role="status" className={cn('flex items-center gap-1.5 text-sm', decision === 'approve' ? 'text-success' : 'text-danger')}>{decision === 'approve' ? <Check className="size-4" /> : <X className="size-4" />}{decision === 'approve' ? 'Approved' : 'Rejected'}</p> : (
+      {decision ? <p role="status" className={cn('flex items-center gap-1.5 text-sm', decision === 'approve' ? 'text-success' : 'text-danger')}>{decision === 'approve' ? <Check className="size-4" /> : <X className="size-4" />}{decision === 'approve' ? t('genui.approved') : t('genui.rejected')}</p> : (
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" onClick={() => emit('approve', { decision: 'approve' }, n.id)}>{n.approveLabel || 'Approve'}</Button>
-          <Button size="lg" variant="outline" onClick={() => emit('reject', { decision: 'reject' }, n.id)}>{n.rejectLabel || 'Reject'}</Button>
+          <Button size="lg" onClick={() => emit('approve', { decision: 'approve' }, n.id)}>{n.approveLabel || t('genui.approve')}</Button>
+          <Button size="lg" variant="outline" onClick={() => emit('reject', { decision: 'reject' }, n.id)}>{n.rejectLabel || t('genui.reject')}</Button>
         </div>
       )}
     </section>
@@ -260,6 +264,7 @@ export interface GenUiProps { uiId: string; spec: unknown; fallback?: string; on
 
 /** A `ui` message part. An invalid spec renders the plain-text fallback instead (never throws). */
 export function GenUi({ uiId, spec, fallback, onEvent, preview = true }: GenUiProps) {
+  const t = useT();
   const result = useMemo(() => validateSpec(spec), [spec]);
   const [done, setDone] = useState<Record<string, Record<string, unknown>>>({});
   const seen = useRef(new Set<string>());
@@ -277,7 +282,7 @@ export function GenUi({ uiId, spec, fallback, onEvent, preview = true }: GenUiPr
   const s: UiSpec = result.spec;
   return (
     <div data-genui={uiId} className={cn(card, 'flex min-w-0 max-w-full flex-col gap-4')}>
-      {preview && <div><Badge variant="outline" title="The model cannot build these yet; this is a front-end preview.">Preview</Badge></div>}
+      {preview && <div><Badge variant="outline" title={t('genui.previewHint')}>{t('genui.preview')}</Badge></div>}
       {s.nodes.map((n, i) => <Node key={i} n={n} done={done} emit={emit} />)}
     </div>
   );

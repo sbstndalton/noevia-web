@@ -396,7 +396,9 @@ export function SettingsShell(props: SettingsViewProps & {initialSection?:Settin
       <div className="settings-detail-scroll" key={section} tabIndex={-1} aria-label={title}
         onKeyDown={(e) => { if (e.target === e.currentTarget) delete e.currentTarget.dataset.quietFocus; }} onBlur={(e) => { if (e.target === e.currentTarget) delete e.currentTarget.dataset.quietFocus; }}>
         <SettingsPanelBoundary>
-        {['security', 'users', 'diary', 'providers', 'models', 'status'].includes(section) ? (
+        {/* Admin-only panes (Users, Service status) mount only once the profile says administrator: a member
+            deep-linking to them gets an empty pane until the redirect above moves them to Appearance. */}
+        {['security', 'diary', 'providers', 'models'].includes(section) || (['users', 'status'].includes(section) && isAdmin) ? (
           <SettingsView {...props} section={section} onOpenSection={open} adminConfirmed={profileKnown && isAdmin}/>
         ) : section === 'profile' ? (
           <ProfileSettings />

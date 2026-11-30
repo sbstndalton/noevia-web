@@ -47,6 +47,8 @@ interface ProjectViewProps {
   /** Every tab change, so the address bar follows. `replace` marks one the view made itself (an
    *  access fallback, a code request, the tab it opened on) rather than one the person chose. */
   onTabChange?: (tab: ProjectTab, opts: { replace: boolean }) => void;
+  /** The address names a gated tab (Code) this account has been denied: the owner shows the not-found page instead of the Chats tab. */
+  onRequestedTabUnavailable?: (tab: ProjectTab) => void;
   onNewChat: (projectId: string) => void;
   onSendFirst: (projectId: string, text: string, skill?: SkillPin) => void;
   onSave: (projectId: string, patch: Partial<Project>, options?: { storageRetry?: boolean }) => Promise<void>;
@@ -99,6 +101,7 @@ export function ProjectView({
   requestedTab,
   focusSource,
   onTabChange,
+  onRequestedTabUnavailable,
   onNewChat,
   onSendFirst,
   onSave,
@@ -150,6 +153,10 @@ export function ProjectView({
   // projects, while the new project's own probe is in flight) must not read as "not allowed" and
   // kick the viewer back to Chats before the real answer has even arrived (#450).
   useEffect(() => { if (tab === 'code' && codeAccessState === 'denied') setTabAuto('chats'); }, [tab, codeAccessState]);
+  // An address that named the Code tab, denied: hand it up instead of landing on Chats without a word.
+  useEffect(() => {
+    if (wantedTab.current === 'code' && codeAccessState === 'denied') { wantedTab.current = null; onRequestedTabUnavailable?.('code'); }
+  }, [codeAccessState]);
   useEffect(() => { if (tab === 'browser' && !browserAccess) setTabAuto('chats'); }, [tab, browserAccess]);
   // #552: a source chip in a reply opens this file's row: scrolled into view, marked, and focused
   // so keyboard and screen-reader users land on it.

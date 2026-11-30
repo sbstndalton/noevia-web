@@ -320,9 +320,17 @@ export default function App(): JSX.Element {
   const [profileFailed, setProfileFailed] = useState(false);
   // #2599: Code is for administrators (the server answers a member 403). Once the profile says this account is not one, the Code
   // switch goes and a Code address lands in chat, instead of a preview page with a draft composer that can run nothing.
-  const codeOffered = showPreviews && !(profileKnown && !profileFailed && !isAdmin);
+  // Code is offered to every account (owner, 2026-11-30: visible to everyone, members included). The previews
+  // switch and the admin role no longer gate it.
+  const codeOffered = true;
   // Turning previews off, or learning this account is no administrator, while in Code must not leave both workspaces hidden.
-  useEffect(() => { if (!codeOffered && appMode === 'code') { markReplace(); setAppMode('chat'); } }, [codeOffered, appMode]);
+  // Code is only judged once the flags and the profile have settled: a cold start paints cached (or empty) flags first, so a valid /code
+  // address holds Code until then. After settling, an address whose Code is not offered says so (the not-found page, #1469) and goes to chat.
+  const codeSettled = flagsSettled && profileKnown;
+  useEffect(() => {
+    if (!codeSettled || appMode !== 'code') return;
+    if (!codeOffered) { setAppMode('chat'); setPageMissing(true); }
+  }, [codeOffered, appMode, codeSettled]);
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   // #1567: the last workspace fetch failed (the sidebar then stops showing a loading placeholder).
   const [workspaceFailed, setWorkspaceFailed] = useState(false);
@@ -2046,12 +2054,13 @@ export default function App(): JSX.Element {
         </Suspense>
       )}
 
-      {view.kind === 'project' && activeProject && (
+      {view.kind === 'project' && activeProject && !pageMissing && (
         <ProjectView
           key={activeProject.id}
           modelLabel={modelChoiceLabel(activeProject, modelsLoaded && !modelsError ? chatGenerationModels(models) : null, autoRolesConfigured, defaultProviderId)}
           codeRequest={view.codeRequest}
           requestedTab={projectTab?.id === activeProject.id ? projectTab.tab : undefined}
+          onRequestedTabUnavailable={() => setPageMissing(true)}
           focusSource={sourceFocus?.id === activeProject.id ? sourceFocus : null}
           onTabChange={(tab, { replace }) => { if (replace) markReplace(); setProjectTab((prev) => (prev?.id === activeProject.id && prev.tab === tab ? prev : { id: activeProject.id, tab })); }}
           onOpenModels={() => setPopupOpen(true)}

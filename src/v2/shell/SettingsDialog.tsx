@@ -18,6 +18,10 @@ import {
   type Appearance, type CustomColors, type ThemeChoice, type useTheme,
 } from './theme';
 import { AccountPane, EnginePane, IntegrationsPane, PrivacyPane } from './SettingsPanes';
+import { useT, type Translate, type MessageKey } from '../../i18n';
+// Registers the English Settings segment: the v2 entry never loads the classic Settings shell, so the
+// settings.* strings are only in the lazy catalogue once this module is reachable from v2.
+import '../../i18n/settings';
 
 const CATEGORIES = ['Appearance', 'Layout', 'Account', 'Integrations', 'Privacy', 'Engine'] as const;
 const COLOR_LABELS: Record<(typeof CUSTOM_KEYS)[number], string> = { bg: 'Background', surface: 'Surface', text: 'Text', accent: 'Accent' };
@@ -59,6 +63,11 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
       </div>
     </div>
   );
+}
+
+/** Layout options as they read in the interface language: the English label stays as the fallback. */
+function localise<T extends { id: string; labelKey: MessageKey }>(t: Translate, list: readonly T[]) {
+  return list.map((o) => ({ id: o.id as T['id'], label: t(o.labelKey) }));
 }
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
@@ -121,6 +130,7 @@ function PresetCard({ id, label, mode, active, onPick }: { id: string; label: st
 }
 
 function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme> }) {
+  const t = useT();
   const { theme, setTheme, appearance, setAppearance, mode } = themeState;
   const set = <K extends keyof Appearance>(key: K, v: Appearance[K]) => setAppearance({ ...appearance, [key]: v });
   const custom = appearance.custom;
@@ -186,15 +196,15 @@ function AppearancePane({ themeState }: { themeState: ReturnType<typeof useTheme
             issues.length ? (
               <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-warning px-2.5 py-0.5 text-xs text-warning">
                 <AlertTriangle className="size-3.5" strokeWidth={2} />
-                Low contrast: {issues.map((i) => `${i.label.toLowerCase()} ${i.ratio.toFixed(1)}:1 (needs ${i.floor}:1)`).join(' · ')}
+                {t('settings.theme.lowContrast', { issues: issues.map((i) => t('settings.theme.contrastItem', { label: t(i.key as MessageKey), ratio: i.ratio.toFixed(1), floor: i.floor })).join(' · ') })}
               </span>
             ) : (
               <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-success px-2.5 py-0.5 text-xs text-success">
-                <Check className="size-3.5" strokeWidth={2} /> Readable contrast
+                <Check className="size-3.5" strokeWidth={2} /> {t('settings.theme.contrastOk')}
               </span>
             )
           ) : (
-            <span className="text-xs text-fg-subtle">Showing {PRESETS.find((p) => p.id === appearance.preset)?.label}. Change a colour to start a custom theme.</span>
+            <span className="text-xs text-fg-subtle">{t('settings.theme.showing', { preset: PRESETS.find((p) => p.id === appearance.preset)?.label ?? '' })}</span>
           )}
           <button
             type="button"
@@ -291,6 +301,7 @@ function AgentModeSketch({ mode }: { mode: AgentMode }) {
 }
 
 function AgentModePicker({ value, onChange }: { value: AgentMode; onChange: (m: AgentMode) => void }) {
+  const t = useT();
   return (
     <div role="radiogroup" aria-label="Agent workspace mode" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
       {AGENT_MODES.map((m) => (
@@ -307,10 +318,10 @@ function AgentModePicker({ value, onChange }: { value: AgentMode; onChange: (m: 
         >
           <AgentModeSketch mode={m.id} />
           <span className="flex items-center gap-1.5 text-sm font-medium">
-            {m.label}
+            {t(m.labelKey)}
             {value === m.id && <Check className="size-3.5 text-brand" strokeWidth={2} />}
           </span>
-          <span className="text-xs text-fg-subtle">{m.hint}</span>
+          <span className="text-xs text-fg-subtle">{t(m.hintKey)}</span>
         </button>
       ))}
     </div>
@@ -318,6 +329,7 @@ function AgentModePicker({ value, onChange }: { value: AgentMode; onChange: (m: 
 }
 
 function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout> }) {
+  const t = useT();
   const { layout, setLayout } = layoutState;
   const set = <K extends keyof Layout>(key: K, v: Layout[K]) => setLayout({ ...layout, [key]: v });
   const [dragFrom, setDragFrom] = useState<number | null>(null);
@@ -363,13 +375,13 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
               >
                 <GripVertical aria-hidden className="size-4 shrink-0 cursor-grab text-fg-subtle" strokeWidth={1.75} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm">{m?.label}</span>
-                  <span className="truncate text-xs text-fg-subtle">{m?.hint}</span>
+                  <span className="truncate text-sm">{m && t(m.labelKey)}</span>
+                  <span className="truncate text-xs text-fg-subtle">{m && t(m.hintKey)}</span>
                 </span>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Move ${m?.label} up`}
+                  aria-label={m ? t('settings.layout.moveUp', { label: t(m.labelKey) }) : undefined}
                   disabled={i === 0}
                   data-rail-move={`${entry.id}:up`}
                   onClick={() => moveRail(entry.id, -1)}
@@ -379,7 +391,7 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Move ${m?.label} down`}
+                  aria-label={m ? t('settings.layout.moveDown', { label: t(m.labelKey) }) : undefined}
                   disabled={i === layout.rail.length - 1}
                   data-rail-move={`${entry.id}:down`}
                   onClick={() => moveRail(entry.id, 1)}
@@ -387,7 +399,7 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
                   <ArrowDown strokeWidth={1.75} />
                 </Button>
                 <Switch
-                  aria-label={`Show ${m?.label}`}
+                  aria-label={m ? t('settings.layout.showSection', { label: t(m.labelKey) }) : undefined}
                   checked={entry.visible}
                   onCheckedChange={(v) => set('rail', setRailVisible(layout.rail, entry.id, v))}
                 />
@@ -398,11 +410,11 @@ function LayoutPane({ layoutState }: { layoutState: ReturnType<typeof useLayout>
       </Section>
 
       <Section title="Workspace">
-        <Segmented label="Chat | Agent switcher" options={MODE_SWITCH} value={layout.modeSwitch} onChange={(v) => set('modeSwitch', v)} />
-        <Segmented label="Home suggestion prompts" options={SHOW_HIDE} value={layout.suggestions} onChange={(v) => set('suggestions', v)} />
-        <Segmented label="Top-right quick pills (Engine, Remote Browser)" options={SHOW_HIDE} value={layout.quickPills} onChange={(v) => set('quickPills', v)} />
-        <Segmented label="Right inspector default" options={INSPECTOR_DEFAULT} value={layout.inspector} onChange={(v) => set('inspector', v)} />
-        <Segmented label="Interface density" options={DENSITY} value={layout.density} onChange={(v) => set('density', v)} />
+        <Segmented label="Chat | Agent switcher" options={localise(t, MODE_SWITCH)} value={layout.modeSwitch} onChange={(v) => set('modeSwitch', v)} />
+        <Segmented label="Home suggestion prompts" options={localise(t, SHOW_HIDE)} value={layout.suggestions} onChange={(v) => set('suggestions', v)} />
+        <Segmented label="Top-right quick pills (Engine, Remote Browser)" options={localise(t, SHOW_HIDE)} value={layout.quickPills} onChange={(v) => set('quickPills', v)} />
+        <Segmented label="Right inspector default" options={localise(t, INSPECTOR_DEFAULT)} value={layout.inspector} onChange={(v) => set('inspector', v)} />
+        <Segmented label="Interface density" options={localise(t, DENSITY)} value={layout.density} onChange={(v) => set('density', v)} />
       </Section>
     </>
   );
