@@ -320,9 +320,9 @@ export default function App(): JSX.Element {
   const [profileFailed, setProfileFailed] = useState(false);
   // #2599: Code is for administrators (the server answers a member 403). Once the profile says this account is not one, the Code
   // switch goes and a Code address lands in chat, instead of a preview page with a draft composer that can run nothing.
-  // Code is offered unless the profile is known and the account is not an admin. The previews switch no longer
-  // gates it (owner, 2026-11-30: admins get everything, and the view is visible to everyone).
-  const codeOffered = !(profileKnown && !profileFailed && !isAdmin);
+  // Code is offered to every account (owner, 2026-11-30: visible to everyone, members included). The previews
+  // switch and the admin role no longer gate it.
+  const codeOffered = true;
   // Turning previews off, or learning this account is no administrator, while in Code must not leave both workspaces hidden.
   // Code is only judged once the flags and the profile have settled: a cold start paints cached (or empty) flags first, so a valid /code
   // address holds Code until then. After settling, an address whose Code is not offered says so (the not-found page, #1469) and goes to chat.
