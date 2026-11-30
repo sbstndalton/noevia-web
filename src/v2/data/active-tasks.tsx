@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { apiFetch } from '../../api';
 import { useSession } from './session';
 import { parseActiveTasks, type ActiveTask } from '../../components/code/active-tasks';
+import { latestRequestGate } from './latest-request';
 
 // The one agent-like thing the server really runs today: code tasks (GET /api/code/active). The
 // rail badge and Agents → Tasks read it; everything else on the Agents page is sample data until
@@ -38,22 +39,28 @@ export function ActiveTasksProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [restricted, setRestricted] = useState(false);
 
+  // Overlapping refreshes (poll, visibility, answered event): only the newest request may write state.
+  const [gate] = useState(() => latestRequestGate());
   const refresh = useCallback(async () => {
+    const current = gate.begin();
     if (!isAdmin) { setRestricted(true); setLoaded(true); return; }
     try {
       const r = await apiFetch('/api/code/active');
+      if (!current()) return;
       if (r.status === 403) { setRestricted(true); setTasks([]); setTotal(0); setError(null); return; }
       if (!r.ok) throw new Error(`Task status unavailable (${r.status})`);
       const parsed = parseActiveTasks(await r.json());
+      if (!current()) return;
       setTasks(parsed.tasks);
       setTotal(parsed.total);
       setError(null);
     } catch (e) {
+      if (!current()) return;
       setError(e instanceof Error ? e.message : 'Task status unavailable');
     } finally {
-      setLoaded(true);
+      if (current()) setLoaded(true);
     }
-  }, [isAdmin]);
+  }, [isAdmin, gate]);
 
   const restrictedRef = useRef(false);
   restrictedRef.current = restricted;

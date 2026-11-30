@@ -8,7 +8,8 @@ import { Textarea } from './ui/textarea';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { ModelPicker } from './ModelPicker';
 import type { Project } from '../../types';
-import { composerKeyAction, sendHint, useAccountPreferences } from '../../user-preferences';
+import { composerKeyAction, useAccountPreferences } from '../../user-preferences';
+import { sendHintText, useT } from '../../i18n';
 
 interface Props {
   placeholder?: string;
@@ -31,14 +32,15 @@ interface Props {
 }
 
 /** C2 composer: 14px box, chip row underneath, quiet model text, G4 round send. No stub voice button (NEON §2 cut list). */
-export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, project = null, className }: Props) {
+export function Composer({ placeholder, onSend, topBar, chips, inline, showModel = true, showWebSearch = true, streaming = false, onStop, project = null, className }: Props) {
+  const t = useT();
   const [text, setText] = useState('');
   const [web, setWeb] = usePref('webSearch', false);
   const { sendKey } = useAccountPreferences();
   const send = () => {
-    const t = text.trim();
-    if (!t || streaming) return;
-    onSend?.(t);
+    const body = text.trim();
+    if (!body || streaming) return;
+    onSend?.(body);
     setText('');
   };
   return (
@@ -60,48 +62,48 @@ export function Composer({ placeholder = 'Reply to Noevia…', onSend, topBar, c
               send();
             }
           }}
-          placeholder={placeholder}
-          aria-label="Message"
-          title={sendHint(sendKey, typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent))}
+          placeholder={placeholder ?? t('composer.replyPlaceholder')}
+          aria-label={t('composer.message')}
+          title={sendHintText(t, sendKey, typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent))}
           rows={1}
           className="max-h-96 px-0.5"
         />
         <div className="flex items-center gap-1.5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Add"><Plus strokeWidth={1.75} /></Button>
+              <Button variant="ghost" size="icon-sm" aria-label={t('composer.add')}><Plus strokeWidth={1.75} /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {/* Attachments are not wired in v2 yet: shown disabled so nothing here is a dead click. */}
-              <DropdownMenuItem disabled title="Attach files in the classic chat for now"><Paperclip /> Add files</DropdownMenuItem>
-              <DropdownMenuItem disabled title="Not available in v2 yet"><FolderOpen /> Project context</DropdownMenuItem>
-              <DropdownMenuItem disabled title="Not available in v2 yet"><FileText /> From the vault</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => go('agents', 'access')}><Wrench /> Tools</DropdownMenuItem>
+              <DropdownMenuItem disabled title={t('composer.menu.attachInClassic')}><Paperclip /> {t('composer.menu.addFiles')}</DropdownMenuItem>
+              <DropdownMenuItem disabled title={t('composer.menu.notInV2')}><FolderOpen /> {t('composer.menu.projectContext')}</DropdownMenuItem>
+              <DropdownMenuItem disabled title={t('composer.menu.notInV2')}><FileText /> {t('composer.menu.fromVault')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => go('agents', 'access')}><Wrench /> {t('composer.menu.tools')}</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => go('agents', 'access')}><Plug /> Connectors (MCP)…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => go('agents', 'access')}><Plug /> {t('composer.menu.connectors')}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           {showWebSearch && (
             <button
               type="button"
               aria-pressed={web}
-              aria-label={web ? 'Web search on' : 'Web search off'}
+              aria-label={web ? t('composer.webSearchOn') : t('composer.webSearchOff')}
               onClick={() => setWeb(!web)}
               className={cn('inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-fg-muted transition-colors duration-instant hover:bg-hover hover:text-fg', web && 'bg-selected text-fg')}
             >
               <Globe className="size-4" strokeWidth={1.75} />
-              <span className="hidden sm:inline">Web</span>
+              <span className="hidden sm:inline">{t('composer.web')}</span>
             </button>
           )}
           {chips}
           <div className="flex-1" />
           {showModel && <ModelPicker project={project} />}
           {streaming ? (
-            <Button variant="secondary" size="round" aria-label="Stop generating" onClick={onStop}>
+            <Button variant="secondary" size="round" aria-label={t('composer.stop')} onClick={onStop}>
               <Square className="fill-current" strokeWidth={2} />
             </Button>
           ) : (
-            <Button variant="brand" size="round" aria-label="Send" onClick={send} disabled={!text.trim()}>
+            <Button variant="brand" size="round" aria-label={t('composer.send')} onClick={send} disabled={!text.trim()}>
               <ArrowUp strokeWidth={2} />
             </Button>
           )}
