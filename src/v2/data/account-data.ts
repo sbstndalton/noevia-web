@@ -1,5 +1,7 @@
 import { apiFetch } from '../../shared/api';
 import { ADVANCED_DEFAULT, normaliseStyle, type Advanced, type Preset } from '../../shared/response-style';
+import '../i18n/account';
+import { t, tPlural } from '../i18n';
 
 // G2 Assistant, G3 Memory and G5 Your data: the account's own records. Every request here is one classic already
 // makes (components/personalization, components/MemorySettings, components/data), with the same bodies. All of them
@@ -30,13 +32,13 @@ export function parseMemory(value: unknown): AccountMemory {
 
 export async function fetchAccountMemory(): Promise<AccountMemory> {
   const r = await apiFetch('/api/account/memory');
-  if (!r.ok) throw await failure(r, 'Could not load.');
+  if (!r.ok) throw await failure(r, t('account.data.couldNotLoad'));
   return parseMemory(await r.json());
 }
 
 export async function saveAccountMemory(memories: string[], useProjectMemories: boolean): Promise<AccountMemory> {
   const r = await put('/api/account/memory', { memories, useProjectMemories });
-  if (!r.ok) throw await failure(r, 'Could not save.');
+  if (!r.ok) throw await failure(r, t('account.data.couldNotSave'));
   return parseMemory(await r.json().catch(() => ({})));
 }
 
@@ -56,13 +58,13 @@ export function parseInstructions(value: unknown): AccountInstructions {
 
 export async function fetchInstructions(): Promise<AccountInstructions> {
   const r = await apiFetch('/api/account/instructions');
-  if (!r.ok) throw await failure(r, 'Could not load.');
+  if (!r.ok) throw await failure(r, t('account.data.couldNotLoad'));
   return parseInstructions(await r.json());
 }
 
 export async function saveInstructions(v: Pick<AccountInstructions, 'text' | 'style' | 'advanced' | 'language'>): Promise<AccountInstructions> {
   const r = await put('/api/account/instructions', { text: v.text, style: v.style, advanced: v.advanced, language: v.language.trim() });
-  if (!r.ok) throw await failure(r, 'Could not save.');
+  if (!r.ok) throw await failure(r, t('account.data.couldNotSave'));
   return parseInstructions(await r.json().catch(() => ({})));
 }
 
@@ -80,7 +82,7 @@ export function parseRetention(value: unknown): Retention {
 
 export async function fetchRetention(): Promise<Retention> {
   const r = await apiFetch('/api/account/retention');
-  if (!r.ok) throw await failure(r, 'Could not load.');
+  if (!r.ok) throw await failure(r, t('account.data.couldNotLoad'));
   return parseRetention(await r.json());
 }
 
@@ -88,15 +90,15 @@ export async function fetchRetention(): Promise<Retention> {
 export async function saveRetention(days: number, confirmDeletes: number): Promise<{ deleted: number }> {
   const r = await put('/api/account/retention', { days, confirmDeletes });
   const body = (await r.json().catch(() => ({}))) as { deleted?: unknown; error?: unknown };
-  if (!r.ok) throw new Error(typeof body.error === 'string' && body.error ? body.error : 'Could not save.');
+  if (!r.ok) throw new Error(typeof body.error === 'string' && body.error ? body.error : t('account.data.couldNotSave'));
   return { deleted: typeof body.deleted === 'number' ? body.deleted : 0 };
 }
 
 /** The export is a ZIP; it is handed to the browser as a download and its file name is returned. */
 export async function downloadConversations(): Promise<string> {
   const r = await apiFetch('/api/export/conversations');
-  if (!r.ok) throw await failure(r, 'Could not export.');
-  if (!r.headers.get('content-type')?.startsWith('application/zip')) throw new Error('Could not export.');
+  if (!r.ok) throw await failure(r, t('account.data.couldNotExport'));
+  if (!r.headers.get('content-type')?.startsWith('application/zip')) throw new Error(t('account.data.couldNotExport'));
   const name = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || 'noevia-conversations.zip';
   const url = URL.createObjectURL(await r.blob());
   const anchor = document.createElement('a');
@@ -113,13 +115,12 @@ export interface ImportResult { imported: number; skipped: unknown[]; projectsCr
 export async function importConversations(parsed: unknown): Promise<ImportResult> {
   const r = await apiFetch('/api/import/conversations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed) });
   const body = (await r.json().catch(() => ({}))) as { imported?: unknown; skipped?: unknown; projectsCreated?: unknown; error?: unknown };
-  if (!r.ok) throw new Error(typeof body.error === 'string' && body.error ? body.error : 'Could not import.');
+  if (!r.ok) throw new Error(typeof body.error === 'string' && body.error ? body.error : t('account.data.couldNotImport'));
   return { imported: Number(body.imported) || 0, skipped: Array.isArray(body.skipped) ? body.skipped : [], projectsCreated: Number(body.projectsCreated) || 0 };
 }
 
 /** The reasons the import route gives for a skipped chat (crates/server-projects import.rs, as classic's import-summary.ts). */
 const ALREADY = 'already in this account';
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /** One sentence per distinct reason, so "the file's copy differs" is not hidden as "already here". */
 export function skippedSentences(skipped: unknown[]): string[] {
@@ -132,17 +133,17 @@ export function skippedSentences(skipped: unknown[]): string[] {
     else counts.other += 1;
   }
   const out: string[] = [];
-  if (counts.here) out.push(`${counts.here} ${plural(counts.here, 'was', 'were')} already here.`);
-  if (counts.differs) out.push(`${counts.differs} ${plural(counts.differs, 'was not imported: the copy in the file differs from the one', 'were not imported: the copies in the file differ from the ones')} already here.`);
-  if (counts.repeated) out.push(`${counts.repeated} ${plural(counts.repeated, 'was', 'were')} repeated in the file.`);
-  if (counts.other) out.push(`${counts.other} ${plural(counts.other, 'was', 'were')} skipped.`);
+  if (counts.here) out.push(tPlural('account.data.skipHere', counts.here));
+  if (counts.differs) out.push(tPlural('account.data.skipDiffers', counts.differs));
+  if (counts.repeated) out.push(tPlural('account.data.skipRepeated', counts.repeated));
+  if (counts.other) out.push(tPlural('account.data.skipOther', counts.other));
   return out;
 }
 
 export function importSummary(r: ImportResult): string {
   return [
-    `Imported ${r.imported} ${plural(r.imported, 'chat', 'chats')}.`,
+    tPlural('account.data.imported', r.imported),
     ...skippedSentences(r.skipped),
-    r.projectsCreated ? `Created ${r.projectsCreated} ${plural(r.projectsCreated, 'project', 'projects')}.` : '',
+    r.projectsCreated ? tPlural('account.data.projectsCreated', r.projectsCreated) : '',
   ].filter(Boolean).join(' ');
 }

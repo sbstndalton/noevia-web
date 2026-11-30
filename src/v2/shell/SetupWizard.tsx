@@ -9,12 +9,16 @@ import { Switch } from '../components/ui/switch';
 import { cn } from '../lib/utils';
 import { currentPasskeySupport } from '../lib/get-in-model';
 import {
-  STEP_TITLES, accountProblem, guessResumeStep, originAdvice, setupErrorMessage, stepsFor, type WizardMode, type WizardStep,
+  stepTitle, accountProblem, guessResumeStep, originAdvice, setupErrorMessage, stepsFor, type WizardMode, type WizardStep,
 } from '../lib/setup-model';
 import type { BackupStatus } from '../data/backup-api';
 import { Field, PasswordInput } from './GetIn';
 import { BackupStep, DiaryStep, ErrorLine, PasskeyChoice, PrefsStep, ProviderStep, readBackupOffer } from './SetupSteps';
 import { useTheme } from './theme';
+import '../i18n/common';
+import '../i18n/setup';
+import '../i18n/auth';
+import { useT } from '../i18n';
 
 // B3 first-run setup and B4 resumed onboarding. One wizard, three modes (classic's SetupWizard.tsx):
 //   fresh    a brand-new server: create the first administrator, then the optional steps. Reachable only when the server's
@@ -48,9 +52,10 @@ export function Frame({ children }: { children: ReactNode }) {
 }
 
 function Progress({ steps, step }: { steps: readonly WizardStep[]; step: WizardStep }) {
+  const t = useT();
   const index = step === 'done' ? steps.length : steps.indexOf(step) + 1;
   return (
-    <div className="flex items-center gap-2" role="group" aria-label={`Step ${index} of ${steps.length}`}>
+    <div className="flex items-center gap-2" role="group" aria-label={t('setup.progress', { index, count: steps.length })}>
       <span aria-hidden className="flex flex-1 gap-1">
         {steps.map((s, i) => <span key={s} className={cn('h-1 min-w-0 flex-1 rounded-full', s === step ? 'bg-brand' : i < index - 1 ? 'bg-fg-subtle' : 'bg-border')} />)}
       </span>
@@ -60,6 +65,7 @@ function Progress({ steps, step }: { steps: readonly WizardStep[]; step: WizardS
 }
 
 export function SetupWizard({ mode, initialUser, publicOrigin, onFinished, onSignOut }: SetupWizardProps) {
+  const t = useT();
   const passkeys = useState(currentPasskeySupport)[0];
   const themeState = useTheme();
   const [user, setUser] = useState<AuthUser | null>(initialUser ?? null);
@@ -125,7 +131,7 @@ export function SetupWizard({ mode, initialUser, publicOrigin, onFinished, onSig
       // "Set up later" is remembered for 30 days in this browser (the same choice classic keeps), so the next sign-in does not ask again at once.
       if (deferPasskey && user) deferPasskeyStep(user.id);
       onFinished();
-    } catch { setError('Setup could not be finished. Try again; your choices so far are saved.'); }
+    } catch { setError(t('setup.finishFailed')); }
     finally { setFinishing(false); }
   };
 
@@ -133,10 +139,10 @@ export function SetupWizard({ mode, initialUser, publicOrigin, onFinished, onSig
     setFinishing(true);
     // The step just left is recorded first (waiting at most three seconds) so the next sign-in resumes after it.
     await Promise.race([saving.current, new Promise<void>((r) => { window.setTimeout(r, 3000); })]);
-    try { await onSignOut(); } catch { setError('Signing out did not work. Try again.'); setFinishing(false); }
+    try { await onSignOut(); } catch { setError(t('setup.signOutFailed')); setFinishing(false); }
   };
 
-  if (resolving) return <Frame><div role="status" className="flex items-center gap-2 text-sm text-fg-muted"><NoeviaMark className="size-6 animate-pulse text-fg" />Opening your setup…</div></Frame>;
+  if (resolving) return <Frame><div role="status" className="flex items-center gap-2 text-sm text-fg-muted"><NoeviaMark className="size-6 animate-pulse text-fg" />{t('setup.opening')}</div></Frame>;
 
   const back = created && steps.indexOf(step) > (mode === 'fresh' ? steps.indexOf('provider') : 0) ? steps[steps.indexOf(step) - 1] : null;
   const member = mode === 'invited';
@@ -144,15 +150,15 @@ export function SetupWizard({ mode, initialUser, publicOrigin, onFinished, onSig
     <Frame>
       <div className="flex items-center gap-2">
         <NoeviaMark className="size-7 text-fg" />
-        <h1 ref={heading} tabIndex={-1} className="font-display text-xl outline-none">{STEP_TITLES[step]}</h1>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-xl outline-none">{stepTitle(step)}</h1>
       </div>
       <Progress steps={steps} step={step} />
-      {created && step !== 'done' && <p className="text-xs text-fg-subtle">Your choices are saved as you go. If you stop here, you pick up where you left off the next time you sign in.</p>}
+      {created && step !== 'done' && <p className="text-xs text-fg-subtle">{t('setup.savedAsYouGo')}</p>}
 
       {step === 'welcome' && (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-fg-muted">Noevia is your own private workspace for chat, projects and an optional diary, running on your own server. This takes a few minutes. You will create the first account, which is the administrator. Every step after that can be skipped and finished later in Settings.</p>
-          <Button variant="brand" className="self-start" onClick={() => go('account')}>Get started</Button>
+          <p className="text-sm text-fg-muted">{t('setup.welcome')}</p>
+          <Button variant="brand" className="self-start" onClick={() => go('account')}>{t('setup.getStarted')}</Button>
         </div>
       )}
 
@@ -166,8 +172,8 @@ export function SetupWizard({ mode, initialUser, publicOrigin, onFinished, onSig
 
       {step === 'done' && (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-fg-muted">Everything is in place. You can change any of it later in Settings.</p>
-          <Button variant="brand" className="self-start" disabled={finishing} onClick={() => void finish(false)}>{finishing ? 'Finishing…' : 'Start using Noevia'}</Button>
+          <p className="text-sm text-fg-muted">{t('setup.allSet')}</p>
+          <Button variant="brand" className="self-start" disabled={finishing} onClick={() => void finish(false)}>{finishing ? t('setup.finishing') : t('setup.start')}</Button>
         </div>
       )}
 
@@ -175,8 +181,8 @@ export function SetupWizard({ mode, initialUser, publicOrigin, onFinished, onSig
 
       {created && step !== 'done' && (
         <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-          {back && <Button variant="ghost" disabled={finishing} onClick={() => go(back)}>Back</Button>}
-          <Button variant="ghost" disabled={finishing} onClick={() => void leave()}>Sign out and finish later</Button>
+          {back && <Button variant="ghost" disabled={finishing} onClick={() => go(back)}>{t('common.back')}</Button>}
+          <Button variant="ghost" disabled={finishing} onClick={() => void leave()}>{t('setup.signOutLater')}</Button>
         </div>
       )}
     </Frame>
@@ -185,6 +191,7 @@ export function SetupWizard({ mode, initialUser, publicOrigin, onFinished, onSig
 
 /** First-run account: the one-time code from the server log, the web address people will use, and the first administrator. */
 function AccountStep({ publicOrigin, diaryEnabled, onDiary, onCreated }: { publicOrigin?: string; diaryEnabled: boolean; onDiary: (v: boolean) => void; onCreated: (user: AuthUser) => void }) {
+  const t = useT();
   const [setupCode, setSetupCode] = useState('');
   const [origin, setOrigin] = useState(publicOrigin || (typeof window === 'undefined' ? '' : window.location.origin));
   const [username, setUsername] = useState('');
@@ -207,23 +214,23 @@ function AccountStep({ publicOrigin, diaryEnabled, onDiary, onCreated }: { publi
   };
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
-      <p className="text-sm text-fg-muted">This first account is the administrator: it looks after the server and can invite other people.</p>
-      <Field label="One-time setup code" hint="Printed once in the server log the first time it started. Whoever installed Noevia can show it to you (in the log of the web container).">
+      <p className="text-sm text-fg-muted">{t('setup.account.intro')}</p>
+      <Field label={t('setup.account.code')} hint={t('setup.account.codeHint')}>
         <Input type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={setupCode} onChange={(e) => setSetupCode(e.target.value)} autoFocus />
       </Field>
-      <Field label="Web address of this Noevia" hint="The address you and others will type to open it.">
+      <Field label={t('setup.account.origin')} hint={t('setup.account.originHint')}>
         <Input value={origin} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => { setOrigin(e.target.value); setProblem(''); }} />
       </Field>
       <p role="status" className={cn('text-xs', advice.tone === 'good' ? 'text-success' : advice.tone === 'bad' ? 'text-danger' : 'text-fg-subtle')}>{advice.text}</p>
-      <Field label="Username" hint="What you type to sign in."><Input autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} /></Field>
-      <Field label="Your name (optional)" hint="Shown to you inside Noevia. Leave it empty to use your username."><Input autoComplete="name" maxLength={80} value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
-      <Field label="Password" hint="At least 12 characters. A few ordinary words strung together works well."><PasswordInput value={password} onChange={setPassword} autoComplete="new-password" /></Field>
+      <Field label={t('auth.username')} hint={t('setup.account.usernameHint')}><Input autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} /></Field>
+      <Field label={t('setup.account.name')} hint={t('setup.account.nameHint')}><Input autoComplete="name" maxLength={80} value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
+      <Field label={t('auth.password')} hint={t('setup.account.passwordHint')}><PasswordInput value={password} onChange={setPassword} autoComplete="new-password" /></Field>
       <label className="flex items-start gap-3 text-sm">
-        <Switch aria-label="Turn on the Diary add-on" checked={diaryEnabled} onCheckedChange={onDiary} />
-        <span className="flex flex-col"><span className="text-fg">Turn on the Diary add-on</span><span className="text-xs text-fg-subtle">A private journal. You can change this in the next steps or later in Settings.</span></span>
+        <Switch aria-label={t('setup.account.diary')} checked={diaryEnabled} onCheckedChange={onDiary} />
+        <span className="flex flex-col"><span className="text-fg">{t('setup.account.diary')}</span><span className="text-xs text-fg-subtle">{t('setup.account.diaryHint')}</span></span>
       </label>
       {problem && <ErrorLine>{problem}</ErrorLine>}
-      <Button type="submit" variant="brand" className="self-start" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'}</Button>
+      <Button type="submit" variant="brand" className="self-start" disabled={busy}>{busy ? t('setup.account.creating') : t('setup.account.create')}</Button>
     </form>
   );
 }
@@ -231,13 +238,14 @@ function AccountStep({ publicOrigin, diaryEnabled, onDiary, onCreated }: { publi
 /** B7: right after a password sign-in, offer a passkey once. "Set up later" is remembered for 30 days in this browser (classic's passkey-later.ts);
  *  creating one ends that memory. Either way the page opens next. */
 export function PasskeyOffer({ user, onFinished, add }: { user: AuthUser; onFinished: () => void; add?: () => Promise<void> }) {
+  const t = useT();
   const support = useState(currentPasskeySupport)[0];
   useTheme(); // the page is dark until a screen applies the saved theme; this one is shown before the app does
   return (
     <Frame>
       <div className="flex items-center gap-2">
         <NoeviaMark className="size-7 text-fg" />
-        <h1 className="font-display text-xl">Secure your account</h1>
+        <h1 className="font-display text-xl">{t('setup.secure')}</h1>
       </div>
       <PasskeyChoice support={support} add={add}
         onCreated={() => { clearPasskeyStepDeferral(user.id); onFinished(); }}

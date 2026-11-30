@@ -7,6 +7,9 @@ import { fetchInstructions, saveInstructions, type AccountInstructions } from '.
 import { plainError } from '../lib/errors';
 import { cn } from '../lib/utils';
 import { Choice, Section } from './SettingsPanes';
+import '../i18n/common';
+import '../i18n/account';
+import { t as tNow, useT, type V2Key } from '../i18n';
 
 // G2 Assistant and style: how the assistant answers this person in every chat (GET and PUT /api/account/instructions,
 // classic's PersonalizationSettings and its response-style.ts, which also builds what the model is told). For every
@@ -14,15 +17,9 @@ import { Choice, Section } from './SettingsPanes';
 // differs, and saves only on Save. While the saved record is unknown (load failed) nothing can be saved, so a failed
 // read can never overwrite instructions the person wrote.
 
-const QUICK_START: readonly { id: Preset; label: string; hint: string }[] = [
-  { id: 'default', label: 'Default', hint: 'The assistant decides' },
-  { id: 'concise', label: 'Concise', hint: 'Short, direct answers' },
-  { id: 'detailed', label: 'Detailed', hint: 'Thorough explanations' },
-];
+const QUICK_START: readonly Preset[] = ['default', 'concise', 'detailed'];
 const ADVANCED_KEYS = Object.keys(ADVANCED) as AdvancedKey[];
 const LANGUAGES = ['English', 'British English', 'American English', 'Norwegian', 'Swedish', 'Danish', 'German', 'French', 'Spanish', 'Italian', 'Dutch', 'Portuguese', 'Polish', 'Japanese', 'Chinese'];
-const LOAD_FAILED = 'Your answer settings could not be loaded. Try again.';
-const SAVE_FAILED = 'That did not save. Your settings are unchanged on the server. Try again.';
 
 interface Draft { text: string; style: Preset; advanced: Advanced; language: string }
 const draftOf = (s: AccountInstructions): Draft => ({ text: s.text, style: s.style, advanced: { ...s.advanced }, language: s.language });
@@ -33,6 +30,7 @@ export function isDirty(saved: AccountInstructions, d: Draft): boolean {
 }
 
 export function AssistantPane() {
+  const t = useT();
   const [saved, setSaved] = useState<AccountInstructions | null>(null);
   const [draft, setDraft] = useState<Draft>({ text: '', style: 'default', advanced: { ...ADVANCED_DEFAULT }, language: '' });
   const [loadError, setLoadError] = useState('');
@@ -48,7 +46,7 @@ export function AssistantPane() {
       const s = await fetchInstructions();
       if (mine === asked.current) { setSaved(s); setDraft(draftOf(s)); setLoadError(''); }
     } catch {
-      if (mine === asked.current) setLoadError(LOAD_FAILED);
+      if (mine === asked.current) setLoadError(tNow('account.assistant.loadFailed'));
     } finally {
       if (mine === asked.current) setLoading(false);
     }
@@ -69,9 +67,9 @@ export function AssistantPane() {
       // What the server kept (it may trim or cap) is what the page shows from now on.
       setSaved(next);
       setDraft(draftOf(next));
-      setMessage({ ok: true, text: next.text || !isDefaultStyle(next) ? 'Saved. New messages use these settings.' : 'Saved. The assistant gets no custom instructions.' });
+      setMessage({ ok: true, text: next.text || !isDefaultStyle(next) ? t('account.assistant.saved') : t('account.assistant.savedNone') });
     } catch (e) {
-      setMessage({ ok: false, text: plainError(e, SAVE_FAILED) });
+      setMessage({ ok: false, text: plainError(e, t('account.assistant.saveFailed')) });
     } finally { setBusy(false); }
   };
 
@@ -82,85 +80,85 @@ export function AssistantPane() {
 
   return (
     <>
-      {loading && !saved && <p role="status" className="text-xs text-fg-subtle">Loading…</p>}
+      {loading && !saved && <p role="status" className="text-xs text-fg-subtle">{t('common.loading')}</p>}
       {loadError && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-xs text-danger">{loadError}</p>
-          <Button size="sm" variant="secondary" disabled={loading} onClick={() => void load()}>Try again</Button>
+          <Button size="sm" variant="secondary" disabled={loading} onClick={() => void load()}>{t('common.tryAgain')}</Button>
         </div>
       )}
 
-      <Section title="Answer style" hint="How the assistant answers you in every chat. The Diary keeps its own style.">
-        <div role="radiogroup" aria-label="Answer style" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {QUICK_START.map((o) => (
+      <Section title={t('account.assistant.styleTitle')} hint={t('account.assistant.styleHint')}>
+        <div role="radiogroup" aria-label={t('account.assistant.styleTitle')} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {QUICK_START.map((id) => (
             <button
-              key={o.id}
+              key={id}
               type="button"
               role="radio"
-              aria-checked={draft.style === o.id}
+              aria-checked={draft.style === id}
               disabled={disabled}
-              onClick={() => change({ style: o.id })}
+              onClick={() => change({ style: id })}
               className={cn(
                 'flex flex-col gap-0.5 rounded-lg border p-3 text-left transition-colors duration-fast hover:bg-hover disabled:opacity-50',
-                draft.style === o.id ? 'border-brand' : 'border-border',
+                draft.style === id ? 'border-brand' : 'border-border',
               )}
             >
-              <span className="text-sm font-medium text-fg">{o.label}</span>
-              <span className="text-xs text-fg-subtle">{o.hint}</span>
+              <span className="text-sm font-medium text-fg">{t(`account.assistant.preset.${id}` as V2Key)}</span>
+              <span className="text-xs text-fg-subtle">{t(`account.assistant.preset.${id}Hint` as V2Key)}</span>
             </button>
           ))}
         </div>
         <details className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3" open={advancedSet > 0 || undefined}>
-          <summary className="cursor-pointer text-sm text-fg">More controls{advancedSet ? ` · ${advancedSet} set` : ''}</summary>
+          <summary className="cursor-pointer text-sm text-fg">{t('account.assistant.more')}{advancedSet ? ` · ${t('account.assistant.moreSet', { count: advancedSet })}` : ''}</summary>
           <div className="mt-3 flex flex-col gap-3">
             {ADVANCED_KEYS.map((k) => (
-              <Choice key={k} label={ADVANCED[k].label} value={draft.advanced[k]} disabled={disabled}
-                options={ADVANCED[k].options.map(([id, label]) => [id, label] as const)}
+              <Choice key={k} label={t(`account.assistant.adv.${k}` as V2Key)} value={draft.advanced[k]} disabled={disabled}
+                options={ADVANCED[k].options.map(([id]) => [id, t(`account.assistant.opt.${id}` as V2Key)] as const)}
                 onChange={(v) => change({ advanced: { ...draft.advanced, [k]: v } })} />
             ))}
           </div>
         </details>
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-xs text-fg-muted">Reply language</span>
-          <Input value={draft.language} maxLength={40} list="v2-reply-languages" placeholder="Match my message" disabled={disabled} onChange={(e) => change({ language: e.target.value })} />
+          <span className="text-xs text-fg-muted">{t('account.assistant.language')}</span>
+          <Input value={draft.language} maxLength={40} list="v2-reply-languages" placeholder={t('account.assistant.languagePlaceholder')} disabled={disabled} onChange={(e) => change({ language: e.target.value })} />
           <datalist id="v2-reply-languages">{LANGUAGES.map((l) => <option key={l} value={l} />)}</datalist>
-          <span className="text-xs text-fg-subtle">The language replies use by default. If you write in another language, or ask for one, that wins. Leave it empty to match your message. This is separate from the language of the buttons and menus.</span>
+          <span className="text-xs text-fg-subtle">{t('account.assistant.languageHint')}</span>
         </label>
         <Button variant="ghost" size="sm" className="self-start" disabled={disabled || styleIsDefault}
-          onClick={() => change({ style: 'default', advanced: { ...ADVANCED_DEFAULT }, language: '' })}>Put style back to default</Button>
+          onClick={() => change({ style: 'default', advanced: { ...ADVANCED_DEFAULT }, language: '' })}>{t('account.assistant.reset')}</Button>
       </Section>
 
-      <Section title="Your own instructions" hint="Rules for how to respond, for example units or spelling. They apply to every chat. Facts about you belong in Memory.">
+      <Section title={t('account.assistant.ownTitle')} hint={t('account.assistant.ownHint')}>
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-xs text-fg-muted">Custom instructions</span>
+          <span className="text-xs text-fg-muted">{t('account.assistant.custom')}</span>
           <Textarea
             className="min-h-32 resize-y rounded-md border border-border p-3 text-sm focus-visible:border-brand"
             value={draft.text}
             maxLength={max}
             rows={6}
             disabled={disabled}
-            placeholder="Prefer metric units. Use British spelling."
+            placeholder={t('account.assistant.customPlaceholder')}
             onChange={(e) => change({ text: e.target.value })}
           />
-          <span className="text-xs text-fg-subtle">{draft.text.length} of {max} characters</span>
+          <span className="text-xs text-fg-subtle">{t('account.assistant.chars', { count: draft.text.length, max })}</span>
         </label>
       </Section>
 
-      <Section title="What the assistant is told right now" hint="This is what is saved on the server, word for word. Changes you have not saved are not in it.">
+      <Section title={t('account.assistant.toldTitle')} hint={t('account.assistant.toldHint')}>
         <div aria-live="polite" className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
           {!saved
-            ? <p className="text-xs text-fg-subtle">Not loaded yet.</p>
+            ? <p className="text-xs text-fg-subtle">{t('account.assistant.notLoaded')}</p>
             : told.length
               ? <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-fg">{told.map((line, i) => <li key={i}>{line}</li>)}</ul>
-              : <p className="text-sm text-fg-muted">Nothing. The assistant uses its own defaults.</p>}
+              : <p className="text-sm text-fg-muted">{t('account.assistant.toldNothing')}</p>}
         </div>
-        <p className="text-xs text-fg-subtle">If a message asks for something specific, such as an exact format, that comes first. Then the project&apos;s instructions. Then these.</p>
+        <p className="text-xs text-fg-subtle">{t('account.assistant.order')}</p>
       </Section>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <Button variant="brand" disabled={!dirty || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</Button>
-        <Button variant="ghost" disabled={!dirty || busy} onClick={() => { if (saved) { setDraft(draftOf(saved)); setMessage(null); } }}>Discard changes</Button>
-        {dirty && <span role="status" className="text-xs text-warning">You have changes that are not saved yet.</span>}
+        <Button variant="brand" disabled={!dirty || busy} onClick={() => void save()}>{busy ? t('common.saving') : t('common.save')}</Button>
+        <Button variant="ghost" disabled={!dirty || busy} onClick={() => { if (saved) { setDraft(draftOf(saved)); setMessage(null); } }}>{t('account.assistant.discard')}</Button>
+        {dirty && <span role="status" className="text-xs text-warning">{t('account.assistant.unsaved')}</span>}
       </div>
       {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-xs text-fg-muted' : 'text-xs text-danger'}>{message.text}</p>}
     </>

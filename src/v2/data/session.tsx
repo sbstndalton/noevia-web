@@ -7,7 +7,7 @@ import { addressWithoutEntryParams, currentPasskeySupport, entryLinkErrorMessage
 import { passkeyStepDeferred } from '../../shared/passkey-later';
 import { signInWithPasskey } from './passkeys';
 import { readSetupState } from './setup-api';
-import { modeForUser, type WizardMode } from '../lib/setup-model';
+import { modeForUser, type WizardMode } from '../lib/setup-core';
 
 // Phase 2: the real account. The same session cookie and endpoints the legacy client uses
 // (GET /api/auth/session, POST /api/auth/login/password, POST /api/auth/logout), so signing in on

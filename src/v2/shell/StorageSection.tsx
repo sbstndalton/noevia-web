@@ -3,7 +3,10 @@ import { cancelNextcloud, fetchStorage, pollNextcloud, saveStorage, startNextclo
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { SessionContext } from '../data/session';
-import { STORAGE_KINDS, canStartSignIn, looksLikeNextcloud, nextcloudProblem, nextcloudSignInAddress, savedNote, storageKindName, storageProblem } from '../lib/connections-model';
+import '../i18n/common';
+import '../i18n/account';
+import { t as tNow, useT } from '../i18n';
+import { storageKinds, canStartSignIn, looksLikeNextcloud, nextcloudProblem, nextcloudSignInAddress, savedNote, storageKindName, storageProblem } from '../lib/connections-model';
 import { Row, Section } from './settings-ui';
 
 // G9 Storage: where project files and the Diary live, and the sign-in that keeps them reachable. The same connection serves both, so
@@ -20,6 +23,7 @@ const Field = ({ label, hint, children }: { label: string; hint?: string; childr
 interface Flow { flowId: string; loginUrl: string; expiresAt: number }
 
 function StorageEditor({ onSaved, pollMs }: { onSaved: (c: StorageConnection) => void; pollMs: number }) {
+  const t = useT();
   const [value, setValue] = useState<StorageConnection | null>(null);
   const [loadedKind, setLoadedKind] = useState<StorageConnection['kind'] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -75,7 +79,7 @@ function StorageEditor({ onSaved, pollMs }: { onSaved: (c: StorageConnection) =>
       const latest = await fetchStorage().catch(() => null);
       if (!latest || latest.kind !== 'nextcloud' || !latest.secretConfigured) return;
       setValue(latest); setLoadedKind(latest.kind); setServer(nextcloudSignInAddress(latest.baseUrl));
-      setMessage(`Signed in to Nextcloud as ${latest.username}.`);
+      setMessage(tNow('account.storage.signedInAs', { username: latest.username }));
       onSavedRef.current(latest);
     });
   };
@@ -96,7 +100,7 @@ function StorageEditor({ onSaved, pollMs }: { onSaved: (c: StorageConnection) =>
         setFlow(null); setPopupBlocked(false);
         const { pending: _p, warning: _w, warningCode: _c, status: _s, reason: _r, retryAfter: _a, ...saved } = result;
         setValue(saved); setLoadedKind(saved.kind); setServer(nextcloudSignInAddress(saved.baseUrl)); setSecret('');
-        setMessage(savedNote(result as StorageSaveResult, `Signed in to Nextcloud as ${saved.username}.`));
+        setMessage(savedNote(result as StorageSaveResult, tNow('account.storage.signedInAs', { username: saved.username })));
         onSavedRef.current(saved);
       } catch (e) { if (!live) return; setFlow(null); setPopupBlocked(false); setProblem(nextcloudProblem(e)); }
     };
@@ -104,8 +108,8 @@ function StorageEditor({ onSaved, pollMs }: { onSaved: (c: StorageConnection) =>
     return () => { live = false; window.clearTimeout(timer); };
   }, [flow, pollMs]);
 
-  if (loadFailed) return <div role="alert" className="flex flex-col gap-2"><p className="text-xs text-danger">Your storage settings could not be loaded right now.</p><Button size="sm" variant="outline" className="self-start" onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div>;
-  if (!value) return <p role="status" className={note}>Loading…</p>;
+  if (loadFailed) return <div role="alert" className="flex flex-col gap-2"><p className="text-xs text-danger">{t('account.storage.loadFailed')}</p><Button size="sm" variant="outline" className="self-start" onClick={() => setAttempt((n) => n + 1)}>{t('common.tryAgain')}</Button></div>;
+  if (!value) return <p role="status" className={note}>{t('common.loading')}</p>;
 
   const waiting = !!flow;
   const kind = value.kind;
@@ -115,62 +119,62 @@ function StorageEditor({ onSaved, pollMs }: { onSaved: (c: StorageConnection) =>
     try {
       const saved = await saveStorage({ ...value, secret });
       setValue(saved); setLoadedKind(saved.kind); setSecret('');
-      setMessage(savedNote(saved, 'Saved.'));
+      setMessage(savedNote(saved, t('account.storage.saved')));
       onSavedRef.current(saved);
     } catch (e) { setProblem(storageProblem(e, 'save')); } finally { setBusy(false); }
   };
   const test = async () => {
     setProblem(''); setMessage(''); setBusy(true);
-    try { await testStorage({ ...value, secret, useSavedSecret: kind === loadedKind && !!value.secretConfigured && !secret }); setMessage('It works. Noevia could sign in and reach the folder.'); }
+    try { await testStorage({ ...value, secret, useSavedSecret: kind === loadedKind && !!value.secretConfigured && !secret }); setMessage(t('account.storage.works')); }
     catch (e) { setProblem(storageProblem(e, 'test')); } finally { setBusy(false); }
   };
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3">
       <label className="flex flex-col gap-1.5 text-sm">
-        <span className="text-xs text-fg-muted">Where to keep files</span>
-        <select aria-label="Where to keep files" disabled={waiting} value={kind} onChange={(e) => switchKind(e.target.value as StorageConnection['kind'])}
+        <span className="text-xs text-fg-muted">{t('account.storage.where')}</span>
+        <select aria-label={t('account.storage.where')} disabled={waiting} value={kind} onChange={(e) => switchKind(e.target.value as StorageConnection['kind'])}
           className="min-h-touch w-full rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand disabled:opacity-50">
-          {STORAGE_KINDS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          {storageKinds().map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
       </label>
-      {kind === 'local' && <p className={note}>Files stay on this server. Changing where files are kept never moves or deletes the files you already have.</p>}
+      {kind === 'local' && <p className={note}>{t('account.storage.localNote')}</p>}
       {kind === 'nextcloud' && (
         <>
-          {signedIn && !waiting && <p className="text-xs text-success">Signed in to Nextcloud as {value.username}.</p>}
-          {value.secretNeedsReauth && kind === loadedKind && !waiting && <p className="text-xs text-warning">Nextcloud asked Noevia to sign in again.</p>}
-          <Field label="Your Nextcloud address" hint="The address you type into your browser to open Nextcloud, for example https://cloud.example.com">
+          {signedIn && !waiting && <p className="text-xs text-success">{t('account.storage.signedInAs', { username: value.username })}</p>}
+          {value.secretNeedsReauth && kind === loadedKind && !waiting && <p className="text-xs text-warning">{t('account.storage.reauth')}</p>}
+          <Field label={t('account.storage.ncAddress')} hint={t('account.storage.ncAddressHint')}>
             <Input type="url" inputMode="url" autoComplete="url" placeholder="https://cloud.example.com" disabled={waiting} value={server} onChange={(e) => setServer(e.target.value)} />
           </Field>
-          <Field label="Folder for Noevia's files" hint="Created inside your Nextcloud if it does not exist.">
+          <Field label={t('account.storage.folder')} hint={t('account.storage.folderHint')}>
             <Input placeholder="Cowork/Diary" disabled={waiting} value={value.corpusRoot} onChange={(e) => patch({ corpusRoot: e.target.value })} />
           </Field>
           <div className="flex flex-wrap gap-2">
-            {!waiting && <Button variant="brand" disabled={!canStartSignIn(server, waiting, starting)} onClick={() => void signIn()}>{starting ? 'Opening Nextcloud…' : signedIn || value.secretNeedsReauth ? 'Sign in again' : 'Sign in to Nextcloud'}</Button>}
-            {waiting && <Button variant="outline" onClick={cancel}>Cancel sign-in</Button>}
+            {!waiting && <Button variant="brand" disabled={!canStartSignIn(server, waiting, starting)} onClick={() => void signIn()}>{starting ? t('account.storage.opening') : signedIn || value.secretNeedsReauth ? t('account.storage.signInAgain') : t('account.storage.signIn')}</Button>}
+            {waiting && <Button variant="outline" onClick={cancel}>{t('account.storage.cancelSignIn')}</Button>}
           </div>
-          {waiting && <p role="status" className="text-xs text-fg-muted">{popupBlocked ? 'Your browser blocked the sign-in tab.' : 'A Nextcloud page opened in a new tab. Sign in there and choose Grant access.'} This page updates when you have. <a className="text-brand underline-offset-4 hover:underline" href={flow.loginUrl} target="_blank" rel="noopener noreferrer">Open the sign-in page</a></p>}
-          {!waiting && <p className={note}>Prefer to type an app password yourself? <button type="button" className="text-brand underline-offset-4 hover:underline" onClick={() => switchKind('webdav')}>Use WebDAV instead</button>.</p>}
+          {waiting && <p role="status" className="text-xs text-fg-muted">{popupBlocked ? t('account.storage.blocked') : t('account.storage.opened')} {t('account.storage.updates')} <a className="text-brand underline-offset-4 hover:underline" href={flow.loginUrl} target="_blank" rel="noopener noreferrer">{t('account.storage.openPage')}</a></p>}
+          {!waiting && <p className={note}>{t('account.storage.preferPassword')} <button type="button" className="text-brand underline-offset-4 hover:underline" onClick={() => switchKind('webdav')}>{t('account.storage.useWebdav')}</button></p>}
         </>
       )}
       {(kind === 'webdav' || kind === 's3') && (
         <>
-          <Field label={kind === 's3' ? 'Endpoint address' : 'WebDAV address'}><Input value={value.baseUrl} autoCapitalize="none" spellCheck={false} onChange={(e) => patch({ baseUrl: e.target.value })} /></Field>
-          {kind === 'webdav' && looksLikeNextcloud(value.baseUrl) && <p className={note}>That looks like a Nextcloud. <button type="button" className="text-brand underline-offset-4 hover:underline" onClick={() => switchKind('nextcloud')}>Sign in the easier way</button>.</p>}
-          {kind === 's3' && <Field label="Bucket"><Input value={value.bucket ?? ''} onChange={(e) => patch({ bucket: e.target.value })} /></Field>}
-          {kind === 's3' && <Field label="Region"><Input placeholder="us-east-1" value={value.region ?? ''} onChange={(e) => patch({ region: e.target.value.trim().toLowerCase() })} /></Field>}
-          <Field label={kind === 's3' ? 'Folder inside the bucket' : 'Folder for Noevia\'s files'}><Input value={value.corpusRoot} onChange={(e) => patch({ corpusRoot: e.target.value })} /></Field>
-          <Field label={kind === 's3' ? 'Access key' : 'Username'}><Input autoComplete="off" value={value.username} onChange={(e) => patch({ username: e.target.value })} /></Field>
-          <Field label={kind === 's3' ? 'Secret key' : 'App password'} hint={kind === loadedKind && value.secretConfigured ? 'One is saved already. Leave this empty to keep it.' : 'Sent to the server once and never shown again.'}>
+          <Field label={kind === 's3' ? t('account.storage.endpoint') : t('account.storage.webdavAddress')}><Input value={value.baseUrl} autoCapitalize="none" spellCheck={false} onChange={(e) => patch({ baseUrl: e.target.value })} /></Field>
+          {kind === 'webdav' && looksLikeNextcloud(value.baseUrl) && <p className={note}>{t('account.storage.looksNextcloud')} <button type="button" className="text-brand underline-offset-4 hover:underline" onClick={() => switchKind('nextcloud')}>{t('account.storage.easier')}</button></p>}
+          {kind === 's3' && <Field label={t('account.storage.bucket')}><Input value={value.bucket ?? ''} onChange={(e) => patch({ bucket: e.target.value })} /></Field>}
+          {kind === 's3' && <Field label={t('account.storage.region')}><Input placeholder="us-east-1" value={value.region ?? ''} onChange={(e) => patch({ region: e.target.value.trim().toLowerCase() })} /></Field>}
+          <Field label={kind === 's3' ? t('account.storage.bucketFolder') : t('account.storage.folder')}><Input value={value.corpusRoot} onChange={(e) => patch({ corpusRoot: e.target.value })} /></Field>
+          <Field label={kind === 's3' ? t('account.storage.accessKey') : t('account.devices.username')}><Input autoComplete="off" value={value.username} onChange={(e) => patch({ username: e.target.value })} /></Field>
+          <Field label={kind === 's3' ? t('account.storage.secretKey') : t('account.devices.appPassword')} hint={kind === loadedKind && value.secretConfigured ? t('account.storage.keepSaved') : t('account.storage.sentOnce')}>
             <Input type="password" autoComplete="new-password" value={secret} onChange={(e) => setSecret(e.target.value)} />
           </Field>
-          {kind === loadedKind && value.secretNeedsReauth && <p className="text-xs text-warning">The storage stopped accepting the saved password. Enter it again to repair this.</p>}
+          {kind === loadedKind && value.secretNeedsReauth && <p className="text-xs text-warning">{t('account.storage.stopped')}</p>}
         </>
       )}
       {kind !== 'nextcloud' && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="brand" disabled={busy} onClick={() => void save()}>{busy ? 'Working…' : 'Save'}</Button>
-          {kind !== 'local' && <Button variant="outline" disabled={busy} onClick={() => void test()}>Test connection</Button>}
+          <Button variant="brand" disabled={busy} onClick={() => void save()}>{busy ? t('account.devices.working') : t('common.save')}</Button>
+          {kind !== 'local' && <Button variant="outline" disabled={busy} onClick={() => void test()}>{t('account.storage.test')}</Button>}
         </div>
       )}
       {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
@@ -181,6 +185,7 @@ function StorageEditor({ onSaved, pollMs }: { onSaved: (c: StorageConnection) =>
 
 /** Settings > Integrations > Storage. Shows where files live; the editor is offered while the Diary is on, as in classic. */
 export function StorageSection({ pollMs = NEXTCLOUD_POLL_MS }: { pollMs?: number }) {
+  const t = useT();
   const user = useContext(SessionContext)?.user;
   const isAdmin = user?.role === 'admin';
   const [storage, setStorage] = useState<StorageConnection | null>(null);
@@ -188,22 +193,22 @@ export function StorageSection({ pollMs = NEXTCLOUD_POLL_MS }: { pollMs?: number
   const [editing, setEditing] = useState(false);
   useEffect(() => {
     let live = true;
-    fetchStorage().then((v) => { if (live) setStorage(v); }).catch(() => { if (live) setError('This could not be loaded right now. Try again.'); });
+    fetchStorage().then((v) => { if (live) setStorage(v); }).catch(() => { if (live) setError(tNow('account.storage.couldNotLoad')); });
     return () => { live = false; };
   }, []);
   const diaryOn = user?.diaryEnabled !== false;
   return (
-    <Section title="Storage" hint="Where project files and the Diary live.">
-      <Row label={storage ? storageKindName(storage.kind) : error ? 'Not available' : 'Loading…'}
+    <Section title={t('account.storage.title')} hint={t('account.storage.hint')}>
+      <Row label={storage ? storageKindName(storage.kind) : error ? t('account.storage.notAvailable') : t('common.loading')}
         hint={storage ? (isAdmin ? [storage.baseUrl, storage.corpusRoot].filter(Boolean).join(' · ') : '') || undefined : error || undefined}>
-        {storage?.secretNeedsReauth && <span className="text-xs text-warning">Sign in again</span>}
+        {storage?.secretNeedsReauth && <span className="text-xs text-warning">{t('account.storage.signInAgain')}</span>}
       </Row>
-      {storage && diaryOn && !editing && <Button variant="secondary" className="self-start" onClick={() => setEditing(true)}>{storage.secretNeedsReauth ? 'Sign in again' : 'Change storage'}</Button>}
-      {storage && !diaryOn && <p className={note}>Turn the Diary on under Account to choose where files are kept.</p>}
+      {storage && diaryOn && !editing && <Button variant="secondary" className="self-start" onClick={() => setEditing(true)}>{storage.secretNeedsReauth ? t('account.storage.signInAgain') : t('account.storage.change')}</Button>}
+      {storage && !diaryOn && <p className={note}>{t('account.storage.diaryOff')}</p>}
       {editing && (
         <>
           <StorageEditor pollMs={pollMs} onSaved={(c) => setStorage(c)} />
-          <Button variant="ghost" size="sm" className="self-start" onClick={() => setEditing(false)}>Done</Button>
+          <Button variant="ghost" size="sm" className="self-start" onClick={() => setEditing(false)}>{t('common.done')}</Button>
         </>
       )}
     </Section>

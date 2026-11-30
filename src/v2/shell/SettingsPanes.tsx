@@ -222,48 +222,50 @@ export function IntegrationsPane() {
 }
 
 export function PrivacyPane({ onOpenData }: { onOpenData?: () => void } = {}) {
+  const t = useT();
   const [routing, setRouting, routingError] = useLoad<RoutingModeSettings>(fetchRoutingMode);
   const [framing, setFraming] = useLoad<FramingPreferences>(fetchFramingPreferences);
   const [mirror, setMirror] = useLoad(fetchVaultMirrorPreferences);
   const [status, setStatus] = useState('');
-  const fail = (e: unknown) => setStatus(plainError(e, 'That did not save. Try again.'));
+  const fail = (e: unknown) => setStatus(plainError(e, t('common.didNotSave')));
   const mode = (routing?.storedMode ?? routing?.mode ?? 'local') as 'local' | 'cloud' | 'hybrid';
   const allowed = routing?.allowed ?? ['local'];
   const saveRouting = (patch: Partial<Pick<RoutingModeSettings, 'mode' | 'whenSensitive'>>) => {
-    if (!routing?.cloud && (patch.mode ?? mode) !== 'local') { setStatus('Add a cloud AI service under Integrations first.'); return; }
+    if (!routing?.cloud && (patch.mode ?? mode) !== 'local') { setStatus(t('settings.privacy.needCloud')); return; }
     void saveRoutingMode({ mode: patch.mode ?? mode, whenSensitive: patch.whenSensitive ?? routing?.whenSensitive ?? 'ask', cloud: routing?.cloud ?? { providerId: '', fast: '', smart: '', code: '' } })
-      .then((r) => { setRouting(r); setStatus('Saved.'); }).catch(fail);
+      .then((r) => { setRouting(r); setStatus(t('settings.saved')); }).catch(fail);
   };
+  const modeLabels = { local: t('settings.privacy.modeLocal'), hybrid: t('settings.privacy.modeHybrid'), cloud: t('settings.privacy.modeCloud') };
   return (
     <>
-      <Section title="Where replies run" hint="Local keeps every message on your machines.">
-        {routing?.enabled === false && <p className="text-xs text-fg-subtle">Cloud routing is off on this server; every reply is local.</p>}
+      <Section title={t('settings.privacy.whereTitle')} hint={t('settings.privacy.whereHint')}>
+        {routing?.enabled === false && <p className="text-xs text-fg-subtle">{t('settings.privacy.cloudOff')}</p>}
         {routingError && <p className="text-xs text-danger">{routingError}</p>}
         {routing?.enabled && (
           <>
-            <Choice label="Routing" value={mode} onChange={(v) => saveRouting({ mode: v })}
-              options={([['local', 'Local only'], ['hybrid', 'Hybrid'], ['cloud', 'Cloud']] as const).filter(([id]) => allowed.includes(id))} />
-            <Choice label="When a message looks sensitive" value={routing.whenSensitive ?? 'ask'} onChange={(v) => saveRouting({ whenSensitive: v })}
-              options={[['ask', 'Ask me'], ['local', 'Keep it local']] as const} />
+            <Choice label={t('settings.privacy.routing')} value={mode} onChange={(v) => saveRouting({ mode: v })}
+              options={([['local', modeLabels.local], ['hybrid', modeLabels.hybrid], ['cloud', modeLabels.cloud]] as const).filter(([id]) => allowed.includes(id))} />
+            <Choice label={t('settings.privacy.sensitive')} value={routing.whenSensitive ?? 'ask'} onChange={(v) => saveRouting({ whenSensitive: v })}
+              options={[['ask', t('settings.privacy.sensitiveAsk')], ['local', t('settings.privacy.sensitiveLocal')]] as const} />
           </>
         )}
       </Section>
-      <Section title="Chat organising">
-        <Row label="Accept suggested projects and tags" hint="New chats are filed without asking.">
-          <Switch aria-label="Accept suggested projects and tags" checked={!!framing?.autoAccept} disabled={!framing}
+      <Section title={t('settings.privacy.organising')}>
+        <Row label={t('settings.privacy.acceptTags')} hint={t('settings.privacy.acceptTagsHint')}>
+          <Switch aria-label={t('settings.privacy.acceptTags')} checked={!!framing?.autoAccept} disabled={!framing}
             onCheckedChange={(v) => void saveFramingPreferences({ autoAccept: v }).then((r) => setFraming(r)).catch(fail)} />
         </Row>
-        <Row label="Keep thinking with saved chats" hint="Off: a reply's reasoning is not stored.">
-          <Switch aria-label="Keep thinking with saved chats" checked={!!framing?.keepReasoningTraces} disabled={!framing}
+        <Row label={t('settings.privacy.keepThinking')} hint={t('settings.privacy.keepThinkingHint')}>
+          <Switch aria-label={t('settings.privacy.keepThinking')} checked={!!framing?.keepReasoningTraces} disabled={!framing}
             onCheckedChange={(v) => void saveFramingPreferences({ keepReasoningTraces: v }).then((r) => setFraming(r)).catch(fail)} />
         </Row>
-        <Row label="Mirror chats to Diary" hint={mirror && !mirror.available ? 'Needs the Diary and chat organising.' : 'A copy of each chat as a Diary note.'}>
-          <Switch aria-label="Mirror chats to Diary" checked={!!mirror?.enabled} disabled={!mirror?.available}
+        <Row label={t('settings.privacy.mirror')} hint={mirror && !mirror.available ? t('settings.privacy.mirrorNeeds') : t('settings.privacy.mirrorHint')}>
+          <Switch aria-label={t('settings.privacy.mirror')} checked={!!mirror?.enabled} disabled={!mirror?.available}
             onCheckedChange={(v) => void saveVaultMirrorPreferences({ enabled: v }).then((r) => setMirror(r)).catch(fail)} />
         </Row>
       </Section>
-      <Section title="Your data" hint="Export your chats, bring chats in, choose how long chats are kept, and restore archived chats.">
-        {onOpenData && <Button variant="secondary" className="self-start" onClick={onOpenData}>Open Your data</Button>}
+      <Section title={t('settingsPage.yourData')} hint={t('settings.privacy.dataHint')}>
+        {onOpenData && <Button variant="secondary" className="self-start" onClick={onOpenData}>{t('settings.privacy.openData')}</Button>}
       </Section>
       {status && <p role="status" className="text-xs text-fg-muted">{status}</p>}
     </>
@@ -271,53 +273,54 @@ export function PrivacyPane({ onOpenData }: { onOpenData?: () => void } = {}) {
 }
 
 export function EnginePane() {
+  const t = useT();
   const { user } = useSession();
   const admin = user.role === 'admin';
   const [routing, setRouting] = useLoad(fetchRoutingDefault);
   const [reasoning, setReasoning] = useLoad(() => fetchReasoningSettings(null));
-  const [sampling, setSampling] = useLoad<{ enabled: boolean; admin: boolean }>(() => apiFetch('/api/sampling-settings').then((r) => { if (!r.ok) throw new Error('Sampling settings unavailable'); return r.json(); }));
+  const [sampling, setSampling] = useLoad<{ enabled: boolean; admin: boolean }>(() => apiFetch('/api/sampling-settings').then((r) => { if (!r.ok) throw new Error('unavailable'); return r.json(); }));
   const [roles] = useLoad(fetchAutoRoles);
   const [tick, setTick] = useState(0);
   const [models] = useLoad<InstalledModel[]>(fetchInstalledModels, [tick]);
   const [status, setStatus] = useState('');
-  const fail = (e: unknown) => setStatus(plainError(e, 'That did not save. Try again.'));
+  const fail = (e: unknown) => setStatus(plainError(e, t('common.didNotSave')));
   const put = async (url: string, body: unknown) => {
     const r = await apiFetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || 'That did not save.');
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || t('common.didNotSave'));
   };
   const mtpModels = (models ?? []).filter((m) => m.loaded && m.mtp?.supported);
   return (
     <>
-      <Section title="Model routing" hint="What answers a chat that has no model of its own.">
-        <Choice label="New chats" value={routing?.routing ?? 'auto'} disabled={!routing}
-          onChange={(v) => void putRoutingDefault(v).then((r) => { setRouting({ routing: r.routing }); setStatus('Saved.'); }).catch(fail)}
-          options={[['auto', 'Auto (Fast / Smart)'], ['manual', 'One model']] as const} />
+      <Section title={t('settings.engine.routingTitle')} hint={t('settings.engine.routingHint')}>
+        <Choice label={t('settings.engine.newChats')} value={routing?.routing ?? 'auto'} disabled={!routing}
+          onChange={(v) => void putRoutingDefault(v).then((r) => { setRouting({ routing: r.routing }); setStatus(t('settings.saved')); }).catch(fail)}
+          options={[['auto', t('settings.engine.routeAuto')], ['manual', t('settings.engine.routeManual')]] as const} />
         {roles?.roles && (
           <div className="grid grid-cols-2 gap-2 text-sm">
             {(['fast', 'smart', 'code', 'vision'] as const).filter((r) => roles.roles?.[r]).map((r) => (
-              <Row key={r} label={r[0].toUpperCase() + r.slice(1)} hint={modelDisplayName(roles.roles![r]!)}>{null}</Row>
+              <Row key={r} label={t(`settings.engine.role.${r}` as V2Key)} hint={modelDisplayName(roles.roles![r]!)}>{null}</Row>
             ))}
           </div>
         )}
       </Section>
-      <Section title="Thinking" hint={admin ? 'The effort every chat starts with; a project can override it.' : 'Set by an administrator.'}>
-        <Choice label="Default effort" value={(reasoning?.default ?? 'default') as 'default' | 'low' | 'high'} disabled={!reasoning?.admin}
-          onChange={(v) => void put('/api/reasoning-settings', { default: v }).then(() => { invalidateReasoningSettings(); setReasoning({ ...reasoning!, default: v }); setStatus('Saved.'); }).catch(fail)}
-          options={[['default', 'Auto'], ['low', 'Low'], ['high', 'High']] as const} />
+      <Section title={t('settings.engine.thinking')} hint={admin ? t('settings.engine.thinkingHint') : t('settings.engine.thinkingMember')}>
+        <Choice label={t('settings.engine.effort')} value={(reasoning?.default ?? 'default') as 'default' | 'low' | 'high'} disabled={!reasoning?.admin}
+          onChange={(v) => void put('/api/reasoning-settings', { default: v }).then(() => { invalidateReasoningSettings(); setReasoning({ ...reasoning!, default: v }); setStatus(t('settings.saved')); }).catch(fail)}
+          options={[['default', t('settings.engine.effortAuto')], ['low', t('settings.engine.effortLow')], ['high', t('settings.engine.effortHigh')]] as const} />
       </Section>
-      <Section title="Sampling">
-        <Row label="Use each model's recommended sampling" hint="Temperature and top-p from the model card.">
-          <Switch aria-label="Use each model's recommended sampling" checked={!!sampling?.enabled} disabled={!sampling?.admin}
-            onCheckedChange={(v) => void put('/api/sampling-settings', { enabled: v }).then(() => { setSampling({ ...sampling!, enabled: v }); setStatus('Saved.'); }).catch(fail)} />
+      <Section title={t('settings.engine.sampling')}>
+        <Row label={t('settings.engine.samplingLabel')} hint={t('settings.engine.samplingHint')}>
+          <Switch aria-label={t('settings.engine.samplingLabel')} checked={!!sampling?.enabled} disabled={!sampling?.admin}
+            onCheckedChange={(v) => void put('/api/sampling-settings', { enabled: v }).then(() => { setSampling({ ...sampling!, enabled: v }); setStatus(t('settings.saved')); }).catch(fail)} />
         </Row>
       </Section>
-      <Section title="Multi-token prediction (MTP)" hint="Faster replies on models that ship a draft head. Switching reloads the model.">
-        {mtpModels.length === 0 && <p className="text-xs text-fg-subtle">No loaded model supports MTP.</p>}
+      <Section title={t('settings.engine.mtpTitle')} hint={t('settings.engine.mtpHint')}>
+        {mtpModels.length === 0 && <p className="text-xs text-fg-subtle">{t('settings.engine.mtpNone')}</p>}
         {mtpModels.map((m) => (
           <Row key={m.name} label={modelDisplayName(m.name)} hint={m.mtp?.reason || undefined}>
-            <Switch aria-label={`MTP for ${modelDisplayName(m.name)}`} checked={!!m.mtp?.enabled} disabled={!admin}
+            <Switch aria-label={t('settings.engine.mtpFor', { model: modelDisplayName(m.name) })} checked={!!m.mtp?.enabled} disabled={!admin}
               onCheckedChange={(v) => void apiFetch('/api/models/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: m.name, mtp: v }) })
-                .then((r) => { if (!r.ok) throw new Error('The model did not reload.'); setStatus(v ? 'MTP on.' : 'MTP off.'); setTick((n) => n + 1); }).catch(fail)} />
+                .then((r) => { if (!r.ok) throw new Error(t('settings.engine.reloadFailed')); setStatus(v ? t('settings.engine.mtpOn') : t('settings.engine.mtpOff')); setTick((n) => n + 1); }).catch(fail)} />
           </Row>
         ))}
       </Section>

@@ -105,7 +105,7 @@ test('the address box and the account form say what is wrong in plain words', as
 test('a failed account creation shows a short server sentence, never a route name or status line', async () => {
   const m = await server.ssrLoadModule('/src/v2/lib/setup-model.ts');
   assert.equal(m.setupErrorMessage(new Error('That setup code is not right.')), 'That setup code is not right.');
-  for (const raw of ['POST /api/setup/complete failed: 403', 'HTTP 500', 'TypeError: x', 'boom']) assert.equal(m.setupErrorMessage(new Error(raw)), m.SETUP_FAILED, raw);
+  for (const raw of ['POST /api/setup/complete failed: 403', 'HTTP 500', 'TypeError: x', 'boom']) assert.equal(m.setupErrorMessage(new Error(raw)), 'The account could not be created. Check the setup code and the web address, then try again.', raw);
 });
 
 // ── 2. The gate: who may see the wizard ──────────────────────────────────────────────────────

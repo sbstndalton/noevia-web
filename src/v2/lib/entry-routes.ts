@@ -1,4 +1,4 @@
-import { codeFromSearch, isDevicePath } from './device-model';
+import { codeFromSearch, isDevicePath } from './device-route';
 
 // Old addresses (docs/qa/v2-classic-removal-plan-2026-11-29.md, "Old addresses and bookmarks"). The server answers every address classic used with this
 // page, so a saved or shared link (a chat, a project, a Settings page, an invitation) must land on the matching v2 screen. This is the whole mapping, as

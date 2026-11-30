@@ -34,7 +34,7 @@ const ssr = (p) => { if (!loaded.has(p)) loaded.set(p, server.ssrLoadModule(p));
 // ── 1. The catalogues ───────────────────────────────────────────────────────────────────────
 
 test('the v2 areas exist and are big enough that an empty comparison cannot pass', () => {
-  assert.deepEqual(areas, ['auth', 'chat', 'common', 'settings', 'shell']);
+  assert.deepEqual(areas, ['account', 'auth', 'chat', 'common', 'settings', 'setup', 'shell']);
   const total = areas.reduce((n, a) => n + Object.keys(table(a, 'en-GB')).length, 0);
   assert.ok(total > 600, `${total} strings in en-GB`);
 });
@@ -207,12 +207,12 @@ async function languageProbe() {
   const prefs = await ssr('/src/shared/user-preferences.ts');
   const reg = await ssr('/src/v2/i18n/registry.ts');
   // The areas the screens register: loaded here so their non-English parts are requested.
-  await Promise.all(['/src/v2/i18n/auth/index.ts', '/src/v2/i18n/common/index.ts', '/src/v2/i18n/shell/index.ts', '/src/v2/i18n/chat/index.ts', '/src/v2/i18n/settings/index.ts'].map(ssr));
+  await Promise.all(['/src/v2/i18n/auth/index.ts', '/src/v2/i18n/common/index.ts', '/src/v2/i18n/shell/index.ts', '/src/v2/i18n/chat/index.ts', '/src/v2/i18n/settings/index.ts', '/src/v2/i18n/account/index.ts', '/src/v2/i18n/setup/index.ts'].map(ssr));
   const setupLanguage = async (locale) => { prefs.applyPreferencesLocally({ locale }); assert.equal(await reg.whenReady(locale, 8000), true, `${locale} words arrived`); };
   return { setupLanguage, restore: async () => { prefs.applyPreferencesLocally({ locale: 'en-GB' }); }, prefs, reg };
 }
 
-const KEY_LOOKS = /^(?:auth|common|shell|rail|chat|settings|settingsPage|age)\.[A-Za-z0-9.]+$/;
+const KEY_LOOKS = /^(?:auth|common|shell|rail|chat|settings|settingsPage|age|account|setup|projects)\.[A-Za-z0-9.]+$/;
 /** Every piece of text a person could read (text nodes and the text attributes) that is a raw key. */
 function rawKeys(d) {
   const found = [];
@@ -390,6 +390,101 @@ test('a language that cannot be saved goes back to the previous one', async () =
   } finally { await lang.restore(); }
 });
 
+// ── 4b. Phase B screens in German and Norwegian: Settings pages, Devices, the setup wizard ───────────────
+
+/** Mounts `component` in the account language and checks that each catalogue key's own text in that language is on screen, that its English is not (when it differs), and that no raw key shows. */
+async function shows(lang, locale, spec) {
+  await lang.setupLanguage(locale);
+  await withDom(server, { role: spec.role || 'member', handler: spec.handler }, async (d) => {
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
+    const mod = await d.ssr(spec.module);
+    const props = spec.props || {};
+    let el = d.React.createElement(mod[spec.name], props);
+    if (spec.workspace) { const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx'); el = d.React.createElement(WorkspaceProvider, null, el); }
+    await d.mount(el);
+    await d.settle(250);
+    const text = d.text();
+    for (const key of spec.keys) {
+      const [area] = key.split('.');
+      const mine = table(area, locale)[key], en = table(area, 'en-GB')[key];
+      assert.ok(mine, `${locale} has ${key}`);
+      assert.ok(text.includes(mine), `${spec.name} ${locale}: shows "${mine}" (${key})`);
+      if (mine !== en && en.length > 8 && !mine.includes(en)) assert.ok(!text.includes(en), `${spec.name} ${locale}: no English "${en}"`);
+    }
+    assert.deepEqual(rawKeys(d), [], `${spec.name} ${locale}: no raw key`);
+  });
+}
+
+const EMPTY = () => undefined;
+const PHASE_B_SCREENS = [
+  { name: 'PrivacyPane', module: '/src/v2/shell/SettingsPanes.tsx', handler: EMPTY, keys: ['settings.privacy.organising', 'settings.privacy.acceptTags', 'settings.privacy.mirror', 'settings.privacy.dataHint'] },
+  { name: 'EnginePane', module: '/src/v2/shell/SettingsPanes.tsx', handler: EMPTY, keys: ['settings.engine.routingTitle', 'settings.engine.thinking', 'settings.engine.sampling', 'settings.engine.mtpTitle', 'settings.engine.mtpNone'] },
+  { name: 'IntegrationsPane', module: '/src/v2/shell/SettingsPanes.tsx', handler: EMPTY, keys: ['account.storage.title', 'account.conn.title', 'account.prov.title'] },
+  { name: 'DevicesPane', module: '/src/v2/shell/DevicesPane.tsx', keys: ['account.devices.connectTitle', 'account.devices.connectHint', 'account.devices.giveName', 'account.devices.appPasswordsTitle', 'account.devices.makeTitle', 'account.devices.whereUsed'],
+    handler: (rel) => (rel === '/api/profile/sharing' ? { available: true, scope: 'off', endpointScope: 'lan', cleartext: true, url: 'http://x.local/dav/sam', eligible: true } : rel === '/api/profile/app-passwords' ? { appPasswords: [] } : rel === '/api/features' ? { flags: { nativeClientAuth: false } } : undefined) },
+  { name: 'AssistantPane', module: '/src/v2/shell/AssistantPane.tsx', handler: (rel) => (rel === '/api/account/instructions' ? { text: '', style: 'default', advanced: {}, language: '', maxChars: 4000 } : undefined),
+    keys: ['account.assistant.styleTitle', 'account.assistant.preset.conciseHint', 'account.assistant.language', 'account.assistant.ownTitle', 'account.assistant.toldTitle', 'account.assistant.toldNothing', 'account.assistant.discard'] },
+  { name: 'MemoryPane', module: '/src/v2/shell/MemoryPane.tsx', handler: (rel) => (rel === '/api/account/memory' ? { memories: ['I live in Oslo'], useProjectMemories: true, maxItems: 50, maxItemChars: 300 } : undefined),
+    keys: ['account.memory.title', 'account.memory.addLabel', 'account.memory.rememberThis', 'account.memory.forgetAll', 'account.memory.useProjects', 'account.memory.footer'] },
+  { name: 'DataPane', module: '/src/v2/shell/DataPane.tsx', workspace: true, handler: EMPTY, keys: ['account.data.title', 'account.data.exportLabel', 'account.data.importLabel', 'account.data.retentionTitle', 'account.data.careful', 'account.data.archivedTitle'] },
+  { name: 'MembersPane', module: '/src/v2/shell/AdminPanes.tsx', role: 'admin', handler: (rel) => (rel === '/api/admin/users' ? { users: [{ id: 'u2', username: 'ola', displayName: 'Ola', role: 'member', disabled: false }] } : undefined),
+    keys: ['account.admin.peopleTitle', 'account.admin.recoveryLink', 'account.admin.inviteSection', 'account.admin.joinAs', 'account.admin.createInvite'] },
+  { name: 'WebAddressPane', module: '/src/v2/shell/WebAddressPane.tsx', role: 'admin', handler: (rel) => (rel === '/api/admin/web-address' ? { origin: 'https://noevia.example.com', previous: [] } : undefined),
+    keys: ['account.web.intro'] },
+  { name: 'SetupWizard', module: '/src/v2/shell/SetupWizard.tsx', props: { mode: 'fresh', onFinished() {}, onSignOut: async () => {} }, handler: EMPTY, keys: ['setup.title.welcome', 'setup.welcome', 'setup.getStarted'] },
+];
+
+for (const locale of ['de-DE', 'nb-NO']) {
+  test(`the Settings pages, Devices and the setup wizard are written in ${locale}, with no raw key and no English left on them`, async () => {
+    const lang = await languageProbe();
+    try { for (const spec of PHASE_B_SCREENS) await shows(lang, locale, spec); } finally { await lang.restore(); }
+  });
+}
+
+test('the setup wizard walks on in the account language: the account form, and the device approval page', async () => {
+  const lang = await languageProbe();
+  try {
+    await lang.setupLanguage('de-DE');
+    await withDom(server, { role: 'member', handler: EMPTY }, async (d) => {
+      const { SetupWizard } = await d.ssr('/src/v2/shell/SetupWizard.tsx');
+      await d.mount(d.React.createElement(SetupWizard, { mode: 'fresh', onFinished() {}, onSignOut: async () => {} }));
+      await d.settle(250);
+      await d.click(d.byText('button', 'Los geht’s'));
+      await d.settle(100);
+      for (const w of ['Das erste Konto erstellen', 'Einmaliger Einrichtungscode', 'Webadresse dieses Noevia', 'Konto erstellen']) assert.ok(d.text().includes(w), w);
+      assert.deepEqual(rawKeys(d), []);
+    });
+    const dm = await ssr('/src/v2/lib/device-model.ts');
+    assert.match(dm.deviceProblem(new Error('x')), /schiefgelaufen/);
+    const sm = await ssr('/src/v2/lib/setup-model.ts');
+    assert.match(sm.originAdvice('http://localhost:8021').text, /Computer/);
+    assert.match(sm.accountProblem({ setupCode: '', origin: 'https://a.example.com', username: 'x', password: 'x' }), /Einrichtungscode/);
+    // The pure rule sentences are in the language when they are called, and in English again after a switch back.
+    await lang.setupLanguage('en-GB');
+    assert.match(sm.accountProblem({ setupCode: '', origin: 'https://a.example.com', username: 'x', password: 'x' }), /one-time setup code/);
+  } finally { await lang.restore(); }
+});
+
+test('the connection, device and data helper sentences, and the import summary, follow the language', async () => {
+  const lang = await languageProbe();
+  try {
+    const conn = await ssr('/src/v2/lib/connections-model.ts');
+    const data = await ssr('/src/v2/data/account-data.ts');
+    const dev = await ssr('/src/v2/lib/devices-model.ts');
+    await lang.setupLanguage('de-DE');
+    assert.match(conn.nextcloudProblem({ code: 'nextcloudHttpsRequired' }), /sichere Adresse/);
+    assert.match(conn.nextcloudProblem({ code: 'nextcloudThrottled', retryAfter: 60 }), /in einer Minute/);
+    assert.equal(conn.modeWords('ask'), 'Zuerst fragen');
+    assert.match(data.importSummary({ imported: 2, skipped: [{ reason: 'already in this account' }], projectsCreated: 1 }), /2 Chats importiert\. 1 war bereits vorhanden\. 1 Projekt erstellt\./);
+    assert.match(dev.passwordFacts({ scope: 'lan', createdAt: Date.UTC(2026, 10, 29), lastUsedAt: null }, () => '29.11.2026'), /erstellt 29\.11\.2026 · noch nie verwendet/);
+    await lang.setupLanguage('nb-NO');
+    assert.equal(conn.modeWords('block'), 'Blokker');
+    assert.match(data.importSummary({ imported: 1, skipped: [], projectsCreated: 0 }), /Importerte 1 chat\./);
+    await lang.setupLanguage('en-GB');
+    assert.equal(conn.modeWords('block'), 'Block');
+  } finally { await lang.restore(); }
+});
+
 // ── 5. The rule that keeps converted files converted ───────────────────────────────────────
 
 /** Files whose text is fully routed through t(). A new phase adds its files here when they are converted (and `node scripts/v2-i18n-todo.cjs` shows 0 for them).
@@ -405,7 +500,13 @@ const CONVERTED = [
   { file: 'lib/context-model.ts' }, { file: 'lib/model-pick.ts' }, { file: 'lib/tools-model.ts' }, { file: 'lib/chat-attach.ts' }, { file: 'lib/route-why.ts' }, { file: 'lib/reply-stats.ts' }, { file: 'lib/sender-label.ts' },
   // The Unfinished-features switch is an administrator's developer tool (sample data), not translated: its two sentences stay English.
   { file: 'shell/SettingsDialog.tsx', allow: ['Agent workspace mode', 'How the Agents surface looks. Switch any time; it is also in the Agents header.'] },
-  { file: 'shell/SettingsPanes.tsx', only: ['PreferencesSection', 'PasskeysSection', 'LanguageSection', 'AccountPane'] },
+  { file: 'shell/SettingsPanes.tsx', only: ['PreferencesSection', 'PasskeysSection', 'LanguageSection', 'AccountPane', 'PrivacyPane', 'EnginePane', 'IntegrationsPane'] },
+  // Phase B: Settings (Devices, Assistant, Memory, Your data, Members, Features, Backups, Web address, Integrations), setup and device approval.
+  { file: 'shell/DevicesPane.tsx' }, { file: 'shell/AssistantPane.tsx' }, { file: 'shell/MemoryPane.tsx' }, { file: 'shell/DataPane.tsx' }, { file: 'shell/AdminPanes.tsx' },
+  { file: 'shell/BackupsPane.tsx' }, { file: 'shell/WebAddressPane.tsx' }, { file: 'shell/StorageSection.tsx' }, { file: 'shell/ProvidersSection.tsx' }, { file: 'shell/ChatGptSection.tsx' },
+  { file: 'shell/ConnectorsSection.tsx', allow: ['Google Drive'] },
+  { file: 'lib/connections-model.ts' }, { file: 'lib/devices-model.ts' }, { file: 'data/account-data.ts' },
+  { file: 'shell/SetupWizard.tsx' }, { file: 'shell/SetupSteps.tsx' }, { file: 'shell/DeviceApprovalPage.tsx' }, { file: 'lib/setup-model.ts' }, { file: 'lib/device-model.ts' },
 ];
 
 test('converted files hold no English sentence in JSX text, text attributes, status setters or plainError fallbacks (the rule behind phases B and C)', () => {

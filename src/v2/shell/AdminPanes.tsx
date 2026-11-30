@@ -10,11 +10,15 @@ import {
 } from '../components/ui/alert-dialog';
 import { createInvitation, createRecovery, deleteUser, fetchUsers, setUserDisabled, type AuthUser } from '../../shared/api';
 import { FEATURES_CHANGED, fetchFeatureSettings, saveFeature, type FeatureInfo } from '../../shared/features/api';
-import { t } from '../../shared/i18n';
+import { t as classicT } from '../../shared/i18n';
 import type { MessageKey } from '../../shared/i18n';
 import { useSession } from '../data/session';
 import { plainError } from '../lib/errors';
 import { Choice, Row, Section } from './SettingsPanes';
+import '../i18n/common';
+import '../i18n/account';
+import { t as tNow, useT } from '../i18n';
+import { formatDateTime } from '../i18n/format';
 
 // G13 Members and G14 Features: administrator-only Settings panes. Each pane is guarded twice: the Settings dialog
 // does not list it for anyone else, and the pane itself renders nothing (and sends no /api/admin/* request) unless
@@ -30,7 +34,7 @@ export function memberLink(kind: 'invite' | 'recovery', token: string, origin: s
 export function whenExpires(value: unknown): string {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '';
   const d = new Date(value < 1e12 ? value * 1000 : value);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? '' : formatDateTime(d.getTime());
 }
 
 interface MadeLink { title: string; hint: string; url: string; expires: string }
@@ -43,6 +47,7 @@ export function MembersPane() {
 }
 
 function Members({ selfId }: { selfId: string }) {
+  const t = useT();
   const [people, setPeople] = useState<AuthUser[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -63,7 +68,7 @@ function Members({ selfId }: { selfId: string }) {
       const { users } = await fetchUsers();
       if (mine === asked.current) { setPeople(users); setLoadError(''); }
     } catch {
-      if (mine === asked.current) setLoadError('The list of people could not be loaded. Try again.');
+      if (mine === asked.current) setLoadError(tNow('account.admin.loadFailed'));
     } finally {
       if (mine === asked.current) setLoading(false);
     }
@@ -80,7 +85,7 @@ function Members({ selfId }: { selfId: string }) {
       await action();
       setMessage({ ok: true, text: done });
       try { const { users } = await fetchUsers(); setPeople(users); setLoadError(''); }
-      catch { setMessage({ ok: true, text: `${done} The list could not be refreshed: press Reload list to check.` }); }
+      catch { setMessage({ ok: true, text: `${done} ${t('account.admin.refreshFailed')}` }); }
     } catch (e) {
       setMessage({ ok: false, text: plainError(e, failed) });
     } finally {
@@ -99,16 +104,16 @@ function Members({ selfId }: { selfId: string }) {
       const made = kind === 'invite' ? await createInvitation(role) : await createRecovery(person!.id);
       setLink({
         url: memberLink(kind, made.token, window.location.origin),
-        title: kind === 'invite' ? `Invitation link for a new ${role === 'admin' ? 'administrator' : 'member'}` : `Recovery link for ${person!.displayName}`,
+        title: kind === 'invite' ? t(role === 'admin' ? 'account.admin.inviteTitleAdmin' : 'account.admin.inviteTitleMember') : t('account.admin.recoveryTitle', { name: person!.displayName }),
         hint: kind === 'invite'
-          ? 'Send this link to the person you are inviting. It works once and stops working after 24 hours.'
-          : `Send this link to ${person!.displayName}. They open it to choose a new password. It works once, and using it signs them out everywhere.`,
+          ? t('account.admin.inviteHint')
+          : t('account.admin.recoveryHint', { name: person!.displayName }),
         expires: whenExpires(made.expiresAt),
       });
       if (kind === 'invite' && role === 'admin') setRole('member'); // an administrator link is a one-off
     } catch (e) {
       setLink(null);
-      setMessage({ ok: false, text: plainError(e, kind === 'invite' ? 'The invitation could not be made. Try again.' : 'The recovery link could not be made. Try again.') });
+      setMessage({ ok: false, text: plainError(e, kind === 'invite' ? t('account.admin.inviteFailed') : t('account.admin.recoveryFailed')) });
     } finally {
       busyNow.current = false;
       setBusy(false);
@@ -127,16 +132,16 @@ function Members({ selfId }: { selfId: string }) {
 
   return (
     <>
-      <Section title="People with access" hint="Everyone who can sign in to this Noevia.">
-        {loading && !people && <p role="status" className="text-xs text-fg-subtle">Loading people…</p>}
+      <Section title={t('account.admin.peopleTitle')} hint={t('account.admin.peopleHint')}>
+        {loading && !people && <p role="status" className="text-xs text-fg-subtle">{t('account.admin.loadingPeople')}</p>}
         {loadError && (
           <div className="flex flex-wrap items-center gap-2">
             <p role="alert" className="text-xs text-danger">{loadError}</p>
-            <Button size="sm" variant="secondary" onClick={() => void load()}>Try again</Button>
+            <Button size="sm" variant="secondary" onClick={() => void load()}>{t('common.tryAgain')}</Button>
           </div>
         )}
-        {people && people.length === 0 && <p className="text-xs text-fg-subtle">Nobody else has an account yet.</p>}
-        <ul aria-label="People" className="flex flex-col gap-2">
+        {people && people.length === 0 && <p className="text-xs text-fg-subtle">{t('account.admin.nobody')}</p>}
+        <ul aria-label={t('account.admin.peopleLabel')} className="flex flex-col gap-2">
           {(people ?? []).map((p) => (
             <li key={p.id} className="flex min-h-touch flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-surface p-3">
               {/* The name keeps one line (the full name is in the tooltip); the badges and buttons sit beside it when
@@ -146,42 +151,42 @@ function Members({ selfId }: { selfId: string }) {
                 <span className="truncate text-xs text-fg-subtle" title={`@${p.username}`}>@{p.username}</span>
               </span>
               <span className="flex w-full flex-wrap items-center justify-start gap-1.5 sm:w-auto sm:justify-end">
-                  <Badge variant="outline">{p.role === 'admin' ? 'Administrator' : 'Member'}</Badge>
-                  {p.disabled && <Badge variant="warning">Switched off</Badge>}
-                  {p.id === selfId && <Badge variant="default">You</Badge>}
+                  <Badge variant="outline">{p.role === 'admin' ? t('account.admin.roleAdmin') : t('account.admin.roleMember')}</Badge>
+                  {p.disabled && <Badge variant="warning">{t('account.admin.switchedOff')}</Badge>}
+                  {p.id === selfId && <Badge variant="default">{t('account.admin.you')}</Badge>}
                   {p.id !== selfId && (
                     <>
-                      <Button size="sm" variant="secondary" disabled={busy} aria-label={`Make a recovery link for ${p.displayName || p.username}`} onClick={() => void makeLink('recovery', p)}>Recovery link</Button>
+                      <Button size="sm" variant="secondary" disabled={busy} aria-label={t('account.admin.recoveryFor', { name: p.displayName || p.username })} onClick={() => void makeLink('recovery', p)}>{t('account.admin.recoveryLink')}</Button>
                       {p.disabled
-                        ? <Button size="sm" variant="secondary" disabled={busy} aria-label={`Switch ${p.displayName || p.username} back on`} onClick={() => void run(() => setUserDisabled(p.id, false), `${p.displayName || p.username} can sign in again.`, 'That did not save. Try again.')}>Switch on</Button>
-                        : <Button size="sm" variant="secondary" disabled={busy} aria-label={`Switch ${p.displayName || p.username} off`} onClick={() => setConfirm({ kind: 'disable', person: p })}>Switch off</Button>}
-                      <Button size="sm" variant="outline" className="border-danger text-danger hover:bg-hover" disabled={busy} aria-label={`Remove ${p.displayName || p.username}`} onClick={() => { setTyped(''); setConfirm({ kind: 'remove', person: p }); }}>Remove</Button>
+                        ? <Button size="sm" variant="secondary" disabled={busy} aria-label={t('account.admin.switchBackOn', { name: p.displayName || p.username })} onClick={() => void run(() => setUserDisabled(p.id, false), t('account.admin.canSignIn', { name: p.displayName || p.username }), t('common.didNotSave'))}>{t('account.admin.switchOn')}</Button>
+                        : <Button size="sm" variant="secondary" disabled={busy} aria-label={t('account.admin.switchOffFor', { name: p.displayName || p.username })} onClick={() => setConfirm({ kind: 'disable', person: p })}>{t('account.admin.switchOff')}</Button>}
+                      <Button size="sm" variant="outline" className="border-danger text-danger hover:bg-hover" disabled={busy} aria-label={t('account.admin.removeFor', { name: p.displayName || p.username })} onClick={() => { setTyped(''); setConfirm({ kind: 'remove', person: p }); }}>{t('common.remove')}</Button>
                     </>
                   )}
               </span>
             </li>
           ))}
         </ul>
-        <Button size="sm" variant="ghost" className="self-start" disabled={loading || busy} onClick={() => void load()}>{loading ? 'Loading…' : 'Reload list'}</Button>
+        <Button size="sm" variant="ghost" className="self-start" disabled={loading || busy} onClick={() => void load()}>{loading ? t('common.loading') : t('account.admin.reload')}</Button>
       </Section>
 
-      <Section title="Invite someone" hint="Make a one-time link. Whoever opens it picks their own username and password.">
-        <Choice label="They join as" value={role} disabled={busy} onChange={setRole} options={[['member', 'Member'], ['admin', 'Administrator']] as const} />
-        <Button variant="secondary" className="self-start" disabled={busy || loading} onClick={() => void makeLink('invite')}>Create invitation link</Button>
+      <Section title={t('account.admin.inviteSection')} hint={t('account.admin.inviteSectionHint')}>
+        <Choice label={t('account.admin.joinAs')} value={role} disabled={busy} onChange={setRole} options={[['member', t('account.admin.roleMember')], ['admin', t('account.admin.roleAdmin')]] as const} />
+        <Button variant="secondary" className="self-start" disabled={busy || loading} onClick={() => void makeLink('invite')}>{t('account.admin.createInvite')}</Button>
       </Section>
 
       {link && (
         <section aria-label={link.title} className="flex flex-col gap-2 rounded-lg border border-brand p-3">
           <h3 className="text-sm font-medium text-fg">{link.title}</h3>
           <p className="text-xs text-fg-muted">{link.hint}</p>
-          <p className="text-xs text-warning">This link is shown only here and only now. Copy it before you close this page.</p>
+          <p className="text-xs text-warning">{t('account.admin.linkOnce')}</p>
           <div className="flex items-center gap-2">
-            <Input readOnly value={link.url} aria-label="The link" onFocus={(e) => e.currentTarget.select()} />
-            <Button variant="secondary" onClick={() => void copyLink()}>{copy === 'done' ? <Check className="text-success" /> : <Copy />} {copy === 'done' ? 'Copied' : 'Copy link'}</Button>
+            <Input readOnly value={link.url} aria-label={t('account.admin.theLink')} onFocus={(e) => e.currentTarget.select()} />
+            <Button variant="secondary" onClick={() => void copyLink()}>{copy === 'done' ? <Check className="text-success" /> : <Copy />} {copy === 'done' ? t('common.copied') : t('account.admin.copyLink')}</Button>
           </div>
-          {copy === 'failed' && <p role="alert" className="text-xs text-danger">Could not copy it automatically. Select the link above and copy it by hand.</p>}
-          {link.expires && <p className="text-xs text-fg-subtle">Expires {link.expires}.</p>}
-          <Button size="sm" variant="ghost" className="self-start" onClick={() => { setLink(null); setCopy('idle'); }}>I have copied it</Button>
+          {copy === 'failed' && <p role="alert" className="text-xs text-danger">{t('account.admin.copyFailed')}</p>}
+          {link.expires && <p className="text-xs text-fg-subtle">{t('account.admin.expires', { when: link.expires })}</p>}
+          <Button size="sm" variant="ghost" className="self-start" onClick={() => { setLink(null); setCopy('idle'); }}>{t('account.admin.copiedIt')}</Button>
         </section>
       )}
 
@@ -190,21 +195,21 @@ function Members({ selfId }: { selfId: string }) {
       <AlertDialog open={!!confirm} onOpenChange={(o) => { if (!o) closeConfirm(); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm?.kind === 'remove' ? `Remove ${person?.displayName || person?.username}?` : `Switch off ${person?.displayName || person?.username}?`}</AlertDialogTitle>
+            <AlertDialogTitle>{confirm?.kind === 'remove' ? t('account.admin.removeTitle', { name: person?.displayName || person?.username || '' }) : t('account.admin.switchOffTitle', { name: person?.displayName || person?.username || '' })}</AlertDialogTitle>
             <AlertDialogDescription>
               {confirm?.kind === 'remove'
-                ? `This permanently deletes the account @${person?.username}. They can no longer sign in, and this cannot be undone. Files kept in connected storage are not deleted.`
-                : `${person?.displayName || person?.username} (@${person?.username}) will be signed out and cannot sign in until you switch them back on. Nothing of theirs is deleted.`}
+                ? t('account.admin.removeBody', { username: person?.username ?? '' })
+                : t('account.admin.switchOffBody', { name: person?.displayName || person?.username || '', username: person?.username ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {confirm?.kind === 'remove' && (
             <label className="flex flex-col gap-1.5 text-xs text-fg-muted">
-              Type {person?.username} to confirm
+              {t('account.admin.typeToConfirm', { username: person?.username ?? '' })}
               <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
             </label>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({ variant: 'destructive' })}
               disabled={!typedOk}
@@ -212,11 +217,11 @@ function Members({ selfId }: { selfId: string }) {
                 const c = confirm;
                 if (!c) return;
                 const name = c.person.displayName || c.person.username;
-                if (c.kind === 'remove') void run(() => deleteUser(c.person.id, c.person.username), `${name} was removed.`, 'That person could not be removed. Try again.');
-                else void run(() => setUserDisabled(c.person.id, true), `${name} is switched off.`, 'That did not save. Try again.');
+                if (c.kind === 'remove') void run(() => deleteUser(c.person.id, c.person.username), t('account.admin.removed', { name }), t('account.admin.removeFailed'));
+                else void run(() => setUserDisabled(c.person.id, true), t('account.admin.isOff', { name }), t('common.didNotSave'));
               }}
             >
-              {confirm?.kind === 'remove' ? 'Remove for good' : 'Switch off'}
+              {confirm?.kind === 'remove' ? t('account.admin.removeForGood') : t('account.admin.switchOff')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -226,7 +231,7 @@ function Members({ selfId }: { selfId: string }) {
 }
 
 /** The catalogue's wording for a server id, or the server's English when this build has none. */
-const worded = (key: string, fallback: string): string => { const text = t(key as MessageKey); return text === key ? fallback : text; };
+const worded = (key: string, fallback: string): string => { const text = classicT(key as MessageKey); return text === key ? fallback : text; };
 
 export function FeaturesPane() {
   const { user } = useSession();
@@ -235,6 +240,7 @@ export function FeaturesPane() {
 }
 
 function Features() {
+  const t = useT();
   const [features, setFeatures] = useState<FeatureInfo[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -244,7 +250,7 @@ function Features() {
     const mine = ++asked.current;
     fetchFeatureSettings()
       .then((f) => { if (mine === asked.current) { setFeatures(f); setError(''); } })
-      .catch(() => { if (mine === asked.current) setError('The feature list could not be loaded. Try again.'); });
+      .catch(() => { if (mine === asked.current) setError(tNow('account.admin.featuresFailed')); });
   }, []);
   useEffect(() => { load(); return () => { asked.current += 1; }; }, [load]);
 
@@ -257,7 +263,7 @@ function Features() {
       setFeatures((list) => list?.map((x) => (x.name === saved.name ? saved : x)) ?? null);
       window.dispatchEvent(new Event(FEATURES_CHANGED));
     } catch (e) {
-      setError(plainError(e, `${worded(`features.item.${f.id ?? f.name}.label`, f.label)} could not be changed. Try again.`));
+      setError(plainError(e, t('account.admin.featureChangeFailed', { name: worded(`features.item.${f.id ?? f.name}.label`, f.label) })));
     } finally { setBusy(''); }
   };
 
@@ -266,12 +272,12 @@ function Features() {
     const label = worded(`features.item.${id}.label`, f.label);
     const unavailableKey = f.unavailableId === 'decisionSetup' ? 'features.unavailable.decisionSetupModels' : `features.unavailable.${f.unavailableId}`;
     const unavailable = f.unavailable ? (f.unavailableId ? worded(unavailableKey, f.unavailable) : f.unavailable) : '';
-    const status = busy === f.name ? 'Saving…' : unavailable || (f.locked ? 'Set by how this server was installed, so it cannot be changed here.' : '');
+    const status = busy === f.name ? t('common.saving') : unavailable || (f.locked ? t('account.admin.locked') : '');
     return (
       <Row key={f.name} label={label} hint={[worded(`features.item.${id}.description`, f.description), status].filter(Boolean).join(' ')}>
         <span className="flex flex-col items-end gap-1">
           <Switch aria-label={label} checked={f.enabled} disabled={f.locked || !!busy || (!!f.unavailable && !f.enabled)} onCheckedChange={() => void toggle(f)} />
-          {f.pendingRestart && <span role="status" className="text-xs text-warning">Saved. Restart the server to apply this.</span>}
+          {f.pendingRestart && <span role="status" className="text-xs text-warning">{t('account.admin.restart')}</span>}
         </span>
       </Row>
     );
@@ -281,23 +287,23 @@ function Features() {
 
   return (
     <>
-      <Section title="Server features" hint="Optional abilities for everyone on this server. These are saved on the server, so they apply to every person and every device.">
-        {!features && !error && <p role="status" className="text-xs text-fg-subtle">Loading features…</p>}
-        {features && regular.length === 0 && <p className="text-xs text-fg-subtle">This server has no optional features to switch.</p>}
+      <Section title={t('account.admin.featuresTitle')} hint={t('account.admin.featuresHint')}>
+        {!features && !error && <p role="status" className="text-xs text-fg-subtle">{t('account.admin.loadingFeatures')}</p>}
+        {features && regular.length === 0 && <p className="text-xs text-fg-subtle">{t('account.admin.noFeatures')}</p>}
         {regular}
       </Section>
       {experiments.length > 0 && (
-        <Section title="Experiments" hint="Try different behaviour for everyone on this server. Each one says what it changes. Switch it off to go back to how Noevia normally works.">
+        <Section title={t('account.admin.experiments')} hint={t('account.admin.experimentsHint')}>
           {experiments}
         </Section>
       )}
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-xs text-danger">{error}</p>
-          {!features && <Button size="sm" variant="secondary" onClick={load}>Try again</Button>}
+          {!features && <Button size="sm" variant="secondary" onClick={load}>{t('common.tryAgain')}</Button>}
         </div>
       )}
-      <p className="text-xs text-fg-subtle">These switches are for the whole server. The separate &quot;Show unfinished features&quot; switch under Advanced only changes this browser.</p>
+      <p className="text-xs text-fg-subtle">{t('account.admin.featuresFooter')}</p>
     </>
   );
 }

@@ -10,7 +10,10 @@ import {
 } from '../components/ui/alert-dialog';
 import { SessionContext } from '../data/session';
 import { useFeature } from '../data/features';
-import { CHATGPT_FAILURES, pollDelayMs } from '../lib/connections-model';
+import { chatgptFailure, pollDelayMs } from '../lib/connections-model';
+import '../i18n/common';
+import '../i18n/account';
+import { t as tNow, useT } from '../i18n';
 import { Row, Section } from './settings-ui';
 
 // G12 Sign in with ChatGPT: use a ChatGPT plan as a cloud model service. Administrators only, and only while the server's chatgptOAuth
@@ -23,6 +26,7 @@ import { Row, Section } from './settings-ui';
 const note = 'text-xs text-fg-subtle';
 
 export function ChatGptCard({ onChanged }: { onChanged?: () => void }) {
+  const t = useT();
   const [status, setStatus] = useState<ChatGptStatus | null>(null);
   const [login, setLogin] = useState<ChatGptDeviceLogin | null>(null);
   const [models, setModels] = useState<string[]>([]);
@@ -33,7 +37,7 @@ export function ChatGptCard({ onChanged }: { onChanged?: () => void }) {
   const loginRef = useRef<ChatGptDeviceLogin | null>(null);
   const stop = () => { if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; } };
   const loadStatus = useCallback(async () => {
-    try { setStatus(await fetchChatGptStatus()); setError(''); } catch (e) { setError(plainError(e, 'ChatGPT could not be checked right now. Try again.')); }
+    try { setStatus(await fetchChatGptStatus()); setError(''); } catch (e) { setError(plainError(e, tNow('account.gpt.checkFailed'))); }
   }, []);
   useEffect(() => {
     void loadStatus();
@@ -50,16 +54,16 @@ export function ChatGptCard({ onChanged }: { onChanged?: () => void }) {
       try {
         const r = await pollChatGptLogin(current.loginId);
         if (r.state === 'connected') { loginRef.current = null; setLogin(null); await loadStatus(); onChanged?.(); return; }
-        if (r.state === 'expired') { loginRef.current = null; setLogin(null); setError(CHATGPT_FAILURES.expired); return; }
+        if (r.state === 'expired') { loginRef.current = null; setLogin(null); setError(chatgptFailure('expired')); return; }
         poll(current, pollDelayMs(r.interval, current.interval));
-      } catch (e) { loginRef.current = null; setLogin(null); setError(plainError(e, CHATGPT_FAILURES.failed)); }
+      } catch (e) { loginRef.current = null; setLogin(null); setError(plainError(e, chatgptFailure('failed'))); }
     }, delay);
   };
   const start = async () => {
     if (busy) return;
     setBusy(true); setError('');
     try { const l = await startChatGptLogin(); loginRef.current = l; setLogin(l); poll(l, pollDelayMs(l.interval, 5)); }
-    catch (e) { setError(plainError(e, CHATGPT_FAILURES.start)); } finally { setBusy(false); }
+    catch (e) { setError(plainError(e, chatgptFailure('start'))); } finally { setBusy(false); }
   };
   const cancel = async () => {
     stop();
@@ -70,36 +74,36 @@ export function ChatGptCard({ onChanged }: { onChanged?: () => void }) {
   const disconnect = async () => {
     if (busy) return;
     setBusy(true); setError('');
-    try { await disconnectChatGpt(); await loadStatus(); onChanged?.(); } catch (e) { setError(plainError(e, CHATGPT_FAILURES.disconnect)); } finally { setBusy(false); }
+    try { await disconnectChatGpt(); await loadStatus(); onChanged?.(); } catch (e) { setError(plainError(e, chatgptFailure('disconnect'))); } finally { setBusy(false); }
   };
   const state = status?.state;
   const who = [status?.account?.email, status?.account?.plan].filter(Boolean).join(' · ');
   return (
     <>
-      <Row label={state === 'connected' ? 'Connected' : state === 'reconnect' ? 'Needs to sign in again' : status ? 'Not connected' : error ? 'Not available' : 'Loading…'}
-        hint={state === 'connected' ? who || 'Your ChatGPT account' : 'Chats you send to it go to OpenAI, outside this server, and count against your ChatGPT plan.'}>
-        {!login && state !== 'connected' && status && <Button size="sm" variant="brand" disabled={busy} onClick={() => void start()}>{busy ? 'Starting…' : state === 'reconnect' ? 'Sign in again' : 'Sign in with ChatGPT'}</Button>}
-        {!login && (state === 'connected' || state === 'reconnect') && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmOff(true)}>Disconnect</Button>}
+      <Row label={state === 'connected' ? t('account.conn.badgeConnected') : state === 'reconnect' ? t('account.conn.badgeError') : status ? t('account.conn.badgeDisconnected') : error ? t('account.storage.notAvailable') : t('common.loading')}
+        hint={state === 'connected' ? who || t('account.gpt.yourAccount') : t('account.gpt.goesToOpenAi')}>
+        {!login && state !== 'connected' && status && <Button size="sm" variant="brand" disabled={busy} onClick={() => void start()}>{busy ? t('account.backups.starting') : state === 'reconnect' ? t('account.storage.signInAgain') : t('account.gpt.signIn')}</Button>}
+        {!login && (state === 'connected' || state === 'reconnect') && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmOff(true)}>{t('account.backups.disconnect')}</Button>}
       </Row>
       {login && (
         <div role="status" aria-live="polite" className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
-          <p className="text-sm text-fg">1. Open <a className="text-brand underline-offset-4 hover:underline" href={login.verificationUrl} target="_blank" rel="noopener noreferrer">OpenAI's sign-in page <ExternalLink className="inline size-3" aria-hidden /></a></p>
-          <p className="text-sm text-fg">2. Type this code there: <output aria-label="ChatGPT code" className="font-mono text-lg tracking-widest">{login.userCode}</output></p>
-          <p className={note}>Waiting for you to approve it. This page updates by itself when you have.</p>
-          <Button variant="outline" className="self-start" onClick={() => void cancel()}>Cancel</Button>
+          <p className="text-sm text-fg">{t('account.gpt.step1')} <a className="text-brand underline-offset-4 hover:underline" href={login.verificationUrl} target="_blank" rel="noopener noreferrer">{t('account.gpt.openPage')} <ExternalLink className="inline size-3" aria-hidden /></a></p>
+          <p className="text-sm text-fg">{t('account.gpt.step2')} <output aria-label={t('account.gpt.codeLabel')} className="font-mono text-lg tracking-widest">{login.userCode}</output></p>
+          <p className={note}>{t('account.gpt.waiting')}</p>
+          <Button variant="outline" className="self-start" onClick={() => void cancel()}>{t('common.cancel')}</Button>
         </div>
       )}
-      {state === 'connected' && models.length > 0 && <p className={note}>Models available: {models.slice(0, 8).join(', ')}{models.length > 8 ? '…' : ''}</p>}
+      {state === 'connected' && models.length > 0 && <p className={note}>{t('account.gpt.models', { models: `${models.slice(0, 8).join(', ')}${models.length > 8 ? '…' : ''}` })}</p>}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <AlertDialog open={confirmOff} onOpenChange={setConfirmOff}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Disconnect ChatGPT?</AlertDialogTitle>
-            <AlertDialogDescription>Noevia will forget the ChatGPT sign-in. Chats that use it will stop working until you sign in again. Your ChatGPT account itself is not changed.</AlertDialogDescription>
+            <AlertDialogTitle>{t('account.gpt.disconnectTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('account.gpt.disconnectBody')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it connected</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => void disconnect()}>Disconnect</AlertDialogAction>
+            <AlertDialogCancel>{t('account.conn.keepConnected')}</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => void disconnect()}>{t('account.backups.disconnect')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -109,11 +113,12 @@ export function ChatGptCard({ onChanged }: { onChanged?: () => void }) {
 
 /** Shown to an administrator while the server's chatgptOAuth switch is on; otherwise nothing is rendered and nothing is asked. */
 export function ChatGptSection({ onChanged }: { onChanged?: () => void }) {
+  const t = useT();
   const isAdmin = useContext(SessionContext)?.user.role === 'admin';
   const { on } = useFeature('chatgptOAuth');
   if (!isAdmin || !on) return null;
   return (
-    <Section title="ChatGPT subscription" hint="Use your ChatGPT plan as a cloud model service.">
+    <Section title={t('account.gpt.title')} hint={t('account.gpt.hint')}>
       <ChatGptCard onChanged={onChanged} />
     </Section>
   );

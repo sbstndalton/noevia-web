@@ -8,7 +8,7 @@ import { ShellContext } from '../shell/shell-context';
 import { Confirm, SecretRow } from '../shell/DevicesPane';
 import { disableSharing, enableSharing, fetchSharing, type Sharing } from '../data/devices-api';
 import { createConnector, listConnectors, revokeConnector, type Connector, type MadeConnector } from '../data/diary-api';
-import { SHARING_FAILED, connectState, needsCleartextOk } from '../lib/devices-model';
+import { sharingFailed, connectState, needsCleartextOk } from '../lib/devices-model';
 
 const note = 'text-xs text-fg-subtle';
 const day = (ms: number) => new Date(ms).toLocaleDateString(appLocale(), { dateStyle: 'medium' });
@@ -47,7 +47,7 @@ function SharingSection() {
   const load = useCallback(async () => {
     setLoadError('');
     try { const s = await fetchSharing(); if (live.current) setSharing(s); }
-    catch { if (live.current) setLoadError(SHARING_FAILED); }
+    catch { if (live.current) setLoadError(sharingFailed()); }
   }, []);
   // Read when the tab opens and again when the window comes back into view: sharing can be switched on in Settings meanwhile.
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { setupStatus } from '../../shared/api';
-import { setupNeed, type SetupNeed } from '../lib/setup-model';
+import { setupNeed, type SetupNeed } from '../lib/setup-core';
 
 // B3: the one read that decides whether the first-run wizard may be shown. It is the same GET /api/setup/status classic
 // reads on every page load. Anything other than an explicit `configured: false` (a failed read, an empty answer, a page

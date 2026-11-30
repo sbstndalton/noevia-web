@@ -11,6 +11,9 @@ import { editOutcome, isCommitKey } from '../../shared/memory-edit';
 import { fetchAccountMemory, saveAccountMemory, type AccountMemory } from '../data/account-data';
 import { plainError } from '../lib/errors';
 import { Row, Section } from './settings-ui';
+import '../i18n/common';
+import '../i18n/account';
+import { t as tNow, useT } from '../i18n';
 
 // G3 Memory: what the assistant remembers about the signed-in person (GET and PUT /api/account/memory, classic's
 // MemorySettings). For every member. Only lines the person wrote are remembered: nothing is added automatically,
@@ -21,12 +24,8 @@ import { Row, Section } from './settings-ui';
 type Confirm = { kind: 'forget'; index: number } | { kind: 'clear' } | { kind: 'project-forget'; projectId: string; index: number } | { kind: 'project-clear'; projectId: string };
 interface ProjectMemory { id: string; name: string; memories: string[] }
 
-const LOAD_FAILED = 'What the assistant remembers could not be loaded. Try again.';
-const SAVE_FAILED = 'That did not save. What the assistant remembers is unchanged. Try again.';
-const PROJECTS_FAILED = 'What your projects remember could not be loaded. Try again.';
-const projectSaveFailed = (name: string) => `That did not save, so what ${name} remembers is unchanged. Try again.`;
-
 export function MemoryPane() {
+  const t = useT();
   const [memory, setMemory] = useState<AccountMemory | null>(null);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -54,7 +53,7 @@ export function MemoryPane() {
       const m = await fetchAccountMemory();
       if (mine === asked.current) { setMemory(m); setLoadError(''); }
     } catch {
-      if (mine === asked.current) setLoadError(LOAD_FAILED);
+      if (mine === asked.current) setLoadError(tNow('account.memory.loadFailed'));
     } finally {
       if (mine === asked.current) setLoading(false);
     }
@@ -72,7 +71,7 @@ export function MemoryPane() {
       setMessage({ ok: true, text: done });
       return true;
     } catch (e) {
-      setMessage({ ok: false, text: plainError(e, SAVE_FAILED) });
+      setMessage({ ok: false, text: plainError(e, t('account.memory.saveFailed')) });
       return false;
     } finally {
       busyNow.current = false;
@@ -89,14 +88,14 @@ export function MemoryPane() {
   const add = async () => {
     const text = adding.replace(/\s+/g, ' ').trim();
     if (!text || !memory || full) return;
-    if (await write([...lines, text], useProject, 'Remembered. The assistant will use it in every chat.')) setAdding('');
+    if (await write([...lines, text], useProject, t('account.memory.remembered'))) setAdding('');
   };
   const saveEdit = async () => {
     if (!editing || !memory) return;
     const outcome = editOutcome(editing.text);
     // An emptied edit is a forget: ask first rather than deleting silently.
     if (outcome.kind === 'confirm-forget') { setConfirm({ kind: 'forget', index: editing.index }); return; }
-    if (await write(lines.map((m, i) => (i === editing.index ? outcome.text : m)), useProject, 'Updated.')) setEditing(null);
+    if (await write(lines.map((m, i) => (i === editing.index ? outcome.text : m)), useProject, t('account.memory.updated'))) setEditing(null);
   };
   const forgetLine = confirm?.kind === 'forget' ? lines[confirm.index] ?? '' : '';
   const withProjects = (projects ?? []).filter((p) => p.memories.length);
@@ -115,7 +114,7 @@ export function MemoryPane() {
       setMessage({ ok: true, text: done });
       return true;
     } catch {
-      setMessage({ ok: false, text: projectSaveFailed(project.name) });
+      setMessage({ ok: false, text: t('account.memory.projectSaveFailed', { name: project.name }) });
       return false;
     } finally {
       busyNow.current = false;
@@ -125,27 +124,27 @@ export function MemoryPane() {
 
   return (
     <>
-      <Section title="What the assistant remembers about you" hint="Short facts you chose to give it, such as how you like to be addressed. Only what you write here is remembered: nothing is added automatically.">
-        {loading && !memory && <p role="status" className="text-xs text-fg-subtle">Loading…</p>}
+      <Section title={t('account.memory.title')} hint={t('account.memory.hint')}>
+        {loading && !memory && <p role="status" className="text-xs text-fg-subtle">{t('common.loading')}</p>}
         {loadError && (
           <div className="flex flex-wrap items-center gap-2">
             <p role="alert" className="text-xs text-danger">{loadError}</p>
-            <Button size="sm" variant="secondary" disabled={loading} onClick={() => void load()}>Try again</Button>
+            <Button size="sm" variant="secondary" disabled={loading} onClick={() => void load()}>{t('common.tryAgain')}</Button>
           </div>
         )}
         {memory && lines.length === 0 && (
           <p className="rounded-lg border border-border bg-surface p-3 text-sm text-fg-muted">
-            Nothing is remembered yet. Add a line below, for example &quot;I live in Oslo&quot; or &quot;I prefer metric units&quot;, and the assistant will use it in every chat.
+            {t('account.memory.empty')}
           </p>
         )}
         {memory && lines.length > 0 && (
-          <ul aria-label="What the assistant remembers" className="flex flex-col gap-2">
+          <ul aria-label={t('account.memory.listLabel')} className="flex flex-col gap-2">
             {lines.map((line, i) => (
               <li key={`${i}:${line}`}>
                 {editing?.index === i ? (
                   <div className="flex flex-wrap items-center gap-2 rounded-lg border border-brand bg-surface p-3">
                     <Input
-                      aria-label="Edit this line"
+                      aria-label={t('account.memory.editThis')}
                       className="min-w-0 flex-1"
                       value={editing.text}
                       maxLength={maxChars}
@@ -157,14 +156,14 @@ export function MemoryPane() {
                         if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); }
                       }}
                     />
-                    <Button size="sm" variant="brand" disabled={busy} onClick={() => void saveEdit()}>Save</Button>
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(null)}>Cancel</Button>
+                    <Button size="sm" variant="brand" disabled={busy} onClick={() => void saveEdit()}>{t('common.save')}</Button>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
                   </div>
                 ) : (
                   <Row label={line}>
                     <span className="flex shrink-0 gap-1.5">
-                      <Button size="sm" variant="secondary" disabled={busy} aria-label={`Edit: ${line}`} onClick={() => setEditing({ index: i, text: line })}>Edit</Button>
-                      <Button size="sm" variant="outline" className="border-danger text-danger hover:bg-hover" disabled={busy} aria-label={`Forget: ${line}`} onClick={() => setConfirm({ kind: 'forget', index: i })}>Forget</Button>
+                      <Button size="sm" variant="secondary" disabled={busy} aria-label={t('account.memory.editLine', { line })} onClick={() => setEditing({ index: i, text: line })}>{t('common.edit')}</Button>
+                      <Button size="sm" variant="outline" className="border-danger text-danger hover:bg-hover" disabled={busy} aria-label={t('account.memory.forgetLine', { line })} onClick={() => setConfirm({ kind: 'forget', index: i })}>{t('account.memory.forget')}</Button>
                     </span>
                   </Row>
                 )}
@@ -175,82 +174,82 @@ export function MemoryPane() {
         {memory && (
           <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
             <label className="flex flex-col gap-1.5 text-sm">
-              <span className="text-xs text-fg-muted">Add something to remember</span>
+              <span className="text-xs text-fg-muted">{t('account.memory.addLabel')}</span>
               <span className="flex gap-2">
-                <Input value={adding} maxLength={maxChars} disabled={busy || full} placeholder="I prefer metric units" onChange={(e) => setAdding(e.target.value)} />
-                <Button type="submit" variant="secondary" disabled={busy || full || !adding.trim()}>Remember this</Button>
+                <Input value={adding} maxLength={maxChars} disabled={busy || full} placeholder={t('account.memory.addPlaceholder')} onChange={(e) => setAdding(e.target.value)} />
+                <Button type="submit" variant="secondary" disabled={busy || full || !adding.trim()}>{t('account.memory.rememberThis')}</Button>
               </span>
             </label>
-            <p className="text-xs text-fg-subtle">{lines.length} of {maxItems} lines used{full ? '. To add more, forget a line first.' : '.'}</p>
+            <p className="text-xs text-fg-subtle">{full ? t('account.memory.usedFull', { count: lines.length, max: maxItems }) : t('account.memory.used', { count: lines.length, max: maxItems })}</p>
           </form>
         )}
         {memory && lines.length > 0 && (
-          <Button variant="outline" className="self-start border-danger text-danger hover:bg-hover" disabled={busy} onClick={() => setConfirm({ kind: 'clear' })}>Forget everything…</Button>
+          <Button variant="outline" className="self-start border-danger text-danger hover:bg-hover" disabled={busy} onClick={() => setConfirm({ kind: 'clear' })}>{t('account.memory.forgetAll')}</Button>
         )}
         {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-xs text-fg-muted' : 'text-xs text-danger'}>{message.text}</p>}
       </Section>
 
-      <Section title="Projects" hint="A project can keep its own lines. They are sent only in that project's chats, and the list above does not clear them.">
-        <Row label="Also use what my projects remember" hint={useProject ? 'On: lines kept in a project are sent in that project’s chats.' : 'Off: project lines are not sent. They are kept, not deleted.'}>
-          <Switch aria-label="Also use what my projects remember" checked={useProject} disabled={!memory || busy}
-            onCheckedChange={(v) => void write(lines, v, v ? 'Project lines are used again.' : 'Project lines are no longer sent.')} />
+      <Section title={t('account.memory.projectsTitle')} hint={t('account.memory.projectsHint')}>
+        <Row label={t('account.memory.useProjects')} hint={useProject ? t('account.memory.useProjectsOn') : t('account.memory.useProjectsOff')}>
+          <Switch aria-label={t('account.memory.useProjects')} checked={useProject} disabled={!memory || busy}
+            onCheckedChange={(v) => void write(lines, v, v ? t('account.memory.projectsUsed') : t('account.memory.projectsNotSent'))} />
         </Row>
-        {projects === null && !projectsError && <p role="status" className="text-xs text-fg-subtle">Loading your projects…</p>}
+        {projects === null && !projectsError && <p role="status" className="text-xs text-fg-subtle">{t('account.memory.loadingProjects')}</p>}
         {projectsError && (
           <div className="flex flex-wrap items-center gap-2">
-            <p role="alert" className="text-xs text-danger">{PROJECTS_FAILED}</p>
-            <Button size="sm" variant="secondary" onClick={loadProjects}>Try again</Button>
+            <p role="alert" className="text-xs text-danger">{t('account.memory.projectsFailed')}</p>
+            <Button size="sm" variant="secondary" onClick={loadProjects}>{t('common.tryAgain')}</Button>
           </div>
         )}
-        {projects !== null && !projectsError && withProjects.length === 0 && <p className="text-xs text-fg-subtle">None of your projects remembers anything yet.</p>}
+        {projects !== null && !projectsError && withProjects.length === 0 && <p className="text-xs text-fg-subtle">{t('account.memory.noProjectLines')}</p>}
         {withProjects.map((p) => (
-          <div key={p.id} role="group" aria-label={`What ${p.name} remembers`} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border p-3">
-            <h4 className="min-w-0 truncate text-sm font-medium text-fg">{p.name}{!useProject && <span className="text-xs font-normal text-fg-subtle"> · not being sent</span>}</h4>
-            <ul aria-label={`Lines ${p.name} remembers`} className="flex flex-col gap-2">
+          <div key={p.id} role="group" aria-label={t('account.memory.projectRemembers', { name: p.name })} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border p-3">
+            <h4 className="min-w-0 truncate text-sm font-medium text-fg">{p.name}{!useProject && <span className="text-xs font-normal text-fg-subtle"> · {t('account.memory.notBeingSent')}</span>}</h4>
+            <ul aria-label={t('account.memory.projectLines', { name: p.name })} className="flex flex-col gap-2">
               {p.memories.map((line, i) => (
                 <li key={`${i}:${line}`}>
                   <Row label={line}>
-                    <Button size="sm" variant="outline" className="shrink-0 border-danger text-danger hover:bg-hover" disabled={busy} aria-label={`Forget in ${p.name}: ${line}`} onClick={() => setConfirm({ kind: 'project-forget', projectId: p.id, index: i })}>Forget</Button>
+                    <Button size="sm" variant="outline" className="shrink-0 border-danger text-danger hover:bg-hover" disabled={busy} aria-label={t('account.memory.forgetInProject', { name: p.name, line })} onClick={() => setConfirm({ kind: 'project-forget', projectId: p.id, index: i })}>{t('account.memory.forget')}</Button>
                   </Row>
                 </li>
               ))}
             </ul>
-            <Button size="sm" variant="outline" className="self-start border-danger text-danger hover:bg-hover" disabled={busy} onClick={() => setConfirm({ kind: 'project-clear', projectId: p.id })}>Clear {p.name}…</Button>
+            <Button size="sm" variant="outline" className="self-start border-danger text-danger hover:bg-hover" disabled={busy} onClick={() => setConfirm({ kind: 'project-clear', projectId: p.id })}>{t('account.memory.clearProject', { name: p.name })}</Button>
           </div>
         ))}
       </Section>
 
-      <p className="text-xs text-fg-subtle">Forgetting stops a line being sent with new messages. Replies already written are not changed. The Diary is separate and is never given this list.</p>
+      <p className="text-xs text-fg-subtle">{t('account.memory.footer')}</p>
 
       <AlertDialog open={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm?.kind === 'clear' ? 'Forget everything?' : confirm?.kind === 'project-clear' ? `Clear what ${confirmProject?.name ?? 'this project'} remembers?` : 'Forget this line?'}</AlertDialogTitle>
+            <AlertDialogTitle>{confirm?.kind === 'clear' ? t('account.memory.forgetAllTitle') : confirm?.kind === 'project-clear' ? t('account.memory.clearProjectTitle', { name: confirmProject?.name ?? t('account.memory.thisProject') }) : t('account.memory.forgetLineTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
               {confirm?.kind === 'clear'
-                ? `The assistant will forget ${lines.length === 1 ? 'the 1 line' : `all ${lines.length} lines`} it remembers about you. Memory kept in projects and the Diary is not affected. This cannot be undone.`
+                ? t.plural('account.memory.forgetAllBody', lines.length)
                 : confirm?.kind === 'project-clear'
-                  ? `${confirmProject?.name ?? 'This project'} will forget ${confirmProject?.memories.length === 1 ? 'its 1 line' : `all ${confirmProject?.memories.length ?? 0} of its lines`}. What you remember about yourself and the Diary are not affected. This cannot be undone.`
+                  ? t.plural('account.memory.clearProjectBody', confirmProject?.memories.length ?? 0, { name: confirmProject?.name ?? t('account.memory.thisProjectCap') })
                   : confirm?.kind === 'project-forget'
-                    ? `“${confirmProject?.memories[confirm.index] ?? ''}” will no longer be sent in ${confirmProject?.name ?? 'this project'}’s chats. Replies already written are not changed. This cannot be undone.`
-                    : `“${forgetLine}” will no longer be sent with new messages. Replies already written are not changed. This cannot be undone.`}
+                    ? t('account.memory.forgetInProjectBody', { line: confirmProject?.memories[confirm.index] ?? '', name: confirmProject?.name ?? t('account.memory.thisProject') })
+                    : t('account.memory.forgetLineBody', { line: forgetLine })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({ variant: 'destructive' })}
               onClick={() => {
                 const c = confirm;
                 if (!c) return;
                 const proj = (c.kind === 'project-forget' || c.kind === 'project-clear') ? (projects ?? []).find((p) => p.id === c.projectId) : undefined;
-                if (c.kind === 'project-forget' && proj) void writeProject(proj, proj.memories.filter((_, i) => i !== c.index), 'Forgotten.');
-                else if (c.kind === 'project-clear' && proj) void writeProject(proj, [], `${proj.name} forgot everything it remembered.`);
-                else if (c.kind === 'clear') void write([], useProject, 'Everything was forgotten.');
-                else if (c.kind === 'forget') void write(lines.filter((_, i) => i !== c.index), useProject, 'Forgotten.').then((ok) => { if (ok) setEditing(null); });
+                if (c.kind === 'project-forget' && proj) void writeProject(proj, proj.memories.filter((_, i) => i !== c.index), t('account.memory.forgotten'));
+                else if (c.kind === 'project-clear' && proj) void writeProject(proj, [], t('account.memory.projectForgotAll', { name: proj.name }));
+                else if (c.kind === 'clear') void write([], useProject, t('account.memory.allForgotten'));
+                else if (c.kind === 'forget') void write(lines.filter((_, i) => i !== c.index), useProject, t('account.memory.forgotten')).then((ok) => { if (ok) setEditing(null); });
               }}
             >
-              {confirm?.kind === 'clear' ? 'Forget everything' : confirm?.kind === 'project-clear' ? 'Clear it' : 'Forget'}
+              {confirm?.kind === 'clear' ? t('account.memory.forgetAllAction') : confirm?.kind === 'project-clear' ? t('account.memory.clearIt') : t('account.memory.forget')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

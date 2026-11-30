@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { fetchSession, logout, type AuthUser } from '../../shared/api';
 import { decideDeviceCode, formatCodeInput, lookupDeviceCode, type DeviceRequest } from '../../shared/device-api';
-import { appLocale } from '../../shared/user-preferences';
+import '../i18n/common';
+import '../i18n/setup';
+import { useT } from '../i18n';
+import { formatDateTime } from '../i18n/format';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { Button, buttonVariants } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { useFeature } from '../data/features';
-import { DEVICE_TEXT, codeComplete, deviceProblem } from '../lib/device-model';
+import { deviceText, codeComplete, deviceProblem } from '../lib/device-model';
 
 // A6 The /device page: where a signed-in person approves a native app's sign-in request. It replaces the app (src/v2/main.tsx) inside the
 // session gate, so a signed-out visitor signs in first. The code can arrive in the link (?code=), but it is only ever looked up, never approved, until
@@ -35,6 +38,8 @@ function Card({ title, headingRef, children, onSubmit }: { title: string; headin
 }
 
 export function DeviceApprovalPage({ initialCode = '' }: { initialCode?: string }) {
+  const t = useT();
+  const DEVICE_TEXT = deviceText();
   const { on, known } = useFeature('nativeClientAuth');
   const [code, setCode] = useState(() => formatCodeInput(initialCode));
   const [step, setStep] = useState<Step>({ kind: 'enter' });
@@ -74,31 +79,31 @@ export function DeviceApprovalPage({ initialCode = '' }: { initialCode?: string 
   const errorLine = error ? <p role="alert" className="text-sm text-danger">{error}</p> : null;
 
   // Known to be off: say so and ask nothing. Not known (the read failed): the server is still the authority, so the page works and its refusal is worded.
-  if (known && !on) return <Card title={DEVICE_TEXT.title}><p role="status" className="text-sm text-fg-muted">{DEVICE_TEXT.notOn}</p><a className={buttonVariants({ variant: 'outline' })} href="/">Open Noevia</a></Card>;
+  if (known && !on) return <Card title={DEVICE_TEXT.title}><p role="status" className="text-sm text-fg-muted">{DEVICE_TEXT.notOn}</p><a className={buttonVariants({ variant: 'outline' })} href="/">{t('setup.device.open')}</a></Card>;
   if (!known) return <div className="flex h-dvh-shell items-center justify-center bg-bg text-fg"><NoeviaMark className="size-9 animate-pulse text-fg" /></div>;
 
   if (step.kind === 'done') {
     return (
-      <Card title={step.approved ? 'Sign-in approved' : 'Sign-in denied'} headingRef={heading}>
-        <p role="status" className="text-sm text-fg-muted">{step.approved ? `${step.clientName} is signed in. You can go back to it now.` : `${step.clientName} was not signed in.`}</p>
-        <a className={buttonVariants({ variant: 'outline' })} href="/">Open Noevia</a>
+      <Card title={step.approved ? t('setup.device.approved') : t('setup.device.denied')} headingRef={heading}>
+        <p role="status" className="text-sm text-fg-muted">{step.approved ? t('setup.device.signedIn', { name: step.clientName }) : t('setup.device.notSignedIn', { name: step.clientName })}</p>
+        <a className={buttonVariants({ variant: 'outline' })} href="/">{t('setup.device.open')}</a>
       </Card>
     );
   }
   if (step.kind === 'confirm') {
     const { request } = step;
-    const when = new Date(request.requestedAt).toLocaleString(appLocale());
+    const when = formatDateTime(request.requestedAt);
     return (
-      <Card title={`Sign in ${request.clientName}?`} headingRef={heading}>
+      <Card title={t('setup.device.signInQuestion', { name: request.clientName })} headingRef={heading}>
         <p className="text-sm text-fg-muted">{DEVICE_TEXT.compare}</p>
-        <output aria-label="The code to compare" className="rounded-lg border border-border bg-elevated py-3 text-center font-mono text-2xl tracking-widest text-fg">{request.userCode}</output>
-        <p className="text-sm text-fg-muted">{request.ip ? `Asked from ${request.ip} on ${when}.` : `Asked on ${when}.`}</p>
-        {account && <p className="text-sm text-fg">It will sign in as <strong>{account.displayName}</strong> ({account.username}).</p>}
+        <output aria-label={t('setup.device.codeToCompare')} className="rounded-lg border border-border bg-elevated py-3 text-center font-mono text-2xl tracking-widest text-fg">{request.userCode}</output>
+        <p className="text-sm text-fg-muted">{request.ip ? t('setup.device.askedFrom', { ip: request.ip, when }) : t('setup.device.askedOn', { when })}</p>
+        {account && <p className="text-sm text-fg">{t('setup.device.asAccount')} <strong>{account.displayName}</strong> ({account.username}).</p>}
         <p className="text-xs text-fg-subtle">{DEVICE_TEXT.warning}</p>
         {errorLine}
-        <Button type="button" variant="brand" disabled={busy} onClick={() => void decide(true)}>{busy ? 'Working…' : `Approve ${request.clientName}`}</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void decide(false)}>Deny</Button>
-        {account && <Button type="button" variant="link" size="sm" disabled={busy} onClick={() => void switchAccount()}>Not you? Sign in as someone else</Button>}
+        <Button type="button" variant="brand" disabled={busy} onClick={() => void decide(true)}>{busy ? t('setup.device.working') : t('setup.device.approve', { name: request.clientName })}</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void decide(false)}>{t('setup.device.deny')}</Button>
+        {account && <Button type="button" variant="link" size="sm" disabled={busy} onClick={() => void switchAccount()}>{t('setup.device.notYou')}</Button>}
       </Card>
     );
   }
@@ -106,12 +111,12 @@ export function DeviceApprovalPage({ initialCode = '' }: { initialCode?: string 
     <Card title={DEVICE_TEXT.title} headingRef={heading} onSubmit={(e) => void look(e)}>
       <p className="text-sm text-fg-muted">{DEVICE_TEXT.intro}</p>
       <label className="flex flex-col gap-1.5 text-sm">
-        <span className="text-fg-muted">Code from the app</span>
+        <span className="text-fg-muted">{t('setup.device.codeFromApp')}</span>
         <Input value={code} autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="BCDF-GHJK" className="font-mono tracking-widest" autoFocus
           onChange={(e) => { setCode(formatCodeInput(e.target.value)); setError(''); }} />
       </label>
       {errorLine}
-      <Button type="submit" variant="brand" disabled={busy || !codeComplete(code)}>{busy ? 'Checking…' : 'Continue'}</Button>
+      <Button type="submit" variant="brand" disabled={busy || !codeComplete(code)}>{busy ? t('setup.device.checking') : t('common.continue')}</Button>
     </Card>
   );
 }

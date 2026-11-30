@@ -10,8 +10,11 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { SessionContext } from '../data/session';
-import { PROVIDER_PRESETS } from '../lib/setup-model';
-import { PROVIDER_FAILURES, isNvidiaHost, parseContextInput, providerProblem } from '../lib/connections-model';
+import { providerPresets } from '../lib/setup-model';
+import { providerFailure, isNvidiaHost, parseContextInput, providerProblem } from '../lib/connections-model';
+import '../i18n/common';
+import '../i18n/account';
+import { useT } from '../i18n';
 import { Row, Section } from './settings-ui';
 
 // G12 AI services (providers): the OpenAI-compatible services this server can send chats to. Same requests as classic's
@@ -26,6 +29,8 @@ const Field = ({ label, hint, children }: { label: string; hint?: string; childr
 );
 
 export function ProviderForm({ provider, allowShared, onSaved, onCancel }: { provider?: Provider; allowShared: boolean; onSaved: (p: Provider) => void; onCancel: () => void }) {
+  const t = useT();
+  const presets = providerPresets();
   const editing = !!provider;
   const [label, setLabel] = useState(provider?.label ?? '');
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? '');
@@ -37,9 +42,9 @@ export function ProviderForm({ provider, allowShared, onSaved, onCancel }: { pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pick = (id: string) => {
-    const p = PROVIDER_PRESETS.find((x) => x.id === id);
+    const p = presets.find((x) => x.id === id);
     if (!p) return;
-    setPreset(id); setLabel(p.label === 'Another service' ? '' : p.label); setBaseUrl(p.url); setError('');
+    setPreset(id); setLabel(id === 'custom' ? '' : p.label); setBaseUrl(p.url); setError('');
   };
   const submit = async () => {
     if (busy) return;
@@ -64,34 +69,34 @@ export function ProviderForm({ provider, allowShared, onSaved, onCancel }: { pro
         setApiKey('');
         onSaved(created);
       }
-    } catch (e) { setError(plainError(e, editing ? PROVIDER_FAILURES.save : PROVIDER_FAILURES.connect)); }
+    } catch (e) { setError(plainError(e, editing ? providerFailure('save') : providerFailure('connect'))); }
     finally { setBusy(false); }
   };
   return (
-    <form className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3" onSubmit={(e) => { e.preventDefault(); void submit(); }} aria-label={editing ? `Change ${provider.label}` : 'Add an AI service'}>
+    <form className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3" onSubmit={(e) => { e.preventDefault(); void submit(); }} aria-label={editing ? t('account.prov.change', { name: provider.label }) : t('account.prov.add')}>
       {!editing && (
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-xs text-fg-muted">Kind of service</span>
-          <select aria-label="Kind of service" value={preset} onChange={(e) => pick(e.target.value)} className="min-h-touch w-full rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand">
-            {PROVIDER_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          <span className="text-xs text-fg-muted">{t('account.prov.kind')}</span>
+          <select aria-label={t('account.prov.kind')} value={preset} onChange={(e) => pick(e.target.value)} className="min-h-touch w-full rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand">
+            {presets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
       )}
-      <Field label="Name" hint="Any name that helps you recognise it."><Input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} autoFocus /></Field>
-      <Field label="Web address of the service" hint="For OpenAI-style services it usually ends in /v1."><Input value={baseUrl} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => { setBaseUrl(e.target.value); setError(''); }} /></Field>
-      <Field label="Key (if it needs one)" hint={editing && provider?.apiKeyMasked ? 'One is saved already. Leave this empty to keep it.' : 'Stays on this server. It is not shown again.'}>
+      <Field label={t('account.prov.name')} hint={t('account.prov.nameHint')}><Input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} autoFocus /></Field>
+      <Field label={t('account.prov.url')} hint={t('account.prov.urlHint')}><Input value={baseUrl} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => { setBaseUrl(e.target.value); setError(''); }} /></Field>
+      <Field label={t('account.prov.key')} hint={editing && provider?.apiKeyMasked ? t('account.storage.keepSaved') : t('account.prov.keyHint')}>
         <Input type="password" autoComplete="new-password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
       </Field>
-      <Field label="Model to use (optional)" hint="Leave empty to choose later."><Input value={model} onChange={(e) => setModel(e.target.value)} /></Field>
-      <Field label="Memory size in tokens (optional)" hint="How much text the service can read at once, if you know it. Leave empty to let Noevia use its default."><Input inputMode="numeric" value={context} onChange={(e) => { setContext(e.target.value); setError(''); }} /></Field>
-      {isNvidiaHost(baseUrl) && <p className={note}>NVIDIA's free trial is for testing. Its terms limit what you may use it for.</p>}
+      <Field label={t('account.prov.model')} hint={t('account.prov.modelHint')}><Input value={model} onChange={(e) => setModel(e.target.value)} /></Field>
+      <Field label={t('account.prov.context')} hint={t('account.prov.contextHint')}><Input inputMode="numeric" value={context} onChange={(e) => { setContext(e.target.value); setError(''); }} /></Field>
+      {isNvidiaHost(baseUrl) && <p className={note}>{t('account.prov.nvidia')}</p>}
       {allowShared && !editing && (
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={shared} onChange={(e) => setShared(e.target.checked)} /><span>Share with everyone on this server<span className="block text-xs text-fg-subtle">Every member can then use this service. Your key stays private.</span></span></label>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={shared} onChange={(e) => setShared(e.target.checked)} /><span>{t('account.prov.share')}<span className="block text-xs text-fg-subtle">{t('account.prov.shareHint')}</span></span></label>
       )}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="brand" disabled={busy || !label.trim() || !baseUrl.trim()}>{busy ? (editing ? 'Saving…' : 'Connecting…') : editing ? 'Save changes' : 'Connect this service'}</Button>
-        <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="brand" disabled={busy || !label.trim() || !baseUrl.trim()}>{busy ? (editing ? t('common.saving') : t('account.devices.connecting')) : editing ? t('account.prov.saveChanges') : t('account.prov.connect')}</Button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>{t('common.cancel')}</Button>
       </div>
     </form>
   );
@@ -99,6 +104,7 @@ export function ProviderForm({ provider, allowShared, onSaved, onCancel }: { pro
 
 /** Settings > Integrations > AI services: list, add, change and remove. */
 export function ProvidersSection({ onChanged }: { onChanged?: () => void }) {
+  const t = useT();
   const isAdmin = useContext(SessionContext)?.user.role === 'admin';
   const [providers, setProviders] = useState<Provider[] | null>(null);
   const [error, setError] = useState('');
@@ -109,7 +115,7 @@ export function ProvidersSection({ onChanged }: { onChanged?: () => void }) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
-    fetchProviders().then((v) => { if (live) { setProviders(v.providers); setError(''); } }).catch(() => { if (live) setError(PROVIDER_FAILURES.load); });
+    fetchProviders().then((v) => { if (live) { setProviders(v.providers); setError(''); } }).catch(() => { if (live) setError(providerFailure('load')); });
     return () => { live = false; };
   }, [tick]);
   const refresh = () => setTick((n) => n + 1);
@@ -118,37 +124,37 @@ export function ProvidersSection({ onChanged }: { onChanged?: () => void }) {
   const canEdit = (p: Provider) => !p.isDefault && !p.managed && (!p.shared || isAdmin);
   const remove = async (p: Provider) => {
     setStatus('');
-    try { await deleteProvider(p.id); setStatus(`${p.label} was removed.`); onChanged?.(); refresh(); }
-    catch { setStatus(PROVIDER_FAILURES.remove); }
+    try { await deleteProvider(p.id); setStatus(t('account.prov.removed', { name: p.label })); onChanged?.(); refresh(); }
+    catch { setStatus(providerFailure('remove')); }
   };
   return (
-    <Section title="AI services" hint="OpenAI-compatible services this account can send chats to.">
-      {error && <p role="alert" className="text-xs text-danger">{error} <Button size="sm" variant="ghost" onClick={refresh}>Try again</Button></p>}
-      {!error && !providers && <p className={note}>Loading…</p>}
-      {providers && rows.length === 0 && <p className={note}>Only the local engine so far.</p>}
+    <Section title={t('account.prov.title')} hint={t('account.prov.hint')}>
+      {error && <p role="alert" className="text-xs text-danger">{error} <Button size="sm" variant="ghost" onClick={refresh}>{t('common.tryAgain')}</Button></p>}
+      {!error && !providers && <p className={note}>{t('common.loading')}</p>}
+      {providers && rows.length === 0 && <p className={note}>{t('account.prov.onlyLocal')}</p>}
       {rows.map((p) => (
         <div key={p.id} className="flex flex-col gap-2">
-          <Row label={p.label} hint={[isAdmin ? p.baseUrl : '', p.apiKeyMasked ? `Key ${p.apiKeyMasked}` : '', p.shared ? 'Shared with everyone' : ''].filter(Boolean).join(' · ') || undefined}>
+          <Row label={p.label} hint={[isAdmin ? p.baseUrl : '', p.apiKeyMasked ? t('account.prov.keyMasked', { key: p.apiKeyMasked }) : '', p.shared ? t('account.prov.sharedWith') : ''].filter(Boolean).join(' · ') || undefined}>
             {p.defaultModel && <span className="hidden min-w-0 max-w-40 truncate text-xs text-fg-subtle sm:inline">{p.defaultModel}</span>}
-            {canEdit(p) && <Button size="icon-sm" variant="ghost" aria-label={`Change ${p.label}`} aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}><Pencil /></Button>}
-            {canEdit(p) && <Button size="icon-sm" variant="ghost" aria-label={`Remove ${p.label}`} onClick={() => setRemoving(p)}><Trash2 /></Button>}
+            {canEdit(p) && <Button size="icon-sm" variant="ghost" aria-label={t('account.prov.change', { name: p.label })} aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}><Pencil /></Button>}
+            {canEdit(p) && <Button size="icon-sm" variant="ghost" aria-label={t('account.prov.removeLabel', { name: p.label })} onClick={() => setRemoving(p)}><Trash2 /></Button>}
           </Row>
-          {editing === p.id && <ProviderForm key={p.id} provider={p} allowShared={false} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); setStatus(`${p.label} was saved.`); onChanged?.(); refresh(); }} />}
+          {editing === p.id && <ProviderForm key={p.id} provider={p} allowShared={false} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); setStatus(t('account.prov.saved', { name: p.label })); onChanged?.(); refresh(); }} />}
         </div>
       ))}
       {adding
-        ? <ProviderForm allowShared={isAdmin} onCancel={() => setAdding(false)} onSaved={(created) => { setAdding(false); setStatus(`${created.label} is connected.`); onChanged?.(); refresh(); }} />
-        : <Button variant="secondary" className="self-start" onClick={() => setAdding(true)}><Plus /> Add an AI service</Button>}
+        ? <ProviderForm allowShared={isAdmin} onCancel={() => setAdding(false)} onSaved={(created) => { setAdding(false); setStatus(t('account.prov.connected', { name: created.label })); onChanged?.(); refresh(); }} />
+        : <Button variant="secondary" className="self-start" onClick={() => setAdding(true)}><Plus /> {t('account.prov.add')}</Button>}
       {status && <p role="status" className="text-xs text-fg-muted">{status}</p>}
       <AlertDialog open={!!removing} onOpenChange={(o) => { if (!o) setRemoving(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove {removing?.label}?</AlertDialogTitle>
-            <AlertDialogDescription>Noevia will forget this service and its saved key{removing?.shared ? ', and everyone who uses it will lose it' : ''}. Chats that used it keep their messages, but cannot send new ones to it. You can add it again later with a new key.</AlertDialogDescription>
+            <AlertDialogTitle>{t('account.admin.removeTitle', { name: removing?.label ?? '' })}</AlertDialogTitle>
+            <AlertDialogDescription>{removing?.shared ? t('account.prov.removeBodyShared') : t('account.prov.removeBody')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => { const p = removing; setRemoving(null); if (p) void remove(p); }}>Remove</AlertDialogAction>
+            <AlertDialogCancel>{t('account.prov.keepIt')}</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => { const p = removing; setRemoving(null); if (p) void remove(p); }}>{t('common.remove')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
