@@ -433,6 +433,6 @@ test('members get a read-only Models page: only Models and Usage tabs, no change
   assert.match(src, /allowedTabs\.includes\(sub\)/, 'a member deep link to #/engine/machines falls back to Models');
   for (const t of ['downloads', 'autotune', 'machines']) assert.match(src, new RegExp(`\\{isAdmin && <TabsTrigger value="${t}">`), t);
   assert.match(src, /Only an administrator can add or change them\./);
-  assert.match(src, /\{!readOnly && <ClassicModelsLink>Change this model/);
+  assert.doesNotMatch(src, /ClassicModelsLink|href="\/models"/, 'no link to the classic Models page');
   assert.match(src, /session \? session\.user\.role === 'admin' : false/, 'no session = member, the safe side');
 });

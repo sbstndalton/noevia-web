@@ -493,7 +493,6 @@ export function AccountRow({ collapsed, onSettings }: { collapsed: boolean; onSe
         <DropdownMenuContent align="start" side="top">
           <DropdownMenuLabel>{user.username}{user.role === 'admin' ? ' · admin' : ''}</DropdownMenuLabel>
           <DropdownMenuItem onSelect={onSettings}><Settings /> Settings</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { window.location.href = '/'; }}><ArrowLeft /> Classic Noevia</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void signOut()}><LogOut /> Sign out</DropdownMenuItem>
         </DropdownMenuContent>

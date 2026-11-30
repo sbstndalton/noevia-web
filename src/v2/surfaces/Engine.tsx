@@ -45,7 +45,7 @@ function SampleModelCard({ model }: { model: EngineModel }) {
         <div className="break-words text-lg font-heading">{model.name}</div>
         <div className="text-xs text-fg-subtle">{gb(model.sizeGB)} · {ctxLabel(model.maxContext)} context · {model.loaded ? 'loaded' : 'not loaded'}</div>
       </div>
-      <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-fg-muted"><strong className="font-medium text-fg">Preview.</strong> The values below are sample numbers and overrides are not saved yet. Change real model settings in the classic Models page.</p>
+      <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-fg-muted"><strong className="font-medium text-fg">Preview.</strong> The values below are sample numbers and overrides are not saved yet.</p>
       <div className="flex flex-col gap-2">
         {CARD_DEFAULTS.map((c) => {
           const overridden = !!values[c.key];
@@ -81,7 +81,7 @@ function Models({ models, error, onPick, selected }: { models: InstalledModel[] 
   const { setInspectorOpen } = useShell();
   if (error) return <p role="alert" className="rounded-lg border border-danger px-3 py-4 text-sm text-danger">{error}</p>;
   if (!models) return <p className="px-1 py-4 text-sm text-fg-subtle">Loading models…</p>;
-  if (models.length === 0) return <p className="px-1 py-4 text-sm text-fg-subtle">No models installed yet. <a href="/models" className="text-brand underline-offset-4 hover:underline">Add one in the classic Models page.</a></p>;
+  if (models.length === 0) return <p className="px-1 py-4 text-sm text-fg-subtle">No models installed yet. An administrator adds them under Downloads.</p>;
   return (
     <div className="overflow-x-auto rounded-lg border border-border focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Installed models">
       <table className="w-full text-sm">
@@ -306,7 +306,6 @@ function usePolled<T>(load: () => Promise<T>, pollMs: number, keepPolling: (v: T
   return { data, error, reload: () => setTick((n) => n + 1) };
 }
 
-const ClassicModelsLink = ({ children }: { children: string }) => <a href="/models" className="text-sm text-brand underline-offset-4 hover:underline">{children}</a>;
 
 function RealModelCard({ model, readOnly, onChanged, onNotice }: { model: EngineModel; readOnly: boolean; onChanged?: () => void; onNotice?: (n: Notice) => void }) {
   return (
@@ -317,7 +316,6 @@ function RealModelCard({ model, readOnly, onChanged, onNotice }: { model: Engine
       </div>
       {model.labels.length > 0 && <span className="flex flex-wrap gap-1">{model.labels.map((r) => <Badge key={r} variant="outline">{r}</Badge>)}</span>}
       {!readOnly && <ModelAdminControls model={model} onChanged={onChanged ?? (() => undefined)} onNotice={onNotice ?? (() => undefined)} />}
-      {!readOnly && <ClassicModelsLink>Change this model's settings in the classic Models page</ClassicModelsLink>}
     </div>
   );
 }
@@ -343,14 +341,13 @@ function RealDownloads() {
           <div className="flex items-center gap-2 text-sm">
             <span className="flex-1 truncate" title={j.repo}>{j.filename || j.repo}</span>
             <span className="text-xs text-fg-subtle">
-              {j.status === 'downloading' ? `${Math.round(j.pct)}%${j.etaH ? ` · ${j.etaH}` : ''}` : j.status === 'error' ? `Failed${j.error ? `: ${plainError(new Error(j.error), 'see the classic Models page')}` : ''}` : JOB_STATUS[j.status] ?? j.status}
+              {j.status === 'downloading' ? `${Math.round(j.pct)}%${j.etaH ? ` · ${j.etaH}` : ''}` : j.status === 'error' ? `Failed${j.error ? `: ${plainError(new Error(j.error), 'the download did not finish')}` : ''}` : JOB_STATUS[j.status] ?? j.status}
             </span>
             {running(j) && <Button size="icon-sm" variant="ghost" disabled={cancelling !== null} aria-label={`Cancel ${j.filename || j.repo}`} onClick={() => cancel(j.id)}><X /></Button>}
           </div>
           {j.status === 'downloading' && <Progress value={j.pct} aria-label={`${j.filename} progress`} />}
         </div>
       ))}
-      <ClassicModelsLink>Find and add models in the classic Models page</ClassicModelsLink>
     </div>
   );
 }
@@ -371,7 +368,7 @@ function RealAutoTune({ model }: { model: string }) {
       {job && (
         <>
           <p className="text-sm text-fg-muted">{running ? 'Running' : job.status === 'passed' || job.status === 'done' ? 'Finished' : job.status === 'failed' ? 'Failed' : job.status === 'interrupted' ? 'Interrupted' : job.status === 'cancelled' || job.status === 'canceled' ? 'Cancelled' : 'Unknown'}{job.phase ? ` · ${job.phase}` : ''}</p>
-          {job.error && <p role="alert" className="text-sm text-danger">{plainError(new Error(job.error), 'The auto-tune hit a problem. See the classic Models page.')}</p>}
+          {job.error && <p role="alert" className="text-sm text-danger">{plainError(new Error(job.error), 'The auto-tune hit a problem.')}</p>}
           <div className="flex flex-col gap-2">
             {job.steps.map((st, i) => (
               <div key={`${i}-${st.id}`} className="flex items-center gap-2 text-sm">
@@ -395,7 +392,6 @@ function RealAutoTune({ model }: { model: string }) {
           ))}
         </div>
       )}
-      <ClassicModelsLink>Start or change a tune in the classic Models page</ClassicModelsLink>
     </div>
   );
 }
@@ -432,7 +428,6 @@ function RealMachines() {
           );
         })}
       </div>
-      <ClassicModelsLink>Change what runs where in the classic Models page</ClassicModelsLink>
     </div>
   );
 }
@@ -551,7 +546,7 @@ export function EngineSurface() {
   return (
     <SurfaceLayout
       title="Engine"
-      preview={unfinished && tab !== 'models' ? 'Downloads, auto-tune, machines and usage show sample data here; the Models list and the strip above are live. Use the classic Models page for the real controls.' : undefined}
+      preview={unfinished && tab !== 'models' ? 'Downloads, auto-tune, machines and usage show sample data here; the Models list and the strip above are live.' : undefined}
       inspectorTitle={tab === 'models' && model ? 'Model card' : undefined}
       inspector={tab === 'models' && model ? <ModelCard key={model.name} model={model} readOnly={!isAdmin} onChanged={refresh} onNotice={setNotice} /> : undefined}
     >
