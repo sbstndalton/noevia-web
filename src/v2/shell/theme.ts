@@ -100,18 +100,19 @@ export function mix(a: string, b: string, weightA: number): string {
   return toHex([0, 1, 2].map((i) => x[i] * weightA + y[i] * (1 - weightA)) as [number, number, number]);
 }
 
-export type ContrastIssue = { label: string; ratio: number; floor: number };
+/** `key` is the en-GB translation key for `label` (the English stays as the fallback text). */
+export type ContrastIssue = { label: string; key: string; ratio: number; floor: number };
 
 /** Readability problems with a custom palette (floors from OPUS-DESIGN-SPEC §2). */
 export function contrastIssues(c: CustomColors): ContrastIssue[] {
-  const checks: [string, string, string, number][] = [
-    ['Text on background', c.text, c.bg, 7],
-    ['Text on surface', c.text, c.surface, 4.5],
-    ['Muted text', mix(c.text, c.bg, 0.78), c.bg, 4.5],
-    ['Subtle text', mix(c.text, c.bg, 0.64), c.bg, 4.5],
-    ['Accent on background', c.accent, c.bg, 3],
+  const checks: [string, string, string, string, number][] = [
+    ['Text on background', 'settings.theme.contrast.textOnBackground', c.text, c.bg, 7],
+    ['Text on surface', 'settings.theme.contrast.textOnSurface', c.text, c.surface, 4.5],
+    ['Muted text', 'settings.theme.contrast.mutedText', mix(c.text, c.bg, 0.78), c.bg, 4.5],
+    ['Subtle text', 'settings.theme.contrast.subtleText', mix(c.text, c.bg, 0.64), c.bg, 4.5],
+    ['Accent on background', 'settings.theme.contrast.accentOnBackground', c.accent, c.bg, 3],
   ];
-  return checks.map(([label, fg, bg, floor]) => ({ label, ratio: contrast(fg, bg), floor })).filter((i) => i.ratio < i.floor);
+  return checks.map(([label, key, fg, bg, floor]) => ({ label, key, ratio: contrast(fg, bg), floor })).filter((i) => i.ratio < i.floor);
 }
 
 /** The preset's palette as it resolves now, read from tokens.css through a probe element. */
