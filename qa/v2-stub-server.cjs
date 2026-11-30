@@ -9,6 +9,7 @@
 //   QA_CONNECT=drive|nextcloud sets how Settings > Integrations starts (drive: Drive connected with a backup copy switch; default: Drive not connected, Nextcloud sign-in needs repair); QA_CHATGPT=1 turns Sign in with ChatGPT on (device code QA-CHATGPT-1234, approved on the third check); QA_FAIL_CONNECT=1 makes every connection write answer 500.
 //   QA_VERSION=<id> makes /version.json report that build (a page built with another STAMP_VERSION then reloads once, as a phone home-screen app does after a deploy); old addresses such as /c/<chat> answer with the page.
 //   QA_SPACES=off|fail and QA_COWORKERS=off|fail: Spaces and Coworkers are on by default (two Spaces with pages, one coworker); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
+//   QA_STORAGE=down|slow|legacy|backup-failed sets the Diary's storage health (down: the status read and every Diary write answer 503; slow: the status read takes 3.5 s; legacy: the old Diary on the server's own disk, with the copy offer, 3 synthetic files; backup-failed: the backup line fails); POST /api/qa-diary {storage:'ok'|'down'|'slow'|'legacy'|'backup-failed'} changes it while the page is open.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
@@ -107,7 +108,7 @@ const state = {
     backup: { copyEnabled: false, copy: null, lastBackup: { at: now - 20 * 3600000, uploadedBytes: 5 * 1024 * 1024 } },
     tools: [{ name: 'drive_list', label: 'List files', write: false, mode: 'allow' }, { name: 'drive_read', label: 'Read a file', write: false, mode: 'ask' }, { name: 'drive_search', label: 'Search files', write: false, mode: 'ask' }, { name: 'drive_save', label: 'Save a file', write: true, mode: 'ask' }, { name: 'drive_delete', label: 'Delete a file', write: true, mode: 'block' }] },
   ncTools: [{ name: 'nc_list', label: 'List folders', write: false, mode: 'allow' }, { name: 'nc_read', label: 'Read a file', write: false, mode: 'ask' }, { name: 'nc_write', label: 'Write a file', write: true, mode: 'ask' }],
-  storage: { kind: 'nextcloud', baseUrl: 'https://cloud.qa.invalid/remote.php/dav', username: 'qa', corpusRoot: 'Cowork/Diary', secretConfigured: true, secretNeedsReauth: process.env.QA_CONNECT !== 'drive' },
+  storage: { kind: process.env.QA_STORAGE === 'legacy' ? 'local' : 'nextcloud', baseUrl: 'https://cloud.qa.invalid/remote.php/dav', username: 'qa', corpusRoot: 'Cowork/Diary', secretConfigured: true, secretNeedsReauth: process.env.QA_CONNECT !== 'drive' },
   ncPolls: 0,
   providers: [
     { id: 'qa-prov-default', label: 'Local engine', baseUrl: 'http://engine.qa.invalid:8080/v1', isDefault: true },
@@ -175,6 +176,7 @@ const state = {
     revision: 1,
     list: [{ id: 'cw-writer', name: 'Writer', glyph: '✎', tint: 'primary', brief: 'You help me draft and tidy notes. Keep a calm, plain tone.', projectId: 'proj-cw-writer', chatId: 'qa-cw-chat', spaces: ['sp-notes'], defaultSpace: 'sp-notes', toolboxes: ['web-search'], createdAt: now - 3 * 86400000, updatedAt: now - 3 * 86400000 }],
   },
+  diaryStorage: { health: ['down', 'slow', 'backup-failed'].includes(process.env.QA_STORAGE) ? process.env.QA_STORAGE : 'ok', mode: process.env.QA_STORAGE === 'legacy' ? 'legacy' : 'managed', backup: 'complete', importCalls: 0 },
   diary: { files: { 'Entries/2026-11-20.md': { content: '# 2026-11-20\n\nSynthetic entry about a walk by the river.\n', version: 'v1' }, 'Entries/2026-10-31.md': { content: '# 2026-10-31\n\nSynthetic entry from the end of October.\n', version: 'v1' } }, counter: 1, failNext: null },
 };
 // The coworker's backing project (the server makes one per coworker); added last so the projects the other QA scripts count come first.
@@ -734,6 +736,22 @@ http.createServer(async (req, res) => {
     return json({ error: 'not found' }, 404);
   }
   if (p === '/api/toolboxes' && req.method === 'GET') return json({ toolboxes: [{ id: 'web-search', label: 'Web search', description: 'Search the web', source: 'builtin', inApp: true, toolCount: 1, estTokens: 200 }, { id: 'nextcloud-files', label: 'Nextcloud files', description: 'Read and write files', source: 'builtin', inApp: true, toolCount: 3, estTokens: 600 }], mcp: { enabled: false } });
+  // E5 storage health and the old-Diary copy (synthetic). down: the status read and every Diary write answer 503.
+  if (p === '/api/diary/storage-status' && req.method === 'GET') {
+    const ds = state.diaryStorage;
+    if (ds.health === 'down') return json({ error: 'The Diary storage is down.', code: 'diaryUnavailable' }, 503);
+    if (ds.health === 'slow') await new Promise((r) => setTimeout(r, 3500));
+    return json({ mode: ds.mode, backup: ds.health === 'backup-failed' ? 'failed' : ds.backup, lastBackedUp: ds.mode === 'managed' ? Math.floor((Date.now() - 3600000) / 1000) : null });
+  }
+  if (p === '/api/diary/storage-import' && req.method === 'POST') {
+    const ds = state.diaryStorage;
+    if (ds.mode !== 'legacy') return json({ error: 'This Diary already lives in Noevia.' }, 409);
+    const files = [{ path: 'Entries/2026-11-20.md', bytes: 120, sha256: 'a' }, { path: 'Entries/2026-10-31.md', bytes: 95, sha256: 'b' }, { path: 'MEMORY.md', bytes: 300, sha256: 'c' }];
+    if (!b.fingerprint) return json({ fingerprint: 'qa-fp-1', fileCount: files.length, bytes: files.reduce((n, f) => n + f.bytes, 0), files });
+    if (b.fingerprint !== 'qa-fp-1') return json({ error: 'The files changed since you looked. Look again.' }, 409);
+    ds.importCalls += 1; ds.mode = 'managed'; state.storage = { ...state.storage, kind: 'nextcloud' };
+    return json({ ok: true, fileCount: files.length });
+  }
   if (p === '/api/diary/source' && req.method === 'GET') {
     const ids = [...new Set(Object.keys(state.diary.files).map((f) => /^Entries\/(\d{4}-\d{2})-\d{2}\.md$/.exec(f)).filter(Boolean).map((m) => m[1]))].sort().reverse();
     return json({ source: 'synthetic', months: ids.map((id) => ({ id, label: new Date(`${id}-01T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) })) });
@@ -748,7 +766,7 @@ http.createServer(async (req, res) => {
     return json({ path: b.path, content: f ? f.content : null, version: f ? f.version : null });
   }
   if (p === '/api/diary/file' && req.method === 'PUT') {
-    const fail = state.diary.failNext; state.diary.failNext = null;
+    const fail = state.diary.failNext || (state.diaryStorage.health === 'down' ? 'unavailable' : null); state.diary.failNext = null;
     if (fail === 'unavailable') return json({ error: 'The Diary is down.', code: 'diaryUnavailable', saved: false }, 503);
     if (fail === 'unavailable-unsure') return json({ error: 'The Diary is down.', code: 'diaryUnavailable' }, 503);
     if (fail === 'storage-login') return json({ error: 'rejected', code: 'storageLoginRejected' }, 424);
@@ -760,6 +778,7 @@ http.createServer(async (req, res) => {
   }
   if (p === '/api/qa-diary' && req.method === 'POST') {
     if (b.failNext !== undefined) state.diary.failNext = b.failNext;
+    if (b.storage !== undefined) { const h = b.storage; state.diaryStorage.health = ['down', 'slow', 'backup-failed'].includes(h) ? h : 'ok'; if (h === 'legacy') { state.diaryStorage.mode = 'legacy'; state.storage = { ...state.storage, kind: 'local' }; } else if (h === 'ok') state.diaryStorage.mode = 'managed'; }
     if (b.externalEdit) { state.diary.counter += 1; state.diary.files[b.externalEdit.path] = { content: b.externalEdit.content, version: `v${state.diary.counter}` }; }
     return json({ ok: true });
   }

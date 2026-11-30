@@ -125,6 +125,9 @@ async function withDom(fn, { files = {}, elsewhere = {} } = {}) {
     const method = (init.method || 'GET').toUpperCase();
     const body = init.body ? JSON.parse(init.body) : undefined;
     world.requests.push({ url: u, method, body });
+    // The storage health read (E5): a healthy, backed-up Diary, so no warning banner shares the screen with the save messages tested here.
+    if (u === '/api/diary/storage-status') return json({ mode: 'managed', backup: 'complete', lastBackedUp: 1700000000 });
+    if (u === '/api/integrations/storage') return json({ kind: 'nextcloud', baseUrl: '', username: '', corpusRoot: '' });
     if (u === '/api/diary/source') {
       const ids = new Set([...Object.keys(world.files).map((f) => /^Entries\/(\d{4}-\d{2})-/.exec(f)?.[1]), ...Object.keys(world.elsewhere).map((d) => d.slice(0, 7))].filter(Boolean));
       return json({ source: 'synthetic', months: [...ids].sort().reverse().map((id) => ({ id, label: id })) });

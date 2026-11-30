@@ -7,6 +7,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { go, useSubroute } from '../shell/routes';
+import { ImportOfferNote, StorageBanner, StorageCard, useStorageHealth } from './DiaryStorage';
 import { NoeviaMark } from '../components/NoeviaMark';
 import { useSession } from '../data/session';
 import { dayBody, dayTitle, isDayId, listDraftDays, writeDraft } from '../lib/diary-model';
@@ -14,6 +17,8 @@ import { fetchDiaryMonth, fetchDiarySource } from '../../api';
 import { localDay, splitDays } from '../../diary-data';
 import { MarkdownPreview } from '../../components/DiaryModal';
 import { DiaryEditor } from './DiaryEditor';
+
+const TABS = ['journal', 'storage'];
 
 function draftStore(): Storage | null {
   try { return window.sessionStorage; } catch { return null; }
@@ -40,6 +45,12 @@ export function DiarySurface() {
   const [tick, setTick] = useState(0);
   const [notice, setNotice] = useState('');
   const justSaved = useRef<string | null>(null);
+  const sub = useSubroute();
+  const tab = TABS.includes(sub) ? sub : 'journal';
+  const setTab = (t: string) => go('diary', t === 'journal' ? undefined : t);
+  // Storage health: read when the Diary opens, on focus, and after a save (revision). A copy of the old Diary also moves the months.
+  const [revision, setRevision] = useState(0);
+  const storage = useStorageHealth(revision);
 
   // Unsaved writing kept in this tab for days other than the one open: offered back after a reload.
   useEffect(() => {
@@ -80,6 +91,7 @@ export function DiarySurface() {
     justSaved.current = day;
     setOpen(day.slice(0, 7));
     setTick((n) => n + 1);
+    setRevision((n) => n + 1);
   };
   const forget = (day: string) => {
     const store = draftStore();
@@ -96,6 +108,17 @@ export function DiarySurface() {
           <p className="text-base text-fg-muted">Write today’s entry, or read and change what you wrote before.</p>
         </div>
 
+        <StorageBanner storage={storage} />
+        {tab !== 'storage' && <ImportOfferNote storage={storage} onOpen={() => setTab('storage')} />}
+
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="max-w-full overflow-x-auto">
+            <TabsTrigger value="journal">Journal</TabsTrigger>
+            <TabsTrigger value="storage">Storage</TabsTrigger>
+          </TabsList>
+          <TabsContent value="storage"><StorageCard storage={storage} onCopied={() => { setTick((n) => n + 1); setRevision((n) => n + 1); }} /></TabsContent>
+          {/* The journal stays mounted while another tab is open, so a half-written entry is never torn down. */}
+          <TabsContent value="journal" forceMount className="flex flex-col gap-6 data-[state=inactive]:hidden">
         {drafts.map((d) => (
           <div key={d} role="note" className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg-muted">
             <span className="flex-1">You have unsaved writing for {dayTitle(d, today)}.</span>
@@ -152,6 +175,8 @@ export function DiarySurface() {
             </article>
           ))}
         </div>
+          </TabsContent>
+        </Tabs>
 
         <AlertDialog open={discardDay !== null} onOpenChange={(o) => { if (!o) setDiscardDay(null); }}>
           <AlertDialogContent>
