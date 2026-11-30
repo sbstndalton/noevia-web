@@ -3,12 +3,12 @@
 // The server's own text (a gap, a note, the reason a merge is withheld) is shown only where plainError says it reads like a sentence.
 import type { CodeApproval, CodeTask, PipelineCheckStatus, PipelineLifecycle, PipelineTests } from '../../shared/code/api';
 import { plainError } from './errors';
+import '../i18n/projects';
+import { t, type V2Key } from '../i18n';
 
 export const MAIN_STAGES: PipelineLifecycle[] = ['planned', 'implementing', 'verifying', 'reviewing', 'changes_requested', 'merged'];
-export const STAGE_NAME: Record<PipelineLifecycle, string> = {
-  planned: 'Planned', implementing: 'Writing the change', verifying: 'Running the tests', reviewing: 'Being reviewed', changes_requested: 'Changes requested', merged: 'Merged', blocked: 'Blocked',
-};
-export const STAGE_STATE = { done: 'done', current: 'current', pending: 'not reached' } as const;
+export const stageName = (s: PipelineLifecycle): string => t(`projects.stage.${s}` as const);
+export const stageState = (s: 'done' | 'current' | 'pending'): string => t(`projects.stage.state.${s}` as const);
 
 export const shortSha = (sha: string | null | undefined): string => (sha ? sha.slice(0, 7) : '—');
 export const shortHash = (hash: string | null | undefined): string => (hash ? hash.slice(0, 12) : '—');
@@ -16,11 +16,11 @@ export const shortHash = (hash: string | null | undefined): string => (hash ? ha
 /** A span in words: at most two units ("3 min 4 s", "2 h 5 min"). */
 export function formatSpan(ms: number): string {
   const s = Math.round(ms / 1000);
-  if (s < 1) return 'under 1 s';
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h${Math.floor((s % 3600) / 60) ? ` ${Math.floor((s % 3600) / 60)} min` : ''}`;
-  return `${Math.floor(s / 86400)} d${Math.floor((s % 86400) / 3600) ? ` ${Math.floor((s % 86400) / 3600)} h` : ''}`;
+  if (s < 1) return t('projects.span.under');
+  if (s < 60) return t('projects.span.s', { s });
+  if (s < 3600) return s % 60 ? t('projects.span.minS', { min: Math.floor(s / 60), s: s % 60 }) : t('projects.span.min', { min: Math.floor(s / 60) });
+  if (s < 86400) return Math.floor((s % 3600) / 60) ? t('projects.span.hMin', { h: Math.floor(s / 3600), min: Math.floor((s % 3600) / 60) }) : t('projects.span.h', { h: Math.floor(s / 3600) });
+  return Math.floor((s % 86400) / 3600) ? t('projects.span.dH', { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600) }) : t('projects.span.d', { d: Math.floor(s / 86400) });
 }
 
 /** Time spent in each stage, from the authoritative moves: a stage lasts until the next move; the last one until `updatedAt`. */
@@ -48,55 +48,52 @@ export function stageStrip(task: CodeTask): StripStage[] | null {
   return stages.map((stage) => {
     const state = stage === current ? 'current' : visited.has(stage) ? 'done' : 'pending';
     const ms = spent[stage];
-    return { stage, name: STAGE_NAME[stage], state, time: state !== 'pending' && stage !== 'blocked' && ms !== undefined ? formatSpan(ms) : '' };
+    return { stage, name: stageName(stage), state, time: state !== 'pending' && stage !== 'blocked' && ms !== undefined ? formatSpan(ms) : '' };
   });
 }
 
-export const CHECK_NAME: Record<string, string> = {
-  'revision-bound': 'Tied to this revision', 'plan-recorded': 'Plan recorded', 'tests-measured': 'Tests were run and measured', 'completeness-gate': 'Completeness gate',
-  'review-bound': 'Review is of this exact commit', 'head-unchanged': 'Commit has not changed', 'nothing-unresolved': 'Nothing left unresolved',
+const CHECK_KEYS: Record<string, V2Key> = {
+  'revision-bound': 'projects.check.revisionBound', 'plan-recorded': 'projects.check.planRecorded', 'tests-measured': 'projects.check.testsMeasured', 'completeness-gate': 'projects.check.completenessGate',
+  'review-bound': 'projects.check.reviewBound', 'head-unchanged': 'projects.check.headUnchanged', 'nothing-unresolved': 'projects.check.nothingUnresolved',
 };
-export const CHECK_STATUS: Record<PipelineCheckStatus, string> = { pass: 'Pass', fail: 'Fail', unknown: 'Unknown' };
-export const checkName = (name: string): string => CHECK_NAME[name] ?? name.replace(/[-_]/g, ' ');
+export const checkStatus = (s: PipelineCheckStatus): string => t(`projects.check.status.${s}` as const);
+export const checkName = (name: string): string => (CHECK_KEYS[name] ? t(CHECK_KEYS[name]) : name.replace(/[-_]/g, ' '));
 
 export function testsLine(tests: PipelineTests | null | undefined): { verdict: string; passed: boolean | null; detail: string } {
-  if (!tests) return { verdict: 'Not run', passed: null, detail: '' };
-  const verdict = tests.passed ? 'Passed' : tests.timedOut ? 'Timed out' : 'Failed';
-  const bits = [typeof tests.exitCode === 'number' ? `exit code ${tests.exitCode}` : '', typeof tests.durationMs === 'number' ? formatSpan(tests.durationMs) : ''].filter(Boolean);
+  if (!tests) return { verdict: t('projects.tests.notRun'), passed: null, detail: '' };
+  const verdict = tests.passed ? t('projects.tests.passed') : tests.timedOut ? t('projects.tests.timedOut') : t('projects.tests.failed');
+  const bits = [typeof tests.exitCode === 'number' ? t('projects.tests.exitCode', { code: tests.exitCode }) : '', typeof tests.durationMs === 'number' ? formatSpan(tests.durationMs) : ''].filter(Boolean);
   return { verdict, passed: tests.passed, detail: bits.join(' · ') };
 }
 
-export const SEVERITY: Record<string, string> = { blocker: 'Blocker', major: 'Major', minor: 'Minor', note: 'Note' };
-export const severityWord = (s: string): string => SEVERITY[s] ?? s;
+export const severityWord = (s: string): string => (['blocker', 'major', 'minor', 'note'].includes(s) ? t(`projects.severity.${s}` as 'projects.severity.note') : s);
 
 export const verdictLine = (verdict: 'approve' | 'request_changes' | undefined, summary?: string): string =>
-  `${verdict === 'approve' ? 'The reviewer suggests accepting this change' : 'The reviewer asks for changes'}${summary ? `: ${summary}` : '.'}`;
+  summary ? t(verdict === 'approve' ? 'projects.verdict.approveWith' : 'projects.verdict.changesWith', { summary }) : t(verdict === 'approve' ? 'projects.verdict.approve' : 'projects.verdict.changes');
 
 export const isPipelineCard = (a: Pick<CodeApproval, 'audit' | 'evidence' | 'verdict'>): boolean => !!(a.audit || a.evidence || a.verdict);
 
 /** The accept button's words: merging into the base branch, or accepting without a merge. */
 export function acceptLabel(a: CodeApproval): string {
-  if (!isPipelineCard(a)) return 'Accept the change';
-  return a.merge ? `Accept and merge into ${a.merge.into}` : 'Accept without merging';
+  if (!isPipelineCard(a)) return t('projects.accept.plain');
+  return a.merge ? t('projects.accept.merge', { into: a.merge.into }) : t('projects.accept.noMerge');
 }
 
 /** Why an offered merge is not on this card, in a sentence the person can act on. */
 export function withheldText(withheld: NonNullable<CodeApproval['mergeWithheld']>): string {
-  const KNOWN: Record<string, string> = {
-    audit_incomplete: 'The completeness checks are not all passing, so merging is not offered.',
-    checked_out: 'The base branch is open in the repository right now, so Noevia will not move it.',
-    base_moved: 'The base branch has moved on since the review, so nothing is merged. Accepting only records the reviewed commit.',
-  };
-  return KNOWN[withheld.code] ?? plainError(new Error(withheld.reason), 'Merging is not offered for this change.');
+  if (withheld.code === 'audit_incomplete') return t('projects.withheld.audit');
+  if (withheld.code === 'checked_out') return t('projects.withheld.checkedOut');
+  if (withheld.code === 'base_moved') return t('projects.withheld.baseMoved');
+  return plainError(new Error(withheld.reason), t('projects.withheld.fallback'));
 }
 
 /** What accepting will do, in one sentence. */
 export function acceptSentence(a: CodeApproval): string {
   const args = (a.arguments && typeof a.arguments === 'object' ? a.arguments : {}) as { branch?: string; headSha?: string };
-  const branch = args.branch || 'the task branch';
+  const branch = args.branch || t('projects.accept.theBranch');
   return a.merge
-    ? `Accepting moves ${a.merge.into} forward to ${shortSha(args.headSha)}, the reviewed commit of ${branch}. Nothing is merged if ${a.merge.into} has moved on.`
-    : `Accepting records ${shortSha(args.headSha)} on ${branch} as accepted. Nothing is merged.`;
+    ? t('projects.accept.sentenceMerge', { into: a.merge.into, sha: shortSha(args.headSha), branch })
+    : t('projects.accept.sentenceNoMerge', { sha: shortSha(args.headSha), branch });
 }
 export const changedFileCount = (a: CodeApproval): number => {
   const args = (a.arguments && typeof a.arguments === 'object' ? a.arguments : {}) as { files?: unknown[] };

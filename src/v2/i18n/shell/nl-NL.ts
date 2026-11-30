@@ -105,4 +105,5 @@ export const NL_NL_SHELL: Record<ShellKey, string> = {
   "shell.panel": "zijpaneel",
   "shell.workspace.loadFailed": "Je chats konden niet worden geladen.",
   "shell.workspace.changeFailed": "De wijziging is niet opgeslagen.",
+  "shell.activeTaskStatusFailed": "De status van codetaken kon nu niet worden geladen.",
 };

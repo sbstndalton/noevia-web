@@ -105,4 +105,5 @@ export const DE_DE_SHELL: Record<ShellKey, string> = {
   "shell.panel": "Seitenleiste",
   "shell.workspace.loadFailed": "Deine Chats konnten nicht geladen werden.",
   "shell.workspace.changeFailed": "Die Änderung wurde nicht gespeichert.",
+  "shell.activeTaskStatusFailed": "Der Status der Code-Aufgaben konnte gerade nicht geladen werden.",
 };

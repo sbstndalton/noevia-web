@@ -2,12 +2,11 @@ import { useRef, useState, type DragEvent, type RefObject } from 'react';
 import { Download, FileText, FolderUp, Image as ImageIcon, Upload } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { plainError } from '../lib/errors';
-import { UPLOAD_LIMITS_NOTE, deleteCopy, fileRows, folderLimitsNote, skipText, type FileRow } from '../lib/projects-model';
-import { realUploadApi, useProjectUploads, type UploadApi, type UploadRow } from '../data/project-uploads';
+import { uploadLimitsNote, deleteCopy, fileRows, folderLimitsNote, skipText, type FileRow } from '../lib/projects-model';
+import { realUploadApi, useProjectUploads, type UploadApi } from '../data/project-uploads';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
-import { Progress } from '../components/ui/progress';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
@@ -16,44 +15,34 @@ import { deleteProjectFile, deleteProjectImage, saveProjectConfig } from '../../
 import { filesAfterRemoval } from '../../shared/project-files';
 import { dragHasFiles, fromDrop, fromInput } from '../../shared/folder-import';
 import type { Project } from '../../shared/types';
+import '../i18n/common';
+import '../i18n/projects';
+import { useT } from '../i18n';
 
-/** One line per file being added: its name, what is happening, and a bar while it is sent. */
-export function UploadList({ rows, onClear }: { rows: UploadRow[]; onClear?: () => void }) {
-  if (!rows.length) return null;
-  const finished = rows.every((r) => r.done);
-  return (
-    <div className="flex flex-col gap-1.5" aria-label="Adding files" role="group">
-      {rows.map((r) => (
-        <div key={r.id} className="flex flex-col gap-1 rounded-md border border-border px-3 py-2 text-sm">
-          <span className="flex items-center justify-between gap-2"><span className="truncate">{r.name}</span></span>
-          <span className={cn('text-xs', r.failed ? 'text-danger' : 'text-fg-subtle')} role={r.failed ? 'alert' : undefined}>{r.stage}</span>
-          {!r.done && r.percent !== undefined && <Progress value={r.percent} aria-label={`${r.name} progress`} />}
-        </div>
-      ))}
-      {finished && onClear && <Button size="sm" variant="ghost" className="self-end" onClick={onClear}>Dismiss</Button>}
-    </div>
-  );
-}
+export { UploadList } from '../components/UploadList';
+import { UploadList } from '../components/UploadList';
 
 function FileLine({ row, onAsk, busy, skill }: { row: FileRow; onAsk: (r: FileRow) => void; busy: boolean; skill?: boolean }) {
+  const t = useT();
   const Icon = row.kind === 'image' ? ImageIcon : FileText;
   return (
     <li className="flex items-center gap-2 border-t border-border py-2 text-sm first:border-t-0">
       <Icon className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate" title={row.name}>{row.name}</span>
-        <span className="truncate text-xs text-fg-subtle">{skill && !row.unreadable ? 'Instruction skill (see Skills)' : row.status}</span>
+        <span className="truncate text-xs text-fg-subtle">{skill && !row.unreadable ? t('projects.files.skillFile') : row.status}</span>
       </span>
-      {row.originalHref && <Button asChild variant="ghost" size="icon-sm"><a href={row.originalHref} download aria-label={`Download ${row.label}`}><Download /></a></Button>}
+      {row.originalHref && <Button asChild variant="ghost" size="icon-sm"><a href={row.originalHref} download aria-label={t('projects.files.download', { label: row.label })}><Download /></a></Button>}
       {row.action !== 'none'
-        ? <Button variant="ghost" size="sm" disabled={busy} aria-label={`${row.action === 'delete' ? 'Delete' : 'Remove'} ${row.label}`} onClick={() => onAsk(row)}>{row.action === 'delete' ? 'Delete' : 'Remove'}</Button>
-        : <span className="text-xs text-fg-subtle">From a linked folder</span>}
+        ? <Button variant="ghost" size="sm" disabled={busy} aria-label={t(row.action === 'delete' ? 'projects.files.deleteLabel' : 'projects.files.removeLabel', { label: row.label })} onClick={() => onAsk(row)}>{row.action === 'delete' ? t('common.delete') : t('common.remove')}</Button>
+        : <span className="text-xs text-fg-subtle">{t('projects.files.linked')}</span>}
     </li>
   );
 }
 
 /** The project's files: add (button or drop), see what was read, and delete behind a confirm. */
 export function FilesCard({ project, api = realUploadApi, skillFiles = [] }: { project: Project; api?: UploadApi; skillFiles?: readonly string[] }) {
+  const t = useT();
   const { refresh } = useWorkspace();
   const uploads = useProjectUploads(project, refresh, api);
   const input = useRef<HTMLInputElement>(null);
@@ -84,7 +73,7 @@ export function FilesCard({ project, api = realUploadApi, skillFiles = [] }: { p
       else if (row.action === 'delete') await deleteProjectFile(project.id, row.path);
       else await saveProjectConfig(project.id, { files: filesAfterRemoval(project.files, row.path) });
       await refresh();
-    } catch (e) { setError(plainError(e, `Could not ${row.action === 'delete' ? 'delete' : 'remove'} ${row.label}. Try again.`)); }
+    } catch (e) { setError(plainError(e, t(row.action === 'delete' ? 'projects.files.deleteFailed' : 'projects.files.removeFailed', { label: row.label }))); }
     finally { setRemoving(false); setAsking(null); }
   };
   const copy = asking ? deleteCopy(asking) : null;
@@ -98,30 +87,30 @@ export function FilesCard({ project, api = realUploadApi, skillFiles = [] }: { p
       onDrop={onDrop}
     >
       <CardHeader>
-        <CardTitle>Files</CardTitle>
+        <CardTitle>{t('projects.files.title')}</CardTitle>
         <span className="flex items-center gap-2">
           {readable > 0 && <Badge variant="outline">{readable}</Badge>}
-          <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => input.current?.click()}><Upload /> {uploads.busy ? 'Adding…' : 'Add files'}</Button>
-          <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => folderInput.current?.click()}><FolderUp /> Add a folder</Button>
+          <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => input.current?.click()}><Upload /> {uploads.busy ? t('projects.files.addingBtn') : t('projects.files.add')}</Button>
+          <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => folderInput.current?.click()}><FolderUp /> {t('projects.files.addFolder')}</Button>
         </span>
       </CardHeader>
-      <input ref={input} type="file" multiple hidden aria-label="Choose files to add" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void uploads.addFiles(chosen); }} />
-      <input ref={(el) => { folderInput.current = el; if (el) { el.setAttribute('webkitdirectory', ''); el.setAttribute('directory', ''); } }} type="file" multiple hidden aria-label="Choose a folder to add"
+      <input ref={input} type="file" multiple hidden aria-label={t('projects.files.chooseFiles')} onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void uploads.addFiles(chosen); }} />
+      <input ref={(el) => { folderInput.current = el; if (el) { el.setAttribute('webkitdirectory', ''); el.setAttribute('directory', ''); } }} type="file" multiple hidden aria-label={t('projects.files.chooseFolder')}
         onChange={(e) => { const items = fromInput(e.target.files); e.target.value = ''; void uploads.addFolder(items); }} />
-      <p className="text-xs text-fg-subtle">{over ? 'Drop the files or the folder to add them to this project.' : `Drop files or a folder here, or choose them. Chats in this project can read them. ${UPLOAD_LIMITS_NOTE}`}</p>
+      <p className="text-xs text-fg-subtle">{over ? t('projects.files.drop') : `${t('projects.files.dropHint')} ${uploadLimitsNote()}`}</p>
       <p className="text-xs text-fg-subtle">{folderLimitsNote(uploads.folder?.limits)}</p>
       <UploadList rows={uploads.rows} onClear={uploads.clear} />
       {uploads.folderError && <p role="alert" className="text-sm text-danger">{uploads.folderError}</p>}
       {uploads.folder && !uploads.busy && (
-        <div className="flex flex-col gap-1 rounded-md border border-border px-3 py-2 text-sm" role="status" aria-label="Folder import result">
+        <div className="flex flex-col gap-1 rounded-md border border-border px-3 py-2 text-sm" role="status" aria-label={t('projects.files.folderResult')}>
           <span>{uploads.folderNote}</span>
           {uploads.folder.skipped.length > 0 && (
             <details>
-              <summary className="cursor-pointer text-xs text-fg-muted">See what was left out ({uploads.folder.skipped.length})</summary>
+              <summary className="cursor-pointer text-xs text-fg-muted">{t('projects.files.leftOut', { count: uploads.folder.skipped.length })}</summary>
               <ul className="flex flex-col gap-1 pt-1">
                 {uploads.folder.skipped.map((s, i) => (
                   <li key={`${s.path}-${i}`} className="flex flex-col text-xs">
-                    <span className="break-words">{s.count ? `${s.path} (${s.count} ${s.count === 1 ? 'file' : 'files'})` : s.path}</span>
+                    <span className="break-words">{s.count ? `${s.path} (${t.plural('projects.files.fileCount', s.count)})` : s.path}</span>
                     <span className="text-fg-subtle">{skipText(s, uploads.folder?.limits)}</span>
                   </li>
                 ))}
@@ -131,20 +120,20 @@ export function FilesCard({ project, api = realUploadApi, skillFiles = [] }: { p
         </div>
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {rows.length === 0 && uploads.rows.length === 0 && !uploads.folder && <span className="text-sm text-fg-subtle">No files yet.</span>}
-      {normal.length > 0 && <ul aria-label="Project files" className="flex flex-col">{normal.map((r) => <FileLine key={r.key} row={r} busy={removing} onAsk={setAsking} skill={skillFiles.includes(r.path)} />)}</ul>}
+      {rows.length === 0 && uploads.rows.length === 0 && !uploads.folder && <span className="text-sm text-fg-subtle">{t('projects.files.none')}</span>}
+      {normal.length > 0 && <ul aria-label={t('projects.files.projectFiles')} className="flex flex-col">{normal.map((r) => <FileLine key={r.key} row={r} busy={removing} onAsk={setAsking} skill={skillFiles.includes(r.path)} />)}</ul>}
       {kept.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-fg-muted">Kept but not readable ({unreadable})</span>
-          <p className="text-xs text-fg-subtle">These are saved as they were, but no text could be read from them, so chats cannot use them.</p>
-          <ul aria-label="Files that could not be read" className="flex flex-col">{kept.map((r) => <FileLine key={r.key} row={r} busy={removing} onAsk={setAsking} />)}</ul>
+          <span className="text-xs font-medium text-fg-muted">{t('projects.files.keptUnread', { count: unreadable })}</span>
+          <p className="text-xs text-fg-subtle">{t('projects.files.keptUnreadHint')}</p>
+          <ul aria-label={t('projects.files.unreadableList')} className="flex flex-col">{kept.map((r) => <FileLine key={r.key} row={r} busy={removing} onAsk={setAsking} />)}</ul>
         </div>
       )}
       <AlertDialog open={!!asking} onOpenChange={(o) => { if (!o && !removing) setAsking(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>{copy?.title}</AlertDialogTitle><AlertDialogDescription>{copy?.body}</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={(e) => { e.preventDefault(); void confirmRemove(); }}>{copy?.button}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -156,11 +145,12 @@ export function FilesCard({ project, api = realUploadApi, skillFiles = [] }: { p
 /** The composer's "Add files" for a chat that belongs to a project: the files go into the project, with the same
  *  progress and limits as the Files card. Renders the hidden picker and the progress lines; the menu item clicks the picker. */
 export function ProjectUploadStrip({ project, inputRef, api = realUploadApi }: { project: Project; inputRef: RefObject<HTMLInputElement | null>; api?: UploadApi }) {
+  const t = useT();
   const { refresh } = useWorkspace();
   const uploads = useProjectUploads(project, refresh, api);
   return (
     <>
-      <input ref={inputRef} type="file" multiple hidden aria-label="Choose files to add to this project" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void uploads.addFiles(chosen); }} />
+      <input ref={inputRef} type="file" multiple hidden aria-label={t('projects.files.chooseToProject')} onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void uploads.addFiles(chosen); }} />
       <UploadList rows={uploads.rows} onClear={uploads.clear} />
     </>
   );

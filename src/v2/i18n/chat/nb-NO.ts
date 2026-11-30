@@ -305,4 +305,8 @@ export const NB_NO_CHAT: Record<ChatKey, string> = {
   "chat.notify.readyBody": "Noevia er ferdig med å svare.",
   "chat.notify.failedTitle": "Svaret mislyktes",
   "chat.notify.failedBody": "Noevia klarte ikke å svare ferdig.",
+  "chat.task.adminOnly": "Bare en administrator kan starte en kodeoppgave.",
+  "chat.task.harnessOff": "Kodemiljøet er slått av på denne serveren, så oppgaven ble ikke startet.",
+  "chat.task.signedOut": "Du ble logget ut, så oppgaven ble ikke startet. Logg på og prøv igjen.",
+  "chat.task.startFailed": "Oppgaven ble ikke startet. Ingenting ble endret. Prøv igjen.",
 };

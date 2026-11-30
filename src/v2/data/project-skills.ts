@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../shared/api';
 import type { ProjectSkill } from '../lib/skills-model';
-import { CHANGED, CHANGED_RELOAD_FAILED, LOAD_FAILED, UPDATE_FAILED } from '../lib/skills-model';
+import { changed, changedReloadFailed, loadFailed, updateFailed } from '../lib/skills-model';
 
 const url = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/instruction-skills`;
 async function read(response: Response): Promise<ProjectSkill[]> {
@@ -27,7 +27,7 @@ export function useProjectSkills(projectId: string, updatedAt: number, onChanged
       return true;
     } catch {
       if (mine !== generation.current) return false;
-      if (note) { setRecovery(true); setError(CHANGED_RELOAD_FAILED); } else setError(LOAD_FAILED);
+      if (note) { setRecovery(true); setError(changedReloadFailed()); } else setError(loadFailed());
       return false;
     }
   }, [projectId]);
@@ -40,14 +40,14 @@ export function useProjectSkills(projectId: string, updatedAt: number, onChanged
     setBusy(skill.file); setError('');
     try {
       const response = await apiFetch(url(projectId), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: skill.file, hash: skill.hash, enabled }) });
-      if (response.status === 409) { setRecovery(true); await reload(CHANGED); return; }
+      if (response.status === 409) { setRecovery(true); await reload(changed()); return; }
       const next = await read(response);
       generation.current++;
       setSkills(next);
       await onChanged();
-    } catch { setError(UPDATE_FAILED); }
+    } catch { setError(updateFailed()); }
     finally { setBusy(null); }
   };
-  const retry = async () => { if (busy !== null) return; setBusy('recovery'); await reload(CHANGED); setBusy(null); };
+  const retry = async () => { if (busy !== null) return; setBusy('recovery'); await reload(changed()); setBusy(null); };
   return { skills, error, busy, recovery, choose, retry };
 }

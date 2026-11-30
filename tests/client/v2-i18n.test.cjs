@@ -34,7 +34,7 @@ const ssr = (p) => { if (!loaded.has(p)) loaded.set(p, server.ssrLoadModule(p));
 // ── 1. The catalogues ───────────────────────────────────────────────────────────────────────
 
 test('the v2 areas exist and are big enough that an empty comparison cannot pass', () => {
-  assert.deepEqual(areas, ['account', 'auth', 'chat', 'common', 'settings', 'setup', 'shell']);
+  assert.deepEqual(areas, ['account', 'auth', 'chat', 'common', 'projects', 'settings', 'setup', 'shell', 'uploads']);
   const total = areas.reduce((n, a) => n + Object.keys(table(a, 'en-GB')).length, 0);
   assert.ok(total > 600, `${total} strings in en-GB`);
 });
@@ -207,12 +207,12 @@ async function languageProbe() {
   const prefs = await ssr('/src/shared/user-preferences.ts');
   const reg = await ssr('/src/v2/i18n/registry.ts');
   // The areas the screens register: loaded here so their non-English parts are requested.
-  await Promise.all(['/src/v2/i18n/auth/index.ts', '/src/v2/i18n/common/index.ts', '/src/v2/i18n/shell/index.ts', '/src/v2/i18n/chat/index.ts', '/src/v2/i18n/settings/index.ts', '/src/v2/i18n/account/index.ts', '/src/v2/i18n/setup/index.ts'].map(ssr));
+  await Promise.all(['/src/v2/i18n/auth/index.ts', '/src/v2/i18n/common/index.ts', '/src/v2/i18n/shell/index.ts', '/src/v2/i18n/chat/index.ts', '/src/v2/i18n/settings/index.ts', '/src/v2/i18n/account/index.ts', '/src/v2/i18n/setup/index.ts', '/src/v2/i18n/projects/index.ts', '/src/v2/i18n/uploads/index.ts'].map(ssr));
   const setupLanguage = async (locale) => { prefs.applyPreferencesLocally({ locale }); assert.equal(await reg.whenReady(locale, 8000), true, `${locale} words arrived`); };
   return { setupLanguage, restore: async () => { prefs.applyPreferencesLocally({ locale: 'en-GB' }); }, prefs, reg };
 }
 
-const KEY_LOOKS = /^(?:auth|common|shell|rail|chat|settings|settingsPage|age|account|setup|projects)\.[A-Za-z0-9.]+$/;
+const KEY_LOOKS = /^(?:auth|common|shell|rail|chat|settings|settingsPage|age|account|setup|projects|uploads)\.[A-Za-z0-9.]+$/;
 /** Every piece of text a person could read (text nodes and the text attributes) that is a raw key. */
 function rawKeys(d) {
   const found = [];
@@ -395,7 +395,7 @@ test('a language that cannot be saved goes back to the previous one', async () =
 /** Mounts `component` in the account language and checks that each catalogue key's own text in that language is on screen, that its English is not (when it differs), and that no raw key shows. */
 async function shows(lang, locale, spec) {
   await lang.setupLanguage(locale);
-  await withDom(server, { role: spec.role || 'member', handler: spec.handler }, async (d) => {
+  await withDom(server, { role: spec.role || 'member', hash: spec.hash, handler: spec.handler }, async (d) => {
     (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const mod = await d.ssr(spec.module);
     const props = spec.props || {};
@@ -403,11 +403,13 @@ async function shows(lang, locale, spec) {
     if (spec.workspace) { const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx'); el = d.React.createElement(WorkspaceProvider, null, el); }
     await d.mount(el);
     await d.settle(250);
-    const text = d.text();
+    // Words a person reads include the placeholder and label attributes.
+    const text = `${d.text()} ${d.qa('[placeholder],[aria-label],[title]').map((e) => `${e.getAttribute('placeholder') || ''} ${e.getAttribute('aria-label') || ''} ${e.getAttribute('title') || ''}`).join(' ')}`;
     for (const key of spec.keys) {
       const [area] = key.split('.');
-      const mine = table(area, locale)[key], en = table(area, 'en-GB')[key];
-      assert.ok(mine, `${locale} has ${key}`);
+      const own = table(area, locale)[key];
+      assert.ok(own, `${locale} has ${key}`);
+      const mine = own.replace(/\{count\}/g, '0'), en = table(area, 'en-GB')[key].replace(/\{count\}/g, '0'); // a plural on a screen with none of the thing shows 0
       assert.ok(text.includes(mine), `${spec.name} ${locale}: shows "${mine}" (${key})`);
       if (mine !== en && en.length > 8 && !mine.includes(en)) assert.ok(!text.includes(en), `${spec.name} ${locale}: no English "${en}"`);
     }
@@ -416,6 +418,9 @@ async function shows(lang, locale, spec) {
 }
 
 const EMPTY = () => undefined;
+const KITCHEN = { id: 'p1', name: 'Kitchen', goal: 'Meal plans', instructions: '', memories: ['Prefer short answers'], files: [], chats: [], createdAt: 1, updatedAt: 1 };
+const workspaceStub = (rel) => (rel === '/api/workspace' ? { projects: [KITCHEN], freeChats: [] } : rel === '/api/features' ? { flags: {} } : undefined);
+const CODE_STATE = { available: true, repositories: [{ id: 'noevia-web' }], harnesses: [{ id: 'pi', label: 'pi' }], capabilities: ['read_repository', 'edit_file', 'execute_command', 'network'], defaultCapabilities: ['read_repository'], tasks: [], network: true, sandboxed: true, promptPreparation: [{ id: 'direct', label: 'direct', reason: '' }, { id: 'planner', label: 'planner', reason: '' }] };
 const PHASE_B_SCREENS = [
   { name: 'PrivacyPane', module: '/src/v2/shell/SettingsPanes.tsx', handler: EMPTY, keys: ['settings.privacy.organising', 'settings.privacy.acceptTags', 'settings.privacy.mirror', 'settings.privacy.dataHint'] },
   { name: 'EnginePane', module: '/src/v2/shell/SettingsPanes.tsx', handler: EMPTY, keys: ['settings.engine.routingTitle', 'settings.engine.thinking', 'settings.engine.sampling', 'settings.engine.mtpTitle', 'settings.engine.mtpNone'] },
@@ -431,6 +436,12 @@ const PHASE_B_SCREENS = [
     keys: ['account.admin.peopleTitle', 'account.admin.recoveryLink', 'account.admin.inviteSection', 'account.admin.joinAs', 'account.admin.createInvite'] },
   { name: 'WebAddressPane', module: '/src/v2/shell/WebAddressPane.tsx', role: 'admin', handler: (rel) => (rel === '/api/admin/web-address' ? { origin: 'https://noevia.example.com', previous: [] } : undefined),
     keys: ['account.web.intro'] },
+  // Projects: the list, a project page (instructions, memory, skills, files) and the three tabs.
+  { name: 'ProjectsSurface', module: '/src/v2/surfaces/Projects.tsx', workspace: true, handler: workspaceStub, keys: ['projects.lib.yours', 'projects.lib.archived', 'projects.lib.search', 'projects.lib.chats.other'] },
+  { name: 'ProjectsSurface', module: '/src/v2/surfaces/Projects.tsx', workspace: true, hash: '#/projects/p1', handler: workspaceStub, keys: ['projects.cards.instructions', 'projects.cards.instrHint', 'projects.cards.onlyYou', 'projects.cards.memHint', 'projects.files.title', 'projects.files.none', 'projects.skill.title', 'projects.skill.intro', 'projects.home.chats', 'projects.home.noChats'] },
+  { name: 'CodeTab', module: '/src/v2/surfaces/ProjectCode.tsx', workspace: true, props: { project: KITCHEN, initial: CODE_STATE }, handler: EMPTY, role: 'admin', keys: ['projects.code.title', 'projects.code.intro', 'projects.code.repository', 'projects.code.sandboxNet', 'projects.code.mayDo', 'projects.action.edit_file', 'projects.code.startTask', 'projects.code.noTasks'] },
+  { name: 'ResearchTab', module: '/src/v2/surfaces/ProjectResearch.tsx', workspace: true, props: { project: KITCHEN, initial: { available: true, reason: null, budget: { maxWebCalls: 20, maxMs: 600000, resultsPerQuery: 5 }, jobs: [] } }, handler: EMPTY, role: 'admin', keys: ['projects.research.title', 'projects.research.intro', 'projects.research.whatFind', 'projects.research.draftFirst', 'projects.research.noJobs', 'projects.research.limits'] },
+  { name: 'BrowserTab', module: '/src/v2/surfaces/ProjectBrowser.tsx', workspace: true, props: { project: KITCHEN, initial: { available: true, network: true, networkState: 'ready', tasks: [] } }, handler: EMPTY, role: 'admin', keys: ['projects.browser.title', 'projects.browser.intro', 'projects.code.sites', 'projects.browser.sitesHint', 'projects.browser.open', 'projects.browser.noTasks'] },
   { name: 'SetupWizard', module: '/src/v2/shell/SetupWizard.tsx', props: { mode: 'fresh', onFinished() {}, onSignOut: async () => {} }, handler: EMPTY, keys: ['setup.title.welcome', 'setup.welcome', 'setup.getStarted'] },
 ];
 
@@ -507,6 +518,13 @@ const CONVERTED = [
   { file: 'shell/ConnectorsSection.tsx', allow: ['Google Drive'] },
   { file: 'lib/connections-model.ts' }, { file: 'lib/devices-model.ts' }, { file: 'data/account-data.ts' },
   { file: 'shell/SetupWizard.tsx' }, { file: 'shell/SetupSteps.tsx' }, { file: 'shell/DeviceApprovalPage.tsx' }, { file: 'lib/setup-model.ts' }, { file: 'lib/device-model.ts' },
+  // Phase B, Projects: the list and page, the cards, files, skills and the Code, Research and Browser tabs, the task and pipeline cards and their rule files.
+  // The Vault (sample notes behind "Show unfinished features") stays English.
+  { file: 'surfaces/Projects.tsx', allow: ['Vault files', 'Click a linked node to open its page.', 'No pages link here yet.'] },
+  { file: 'surfaces/ProjectCards.tsx' }, { file: 'surfaces/ProjectFiles.tsx' }, { file: 'surfaces/ProjectSkills.tsx' }, { file: 'surfaces/ProjectCode.tsx' }, { file: 'surfaces/ProjectResearch.tsx' },
+  { file: 'surfaces/ProjectBrowser.tsx' }, { file: 'surfaces/ProjectTabs.tsx' }, { file: 'components/PipelineCards.tsx' }, { file: 'components/TaskCard.tsx' }, { file: 'components/TaskApproval.tsx' },
+  { file: 'components/UploadList.tsx' }, { file: 'lib/upload-words.ts' }, { file: 'lib/task-start-failure.ts' }, { file: 'components/ActiveTasksBanner.tsx' }, { file: 'lib/projects-model.ts' }, { file: 'lib/code-tab-model.ts' }, { file: 'lib/research-model.ts' }, { file: 'lib/browser-model.ts' },
+  { file: 'lib/skills-model.ts' }, { file: 'lib/pipeline-model.ts' }, { file: 'lib/task-model.ts' }, { file: 'data/project-uploads.ts' }, { file: 'data/active-tasks.tsx' },
 ];
 
 test('converted files hold no English sentence in JSX text, text attributes, status setters or plainError fallbacks (the rule behind phases B and C)', () => {
@@ -518,6 +536,19 @@ test('converted files hold no English sentence in JSX text, text attributes, sta
     assert.deepEqual(left.map((h) => `${c.file}:${h.line} [${h.kind}] ${h.text}`), [], `${c.file} has English text that is not routed through t()`);
     assert.match(full, /from '(?:\.\.\/)+i18n(?:\/[a-z]+)?'/, `${c.file} imports the v2 language layer`);
   }
+});
+
+test('a converted file imports every catalogue area whose keys it writes (a key from an area nobody imported shows nothing)', () => {
+  const AREA_OF = { settingsPage: 'shell', rail: 'shell', age: 'shell' };
+  const missing = [];
+  for (const c of CONVERTED) {
+    const full = read('src', 'v2', c.file);
+    const src = c.only ? todo.extractFunctions(full, c.only) : full;
+    const used = new Set([...src.matchAll(/\bt(?:Now|Plural)?(?:\.plural)?\(\s*['`]([a-zA-Z]+)\./g)].map((m) => AREA_OF[m[1]] || m[1]));
+    const imported = new Set([...full.matchAll(/import '(?:\.\.\/)+i18n\/([a-z]+)'/g)].map((m) => m[1]));
+    for (const a of used) if (!imported.has(a)) missing.push(`${c.file} writes ${a}.* keys but does not import '../i18n/${a}'`);
+  }
+  assert.deepEqual(missing, []);
 });
 
 test('every v2 file that routes text through the language layer is on the converted list, so a new phase names its files here', () => {

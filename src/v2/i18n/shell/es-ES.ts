@@ -105,4 +105,5 @@ export const ES_ES_SHELL: Record<ShellKey, string> = {
   "shell.panel": "panel lateral",
   "shell.workspace.loadFailed": "No se pudieron cargar tus chats.",
   "shell.workspace.changeFailed": "El cambio no se guardó.",
+  "shell.activeTaskStatusFailed": "No se pudo cargar el estado de las tareas de código ahora mismo.",
 };

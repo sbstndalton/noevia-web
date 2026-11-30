@@ -2,6 +2,8 @@
 // tests/client/v2-project-skills.test.cjs. The server decides what a skill is; this only turns its record into plain words.
 import type { SkillManifest } from '../../shared/api-contract';
 import { plainError } from './errors';
+import '../i18n/projects';
+import { t } from '../i18n';
 
 export type SkillStatus = 'review' | 'updated' | 'enabled' | 'disabled' | 'invalid';
 export interface ProjectSkill {
@@ -13,10 +15,9 @@ export interface ProjectSkill {
 export const SKILL_LIMIT = '32 KB';
 export const SKILL_EXAMPLE = '---\nname: Weekly review\ndescription: Review decisions and next actions\nversion: 1\n---\nRead selected notes and draft a review with source names.';
 
-const WORDS: Record<SkillStatus, string> = { review: 'Needs your review', updated: 'Changed, needs your review', enabled: 'On', disabled: 'Off', invalid: 'Needs fixing' };
 export function skillStatus(skill: ProjectSkill): string {
-  if (skill.status === 'enabled' && skill.scripts?.length) return "Can't be used in chat (it has scripts)";
-  return WORDS[skill.status];
+  if (skill.status === 'enabled' && skill.scripts?.length) return t('projects.skill.scripts');
+  return t(`projects.skill.status.${skill.status}` as const);
 }
 export const needsReview = (skills: readonly ProjectSkill[]): boolean => skills.some((s) => s.status === 'review' || s.status === 'updated');
 export const isOn = (skill: ProjectSkill): boolean => skill.status === 'enabled';
@@ -26,18 +27,19 @@ export const canToggle = (skill: ProjectSkill, recoveryNeeded: boolean): boolean
 
 export function originText(origin: ProjectSkill['origin']): string {
   if (!origin) return '';
-  if (origin.kind === 'attached-folder') return 'From a folder attached to this project';
-  if (origin.kind !== 'published') return 'Uploaded to this project';
-  const who = origin.publisher || 'an outside source';
+  if (origin.kind === 'attached-folder') return t('projects.skill.fromFolder');
+  if (origin.kind !== 'published') return t('projects.skill.uploaded');
+  const who = origin.publisher || t('projects.skill.outside');
   const path = origin.sourcePath ? ` (${origin.sourcePath})` : '';
-  const day = origin.retrievedAt && !Number.isNaN(Date.parse(origin.retrievedAt)) ? ` on ${origin.retrievedAt.slice(0, 10)}` : '';
-  return `Published by ${who}${path}, copied${day}`;
+  return origin.retrievedAt && !Number.isNaN(Date.parse(origin.retrievedAt))
+    ? t('projects.skill.publishedOn', { who, path, date: origin.retrievedAt.slice(0, 10) })
+    : t('projects.skill.published', { who, path });
 }
 
-export const toolsNote = (tools: readonly string[]): string => `Works best with these toolboxes selected in the chat box's Tools menu: ${tools.join(', ')}.`;
-export const problemText = (skill: ProjectSkill): string => (skill.error ? plainError(new Error(skill.error), 'This file is not a usable skill yet. Check the lines at the top of the file.') : '');
+export const toolsNote = (tools: readonly string[]): string => t('projects.skill.toolsNote', { tools: tools.join(', ') });
+export const problemText = (skill: ProjectSkill): string => (skill.error ? plainError(new Error(skill.error), t('projects.skill.notUsable')) : '');
 
-export const LOAD_FAILED = 'Could not load the skills. The rest of the project still works.';
-export const UPDATE_FAILED = 'Could not change that skill. Nothing was changed. Try again.';
-export const CHANGED = 'That file changed while you were looking. The current version is shown now. Read it again before turning it on.';
-export const CHANGED_RELOAD_FAILED = 'That file changed, and the current version could not be loaded. Reload it before turning anything on.';
+export const loadFailed = (): string => t('projects.skill.loadFailed');
+export const updateFailed = (): string => t('projects.skill.updateFailed');
+export const changed = (): string => t('projects.skill.changed');
+export const changedReloadFailed = (): string => t('projects.skill.changedReloadFailed');

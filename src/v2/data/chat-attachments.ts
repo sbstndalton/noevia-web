@@ -4,7 +4,7 @@ import { fileToBase64 } from '../../shared/sources';
 import { uploadTakenNames, uploadUnderFreeName } from '../../shared/project-files';
 import { dragHasFiles } from '../../shared/folder-import';
 import { plainError } from '../lib/errors';
-import { stageText, uploadFailureMessage, uploadOutcome } from '../lib/projects-model';
+import { stageText, uploadFailureMessage, uploadOutcome } from '../lib/upload-words';
 import { attachIssue, looksLikeImage, turnOf, withAttached, withoutAttached, type Attached } from '../lib/chat-attach';
 import type { UploadRow } from './project-uploads';
 import type { Project } from '../../shared/types';

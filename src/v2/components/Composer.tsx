@@ -15,7 +15,9 @@ import { useT } from '../i18n';
 import { sendHint } from '../i18n/hints';
 import { useShowUnfinished } from '../lib/unfinished';
 import { useShell } from '../shell/shell-context';
-import { ProjectUploadStrip, UploadList } from '../surfaces/ProjectFiles';
+import { UploadList } from './UploadList';
+import { Later, lazyNamed } from '../shell/lazy';
+const ProjectUploadStrip = lazyNamed(() => import('../surfaces/ProjectFiles'), 'ProjectUploadStrip');
 import { ComposerChips } from './AttachmentChips';
 import type { ChatAttachments } from '../data/chat-attachments';
 import { attachWhere, clipboardFiles, pastedName, pictureCapNote } from '../lib/chat-attach';
@@ -82,7 +84,7 @@ export function Composer({ placeholder, onSend, topBar, chips, inline, showModel
       )}
       <div className="forced-outline flex flex-col gap-2.5 rounded-xl bg-elevated px-4 py-3 shadow-raised transition-shadow duration-fast focus-within:ring-1 focus-within:ring-border-strong">
         {inline}
-        {project && !attachments && <ProjectUploadStrip project={project} inputRef={fileInput} />}
+        {project && !attachments && <Later fallback={null}><ProjectUploadStrip project={project} inputRef={fileInput} /></Later>}
         {attachments && (
           <>
             <input ref={fileInput} type="file" multiple hidden aria-label={t('chat.composer.chooseFiles')} onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void attachments.addFiles(chosen); }} />

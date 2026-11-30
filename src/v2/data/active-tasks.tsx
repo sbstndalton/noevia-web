@@ -3,6 +3,8 @@ import { apiFetch } from '../../shared/api';
 import { useSession } from './session';
 import { useFeature } from './features';
 import { parseActiveTasks, type ActiveTask } from '../../shared/code/active-tasks';
+import '../i18n/shell';
+import { t } from '../i18n';
 
 // The one agent-like thing the server really runs today: code tasks (GET /api/code/active). The
 // rail badge and Agents → Tasks read it; everything else on the Agents page is sample data until
@@ -55,7 +57,7 @@ export function ActiveTasksProvider({ children }: { children: ReactNode }) {
       setError(null);
     } catch {
       // A fixed sentence: the server's words and the network's ("Failed to fetch", a status line) are not for a person.
-      setError('Code task status could not be loaded right now.');
+      setError(t('shell.activeTaskStatusFailed'));
     } finally {
       setLoaded(true);
     }

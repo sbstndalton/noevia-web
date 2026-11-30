@@ -27,6 +27,7 @@ import { LOCALE_OPTIONS, NOTIFICATION_EVENTS, applyPreferencesLocally, savePrefe
 import '../i18n/common';
 import '../i18n/auth';
 import '../i18n/settings';
+import '../i18n/shell';
 import { t as tNow, useT, type V2Key } from '../i18n';
 import { formatDateTime } from '../i18n/format';
 import { notificationsEnabled, setNotificationsEnabled } from '../../shared/notify';

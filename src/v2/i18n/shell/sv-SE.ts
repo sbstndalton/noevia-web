@@ -105,4 +105,5 @@ export const SV_SE_SHELL: Record<ShellKey, string> = {
   "shell.panel": "sidopanel",
   "shell.workspace.loadFailed": "Dina chattar kunde inte läsas in.",
   "shell.workspace.changeFailed": "Ändringen sparades inte.",
+  "shell.activeTaskStatusFailed": "Status för kodaktiviteter kunde inte läsas in just nu.",
 };

@@ -104,5 +104,6 @@ export const EN_GB_SHELL = {
   "shell.panel": "inspector",
   "shell.workspace.loadFailed": "Could not load your chats.",
   "shell.workspace.changeFailed": "Change did not save.",
+  "shell.activeTaskStatusFailed": "Code task status could not be loaded right now.",
 };
 export type ShellKey = keyof typeof EN_GB_SHELL;

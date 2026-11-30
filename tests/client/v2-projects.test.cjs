@@ -335,13 +335,13 @@ test('archived project page says so and offers Restore; an active one offers Arc
 const stored = (name, extra = {}) => ({ name: `Cowork/Projects/Kitchen/Text/${name}`, source: 'Cowork/Projects/Kitchen', projectFolder: undefined, attachment: { id: `a-${name}`, bytes: 2048, group: 'Text', state: 'extracted' }, ...extra });
 
 test('limits are classic\'s: 25 MB a file, 60 MB for a PDF, said in plain words with the file name', async () => {
-  const { fileProblem, sizeText, UPLOAD_LIMITS_NOTE } = await model();
+  const { fileProblem, sizeText, uploadLimitsNote } = await model();
   assert.equal(fileProblem({ name: 'a.md', size: 25 * 1024 * 1024 }), null);
   assert.match(fileProblem({ name: 'big.md', size: 25 * 1024 * 1024 + 1 }), /^big\.md is 25 MB, over the 25 MB limit/);
   assert.equal(fileProblem({ name: 'book.PDF', size: 60 * 1024 * 1024 }), null);
   assert.match(fileProblem({ name: 'book.pdf', size: 61 * 1024 * 1024 }), /book\.pdf is 61 MB, over the 60 MB limit/);
   assert.match(sizeText(2048), /^2 [kK]B$/);
-  assert.match(UPLOAD_LIMITS_NOTE, /25 MB per file, 60 MB for a PDF/);
+  assert.match(uploadLimitsNote(), /25 MB per file, 60 MB for a PDF/);
 });
 
 test('upload words: stages, saved-as-copy, unreadable originals and server errors in plain language', async () => {

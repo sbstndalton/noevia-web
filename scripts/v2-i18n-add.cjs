@@ -41,7 +41,7 @@ const existing = fs.existsSync(file('en-GB')) ? loadTs(file('en-GB')) : null;
 const fresh = !existing;
 const add = {}; // key -> {loc: text}
 for (const [key, row] of Object.entries(bundle)) {
-  if (!/^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)+$/.test(key)) { errors.push(`${key}: key must look like area.name`); continue; }
+  if (!/^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)+$/.test(key)) { errors.push(`${key}: key must look like area.name`); continue; }
   if (!Array.isArray(row) || row.length < 9 || row.length > 10) { errors.push(`${key}: need 9 texts (en, de, es, fr, it, nb, nl, pt, sv) and an optional en-US`); continue; }
   const en = row[0];
   if (existing && key in existing) { if (existing[key] !== en) errors.push(`${key}: already exists with different English`); continue; }

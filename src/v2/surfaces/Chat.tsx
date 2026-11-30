@@ -11,7 +11,8 @@ import type { SkillPin } from '../../shared/api-contract';
 import { ChatLinks } from '../components/ChatLinks';
 import { RouteWhy } from '../components/RouteWhy';
 import { statsLine } from '../lib/reply-stats';
-import { TaskCard } from '../components/TaskCard';
+import { Later, lazyNamed } from '../shell/lazy';
+const TaskCard = lazyNamed(() => import('../components/TaskCard'), 'TaskCard');
 import { ModeCaption, ModeToggle } from '../components/ModeSwitch';
 import { useTaskAccess } from '../data/task-access';
 import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, type ChatMode } from '../../shared/chat-mode';
@@ -201,7 +202,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
       {m.reasoning && <ThinkingPanel m={m} live={live} />}
       {m.toolCalls && m.toolCalls.length > 0 && <ToolCalls calls={m.toolCalls} onDecide={(id, d) => void chat.decideTool(m.id, id, d).catch(() => undefined)} />}
       {m.warning && <p className="text-sm text-warning">{m.warning}</p>}
-      {m.coworkTask && <TaskCard task={m.coworkTask} disabled={chat.streaming} onRetry={() => { if (prev) chat.rerunTask(prev.content, m.coworkTask!.repository); }} />}
+      {m.coworkTask && <Later><TaskCard task={m.coworkTask} disabled={chat.streaming} onRetry={() => { if (prev) chat.rerunTask(prev.content, m.coworkTask!.repository); }} /></Later>}
       {m.routePending && (
         <div className="flex flex-col gap-2 rounded-md border border-warning p-3 text-sm">
           <span>{t('chat.routing.sensitive')}</span>

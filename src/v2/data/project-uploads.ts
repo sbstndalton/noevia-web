@@ -5,6 +5,8 @@ import { uploadTakenNames, uploadUnderFreeName } from '../../shared/project-file
 import { FOLDER_IMPORT_DEFAULTS, sha256, sortFolder, type FolderFile, type SkippedItem } from '../../shared/folder-import';
 import { fileProblem, folderSummary, stageText, uploadFailureMessage, uploadOutcome, type FolderResult } from '../lib/projects-model';
 import type { Project } from '../../shared/types';
+import '../i18n/projects';
+import { t } from '../i18n';
 
 // Adding files to a project from the v2 screens. The server work is classic's own: uploadProjectFile (progress,
 // busy retries, the stored copy), uploadUnderFreeName (a taken name is saved as a numbered copy, never over the
@@ -27,7 +29,7 @@ export function useProjectUploads(project: Project | null, onChanged: () => void
 
   const start = (names: string[]): number[] => {
     const ids = names.map(() => next.current++);
-    setRows(names.map((name, i) => ({ id: ids[i], name, stage: 'Waiting', done: false, failed: false })));
+    setRows(names.map((name, i) => ({ id: ids[i], name, stage: t('projects.upload.waiting'), done: false, failed: false })));
     return ids;
   };
   const patch = (id: number, value: Partial<UploadRow>) => setRows((list) => list.map((r) => (r.id === id ? { ...r, ...value } : r)));
@@ -47,7 +49,7 @@ export function useProjectUploads(project: Project | null, onChanged: () => void
         const problem = fileProblem(file);
         if (problem) { patch(id, { stage: problem, done: true, failed: true }); continue; }
         try {
-          patch(id, { stage: 'Reading the file' });
+          patch(id, { stage: t('projects.upload.reading') });
           const dataBase64 = await fileToBase64(file);
           const { name, result } = await uploadUnderFreeName(file.name, taken, (candidate) =>
             api.upload(target.id, { name: candidate, dataBase64 }, (value) => patch(id, { stage: stageText(value), percent: value.percent })));
@@ -74,7 +76,7 @@ export function useProjectUploads(project: Project | null, onChanged: () => void
       result.skipped.push(...skipped);
       if (candidates.length) {
         const [checking] = start([`Checking ${candidates.length} ${candidates.length === 1 ? 'file' : 'files'} in the folder`]);
-        patch(checking, { stage: 'Reading the files' });
+        patch(checking, { stage: t('projects.upload.readingFiles') });
         const byPath = new Map(candidates.map((c) => [c.path, c.file]));
         const entries = [];
         for (const c of candidates) entries.push({ path: c.path, size: c.file.size, sha256: c.file.size <= 60 * 1024 * 1024 ? await sha256(c.file).catch(() => '') : '' });
@@ -87,13 +89,13 @@ export function useProjectUploads(project: Project | null, onChanged: () => void
           const a = plan.accepted[i];
           const file = byPath.get(a.path);
           try {
-            if (!file) throw new Error('That file is no longer available.');
-            patch(ids[i], { stage: 'Reading the file' });
+            if (!file) throw new Error(t('projects.upload.gone'));
+            patch(ids[i], { stage: t('projects.upload.reading') });
             const dataBase64 = await fileToBase64(file);
             const done = await api.upload(target.id, { name: a.path.split('/').pop() || a.path, dataBase64, relativePath: a.path, importId: plan.importId }, (value) => patch(ids[i], { stage: stageText(value), percent: value.percent }));
             const outcome = uploadOutcome(done, a.path, a.path);
             if (done.unchanged) result.unchanged += 1; else if (a.change === 'changed') result.updated += 1; else result.added += 1;
-            patch(ids[i], { stage: done.unchanged ? 'Already here, unchanged' : a.change === 'changed' && !outcome.failed ? 'Updated' : outcome.text, percent: 100, done: true, failed: outcome.failed });
+            patch(ids[i], { stage: done.unchanged ? t('projects.upload.unchanged') : a.change === 'changed' && !outcome.failed ? t('projects.upload.updated') : outcome.text, percent: 100, done: true, failed: outcome.failed });
           } catch (err) {
             const message = uploadFailureMessage(err);
             result.failed += 1;
@@ -106,7 +108,7 @@ export function useProjectUploads(project: Project | null, onChanged: () => void
       }
       setFolder(result);
     } catch (err) {
-      setFolderError(uploadFailureMessage(err, 'The folder could not be checked. Try again.'));
+      setFolderError(uploadFailureMessage(err, t('projects.upload.folderCheckFailed')));
       setRows([]);
     } finally { working.current = false; setBusy(false); }
   };

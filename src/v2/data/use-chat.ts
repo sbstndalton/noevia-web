@@ -10,7 +10,7 @@ import { declinedNames, editBase, modelHistory, rerunBase } from '../../shared/a
 import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../shared/chat-title';
 import { STOPPED_SENDER, COWORK_SENDER } from '../../shared/chat-labels';
 import { coworkStartFailure, failedReply, failureCopy } from '../../shared/failure-copy';
-import { startFailureText } from '../lib/task-model';
+import { startFailureText } from '../lib/task-start-failure';
 import { t as sharedT } from '../../shared/i18n';
 import '../i18n/chat';
 import { t } from '../i18n';

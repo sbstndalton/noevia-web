@@ -105,4 +105,5 @@ export const NB_NO_SHELL: Record<ShellKey, string> = {
   "shell.panel": "sidepanel",
   "shell.workspace.loadFailed": "Chattene dine kunne ikke lastes.",
   "shell.workspace.changeFailed": "Endringen ble ikke lagret.",
+  "shell.activeTaskStatusFailed": "Status for kodeoppgaver kunne ikke lastes akkurat nå.",
 };

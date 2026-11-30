@@ -2,18 +2,17 @@
 // Every failure is a fixed sentence; the server's own words are shown only when plainError says they read like a sentence for a person.
 import type { ResearchJob } from '../../shared/research-api';
 import { plainError } from './errors';
+import '../i18n/projects';
+import { t, tPlural } from '../i18n';
 
 export const ACTIVE_JOB = new Set<ResearchJob['status']>(['queued', 'running']);
 export const isActiveJob = (job: Pick<ResearchJob, 'status'>): boolean => ACTIVE_JOB.has(job.status);
 
-const STATUS: Record<ResearchJob['status'], string> = {
-  queued: 'Waiting to start', running: 'Researching', completed: 'Report saved', failed: 'Stopped with a problem', cancelled: 'Stopped by you', interrupted: 'Interrupted',
-};
 export function jobStatus(job: ResearchJob): string {
-  return job.status === 'completed' && job.result?.partial ? 'Partial report saved' : STATUS[job.status];
+  return job.status === 'completed' && job.result?.partial ? t('projects.research.partialSaved') : t(`projects.research.status.${job.status}` as const);
 }
 
-export const jobTitle = (job: ResearchJob): string => job.result?.question || job.plan?.question || 'Research';
+export const jobTitle = (job: ResearchJob): string => job.result?.question || job.plan?.question || t('projects.research.title');
 
 /** How far along a running job is, in questions. */
 export function jobProgress(job: ResearchJob): { done: number; total: number } {
@@ -23,7 +22,7 @@ export function jobProgress(job: ResearchJob): { done: number; total: number } {
 }
 export const progressText = (job: ResearchJob): string => {
   const { done, total } = jobProgress(job);
-  return job.status === 'queued' ? 'Waiting for its turn.' : `Question ${Math.min(total, done + 1)} of ${total}.`;
+  return job.status === 'queued' ? t('projects.research.waitingTurn') : t('projects.research.questionOf', { index: Math.min(total, done + 1), total });
 };
 
 /** What a finished report is made of, in words. */
@@ -31,35 +30,35 @@ export function resultLine(job: ResearchJob): string {
   const r = job.result;
   if (!r) return '';
   const bits = [
-    `${r.sections} of ${r.questions} questions answered`,
-    `${r.webCalls} web ${r.webCalls === 1 ? 'search' : 'searches'}`,
-    `${r.citations} ${r.citations === 1 ? 'source cited' : 'sources cited'}, ${Math.round(r.citationValidity * 100)}% checked`,
+    t('projects.research.answered', { done: r.sections, total: r.questions }),
+    tPlural('projects.research.searches', r.webCalls),
+    tPlural('projects.research.cited', r.citations, { pct: Math.round(r.citationValidity * 100) }),
   ];
-  if (r.claims && (r.claims.dropped > 0 || r.claims.flagged > 0)) bits.push(`${r.claims.dropped} unsupported ${r.claims.dropped === 1 ? 'claim' : 'claims'} left out, ${r.claims.flagged} marked for checking`);
+  if (r.claims && (r.claims.dropped > 0 || r.claims.flagged > 0)) bits.push(tPlural('projects.research.claims', r.claims.dropped, { flagged: r.claims.flagged }));
   return `${bits.join(' · ')}.`;
 }
 
 export const budgetFacts = (b: { maxWebCalls: number; maxMs: number; resultsPerQuery: number }): string[] => [
-  `${b.maxWebCalls} web searches`, `${Math.max(1, Math.round(b.maxMs / 60000))} minutes at most`, `${b.resultsPerQuery} sources per question`,
+  t('projects.research.budgetSearches', { count: b.maxWebCalls }), t('projects.research.budgetMinutes', { count: Math.max(1, Math.round(b.maxMs / 60000)) }), t('projects.research.budgetSources', { count: b.resultsPerQuery }),
 ];
 
 export const MAX_PLAN_QUESTIONS = 7;
 
-export const READ_FAILED = 'Could not refresh the research. What you see may be out of date.';
-export const CANCEL_FAILED = 'Could not stop the research. Try again.';
-export const SAVE_FAILED = 'Could not save the partial report. Try again.';
-export const PLAN_FAILED = 'Could not draft a plan. You can start without one, or try again.';
-export const DELETE_FAILED = 'Could not delete that report. Try again.';
-export const UNAVAILABLE = 'Research cannot start right now.';
+export const readFailed = (): string => t('projects.research.readFailed');
+export const cancelFailed = (): string => t('projects.research.cancelFailed');
+export const saveFailed = (): string => t('projects.research.saveFailed');
+export const planFailed = (): string => t('projects.research.planFailed');
+export const deleteFailed = (): string => t('projects.research.deleteFailed');
+export const unavailable = (): string => t('projects.research.unavailable');
 
 /** Why research did not start, as a fixed sentence (the server's own text is only used when it already reads as plain words). */
 export function startFailure(err: unknown): string {
   const status = (err as { status?: number } | null)?.status;
-  if (status === 403) return 'Only an administrator can run research.';
-  if (status === 409) return 'A research job is already running for this project. Wait for it to finish, or stop it first.';
-  if (status === 401) return 'You were signed out, so the research did not start. Sign in and try again.';
-  return plainError(err, 'The research did not start. Nothing was changed. Try again.');
+  if (status === 403) return t('projects.research.adminOnly');
+  if (status === 409) return t('projects.research.alreadyRunning');
+  if (status === 401) return t('projects.research.signedOut');
+  return plainError(err, t('projects.research.startFailed'));
 }
 
 /** A job's own error line, only when it reads as words for a person. */
-export const jobProblem = (job: ResearchJob): string => (job.error ? plainError(new Error(job.error), job.status === 'interrupted' ? 'The server restarted while this was running.' : 'The research stopped before it finished.') : '');
+export const jobProblem = (job: ResearchJob): string => (job.error ? plainError(new Error(job.error), job.status === 'interrupted' ? t('projects.code.restarted') : t('projects.research.stoppedEarly')) : '');

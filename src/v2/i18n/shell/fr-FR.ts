@@ -105,4 +105,5 @@ export const FR_FR_SHELL: Record<ShellKey, string> = {
   "shell.panel": "panneau latéral",
   "shell.workspace.loadFailed": "Vos discussions n’ont pas pu être chargées.",
   "shell.workspace.changeFailed": "La modification n’a pas été enregistrée.",
+  "shell.activeTaskStatusFailed": "L’état des tâches de code n’a pas pu être chargé pour le moment.",
 };

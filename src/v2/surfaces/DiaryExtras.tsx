@@ -5,7 +5,7 @@ import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
 import { Confirm } from '../shell/DevicesPane';
 import { UploadList } from './ProjectFiles';
-import { UPLOAD_LIMITS_NOTE, deleteCopy, fileRows, type FileRow } from '../lib/projects-model';
+import { uploadLimitsNote, deleteCopy, fileRows, type FileRow } from '../lib/projects-model';
 import { realUploadApi, useProjectUploads, type UploadApi } from '../data/project-uploads';
 import { fetchExtras, setUpExtras } from '../data/diary-api';
 import { deleteProjectFile, deleteProjectImage, fetchToolboxes, saveProjectConfig } from '../../shared/api';
@@ -107,7 +107,7 @@ function ExtraFiles({ project, reload, api }: { project: Project; reload: () => 
         <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => input.current?.click()}><Upload /> {uploads.busy ? 'Adding…' : 'Add files'}</Button>
       </div>
       <input ref={input} type="file" multiple hidden aria-label="Choose files to add" onChange={(e) => { const chosen = Array.from(e.target.files || []); e.target.value = ''; void uploads.addFiles(chosen); }} />
-      <p className="text-xs text-fg-subtle">{UPLOAD_LIMITS_NOTE}</p>
+      <p className="text-xs text-fg-subtle">{uploadLimitsNote()}</p>
       <UploadList rows={uploads.rows} onClear={uploads.clear} />
       {rows.length === 0 && uploads.rows.length === 0 && <p className="text-sm text-fg-subtle">No extra files yet.</p>}
       {rows.length > 0 && (

@@ -31,7 +31,7 @@ const SpacesSurface = lazyNamed(() => import('../surfaces/Spaces'), 'SpacesSurfa
 const CoworkersSurface = lazyNamed(() => import('../surfaces/Coworkers'), 'CoworkersSurface');
 const SettingsDialog = lazyNamed(() => import('./SettingsDialog'), 'SettingsDialog');
 import { useRadioGroupKeys } from '../lib/radio-keys';
-import { ActiveTasksBanner } from '../components/ActiveTasksBanner';
+const ActiveTasksBanner = lazyNamed(() => import('../components/ActiveTasksBanner'), 'ActiveTasksBanner');
 import { safeLocal } from '../../shared/safe-storage';
 import '../i18n/common';
 import '../i18n/shell';
@@ -189,7 +189,7 @@ export function AppShell() {
                 <Button size="sm" variant="ghost" onClick={() => setEntryNotice('')}>{t('common.dismiss')}</Button>
               </div>
             )}
-            <ActiveTasksBanner />
+            <Later fallback={null}><ActiveTasksBanner /></Later>
             {/* A hidden surface's deep link waits for the Agents probe instead of flashing Chat with that link's sub-route. */}
             {urlSurface === surface || probed ? <Later><SurfaceView key={surface} surface={surface} /></Later> : null}
           </main>

@@ -4,7 +4,7 @@
 // newest kept (turn-images.ts), and the names a message shows (attached-files.ts).
 import { addAttachedNames } from '../../shared/attached-files';
 import { TURN_IMAGE_CAP, turnImageIdsToSend } from '../../shared/turn-images';
-import { fileProblem } from './projects-model';
+import { fileProblem } from './upload-words';
 import '../i18n/chat';
 import { t } from '../i18n';
 
