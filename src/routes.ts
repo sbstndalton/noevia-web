@@ -153,23 +153,18 @@ export function toPath(route: Route): string {
 /** Where to go after signing in, given the address the sign-in screen was shown at. Only ever a
  *  same-origin relative path this app itself produces: the input is parsed as a place and
  *  re-serialised, so a scheme, a `//host`, a backslash trick or any unknown path collapses to `/`.
- *  Query strings (an invite or recovery token) and fragments are dropped, except `?section=` on
- *  /models, which names the Models section the person was on (#1013). */
+ *  Query strings (an invite or recovery token) and fragments are dropped. */
 export function safeReturnPath(raw: unknown): string {
   if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
   let pathname: string;
-  let section: string | null = null;
   try {
     const base = 'http://noevia.invalid';
     const url = new URL(raw, base);
     if (url.origin !== base) return '/';
     pathname = url.pathname;
-    section = url.searchParams.get('section');
   } catch { return '/'; }
   const route = matchPath(pathname);
-  if (!route) return '/';
-  const keep = route.kind === 'models' && section !== null && SECTION.test(section) ? section : null;
-  return toPath(route) + (keep !== null ? `?section=${encodeURIComponent(keep)}` : '');
+  return route ? toPath(route) : '/';
 }
 
 // ── App state -> place ────────────────────────────────────────────────────────────────────

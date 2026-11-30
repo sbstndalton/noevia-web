@@ -95,7 +95,7 @@ export function AuthGate({ children }: { children: ReactNode }): JSX.Element {
       // Back to the address the sign-in was shown at (#359) — a shared link to a chat opens that
       // chat once signed in. safeReturnPath only ever yields a same-origin path this app makes,
       // and drops the invite token from the address.
-      window.history.replaceState({}, '', safeReturnPath(window.location.pathname + window.location.search));
+      window.history.replaceState({}, '', safeReturnPath(window.location.pathname));
       // #2457: "Set up later" holds for 30 days in this browser, so the step is skipped within that time.
       setScreen(session.user.onboarded === false ? 'wizard-resume' : passkeyStepDeferred(session.user.id) ? 'ready' : 'secure');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not continue'); }
@@ -117,7 +117,7 @@ export function AuthGate({ children }: { children: ReactNode }): JSX.Element {
       // Back to the address the sign-in was shown at (#359) — a shared link to a chat opens that
       // chat once signed in. safeReturnPath only ever yields a same-origin path this app makes,
       // and drops the invite token from the address.
-      window.history.replaceState({}, '', safeReturnPath(window.location.pathname + window.location.search));
+      window.history.replaceState({}, '', safeReturnPath(window.location.pathname));
       setScreen(session.user.onboarded === false ? 'wizard-resume' : 'ready');
     } catch (e) {
       setError(
