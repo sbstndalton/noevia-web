@@ -18,12 +18,13 @@ import { planRegenerate, resendOutcome, type ResendOutcome } from '../../shared/
 import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../shared/tool-call-state';
 import { mergeTranscripts } from '../../shared/transcript-merge';
 import { contextMeterFromEvent, utf8Bytes } from '../../shared/context-meter';
+import { isRouteTarget } from '../../shared/route-target';
 import { replyExtrasFromUsage } from '../lib/reply-stats';
 import {
   answersBeforeRegenerate, branchesBeforeEdit, entriesFor, messageFromEntry, selectAnswer, selectBranch, withStoredAnswers,
   type VariantSource,
 } from '../../shared/transcript-variants';
-import type { HistoryEntry, Message, ReplyPause, ToolCallView } from '../../shared/types';
+import type { ChatMeta, HistoryEntry, Message, ReplyPause, ToolCallView } from '../../shared/types';
 import { useOpenApprovals } from './open-approvals';
 import type { ChatRow } from './workspace';
 import { useWorkspace } from './workspace';
@@ -160,6 +161,10 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
         ...(turn.skill ? { skill: turn.skill } : {}),
         ...(turn.resend ? { resend: turn.resend } : {}) }, controller.signal)) {
         if (settled && ev.type !== 'title') continue;
+        // #778: where this reply was served (this device or the cloud) and why. Its own check, since the same event also names the model.
+        if (ev.type === 'meta' && isRouteTarget(ev.routing)) {
+          patchReply(replyId, { routeTarget: { route: ev.routing.route, reason: ev.routing.reason, ...(typeof ev.routing.detail === 'string' ? { detail: ev.routing.detail } : {}) }, routePending: undefined });
+        }
         if (ev.type === 'status' && ev.text) patchReply(replyId, { processingStatus: ev.text });
         else if (ev.type === 'meta' && ev.model) patchReply(replyId, { senderLabel: ev.route ? `Auto (${ev.route}) · ${ev.model}` : ev.model, routingDecision: ev.routingDecision });
         else if (ev.type === 'route_pending' && typeof ev.id === 'string') patchReply(replyId, { routePending: { id: ev.id, flag: (typeof ev.flag === 'string' ? ev.flag : 'unavailable') as NonNullable<Message['routePending']>['flag'] } });
@@ -189,6 +194,22 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
           // The server's measure of how full the chat's memory is, kept on this reply for the context meter (never saved).
           const meter = contextMeterFromEvent(ev);
           if (meter) patchReply(replyId, (m) => ({ ...m, contextMeter: { meter, replyBytes: utf8Bytes(m.content) } }));
+        } else if (ev.type === 'route_remembered') {
+          // The chat's routing flags the server just saved (#778): kept on the open chat, so the next message sees them.
+          const patch: Partial<ChatMeta> = {};
+          if (typeof ev.forceLocal === 'boolean') patch.forceLocal = ev.forceLocal;
+          if (typeof ev.allowCloud === 'boolean') patch.allowCloud = ev.allowCloud;
+          if (Object.keys(patch).length) {
+            const row = chatRef.current;
+            if (row) void patchChat(row, patch).catch(() => undefined);
+            else void upsertChat(home, chatId, (meta) => ({ ...(meta ?? { id: chatId, title: deriveChatTitle(text), updatedAt: sentAt }), ...patch })).catch(() => undefined);
+          }
+        } else if (ev.type === 'tools_scope') patchReply(replyId, { toolScope: ev.text || undefined, toolScopeBoxes: ev.boxes });
+        else if (ev.type === 'skills_scope') patchReply(replyId, { skillScope: ev.text || undefined });
+        else if (ev.type === 'telemetry') {
+          // The first word's wait arrives before the usage totals do; the speed line shows it as soon as it is known.
+          const first = typeof ev.timeToFirstToken === 'number' && Number.isFinite(ev.timeToFirstToken) && ev.timeToFirstToken >= 0 ? ev.timeToFirstToken : null;
+          if (first !== null) patchReply(replyId, (m) => ({ ...m, replyExtras: { firstTokenSeconds: first, mtpRate: m.replyExtras?.mtpRate ?? null } }));
         } else if (ev.type === 'ui' && typeof ev.uiId === 'string') patchReply(replyId, { ui: { uiId: ev.uiId, spec: ev.spec } });
         else if (ev.type === 'sources' && Array.isArray(ev.sources)) patchReply(replyId, { sources: ev.sources });
         else if (ev.type === 'usage') {

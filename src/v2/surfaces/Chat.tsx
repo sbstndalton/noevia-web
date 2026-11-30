@@ -10,6 +10,9 @@ import { useSkillPinOptions } from '../../shared/skill-pin-options';
 import type { SkillPin } from '../../shared/api-contract';
 import { ChatLinks } from '../components/ChatLinks';
 import { RouteWhy } from '../components/RouteWhy';
+import { RouteBadge } from '../components/RouteBadge';
+import { toolScopeText } from '../../shared/chat-labels';
+import { t as sharedT } from '../../shared/i18n';
 import { statsLine } from '../lib/reply-stats';
 import { Later, lazyNamed } from '../shell/lazy';
 const TaskCard = lazyNamed(() => import('../components/TaskCard'), 'TaskCard');
@@ -245,6 +248,14 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
         </div>
       )}
       {m.routingDecision && !live && !m.error && <RouteWhy decision={m.routingDecision} />}
+      {m.routeTarget && !m.error && <RouteBadge target={m.routeTarget} />}
+      {(m.toolScope || m.skillScope) && !m.error && (
+        <small data-testid="tool-scope" title={t('chat.scope.title')} className="text-xs text-fg-subtle">
+          {m.toolScope && t('chat.scope.using', { tools: m.toolScope === 'all tools' ? t('chat.scope.allTools') : m.toolScopeBoxes?.length ? toolScopeText(sharedT, m.toolScopeBoxes) : m.toolScope })}
+          {m.toolScope && m.skillScope && ' · '}
+          {m.skillScope && t('chat.scope.skill', { name: m.skillScope })}
+        </small>
+      )}
       {!live && (
         <div className="flex items-center gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-md:opacity-100">
           {m.content && <CopyButton text={m.content} />}
