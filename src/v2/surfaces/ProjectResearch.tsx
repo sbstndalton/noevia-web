@@ -29,7 +29,8 @@ const BOX = 'min-h-20 max-h-60 overflow-y-auto rounded-md border border-border p
 export function ResearchTab({ project, initial }: { project: Project; initial: ResearchState }) {
   const { refresh } = useWorkspace();
   const [state, setState] = useState<ResearchState>(initial);
-  const [error, setError] = useState('');
+  const [readError, setReadError] = useState('');
+  const [actionError, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [question, setQuestion] = useState('');
   const [plan, setPlan] = useState<string[] | null>(null);
@@ -51,8 +52,8 @@ export function ResearchTab({ project, initial }: { project: Project; initial: R
   /** One job changed (started, stopped, saved): put it first without losing a newer list that arrived meanwhile. */
   const putJob = (job: ResearchJob) => setState((prev) => ({ ...prev, jobs: [job, ...prev.jobs.filter((j) => j.id !== job.id)] }));
   const load = useCallback(async () => {
-    try { const next = await fetchResearch(project.id); if (live.current) { publish(next); setError(''); } }
-    catch { if (live.current) setError(READ_FAILED); }
+    try { const next = await fetchResearch(project.id); if (live.current) { publish(next); setReadError(''); } }
+    catch { if (live.current) setReadError(READ_FAILED); }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- publish only touches state and refs
   }, [project.id]);
   const running = state.jobs.some(isActiveJob);
@@ -90,7 +91,7 @@ export function ResearchTab({ project, initial }: { project: Project; initial: R
         <p className="text-sm text-fg-muted">Noevia plans an investigation, reads web results and this project&rsquo;s files, and saves a report with its sources. Web pages are treated as facts to read, never as orders.</p>
         <ul aria-label="Limits for one job" className="flex flex-wrap gap-1.5">{budgetFacts(state.budget).map((f) => <li key={f}><Badge variant="outline">{f}</Badge></li>)}</ul>
         {!state.available && <p role="status" className="text-sm text-fg-muted">{plainError(new Error(state.reason || ''), UNAVAILABLE)}</p>}
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {(actionError || readError) && <p role="alert" className="text-sm text-danger">{actionError || readError}</p>}
         <label className="flex flex-col gap-1 text-sm">What do you want to find out?
           <Textarea value={question} maxLength={2000} rows={3} disabled={!!busy || running} onChange={(e) => setQuestion(e.target.value)} aria-label="Research question" className={BOX} placeholder="For example: Which home backup tools work best with Unraid?" />
         </label>

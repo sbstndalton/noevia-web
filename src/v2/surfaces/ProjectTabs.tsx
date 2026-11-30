@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { fetchResearch } from '../../components/research/api';
+import { fetchBrowser } from '../../components/browser/api';
 import type { Project } from '../../types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Column } from '../shell/SurfaceLayout';
 import { goPath, useHashParts } from '../shell/routes';
 import { useProjectGate, type GateAccess } from '../data/project-gate';
 import { ResearchTab } from './ProjectResearch';
+import { BrowserTab } from './ProjectBrowser';
 
 export type ProjectTab = 'overview' | 'research' | 'browser' | 'code';
 
@@ -13,9 +15,10 @@ export type ProjectTab = 'overview' | 'research' | 'browser' | 'code';
  *  (feature switch on, an administrator, the server answered); a tab the address asks for before that is held on Overview, then opens. */
 export function useProjectTabs(project: Project): { tabs: { id: ProjectTab; label: string }[]; active: ProjectTab; panel: (id: ProjectTab) => ReactNode } {
   const research = useProjectGate('deepResearch', project.id, fetchResearch);
+  const browser = useProjectGate('browserExecutor', project.id, fetchBrowser);
   const parts = useHashParts();
   const requested = parts[1] as ProjectTab | undefined;
-  const allowed: Record<Exclude<ProjectTab, 'overview'>, GateAccess> = { research: research.access, browser: 'off', code: 'off' };
+  const allowed: Record<Exclude<ProjectTab, 'overview'>, GateAccess> = { research: research.access, browser: browser.access, code: 'off' };
   const tabs: { id: ProjectTab; label: string }[] = [{ id: 'overview', label: 'Overview' }];
   if (allowed.research === 'allowed') tabs.push({ id: 'research', label: 'Research' });
   if (allowed.browser === 'allowed') tabs.push({ id: 'browser', label: 'Browser' });
@@ -23,6 +26,7 @@ export function useProjectTabs(project: Project): { tabs: { id: ProjectTab; labe
   const active = tabs.some((t) => t.id === requested) ? (requested as ProjectTab) : 'overview';
   const panel = (id: ProjectTab): ReactNode => {
     if (id === 'research' && research.data) return <ResearchTab key={project.id} project={project} initial={research.data} />;
+    if (id === 'browser' && browser.data) return <BrowserTab key={project.id} project={project} initial={browser.data} />;
     return null;
   };
   return { tabs, active, panel };
