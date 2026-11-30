@@ -1,39 +1,40 @@
 // Modular layout (Settings → Layout, 2026-11-28): pure data + helpers, no React, so the unit tests
-// in tests/client/ui-v2-shell.test.cjs can load this file directly. Persisted as `noevia.v2.layout`.
+// in tests/client/ui-v2-shell.test.cjs can load this file directly. Each option's English label and hint
+// are fallbacks; the Settings UI renders labelKey / hintKey through useT() instead. Persisted as `noevia.v2.layout`.
 
 export const RAIL_SECTIONS = [
-  { id: 'quick', label: 'Quick actions', hint: 'New chat, Scheduled, Daily brief' },
-  { id: 'surfaces', label: 'Surfaces', hint: 'Chat, Agents, Projects, Diary, Engine' },
-  { id: 'projects', label: 'Projects', hint: 'New project and pinned projects' },
-  { id: 'recents', label: 'Recents', hint: 'All chats and the active filter' },
+  { id: 'quick', label: 'Quick actions', hint: 'New chat, Scheduled, Daily brief', labelKey: 'settings.layout.rail.quick', hintKey: 'settings.layout.rail.quickHint' },
+  { id: 'surfaces', label: 'Surfaces', hint: 'Chat, Agents, Projects, Diary, Engine', labelKey: 'settings.layout.rail.surfaces', hintKey: 'settings.layout.rail.surfacesHint' },
+  { id: 'projects', label: 'Projects', hint: 'New project and pinned projects', labelKey: 'settings.layout.rail.projects', hintKey: 'settings.layout.rail.projectsHint' },
+  { id: 'recents', label: 'Recents', hint: 'All chats and the active filter', labelKey: 'settings.layout.rail.recents', hintKey: 'settings.layout.rail.recentsHint' },
 ] as const;
 export type RailSectionId = (typeof RAIL_SECTIONS)[number]['id'];
 export type RailEntry = { id: RailSectionId; visible: boolean };
 
 export const MODE_SWITCH = [
-  { id: 'composer', label: 'Below composer' },
-  { id: 'topbar', label: 'Top bar' },
-  { id: 'hidden', label: 'Hidden' },
+  { id: 'composer', label: 'Below composer', labelKey: 'settings.layout.mode.composer' },
+  { id: 'topbar', label: 'Top bar', labelKey: 'settings.layout.mode.topbar' },
+  { id: 'hidden', label: 'Hidden', labelKey: 'settings.layout.mode.hidden' },
 ] as const;
 export const SHOW_HIDE = [
-  { id: 'show', label: 'Show' },
-  { id: 'hide', label: 'Hide' },
+  { id: 'show', label: 'Show', labelKey: 'settings.layout.show' },
+  { id: 'hide', label: 'Hide', labelKey: 'settings.layout.hide' },
 ] as const;
 export const INSPECTOR_DEFAULT = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'pinned', label: 'Pinned open' },
-  { id: 'collapsed', label: 'Collapsed' },
+  { id: 'auto', label: 'Auto', labelKey: 'settings.layout.inspector.auto' },
+  { id: 'pinned', label: 'Pinned open', labelKey: 'settings.layout.inspector.pinned' },
+  { id: 'collapsed', label: 'Collapsed', labelKey: 'settings.layout.inspector.collapsed' },
 ] as const;
 export const DENSITY = [
-  { id: 'comfortable', label: 'Comfortable' },
-  { id: 'compact', label: 'Compact' },
+  { id: 'comfortable', label: 'Comfortable', labelKey: 'settings.layout.density.comfortable' },
+  { id: 'compact', label: 'Compact', labelKey: 'settings.layout.density.compact' },
 ] as const;
 
 /** Agent Workspace Mode: how the Agents surface is laid out (choose-your-own-style preset). */
 export const AGENT_MODES = [
-  { id: 'briefing', label: 'Briefing Hub', hint: 'Opens with what matters: away summary, approvals, channels and task chips' },
-  { id: 'stream', label: 'Minimal Stream', hint: 'One quiet stream; background work shows as small status dots' },
-  { id: 'console', label: 'Operator Console', hint: 'Three panes: sessions, the live subagent run tree, workspace files with previews' },
+  { id: 'briefing', label: 'Briefing Hub', hint: 'Opens with what matters: away summary, approvals, channels and task chips', labelKey: 'settings.layout.agent.briefing', hintKey: 'settings.layout.agent.briefingHint' },
+  { id: 'stream', label: 'Minimal Stream', hint: 'One quiet stream; background work shows as small status dots', labelKey: 'settings.layout.agent.stream', hintKey: 'settings.layout.agent.streamHint' },
+  { id: 'console', label: 'Operator Console', hint: 'Three panes: sessions, the live subagent run tree, workspace files with previews', labelKey: 'settings.layout.agent.console', hintKey: 'settings.layout.agent.consoleHint' },
 ] as const;
 export type AgentMode = (typeof AGENT_MODES)[number]['id'];
 

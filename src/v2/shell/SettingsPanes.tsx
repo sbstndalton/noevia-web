@@ -14,8 +14,9 @@ import { invalidateReasoningSettings } from '../../model-reads';
 import { modelDisplayName } from '../../model-display-name';
 import type { ChatGptStatus, InstalledModel, Provider } from '../../types';
 import { useSession } from '../data/session';
-import { NOTIFICATION_EVENTS, savePreferences, useAccountPreferences, type NotificationEvent } from '../../user-preferences';
+import { NOTIFICATION_EVENTS, appLocale, savePreferences, useAccountPreferences, type NotificationEvent } from '../../user-preferences';
 import { notificationsEnabled, setNotificationsEnabled } from '../../components/notifications/notify';
+import { useT } from '../../i18n';
 
 // Phase 2 Settings categories that the live UI has, on the live endpoints. Anything the classic
 // page does with a multi-step flow (passkey registration, storage sign-in, ChatGPT device login,
@@ -75,13 +76,19 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): [T | null, (v
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
-    load().then((v) => { if (live) setValue(v); }).catch((e) => { if (live) setError(e instanceof Error ? e.message : 'Could not load.'); });
+    load().then((v) => { if (live) { setValue(v); setError(''); } }).catch((e) => { if (live) setError(e instanceof Error ? e.message : 'Could not load.'); });
     return () => { live = false; };
   }, deps);
   return [value, setValue, error];
 }
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+/** Shown in place of a control whose settings failed to load, so no false default is presented as the real value. */
+function LoadFailed() {
+  const t = useT();
+  return <p className="text-xs text-danger">{t('settings.loadError')}</p>;
+}
+
+const when = (ms: number) => new Date(ms).toLocaleString(appLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Send key and notifications: the account's choices (shared with the classic UI) plus this device's permission. */
 function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: string) => Promise<void> }) {
@@ -119,6 +126,7 @@ function PreferencesSection({ act }: { act: (fn: () => Promise<unknown>, done: s
 
 export function AccountPane() {
   const { user, signOut } = useSession();
+  const t = useT();
   const [tick, setTick] = useState(0);
   const [profile, , error] = useLoad(fetchProfile, [tick]);
   const [name, setName] = useState(user.displayName);
@@ -133,7 +141,7 @@ export function AccountPane() {
   const diary = profile?.user.diaryEnabled ?? user.diaryEnabled;
   return (
     <>
-      <Section title="Profile" hint={`Signed in as ${user.username}${user.role === 'admin' ? ' (administrator)' : ''}.`}>
+      <Section title="Profile" hint={user.role === 'admin' ? t('settings.profile.signedInAdmin', { username: user.username }) : t('settings.profile.signedIn', { username: user.username })}>
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-xs text-fg-muted">Display name</span>
           <span className="flex gap-2">
@@ -176,8 +184,8 @@ export function AccountPane() {
 export function IntegrationsPane() {
   const [storage, , storageError] = useLoad<StorageConnection>(fetchStorage);
   const [tick, setTick] = useState(0);
-  const [chatgpt] = useLoad<ChatGptStatus>(fetchChatGptStatus, [tick]);
-  const [providers] = useLoad<{ providers: Provider[] }>(fetchProviders);
+  const [chatgpt, , chatgptError] = useLoad<ChatGptStatus>(fetchChatGptStatus, [tick]);
+  const [providers, , providersError] = useLoad<{ providers: Provider[] }>(fetchProviders);
   const [status, setStatus] = useState('');
   const kind = storage ? ({ local: 'This server', nextcloud: 'Nextcloud', webdav: 'WebDAV', s3: 'S3' } as const)[storage.kind] : '';
   return (
@@ -189,13 +197,16 @@ export function IntegrationsPane() {
         <ClassicLink to="/settings/diary">Change storage on the classic page</ClassicLink>
       </Section>
       <Section title="ChatGPT subscription" hint="Use your ChatGPT plan as a cloud model provider.">
+        {chatgptError ? <LoadFailed /> : (
         <Row label={chatgpt?.state === 'connected' ? 'Connected' : chatgpt ? 'Not connected' : 'Loading…'} hint={chatgpt?.account?.email ?? undefined}>
           {chatgpt?.state === 'connected'
             ? <Button size="sm" variant="ghost" onClick={() => void disconnectChatGpt().then(() => { setStatus('Disconnected.'); setTick((n) => n + 1); }).catch(() => setStatus('Could not disconnect.'))}>Disconnect</Button>
             : <ClassicLink to="/settings/providers">Connect</ClassicLink>}
         </Row>
+        )}
       </Section>
       <Section title="Model providers" hint="OpenAI-compatible endpoints this account can use.">
+        {providersError && <LoadFailed />}
         {providers?.providers.length === 0 && <p className="text-xs text-fg-subtle">Only the local engine.</p>}
         {providers?.providers.map((p) => (
           <Row key={p.id} label={p.label} hint={p.baseUrl}>{p.defaultModel && <span className="truncate text-xs text-fg-subtle">{p.defaultModel}</span>}</Row>
@@ -208,9 +219,10 @@ export function IntegrationsPane() {
 }
 
 export function PrivacyPane() {
+  const t = useT();
   const [routing, setRouting, routingError] = useLoad<RoutingModeSettings>(fetchRoutingMode);
-  const [framing, setFraming] = useLoad<FramingPreferences>(fetchFramingPreferences);
-  const [mirror, setMirror] = useLoad(fetchVaultMirrorPreferences);
+  const [framing, setFraming, framingError] = useLoad<FramingPreferences>(fetchFramingPreferences);
+  const [mirror, setMirror, mirrorError] = useLoad(fetchVaultMirrorPreferences);
   const [status, setStatus] = useState('');
   const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : 'That did not save.');
   const mode = (routing?.storedMode ?? routing?.mode ?? 'local') as 'local' | 'cloud' | 'hybrid';
@@ -218,13 +230,13 @@ export function PrivacyPane() {
   const saveRouting = (patch: Partial<Pick<RoutingModeSettings, 'mode' | 'whenSensitive'>>) => {
     if (!routing?.cloud && (patch.mode ?? mode) !== 'local') { setStatus('Choose a cloud provider on the classic page first.'); return; }
     void saveRoutingMode({ mode: patch.mode ?? mode, whenSensitive: patch.whenSensitive ?? routing?.whenSensitive ?? 'ask', cloud: routing?.cloud ?? { providerId: '', fast: '', smart: '', code: '' } })
-      .then((r) => { setRouting(r); setStatus('Saved.'); }).catch(fail);
+      .then((r) => { setRouting(r); setStatus(t('common.saved')); }).catch(fail);
   };
   return (
     <>
       <Section title="Where replies run" hint="Local keeps every message on your machines.">
         {routing?.enabled === false && <p className="text-xs text-fg-subtle">Cloud routing is off on this server; every reply is local.</p>}
-        {routingError && <p className="text-xs text-danger">{routingError}</p>}
+        {routingError && <LoadFailed />}
         {routing?.enabled && (
           <>
             <Choice label="Routing" value={mode} onChange={(v) => saveRouting({ mode: v })}
@@ -235,18 +247,25 @@ export function PrivacyPane() {
         )}
       </Section>
       <Section title="Chat organising">
-        <Row label="Accept suggested projects and tags" hint="New chats are filed without asking.">
-          <Switch aria-label="Accept suggested projects and tags" checked={!!framing?.autoAccept} disabled={!framing}
-            onCheckedChange={(v) => void saveFramingPreferences({ autoAccept: v }).then((r) => setFraming(r)).catch(fail)} />
-        </Row>
-        <Row label="Keep thinking with saved chats" hint="Off: a reply's reasoning is not stored.">
-          <Switch aria-label="Keep thinking with saved chats" checked={!!framing?.keepReasoningTraces} disabled={!framing}
-            onCheckedChange={(v) => void saveFramingPreferences({ keepReasoningTraces: v }).then((r) => setFraming(r)).catch(fail)} />
-        </Row>
-        <Row label="Mirror chats to Diary" hint={mirror && !mirror.available ? 'Needs the Diary and chat organising.' : 'A copy of each chat as a Diary note.'}>
-          <Switch aria-label="Mirror chats to Diary" checked={!!mirror?.enabled} disabled={!mirror?.available}
-            onCheckedChange={(v) => void saveVaultMirrorPreferences({ enabled: v }).then((r) => setMirror(r)).catch(fail)} />
-        </Row>
+        {framingError || mirrorError ? <LoadFailed /> : null}
+        {!framingError && (
+          <>
+            <Row label="Accept suggested projects and tags" hint="New chats are filed without asking.">
+              <Switch aria-label="Accept suggested projects and tags" checked={!!framing?.autoAccept} disabled={!framing}
+                onCheckedChange={(v) => void saveFramingPreferences({ autoAccept: v }).then((r) => setFraming(r)).catch(fail)} />
+            </Row>
+            <Row label="Keep thinking with saved chats" hint="Off: a reply's reasoning is not stored.">
+              <Switch aria-label="Keep thinking with saved chats" checked={!!framing?.keepReasoningTraces} disabled={!framing}
+                onCheckedChange={(v) => void saveFramingPreferences({ keepReasoningTraces: v }).then((r) => setFraming(r)).catch(fail)} />
+            </Row>
+          </>
+        )}
+        {!mirrorError && (
+          <Row label="Mirror chats to Diary" hint={mirror && !mirror.available ? 'Needs the Diary and chat organising.' : 'A copy of each chat as a Diary note.'}>
+            <Switch aria-label="Mirror chats to Diary" checked={!!mirror?.enabled} disabled={!mirror?.available}
+              onCheckedChange={(v) => void saveVaultMirrorPreferences({ enabled: v }).then((r) => setMirror(r)).catch(fail)} />
+          </Row>
+        )}
       </Section>
       <ClassicLink to="/settings/data">Export or delete your data on the classic page</ClassicLink>
       {status && <p role="status" className="text-xs text-fg-muted">{status}</p>}
@@ -256,13 +275,14 @@ export function PrivacyPane() {
 
 export function EnginePane() {
   const { user } = useSession();
+  const t = useT();
   const admin = user.role === 'admin';
-  const [routing, setRouting] = useLoad(fetchRoutingDefault);
-  const [reasoning, setReasoning] = useLoad(() => fetchReasoningSettings(null));
-  const [sampling, setSampling] = useLoad<{ enabled: boolean; admin: boolean }>(() => apiFetch('/api/sampling-settings').then((r) => { if (!r.ok) throw new Error('Sampling settings unavailable'); return r.json(); }));
+  const [routing, setRouting, routingError] = useLoad(fetchRoutingDefault);
+  const [reasoning, setReasoning, reasoningError] = useLoad(() => fetchReasoningSettings(null));
+  const [sampling, setSampling, samplingError] = useLoad<{ enabled: boolean; admin: boolean }>(() => apiFetch('/api/sampling-settings').then((r) => { if (!r.ok) throw new Error('Sampling settings unavailable'); return r.json(); }));
   const [roles] = useLoad(fetchAutoRoles);
   const [tick, setTick] = useState(0);
-  const [models] = useLoad<InstalledModel[]>(fetchInstalledModels, [tick]);
+  const [models, , modelsError] = useLoad<InstalledModel[]>(fetchInstalledModels, [tick]);
   const [status, setStatus] = useState('');
   const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : 'That did not save.');
   const put = async (url: string, body: unknown) => {
@@ -273,9 +293,11 @@ export function EnginePane() {
   return (
     <>
       <Section title="Model routing" hint="What answers a chat that has no model of its own.">
+        {routingError ? <LoadFailed /> : (
         <Choice label="New chats" value={routing?.routing ?? 'auto'} disabled={!routing}
-          onChange={(v) => void putRoutingDefault(v).then((r) => { setRouting({ routing: r.routing }); setStatus('Saved.'); }).catch(fail)}
+          onChange={(v) => void putRoutingDefault(v).then((r) => { setRouting({ routing: r.routing }); setStatus(t('common.saved')); }).catch(fail)}
           options={[['auto', 'Auto (Fast / Smart)'], ['manual', 'One model']] as const} />
+        )}
         {roles?.roles && (
           <div className="grid grid-cols-2 gap-2 text-sm">
             {(['fast', 'smart', 'code', 'vision'] as const).filter((r) => roles.roles?.[r]).map((r) => (
@@ -285,18 +307,22 @@ export function EnginePane() {
         )}
       </Section>
       <Section title="Thinking" hint={admin ? 'The effort every chat starts with; a project can override it.' : 'Set by an administrator.'}>
+        {reasoningError ? <LoadFailed /> : (
         <Choice label="Default effort" value={(reasoning?.default ?? 'default') as 'default' | 'low' | 'high'} disabled={!reasoning?.admin}
-          onChange={(v) => void put('/api/reasoning-settings', { default: v }).then(() => { invalidateReasoningSettings(); setReasoning({ ...reasoning!, default: v }); setStatus('Saved.'); }).catch(fail)}
+          onChange={(v) => void put('/api/reasoning-settings', { default: v }).then(() => { invalidateReasoningSettings(); setReasoning({ ...reasoning!, default: v }); setStatus(t('common.saved')); }).catch(fail)}
           options={[['default', 'Auto'], ['low', 'Low'], ['high', 'High']] as const} />
+        )}
       </Section>
       <Section title="Sampling">
+        {samplingError ? <LoadFailed /> : (
         <Row label="Use each model's recommended sampling" hint="Temperature and top-p from the model card.">
           <Switch aria-label="Use each model's recommended sampling" checked={!!sampling?.enabled} disabled={!sampling?.admin}
-            onCheckedChange={(v) => void put('/api/sampling-settings', { enabled: v }).then(() => { setSampling({ ...sampling!, enabled: v }); setStatus('Saved.'); }).catch(fail)} />
+            onCheckedChange={(v) => void put('/api/sampling-settings', { enabled: v }).then(() => { setSampling({ ...sampling!, enabled: v }); setStatus(t('common.saved')); }).catch(fail)} />
         </Row>
+        )}
       </Section>
       <Section title="Multi-token prediction (MTP)" hint="Faster replies on models that ship a draft head. Switching reloads the model.">
-        {mtpModels.length === 0 && <p className="text-xs text-fg-subtle">No loaded model supports MTP.</p>}
+        {modelsError ? <LoadFailed /> : mtpModels.length === 0 && <p className="text-xs text-fg-subtle">No loaded model supports MTP.</p>}
         {mtpModels.map((m) => (
           <Row key={m.name} label={modelDisplayName(m.name)} hint={m.mtp?.reason || undefined}>
             <Switch aria-label={`MTP for ${modelDisplayName(m.name)}`} checked={!!m.mtp?.enabled} disabled={!admin}

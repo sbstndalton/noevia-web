@@ -139,7 +139,7 @@ test('Theme Studio derives roles from four picked colours and the controls map t
   const settings = fs.readFileSync(path.join(V2, 'shell', 'SettingsDialog.tsx'), 'utf8');
   assert.match(settings, /type="color"/);
   assert.match(settings, /Reset to preset/);
-  assert.match(settings, /Low contrast/);
+  assert.match(settings, /t\('settings\.theme\.lowContrast'/);
   const themeTs = fs.readFileSync(path.join(V2, 'shell', 'theme.ts'), 'utf8');
   assert.match(themeTs, /usePref<Appearance>\('appearance'/, 'appearance persists in localStorage');
   assert.match(themeTs, /root\.style\.setProperty\(`--\$\{k\}`/, 'custom colours apply on :root');
