@@ -35,7 +35,7 @@ test('the hook is one small context hook that defaults to OFF, fed by one provid
   assert.match(hook, /createContext\(false\)/, 'a screen outside the provider sees OFF');
   assert.match(hook, /readPref<boolean>\(SHOW_UNFINISHED_PREF, false\)/, 'stored value defaults to false');
   assert.match(hook, /effectiveShowUnfinished\(stored, isAdmin\)/);
-  assert.match(read('main.tsx'), /<UnfinishedProvider>[\s\S]*<AppShell \/>/);
+  assert.match(read('shell', 'SignedIn.tsx'), /<UnfinishedProvider>[\s\S]*<AppShell \/>/);
 });
 
 test('Settings has an Advanced group with the toggle, for administrators only', () => {
@@ -407,7 +407,7 @@ test('a failed poll keeps the last good data and retries; an access error does n
   const src = read('surfaces', 'Engine.tsx');
   assert.match(src, /if \(error && !jobs\) return/);
   assert.match(src, /if \(error && !data\) return/);
-  assert.match(src, /failures <= 5\) timer = window\.setTimeout\(run/);
+  assert.match(src, /failures <= 5\) later\(Math\.min\(30_000, 4000 \* failures\)\)/);
   assert.match(src, /e instanceof EngineAccessError && \(e\.status === 401 \|\| e\.status === 403\)\) return/);
 });
 

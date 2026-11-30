@@ -17,14 +17,22 @@ import {
   contrastIssues, parseHex, readPresetColors,
   type Appearance, type CustomColors, type ThemeChoice, type useTheme,
 } from './theme';
-import { AccountPane, AdvancedPane, EnginePane, IntegrationsPane, PrivacyPane } from './SettingsPanes';
-import { FeaturesPane, MembersPane } from './AdminPanes';
-import { BackupsPane } from './BackupsPane';
-import { DevicesPane } from './DevicesPane';
-import { WebAddressPane } from './WebAddressPane';
-import { AssistantPane } from './AssistantPane';
-import { DataPane } from './DataPane';
-import { MemoryPane } from './MemoryPane';
+import { Later, lazyNamed } from './lazy';
+
+// Each page of Settings other than Appearance and Layout is fetched when it is first opened.
+const AccountPane = lazyNamed(() => import('./SettingsPanes'), 'AccountPane');
+const AdvancedPane = lazyNamed(() => import('./SettingsPanes'), 'AdvancedPane');
+const EnginePane = lazyNamed(() => import('./SettingsPanes'), 'EnginePane');
+const IntegrationsPane = lazyNamed(() => import('./SettingsPanes'), 'IntegrationsPane');
+const PrivacyPane = lazyNamed(() => import('./SettingsPanes'), 'PrivacyPane');
+const FeaturesPane = lazyNamed(() => import('./AdminPanes'), 'FeaturesPane');
+const MembersPane = lazyNamed(() => import('./AdminPanes'), 'MembersPane');
+const BackupsPane = lazyNamed(() => import('./BackupsPane'), 'BackupsPane');
+const DevicesPane = lazyNamed(() => import('./DevicesPane'), 'DevicesPane');
+const WebAddressPane = lazyNamed(() => import('./WebAddressPane'), 'WebAddressPane');
+const AssistantPane = lazyNamed(() => import('./AssistantPane'), 'AssistantPane');
+const DataPane = lazyNamed(() => import('./DataPane'), 'DataPane');
+const MemoryPane = lazyNamed(() => import('./MemoryPane'), 'MemoryPane');
 import { useSession } from '../data/session';
 import { useShowUnfinished } from '../lib/unfinished';
 import { surfaceListHint } from '../lib/unfinished-model';
@@ -527,7 +535,7 @@ export function SettingsDialog({
                 {cat === 'Appearance' ? <AppearancePane themeState={themeState} /> : <LayoutPane layoutState={layoutState} />}
                 <ResetUiButton onReset={onResetUi} />
               </>
-            ) : cat === 'Account' ? <AccountPane />
+            ) : <Later>{cat === 'Account' ? <AccountPane />
               : cat === 'Devices' ? <DevicesPane />
               : cat === 'Assistant' ? <AssistantPane />
               : cat === 'Memory' ? <MemoryPane />
@@ -539,7 +547,7 @@ export function SettingsDialog({
               : cat === 'Backups' ? <BackupsPane />
               : cat === 'Web address' ? <WebAddressPane />
               : cat === 'Advanced' ? <AdvancedPane />
-              : <EnginePane />}
+              : <EnginePane />}</Later>}
           </div>
         </div>
       </DialogContent>

@@ -2,19 +2,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './tokens.css';
 import './markdown.css';
-import { AppShell } from './shell/AppShell';
 import { SignIn } from './shell/SignIn';
-import { PasskeyOffer, SetupWizard } from './shell/SetupWizard';
 import { SessionGate } from './data/session';
-import { WorkspaceProvider } from './data/workspace';
-import { ActiveTasksProvider } from './data/active-tasks';
-import { UnfinishedProvider } from './lib/unfinished';
-import { AgentsAvailabilityProvider } from './data/agents-availability';
-import { AreasProvider } from './data/areas';
-import { DeviceApprovalPage } from './shell/DeviceApprovalPage';
+import { Later, lazyNamed } from './shell/lazy';
 import { entryAction, setEntryNotice } from './lib/entry-routes';
 import { checkStaleShell } from '../shared/stale-shell-guard';
 import { startSeason } from './lib/season';
+
+// The sign-in page is all that is fetched up front. The signed-in app, the first-run and passkey steps and the /device page are each their own chunk,
+// fetched only when that screen is the one shown.
+const SignedInApp = lazyNamed(() => import('./shell/SignedIn'), 'SignedInApp');
+const SetupWizard = lazyNamed(() => import('./shell/SetupWizard'), 'SetupWizard');
+const PasskeyOffer = lazyNamed(() => import('./shell/SetupWizard'), 'PasskeyOffer');
+const DeviceApprovalPage = lazyNamed(() => import('./shell/DeviceApprovalPage'), 'DeviceApprovalPage');
 
 // An address classic used (a chat, a project, a Settings page, an invitation) lands on the matching v2 screen. It is rewritten before anything renders, so a
 // signed-out visitor signs in and then lands where the link pointed. Only ?invite= and ?recovery= survive. See lib/entry-routes.ts for the whole table.
@@ -39,21 +39,9 @@ const deviceCode = entry.kind === 'device' ? entry.code : '';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SessionGate signIn={(p) => <SignIn {...p} />} guided={(p) => (p.mode === 'passkey' && p.user
-      ? <PasskeyOffer user={p.user} onFinished={p.onFinished} />
-      : p.mode !== 'passkey' && <SetupWizard key={p.user?.id ?? 'first-run'} {...p} mode={p.mode} initialUser={p.user} />)}>
-      {devicePage ? <DeviceApprovalPage initialCode={deviceCode} /> : (
-        <UnfinishedProvider>
-          <WorkspaceProvider>
-            <ActiveTasksProvider>
-              <AgentsAvailabilityProvider>
-                <AreasProvider>
-                  <AppShell />
-                </AreasProvider>
-              </AgentsAvailabilityProvider>
-            </ActiveTasksProvider>
-          </WorkspaceProvider>
-        </UnfinishedProvider>
-      )}
+      ? <Later><PasskeyOffer user={p.user} onFinished={p.onFinished} /></Later>
+      : p.mode !== 'passkey' && <Later><SetupWizard key={p.user?.id ?? 'first-run'} {...p} mode={p.mode} initialUser={p.user} /></Later>)}>
+      <Later>{devicePage ? <DeviceApprovalPage initialCode={deviceCode} /> : <SignedInApp />}</Later>
     </SessionGate>
   </StrictMode>,
 );

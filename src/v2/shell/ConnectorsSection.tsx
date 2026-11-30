@@ -17,6 +17,7 @@ import {
 } from '../data/connections-api';
 import { CONNECTOR_FAILURES, DRIVE_BADGE, MODE_WORDS, driveDisconnectBody, groupTools, modesFor, sharedMode, toolCounts } from '../lib/connections-model';
 import { Row, Section } from './settings-ui';
+import { useVisibleInterval } from '../lib/poll';
 
 // G10 Google Drive and Nextcloud, for every account (as classic's Connected apps page is): connect or disconnect Drive through
 // Google's own sign-in (the code is shown on this page and held in this page's memory only), and choose what the assistant may do
@@ -93,11 +94,7 @@ function DriveCard({ drive, isAdmin, onChange, reload, pollMs }: { drive: DriveI
     try { onChange(await work()); return true; } catch (e) { setProblem(plainError(e, failure)); return false; } finally { setBusy(''); }
   };
   // Waiting on Google: ask again every few seconds, so this turns to Connected by itself once it is approved.
-  useEffect(() => {
-    if (drive.state !== 'pending' || busy) return;
-    const timer = window.setInterval(() => { void reload(); }, pollMs);
-    return () => window.clearInterval(timer);
-  }, [drive.state, busy, reload, pollMs]);
+  useVisibleInterval(drive.state === 'pending' && !busy, reload, pollMs);
   const connected = drive.state === 'connected';
   const badge = connected && drive.email ? `Connected as ${drive.email.replace(/@gmail\.com$/, '')}` : DRIVE_BADGE[drive.state] ?? drive.state;
   return (

@@ -7,9 +7,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { Column } from '../shell/SurfaceLayout';
 import { goPath, useHashParts } from '../shell/routes';
 import { useProjectGate, type GateAccess } from '../data/project-gate';
-import { ResearchTab } from './ProjectResearch';
-import { BrowserTab } from './ProjectBrowser';
-import { CodeTab } from './ProjectCode';
+import { Later, lazyNamed } from '../shell/lazy';
+
+// Each of these tabs is fetched when its tab is first opened.
+const ResearchTab = lazyNamed(() => import('./ProjectResearch'), 'ResearchTab');
+const BrowserTab = lazyNamed(() => import('./ProjectBrowser'), 'BrowserTab');
+const CodeTab = lazyNamed(() => import('./ProjectCode'), 'CodeTab');
 
 export type ProjectTab = 'overview' | 'research' | 'browser' | 'code';
 
@@ -28,9 +31,9 @@ export function useProjectTabs(project: Project): { tabs: { id: ProjectTab; labe
   if (allowed.code === 'allowed') tabs.push({ id: 'code', label: 'Code' });
   const active = tabs.some((t) => t.id === requested) ? (requested as ProjectTab) : 'overview';
   const panel = (id: ProjectTab): ReactNode => {
-    if (id === 'research' && research.data) return <ResearchTab key={project.id} project={project} initial={research.data} />;
-    if (id === 'browser' && browser.data) return <BrowserTab key={project.id} project={project} initial={browser.data} />;
-    if (id === 'code' && code.data) return <CodeTab key={project.id} project={project} initial={code.data} />;
+    if (id === 'research' && research.data) return <Later><ResearchTab key={project.id} project={project} initial={research.data} /></Later>;
+    if (id === 'browser' && browser.data) return <Later><BrowserTab key={project.id} project={project} initial={browser.data} /></Later>;
+    if (id === 'code' && code.data) return <Later><CodeTab key={project.id} project={project} initial={code.data} /></Later>;
     return null;
   };
   return { tabs, active, panel };

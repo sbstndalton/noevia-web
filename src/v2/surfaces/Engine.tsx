@@ -285,22 +285,33 @@ function usePolled<T>(load: () => Promise<T>, pollMs: number, keepPolling: (v: T
   useEffect(() => {
     let live = true;
     let timer = 0;
+    let waiting = false; // a next read is scheduled: only then does coming back to the tab read early
     let failures = 0;
-    const run = () => load().then((v) => {
-      if (!live) return;
-      failures = 0;
-      setData(v); setError('');
-      if (keepPolling(v)) timer = window.setTimeout(run, pollMs);
-    }).catch((e: unknown) => {
-      if (!live) return;
-      setError(plainError(e, 'Could not read this right now. Try again in a moment.'));
-      // A dropped connection or restart must not freeze the list: keep the last good data and try again a few times.
-      failures += 1;
-      if (e instanceof EngineAccessError && (e.status === 401 || e.status === 403)) return;
-      if (failures <= 5) timer = window.setTimeout(run, Math.min(30_000, 4000 * failures));
-    });
-    void run();
-    return () => { live = false; window.clearTimeout(timer); };
+    const later = (ms: number) => { waiting = true; timer = window.setTimeout(run, ms); };
+    const run = (): void => {
+      waiting = false;
+      // A hidden tab asks nothing: the next look is scheduled, and the tab coming back reads straight away (onShow).
+      if (document.visibilityState === 'hidden' && started) { later(pollMs); return; }
+      started = true;
+      load().then((v) => {
+        if (!live) return;
+        failures = 0;
+        setData(v); setError('');
+        if (keepPolling(v)) later(pollMs);
+      }).catch((e: unknown) => {
+        if (!live) return;
+        setError(plainError(e, 'Could not read this right now. Try again in a moment.'));
+        // A dropped connection or restart must not freeze the list: keep the last good data and try again a few times.
+        failures += 1;
+        if (e instanceof EngineAccessError && (e.status === 401 || e.status === 403)) return;
+        if (failures <= 5) later(Math.min(30_000, 4000 * failures));
+      });
+    };
+    let started = false;
+    const onShow = () => { if (document.visibilityState === 'visible' && waiting) { window.clearTimeout(timer); run(); } };
+    document.addEventListener('visibilitychange', onShow);
+    run();
+    return () => { live = false; window.clearTimeout(timer); document.removeEventListener('visibilitychange', onShow); };
     // `load` is a stable module function; `tick` re-reads after a change.
   }, [tick, pollMs]); // eslint-disable-line react-hooks/exhaustive-deps
   return { data, error, reload: () => setTick((n) => n + 1) };

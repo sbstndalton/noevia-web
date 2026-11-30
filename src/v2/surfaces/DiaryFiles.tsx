@@ -12,7 +12,10 @@ import { invalidateFileListings, listFiles, readFile, writeFile } from '../../sh
 import { saveFailure } from '../lib/diary-model';
 import { checkNewPath, fileSaveFailure, folderOf, newFileText, sortRows, type FileRow } from '../lib/diary-files-model';
 import type { StorageHealth } from './DiaryStorage';
-import { DiaryFileEditor } from './DiaryFileEditor';
+import { Later, lazyNamed } from '../shell/lazy';
+
+// The file editor is fetched when a file is first opened.
+const DiaryFileEditor = lazyNamed(() => import('./DiaryFileEditor'), 'DiaryFileEditor');
 import { DiaryTrash } from './DiaryTrash';
 import { DiaryTransfer } from './DiaryTransfer';
 
@@ -176,7 +179,7 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
 
       <div className={cn('min-w-0 flex-1', open ? '' : 'max-md:hidden')}>
         {open ? (
-          <DiaryFileEditor
+          <Later><DiaryFileEditor
             key={open}
             userId={userId}
             path={open}
@@ -189,7 +192,7 @@ export function DiaryFiles({ userId, storage, active }: { userId: string; storag
             onGone={(p) => { dirty.current = false; setNotice(`Moved “${p}” to Trash. You can restore it from Trash.`); setOpen(null); reload(); }}
             onMoved={(from, to) => { dirty.current = false; setNotice(`Renamed to “${to}”. The old file “${from}” is in Trash.`); setOpen(to); reveal(to); reload(); }}
             onBack={() => goTo(null)}
-          />
+          /></Later>
         ) : (
           <div className="hidden flex-col gap-2 rounded-lg border border-dashed border-border p-6 text-sm text-fg-subtle md:flex">
             <p className="text-fg-muted">Pick a file on the left to read or change it.</p>

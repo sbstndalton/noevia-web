@@ -15,6 +15,7 @@ import {
 } from '../data/backup-api';
 import { plainError } from '../lib/errors';
 import { Section } from './SettingsPanes';
+import { useVisibleInterval } from '../lib/poll';
 
 
 // G16 Backups: administrator-only Settings page. Guarded twice like Members: the Settings dialog does not list it for
@@ -97,11 +98,7 @@ function Backups() {
   // While the server is busy with a backup, or Google is waiting for an approval, look again every few seconds.
   const serverBusy = !!status?.busy;
   const drivePending = status?.google?.state === 'pending';
-  useEffect(() => {
-    if (!serverBusy && !drivePending) return;
-    const timer = window.setInterval(() => { void load(); }, drivePending ? 3000 : 5000);
-    return () => window.clearInterval(timer);
-  }, [serverBusy, drivePending, load]);
+  useVisibleInterval(serverBusy || drivePending, load, drivePending ? 3000 : 5000);
 
   /** One action at a time. The status is read again afterwards so the page shows what the server holds. */
   const act = async (kind: Exclude<Working, ''>, action: () => Promise<unknown>, done: string, failed: string) => {

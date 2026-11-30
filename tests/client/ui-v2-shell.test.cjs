@@ -289,7 +289,8 @@ test('legacy parity: chat search, pin, rename, move, export, archive and delete;
 
 test('Phase 2: v2 runs on the live API (session, chat lists, transcript, stream) behind the same sign-in', () => {
   const main = fs.readFileSync(path.join(V2, 'main.tsx'), 'utf8');
-  assert.match(main, /<SessionGate[\s\S]*<WorkspaceProvider>[\s\S]*<AppShell \/>/);
+  assert.match(main, /<SessionGate[\s\S]*<SignedInApp \/>/);
+  assert.match(fs.readFileSync(path.join(V2, 'shell', 'SignedIn.tsx'), 'utf8'), /<WorkspaceProvider>[\s\S]*<AppShell \/>/);
   const session = fs.readFileSync(path.join(V2, 'data', 'session.tsx'), 'utf8');
   for (const call of ['probeSession', 'passwordLogin', 'logout', "'cowork:unauthorized'"]) assert.ok(session.includes(call), call);
   const ws = fs.readFileSync(path.join(V2, 'data', 'workspace.tsx'), 'utf8');

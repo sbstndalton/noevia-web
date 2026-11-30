@@ -10,9 +10,12 @@ import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { go, useSubroute } from '../shell/routes';
 import { ImportOfferNote, StorageBanner, StorageCard, useStorageHealth } from './DiaryStorage';
-import { DiaryFiles } from './DiaryFiles';
-import { DiaryShare } from './DiaryShare';
-import { DiaryExtras } from './DiaryExtras';
+import { Later, lazyNamed } from '../shell/lazy';
+
+// The Files workspace, Sharing and Extras are fetched when their tab is first opened; the journal itself is the first thing the Diary shows.
+const DiaryFiles = lazyNamed(() => import('./DiaryFiles'), 'DiaryFiles');
+const DiaryShare = lazyNamed(() => import('./DiaryShare'), 'DiaryShare');
+const DiaryExtras = lazyNamed(() => import('./DiaryExtras'), 'DiaryExtras');
 import { NoeviaMark } from '../components/NoeviaMark';
 import { useSession } from '../data/session';
 import { dayBody, dayTitle, isDayId, listDraftDays, writeDraft } from '../lib/diary-model';
@@ -128,11 +131,11 @@ export function DiarySurface() {
           </TabsList>
           {filesSeen && (
             <TabsContent value="files" forceMount className="data-[state=inactive]:hidden">
-              <DiaryFiles userId={userId} storage={storage} active={tab === 'files'} />
+              <Later><DiaryFiles userId={userId} storage={storage} active={tab === 'files'} /></Later>
             </TabsContent>
           )}
-          <TabsContent value="sharing"><DiaryShare /></TabsContent>
-          <TabsContent value="extras"><DiaryExtras /></TabsContent>
+          <TabsContent value="sharing"><Later><DiaryShare /></Later></TabsContent>
+          <TabsContent value="extras"><Later><DiaryExtras /></Later></TabsContent>
           <TabsContent value="storage"><StorageCard storage={storage} onCopied={() => { setTick((n) => n + 1); setRevision((n) => n + 1); }} /></TabsContent>
           {/* The journal stays mounted while another tab is open, so a half-written entry is never torn down. */}
           <TabsContent value="journal" forceMount className="flex flex-col gap-6 data-[state=inactive]:hidden">

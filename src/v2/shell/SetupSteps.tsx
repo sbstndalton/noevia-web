@@ -13,6 +13,7 @@ import { connectDrive, disconnectDrive, fetchBackupStatus, type BackupStatus } f
 import type { ThemeChoice } from './theme';
 import { DriveSection, RecoveryKey, type Working } from './BackupsPane';
 import { Field } from './GetIn';
+import { useVisibleInterval } from '../lib/poll';
 
 // The five optional steps of the setup wizard (B3/B4), each a small card of its own. They are classic's SetupWizard steps
 // (provider, diary, backup, prefs, passkey) on the same requests; the wording is for a first-time owner. Nothing here keeps
@@ -137,11 +138,7 @@ export function BackupStep({ offer, reload, onDone }: { offer: BackupStatus; rel
   const g = offer.google;
   const pending = g?.state === 'pending';
   // While Google waits for the person to approve the code, look again every few seconds.
-  useEffect(() => {
-    if (!pending) return;
-    const timer = window.setInterval(() => { void reload(); }, 3000);
-    return () => window.clearInterval(timer);
-  }, [pending, reload]);
+  useVisibleInterval(pending, reload, 3000);
   const run = async (kind: Exclude<Working, ''>, action: () => Promise<unknown>, failed: string) => {
     if (working) return;
     setWorking(kind); setError('');

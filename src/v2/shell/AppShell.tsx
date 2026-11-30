@@ -17,16 +17,19 @@ import { useNavFacts } from './nav-facts';
 import { useAgentsProbeSettled } from '../data/agents-availability';
 import { useAreas } from '../data/areas';
 import { ShellContext, type ShellState } from './shell-context';
-import { SettingsDialog } from './SettingsDialog';
+import { Later, lazyNamed } from './lazy';
 import { DEFAULT_APPEARANCE, useTheme } from './theme';
 import { DEFAULT_LAYOUT, clearUiPrefs, useLayout } from './layout';
 import { ChatSurface } from '../surfaces/Chat';
-import { AgentsSurface } from '../surfaces/Agents';
-import { ProjectsSurface } from '../surfaces/Projects';
-import { DiarySurface } from '../surfaces/Diary';
-import { EngineSurface } from '../surfaces/Engine';
-import { SpacesSurface } from '../surfaces/Spaces';
-import { CoworkersSurface } from '../surfaces/Coworkers';
+
+// Everything but Chat (the page people land on) is fetched the first time it is opened, so the first paint carries the shell and the chat only.
+const AgentsSurface = lazyNamed(() => import('../surfaces/Agents'), 'AgentsSurface');
+const ProjectsSurface = lazyNamed(() => import('../surfaces/Projects'), 'ProjectsSurface');
+const DiarySurface = lazyNamed(() => import('../surfaces/Diary'), 'DiarySurface');
+const EngineSurface = lazyNamed(() => import('../surfaces/Engine'), 'EngineSurface');
+const SpacesSurface = lazyNamed(() => import('../surfaces/Spaces'), 'SpacesSurface');
+const CoworkersSurface = lazyNamed(() => import('../surfaces/Coworkers'), 'CoworkersSurface');
+const SettingsDialog = lazyNamed(() => import('./SettingsDialog'), 'SettingsDialog');
 import { useRadioGroupKeys } from '../lib/radio-keys';
 import { ActiveTasksBanner } from '../components/ActiveTasksBanner';
 import { safeLocal } from '../../shared/safe-storage';
@@ -80,6 +83,9 @@ export function AppShell() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The Settings code is fetched the first time Settings opens, and stays mounted after so closing it keeps its animation.
+  const [settingsOpened, setSettingsOpened] = useState(false);
+  if (settingsOpen && !settingsOpened) setSettingsOpened(true);
   const [settingsCategory, setSettingsCategory] = useState<string | undefined>(undefined);
   const layoutState = useLayout();
   const { layout } = layoutState;
@@ -180,7 +186,7 @@ export function AppShell() {
             )}
             <ActiveTasksBanner />
             {/* A hidden surface's deep link waits for the Agents probe instead of flashing Chat with that link's sub-route. */}
-            {urlSurface === surface || probed ? <SurfaceView key={surface} surface={surface} /> : null}
+            {urlSurface === surface || probed ? <Later><SurfaceView key={surface} surface={surface} /></Later> : null}
           </main>
           {isMobile && !keyboardOpen && (
             <nav aria-label="Main" className="flex h-tabbar shrink-0 items-stretch border-t border-border bg-surface pb-safe box-content">
@@ -251,7 +257,7 @@ export function AppShell() {
           </>
         )}
 
-        <SettingsDialog open={settingsOpen} category={settingsCategory} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsCategory(undefined); }} themeState={themeState} layoutState={layoutState} onResetUi={resetUi} />
+        {settingsOpened && <Later fallback={null}><SettingsDialog open={settingsOpen} category={settingsCategory} onOpenChange={(o) => { setSettingsOpen(o); if (!o) setSettingsCategory(undefined); }} themeState={themeState} layoutState={layoutState} onResetUi={resetUi} /></Later>}
       </ShellContext.Provider>
     </TooltipProvider>
   );

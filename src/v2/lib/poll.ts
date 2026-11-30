@@ -39,3 +39,18 @@ export function useActivePoll(active: boolean, load: () => unknown, fast = false
     return () => { stopped = true; window.clearTimeout(timer); document.removeEventListener('visibilitychange', visible); };
   }, [active, fast]);
 }
+
+/** Calls `load` every `ms` while `active` is true and the page is visible, and once straight away when the person comes back to the tab.
+ *  A hidden tab asks nothing, and nothing runs after the screen is closed (`active` false or unmounted). For a fixed interval; `useActivePoll` backs off. */
+export function useVisibleInterval(active: boolean, load: () => unknown, ms: number): void {
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    if (!active) return;
+    const read = () => { void Promise.resolve(loadRef.current()).catch(() => undefined); };
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') read(); }, ms);
+    const onShow = () => { if (document.visibilityState === 'visible') read(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onShow); };
+  }, [active, ms]);
+}
