@@ -25,7 +25,7 @@ export function PipelineStrip({ task }: { task: CodeTask }) {
       <ol aria-label={t('projects.pipe.stages')} className="flex flex-wrap gap-1.5 text-xs">
         {stages.map((s) => (
           <li key={s.stage} aria-current={s.state === 'current' ? 'step' : undefined} data-state={s.state}
-            className={cn('flex items-center gap-1 rounded-full border px-2 py-0.5', s.state === 'current' ? 'border-brand text-fg' : s.state === 'done' ? 'border-border text-fg-muted' : 'border-border text-fg-subtle', s.stage === 'blocked' && 'border-danger text-danger')}>
+            className={cn('flex items-center gap-1 rounded-full px-2 py-0.5 bg-field', s.state === 'current' ? 'text-fg ring-2 ring-brand' : s.state === 'done' ? 'text-fg-muted' : 'text-fg-subtle', s.stage === 'blocked' && 'text-danger bg-danger/10')}>
             <span>{s.name}</span><span className="sr-only">, {stageState(s.state)}</span>
             {s.time && <span className="text-fg-subtle">{s.time}</span>}
           </li>
@@ -89,7 +89,7 @@ export function PipelineDetails({ task }: { task: CodeTask }) {
   const plan = planView(pipeline.plan?.plan);
   return (
     <div className="flex min-w-0 flex-col gap-2 text-sm">
-      <section aria-label={t('projects.pipe.evidenceFor', { n })} className="flex flex-col gap-1.5 rounded-md border border-border p-2.5">
+      <section aria-label={t('projects.pipe.evidenceFor', { n })} className="flex flex-col gap-1.5 rounded-md p-2.5 bg-field">
         <h4 className="text-xs font-medium">{t('projects.pipe.evidenceForR', { n })}</h4>
         {evidence ? <>
           <EvidenceFacts evidence={evidence} />
@@ -98,7 +98,7 @@ export function PipelineDetails({ task }: { task: CodeTask }) {
         </> : <p className="text-xs text-fg-subtle">{t('projects.pipe.noEvidence')}</p>}
       </section>
       {plan && (
-        <details className="rounded-md border border-border p-2.5 text-xs">
+        <details className="rounded-md p-2.5 text-xs bg-field">
           <summary className="cursor-pointer font-medium">{t('projects.pipe.thePlan')}</summary>
           <div className="flex flex-col gap-1.5 pt-1.5">
             {plan.goal && <p><strong className="font-medium">{t('projects.pipe.goal')}</strong> {plan.goal}</p>}
@@ -107,7 +107,7 @@ export function PipelineDetails({ task }: { task: CodeTask }) {
           </div>
         </details>
       )}
-      <details className="rounded-md border border-border p-2.5 text-xs">
+      <details className="rounded-md p-2.5 text-xs bg-field">
         <summary className="cursor-pointer font-medium">{t('projects.pipe.theAudit')}</summary>
         <div className="flex flex-col gap-1.5 pt-1.5">
           {audit ? <>
@@ -120,7 +120,7 @@ export function PipelineDetails({ task }: { task: CodeTask }) {
         </div>
       </details>
       {earlier.length > 0 && (
-        <details className="rounded-md border border-border p-2.5 text-xs">
+        <details className="rounded-md p-2.5 text-xs bg-field">
           <summary className="cursor-pointer font-medium">{t('projects.pipe.earlier', { count: earlier.length })}</summary>
           <div className="flex flex-col gap-2 pt-1.5">
             {earlier.map((e) => <section key={e.revision} aria-label={t('projects.pipe.revisionSr', { n: e.revision })} className="flex flex-col gap-1"><h5 className="font-medium">{t('projects.pipe.revisionR', { n: e.revision })}</h5><EvidenceFacts evidence={e} />{e.tests && <TestOutput tests={e.tests} />}</section>)}
@@ -182,7 +182,7 @@ export function AcceptWhat({ approval }: { approval: CodeApproval }) {
         {files > 0 && <Fact label={t('projects.pipe.changedFiles')}>{files}</Fact>}
       </dl>
       {withheld && (
-        <div role="group" aria-label={t('projects.pipe.whyNoMerge')} className="flex flex-col gap-1 rounded-sm border border-border p-2 text-xs">
+        <div role="group" aria-label={t('projects.pipe.whyNoMerge')} className="flex flex-col gap-1 rounded-sm p-2 text-xs bg-field">
           <p className="font-medium">{t('projects.pipe.whyNoMerge')}</p>
           {withheld.code === 'audit_incomplete' && failing.length > 0
             ? <ul className="flex flex-col gap-0.5">{failing.map((c) => <li key={c.name}>{checkName(c.name)}: {checkStatus(c.status).toLowerCase()}</li>)}</ul>

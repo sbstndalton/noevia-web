@@ -182,9 +182,9 @@ function SpacePages({ space, revision, reloadSpaces }: { space: Space; revision:
         <SpaceActions space={space} revision={revision} reload={reloadSpaces} onDeleted={() => goPath('spaces')} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-md border border-border px-3 focus-within:border-brand">
+        <label className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-md px-3 focus-within:ring-2 focus-within:ring-brand bg-field">
           <Search className="size-4 shrink-0 text-fg-subtle" aria-hidden />
-          <Input type="search" value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={t('spaces.searchPages')} aria-label={t('spaces.searchPages')} aria-invalid={search.kind === 'too-long'} className="h-auto min-w-0 border-0 px-0" />
+          <Input type="search" value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={t('spaces.searchPages')} aria-label={t('spaces.searchPages')} aria-invalid={search.kind === 'too-long'} className="h-auto min-w-0 bg-transparent px-0 focus-visible:ring-0" />
         </label>
         {newButton}
       </div>
@@ -217,7 +217,7 @@ const PageItem = memo(function PageItem({ page, onOpen }: { page: PageRow; onOpe
   const t = useT();
   return (
     <li className="min-w-0">
-      <button type="button" onClick={() => onOpen(page.id)} className="flex w-full min-w-0 flex-col items-start gap-1 rounded-lg border border-border bg-surface p-3 text-left outline-none transition-colors duration-instant hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring">
+      <button type="button" onClick={() => onOpen(page.id)} className="flex w-full min-w-0 flex-col items-start gap-1 rounded-lg bg-surface p-3 text-left outline-none transition-colors duration-instant hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring">
         <span className="flex w-full min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-hidden /><span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{pageName(page.title, untitled())}</span></span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
           <span>{t('spaces.edited', { when: when(page.updatedAt) })}</span><span>{bytesText(page.bytes)}</span>

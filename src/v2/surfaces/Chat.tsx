@@ -509,7 +509,7 @@ export function ChatSurface() {
         </>
       )}
       {drop.over && (
-        <div aria-hidden className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border border-dashed border-brand bg-surface/80 text-sm text-fg">
+        <div aria-hidden className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl bg-surface/80 text-sm text-fg bg-brand/10">
           {t('chat.dropFiles')}
         </div>
       )}

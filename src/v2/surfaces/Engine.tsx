@@ -469,7 +469,7 @@ function RealDownloads({ onFinished, refreshKey = 0 }: { onFinished?: () => void
 function RealAutoTune({ model }: { model: string }) {
   const t = useT();
   const { data, error } = usePolled<TuneStatus>(() => fetchAutotuneStatus(model), 3000, (v) => v.job?.status === 'running');
-  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg px-3 py-4 text-sm text-fg-muted bg-surface">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.tune.reading')}</p>;
   const { history } = data;
   // A tune for another model is not this model's: the same ownership rule the classic Models page uses.
@@ -520,7 +520,7 @@ const serviceLabel = (id: string): string => (id in SERVICE_KEY ? t(SERVICE_KEY[
 function RealMachines() {
   const t = useT();
   const { data, error } = usePolled<MachinesView>(() => fetchMachines(), 60_000, () => false);
-  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg px-3 py-4 text-sm text-fg-muted bg-surface">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.mach.reading')}</p>;
   if (data.machines.length === 0) return <p className="text-sm text-fg-subtle">{t('engine.mach.none')}</p>;
   return (
@@ -552,7 +552,7 @@ function RealMachines() {
 function RealUsage() {
   const t = useT();
   const { data, error } = usePolled<UsageSummary>(() => fetchUsage(), 60_000, () => false);
-  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg px-3 py-4 text-sm text-fg-muted bg-surface">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.use.reading')}</p>;
   const tiles = [
     { label: t('engine.use.replies'), value: compactCount(data.allTime.replies) },
