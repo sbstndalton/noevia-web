@@ -25,5 +25,8 @@ export const EN_GB_COMMON = {
   "common.signOut": "Sign out",
   "common.admin": "Admin",
   "common.didNotSave": "That did not save. Try again.",
+  "common.boundary.title": "Something went wrong",
+  "common.boundary.body": "This page hit a problem and stopped. Nothing you saved is lost. Reload to carry on.",
+  "common.boundary.reload": "Reload",
 };
 export type CommonKey = keyof typeof EN_GB_COMMON;

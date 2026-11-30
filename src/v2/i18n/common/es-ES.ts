@@ -26,4 +26,7 @@ export const ES_ES_COMMON: Record<CommonKey, string> = {
   "common.signOut": "Cerrar sesión",
   "common.admin": "Admin",
   "common.didNotSave": "No se guardó. Inténtalo de nuevo.",
+  "common.boundary.title": "Algo salió mal",
+  "common.boundary.body": "Esta página tuvo un problema y se detuvo. Lo que guardaste no se pierde. Recarga para continuar.",
+  "common.boundary.reload": "Recargar",
 };

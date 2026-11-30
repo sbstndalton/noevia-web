@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import { ErrorBoundary } from './shell/ErrorBoundary';
 import { createRoot } from 'react-dom/client';
 import './fonts.css';
 import './tokens.css';
@@ -43,10 +44,12 @@ const deviceCode = entry.kind === 'device' ? takeDeviceCodeOffAddress(window, en
 // with the same session as the legacy UI and reads and writes the same chats (see data/).
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <ErrorBoundary>
     <SessionGate signIn={(p) => <SignIn {...p} />} guided={(p) => (p.mode === 'passkey' && p.user
       ? <Later><PasskeyOffer user={p.user} onFinished={p.onFinished} /></Later>
       : p.mode !== 'passkey' && <Later><SetupWizard key={p.user?.id ?? 'first-run'} {...p} mode={p.mode} initialUser={p.user} /></Later>)}>
       <Later>{devicePage ? <DeviceApprovalPage initialCode={deviceCode} /> : <SignedInApp />}</Later>
     </SessionGate>
+    </ErrorBoundary>
   </StrictMode>,
 );

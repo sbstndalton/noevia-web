@@ -78,6 +78,15 @@ function keptQuery(search: string | undefined): string {
 
 const isSettingsHash = (hash: string) => /^#\/settings(\/|$)/.test(hash);
 
+/** Review B6: classic's `/models?section=<name>` (#1013) opens a section of Models & routing. v2 has no such page: measuring and fitting (`performance`, and the old
+ *  overview / hardware / benchmarks tabs) is the Engine page's Auto-tune tab; every other section, and any value this does not know, is the Engine page itself.
+ *  A member who is sent to a tab that is for administrators lands on Models (the Engine page decides that). The per-model address (`/models/<model>`) never carries one. */
+const PERFORMANCE_SECTIONS = ['performance', 'overview', 'hardware', 'benchmarks'];
+function modelsSectionHash(search: string, bare: boolean): string {
+  if (!bare) return '#/engine';
+  try { return PERFORMANCE_SECTIONS.includes(new URLSearchParams(search).get('section') ?? '') ? '#/engine/autotune' : '#/engine'; } catch { return '#/engine'; }
+}
+
 /** What to do about the address this page was opened with. */
 export function entryAction(loc: EntryLocation, opts: { servedAtRoot?: boolean } = {}): EntryAction {
   const search = loc.search ?? '';
@@ -107,7 +116,7 @@ export function entryAction(loc: EntryLocation, opts: { servedAtRoot?: boolean }
     case 'diary': return s.length === 1 ? withHash('#/diary') : to('');
     case 'archived': return s.length === 1 ? withHash('#/archived') : to('');
     case 'code': return s.length === 1 ? withHash('#/agents/tasks') : to('');
-    case 'models': return s.length <= 2 && !(a && /[\u0000-\u001f\u007f]/.test(a)) ? withHash('#/engine') : to('');
+    case 'models': return s.length <= 2 && !(a && /[\u0000-\u001f\u007f]/.test(a)) ? withHash(modelsSectionHash(search, s.length === 1)) : to('');
     case 'settings': {
       if (s.length > 2 || (a && !SECTION.test(a))) return to('');
       const section = SECTION_ALIASES[a ?? 'appearance'] ?? a ?? 'appearance';

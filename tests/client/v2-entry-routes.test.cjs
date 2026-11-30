@@ -230,3 +230,13 @@ test('main.tsx runs the mapping before anything renders and keeps the invite lin
   assert.ok(at('const openedWith') > at('replaceState'), 'the stale-page guard comes back to the rewritten address');
   assert.match(main, /entry\.kind === 'device'/);
 });
+
+test('review B6: /models?section= lands on the Engine page; measuring and fitting sections on its Auto-tune tab; anything else on Engine; the section word never leaks', async () => {
+  const m = await load('/src/v2/lib/entry-routes.ts');
+  const want = { '?section=performance': '/#/engine/autotune', '?section=hardware': '/#/engine/autotune', '?section=benchmarks': '/#/engine/autotune', '?section=overview': '/#/engine/autotune',
+    '?section=models': '/#/engine', '?section=routing': '/#/engine', '?section=advanced': '/#/engine', '?section=nonsense': '/#/engine', '?section=': '/#/engine', '': '/#/engine' };
+  for (const [search, url] of Object.entries(want)) assert.deepEqual([m.entryAction({ pathname: '/models', search }).kind, m.entryAction({ pathname: '/models', search }).url], ['replace', url], search || '(none)');
+  assert.equal(m.entryAction({ pathname: '/models/Qwen', search: '?section=performance' }).url, '/#/engine', 'the per-model address keeps no section');
+  assert.equal(m.entryAction({ pathname: '/models', search: '?section=performance', hash: '#/chat/abc' }).url, '/#/chat/abc', 'a typed hash still wins');
+  assert.equal(m.entryAction({ pathname: '/models', search: '?section=%%%' }).url, '/#/engine', 'an unreadable query never throws');
+});

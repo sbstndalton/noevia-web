@@ -26,4 +26,7 @@ export const SV_SE_COMMON: Record<CommonKey, string> = {
   "common.signOut": "Logga ut",
   "common.admin": "Admin",
   "common.didNotSave": "Det sparades inte. Försök igen.",
+  "common.boundary.title": "Något gick fel",
+  "common.boundary.body": "Den här sidan stötte på ett problem och stannade. Det du har sparat är inte förlorat. Ladda om för att fortsätta.",
+  "common.boundary.reload": "Ladda om",
 };

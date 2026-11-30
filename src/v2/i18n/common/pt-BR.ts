@@ -26,4 +26,7 @@ export const PT_BR_COMMON: Record<CommonKey, string> = {
   "common.signOut": "Sair",
   "common.admin": "Admin",
   "common.didNotSave": "Não foi salvo. Tente de novo.",
+  "common.boundary.title": "Algo deu errado",
+  "common.boundary.body": "Esta página teve um problema e parou. O que você salvou não se perdeu. Recarregue para continuar.",
+  "common.boundary.reload": "Recarregar",
 };
