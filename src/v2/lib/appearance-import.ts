@@ -12,8 +12,19 @@ const isChoice = (v: unknown): v is ThemeChoice => v === 'light' || v === 'dark'
 
 export type ImportOutcome = 'imported' | 'already' | 'kept-local' | 'nothing-saved' | 'failed';
 
-export async function importAccountAppearance(userId: string, apply: (choice: ThemeChoice) => void): Promise<ImportOutcome> {
-  if (!userId) return 'failed';
+// One read per account at a time: the shell can mount twice while the first answer is still on its way, and each mount asks from the same effect.
+const reading = new Map<string, Promise<ImportOutcome>>();
+
+export function importAccountAppearance(userId: string, apply: (choice: ThemeChoice) => void): Promise<ImportOutcome> {
+  if (!userId) return Promise.resolve('failed');
+  const running = reading.get(userId);
+  if (running) return running;
+  const run = importOnce(userId, apply).finally(() => reading.delete(userId));
+  reading.set(userId, run);
+  return run;
+}
+
+async function importOnce(userId: string, apply: (choice: ThemeChoice) => void): Promise<ImportOutcome> {
   if (safeLocal.get(importedKey(userId)) !== null) return 'already';
   const done = (outcome: ImportOutcome): ImportOutcome => { safeLocal.set(importedKey(userId), '1'); return outcome; };
   if (safeLocal.get(LOCAL_CHOICE_KEY) !== null) return done('kept-local');

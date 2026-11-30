@@ -75,6 +75,22 @@ test('each account is imported on its own; an account with nothing saved is left
   });
 });
 
+test('two asks for the same account at once make one request', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const handler = async (rel) => { if (rel === '/api/profile/appearance') { await gate; return SAVED; } return undefined; };
+  await withDom(server, { handler }, async (d) => {
+    const { importAccountAppearance } = await d.ssr('/src/v2/lib/appearance-import.ts');
+    const applied = [];
+    const first = importAccountAppearance('u1', (c) => applied.push(c));
+    const second = importAccountAppearance('u1', (c) => applied.push(c));
+    release();
+    assert.deepEqual(await Promise.all([first, second]), ['imported', 'imported']);
+    assert.deepEqual(applied, ['light'], 'applied once');
+    assert.equal(asked(d), 1);
+  });
+});
+
 test('a failed or odd answer applies nothing and is tried again on the next load', async () => {
   const { st, handler } = world({ status: 500 });
   await withDom(server, { handler }, async (d) => {

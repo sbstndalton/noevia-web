@@ -11,6 +11,7 @@
 //   QA_SPACES=off|fail and QA_COWORKERS=off|fail: Spaces and Coworkers are on by default (two Spaces with pages, one coworker); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
 //   QA_STORAGE=down|slow|legacy|backup-failed sets the Diary's storage health (down: the status read and every Diary write answer 503; slow: the status read takes 3.5 s; legacy: the old Diary on the server's own disk, with the copy offer, 3 synthetic files; backup-failed: the backup line fails); POST /api/qa-diary {storage:'ok'|'down'|'slow'|'legacy'|'backup-failed'} changes it while the page is open.
 //   Project tabs (D8 to D11, synthetic; state in memory, QA project 'QA HomeLab'): QA_RESEARCH=1|off|fail|unavailable (deepResearch switch on / off / the research routes answer 500 / research cannot start; a started job runs 9 s: three questions, then a saved report file; stopping it offers a partial report; QA_FAIL_RESEARCH=1 makes a start answer 500); QA_BROWSER=1|off|noproxy|down (browserExecutor on / off / no network proxy set up / proxy not answering; a started task asks to submit a form after 3 s, then finishes 3 s after the answer); QA_SKILLS=1 also serves the skills list (a skill to review, one on, one with scripts, one that needs fixing; QA_SKILLS_CONFLICT=1 makes the first switch answer 409 with a changed file); QA_CODE=1 turns the code harness on and QA_PIPELINE=1 also adds a planned, audited task with its accept card (plan, audit, evidence, reviewer findings, merge offered); the harness's own start also works (POST /api/projects/proj-qa1/code).
+//   QA_SYNC=1 gives the QA project one linked folder (its sources/sync route counts calls: /api/qa-sync-count); QA_APPEARANCE=light|dark|system is the account's saved appearance (/api/profile/appearance); a message containing 'review-events' streams the routing, scope, remembered-route and first-word events.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
@@ -238,10 +239,18 @@ const UI_FIXTURES = {
   bad: { v: 1, root: { type: 'form', id: 'x', fields: [{ id: 'a', kind: 'text', label: '<img src=x onerror=alert(1)>' }], injected: true } },
 };
 
+if (process.env.QA_SYNC === '1') state.projects[0].sourceFolders = ['QA/Docs'];
 function streamReply(res, text, opts = {}) {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
   const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
-  send({ type: 'meta', model: 'Synthetic-27B' });
+  send({ type: 'meta', model: 'Synthetic-27B', ...(opts.review ? { routing: { route: 'local', reason: 'force-local' } } : {}) });
+  if (opts.review) {
+    // Review B2: what the model was given, the routing flags the server saved, and the wait for the first word.
+    send({ type: 'tools_scope', text: 'Diary, Web search', boxes: [{ id: 'diary', label: 'Diary', inApp: true }, { id: 'web-search', label: 'Web search', inApp: true }] });
+    send({ type: 'skills_scope', text: 'Meal planner' });
+    send({ type: 'route_remembered', forceLocal: true, allowCloud: false });
+    send({ type: 'telemetry', phase: 'streaming', model: 'Synthetic-27B', timeToFirstToken: 0.42 });
+  }
   send({ type: 'reasoning', text: opts.md ? 'Plan:\n\n1. **Compare** the two options\n2. Pick `f16` KV\n\n- note one\n- note two' : 'Synthetic reasoning for the QA reply.' });
   if (opts.tool) {
     send({ type: 'tool', index: 0, name: 'web_search', args: '{"q":"QA synthetic"}' });
@@ -505,6 +514,7 @@ http.createServer(async (req, res) => {
     const msg = String(b.message || '');
     const uiKind = /^\/ui (\w+)/.exec(msg);
     if (uiKind && UI_FIXTURES[uiKind[1]]) return streamReply(res, `Here is the ${uiKind[1]} preview.`, { ui: { uiId: `ui-${state.chatCalls}-${uiKind[1]}`, spec: UI_FIXTURES[uiKind[1]] } });
+    if (msg.includes('review-events')) return streamReply(res, 'A reply with its routing and scope lines.', { review: true });
     if (msg.includes('markdown')) return streamReply(res, MD_REPLY, { md: true, slow: true });
     if (msg.includes('cut')) return streamReply(res, 'This synthetic reply is cut off before', { cut: true });
     if (msg.includes('slow')) return streamReply(res, 'A slow synthetic reply that keeps going so Stop can be pressed while it streams word by word for a while yet', { slow: true });
@@ -513,6 +523,13 @@ http.createServer(async (req, res) => {
   }
   if (p === '/api/toolboxes/permitted') return json({ mode: 'chat', boxes: [{ id: 'web-search', label: 'Web search', description: 'Search the web', source: 'builtin', inApp: true, state: 'available', reason: null, active: false, tools: [{ name: 'web_search', description: 'Search', write: false, permission: 'allowed', reason: null }] }, { id: 'nextcloud-files', label: 'Nextcloud files', description: 'Read and write files', source: 'builtin', inApp: true, state: 'available', reason: null, active: true, tools: [{ name: 'files_write', description: 'Write', write: true, permission: 'needs-approval', reason: null }] }, { id: 'drive', label: 'Google Drive', description: 'x', source: 'mcp', state: 'unavailable', reason: 'Not connected', active: false, tools: [] }] });
   if (p === '/api/qa-last-chat') return json(state.lastChat);
+  // Review B3: the project's linked folders are read again (QA_SYNC=1 gives the QA project one linked folder); every call is counted.
+  const syncRoute = /^\/api\/projects\/([^/]+)\/sources\/sync$/.exec(p);
+  if (syncRoute && req.method === 'POST') { state.syncCalls = (state.syncCalls || 0) + 1; return json({ files: [], skipped: [] }); }
+  if (p === '/api/qa-sync-count') return json({ count: state.syncCalls || 0 });
+  // Review B4: classic's saved appearance for the account (QA_APPEARANCE=light|dark|system), else nothing saved.
+  if (p === '/api/profile/appearance') { if (req.method === 'GET') { state.appearanceCalls = (state.appearanceCalls || 0) + 1; return process.env.QA_APPEARANCE ? json({ theme: process.env.QA_APPEARANCE, light: 'warm', dark: 'cool' }) : json(null); } return json(b); }
+  if (p === '/api/qa-appearance-count') return json({ count: state.appearanceCalls || 0 });
   // G3 Memory: the signed-in person's own lines (both accounts, never an admin route).
   const mine = (state.mine[USER.username] = state.mine[USER.username] || { memories: ['QA lives in Oslo', 'QA prefers metric units'], useProjectMemories: true });
   if (p === '/api/account/memory') {
