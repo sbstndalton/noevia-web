@@ -35,14 +35,14 @@ export function UploadList({ rows, onClear }: { rows: UploadRow[]; onClear?: () 
   );
 }
 
-function FileLine({ row, onAsk, busy }: { row: FileRow; onAsk: (r: FileRow) => void; busy: boolean }) {
+function FileLine({ row, onAsk, busy, skill }: { row: FileRow; onAsk: (r: FileRow) => void; busy: boolean; skill?: boolean }) {
   const Icon = row.kind === 'image' ? ImageIcon : FileText;
   return (
     <li className="flex items-center gap-2 border-t border-border py-2 text-sm first:border-t-0">
       <Icon className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate" title={row.name}>{row.name}</span>
-        <span className="truncate text-xs text-fg-subtle">{row.status}</span>
+        <span className="truncate text-xs text-fg-subtle">{skill && !row.unreadable ? 'Instruction skill (see Skills)' : row.status}</span>
       </span>
       {row.originalHref && <Button asChild variant="ghost" size="icon-sm"><a href={row.originalHref} download aria-label={`Download ${row.label}`}><Download /></a></Button>}
       {row.action !== 'none'
@@ -53,7 +53,7 @@ function FileLine({ row, onAsk, busy }: { row: FileRow; onAsk: (r: FileRow) => v
 }
 
 /** The project's files: add (button or drop), see what was read, and delete behind a confirm. */
-export function FilesCard({ project, api = realUploadApi }: { project: Project; api?: UploadApi }) {
+export function FilesCard({ project, api = realUploadApi, skillFiles = [] }: { project: Project; api?: UploadApi; skillFiles?: readonly string[] }) {
   const { refresh } = useWorkspace();
   const uploads = useProjectUploads(project, refresh, api);
   const input = useRef<HTMLInputElement>(null);
@@ -132,7 +132,7 @@ export function FilesCard({ project, api = realUploadApi }: { project: Project; 
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {rows.length === 0 && uploads.rows.length === 0 && !uploads.folder && <span className="text-sm text-fg-subtle">No files yet.</span>}
-      {normal.length > 0 && <ul aria-label="Project files" className="flex flex-col">{normal.map((r) => <FileLine key={r.key} row={r} busy={removing} onAsk={setAsking} />)}</ul>}
+      {normal.length > 0 && <ul aria-label="Project files" className="flex flex-col">{normal.map((r) => <FileLine key={r.key} row={r} busy={removing} onAsk={setAsking} skill={skillFiles.includes(r.path)} />)}</ul>}
       {kept.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-muted">Kept but not readable ({unreadable})</span>

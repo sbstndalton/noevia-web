@@ -28,6 +28,7 @@ import { createProject, deleteProject } from '../../api';
 import type { Project } from '../../types';
 import { ArchiveDialog, InstructionsCard, MemoryCard, useSetArchived } from './ProjectCards';
 import { FilesCard } from './ProjectFiles';
+import { SkillsCard } from './ProjectSkills';
 import { ProjectTabsHost } from './ProjectTabs';
 import { splitProjects } from '../lib/projects-model';
 
@@ -172,11 +173,13 @@ export function Library({ onOpen, onNew }: { onOpen: (p: Project) => void; onNew
 }
 
 function CardStack({ project }: { project: Project }) {
+  const [skillFiles, setSkillFiles] = useState<string[]>([]);
   return (
     <div className="flex flex-col gap-3">
       <InstructionsCard project={project} />
       <MemoryCard project={project} />
-      <FilesCard project={project} />
+      <SkillsCard project={project} onFiles={setSkillFiles} />
+      <FilesCard project={project} skillFiles={skillFiles} />
     </div>
   );
 }
