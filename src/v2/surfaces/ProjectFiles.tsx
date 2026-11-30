@@ -86,9 +86,9 @@ export function FilesCard({ project, api = realUploadApi, skillFiles = [] }: { p
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={onDrop}
     >
-      <CardHeader>
+      <CardHeader className="flex-wrap">
         <CardTitle>{t('projects.files.title')}</CardTitle>
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           {readable > 0 && <Badge variant="outline">{readable}</Badge>}
           <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => input.current?.click()}><Upload /> {uploads.busy ? t('projects.files.addingBtn') : t('projects.files.add')}</Button>
           <Button size="sm" variant="secondary" disabled={uploads.busy} onClick={() => folderInput.current?.click()}><FolderUp /> {t('projects.files.addFolder')}</Button>

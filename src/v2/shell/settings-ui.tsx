@@ -20,7 +20,7 @@ export function Row({ label, hint, children }: { label: string; hint?: string; c
     <div className="flex min-h-touch items-center gap-3 rounded-lg border border-border bg-surface p-3">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm text-fg">{label}</span>
-        {hint && <span className="text-xs text-fg-subtle">{hint}</span>}
+        {hint && <span className="break-words text-xs text-fg-subtle">{hint}</span>}
       </span>
       {children}
     </div>

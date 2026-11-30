@@ -69,7 +69,7 @@ Two Settings pages for administrators, in `shell/AdminPanes.tsx`: **Members** (l
 
 Three Settings pages for every signed-in member (none calls `/api/admin/*`): **Assistant** (`shell/AssistantPane.tsx`: answer style, reply language and custom instructions, `GET` and `PUT /api/account/instructions`; shows what is saved, keeps edits as a draft, and cannot save while the read has failed), **Memory** (`shell/MemoryPane.tsx`: list, edit, forget, clear, `GET` and `PUT /api/account/memory`) and **Your data** (`shell/DataPane.tsx`: export, import, retention with a confirmation that states how many chats go, and archived chats with Restore). Their requests are in `data/account-data.ts` (classic's own bodies). Tests: `tests/client/v2-assistant.test.cjs`, `v2-memory.test.cjs`, `v2-data.test.cjs`; the stub server answers all of these routes for both accounts (`QA_FAIL_ACCOUNT=1` makes the saves fail).
 
-## Languages (2026-11-29, phase A)
+## Languages (2026-11-29, phases A and B)
 
 The v2 screens speak the ten interface languages of classic (en-GB, en-US, de-DE, es-ES, fr-FR, it-IT, nb-NO, nl-NL, pt-BR, sv-SE). The language is the account `locale`
 preference (the same record classic saves), then the browser's languages, then en-GB. It applies at once when it is changed in Settings > Account. Dates and
@@ -77,7 +77,7 @@ numbers follow it (`i18n/format.ts`: `formatDay`, `formatDateTime`, `formatPct`,
 
 How it is built (`src/v2/i18n/`):
 
-- **Areas.** Strings live in folders: `auth` (sign-in, in the first-paint chunk), `common` (Cancel, Save, ...), `shell`, `chat`, `settings`. Each has `en-GB.ts` (the source and the
+- **Areas.** Strings live in folders: `auth` (sign-in, in the first-paint chunk), `common` (Cancel, Save, ...), `shell`, `chat`, `settings` (the dialog, Appearance, Layout, Account, Privacy, Engine), `account` (the other Settings pages: Devices, Assistant, Memory, Your data, Members, Features, Backups, Web address and the Integrations sections), `setup` (the first-run wizard, its steps and the /device page), `projects` (the project list and page, its cards, Files, Skills, the Code, Research and Browser tabs, the task and pipeline cards) and `uploads` (the few words the chat shares with the project Files card). Each has `en-GB.ts` (the source and the
   fallback), one file per other language (`de-DE.ts` ...), `en-US.ts` (only the words spelled differently) and a generated `index.ts` that registers them. English is imported by
   the screens that use it; every other language is its own build chunk, requested when the area's code has loaded. A key a language lacks shows the English, never the key.
 - **Use.** `const t = useT();` in a component (it re-renders on a language change), `t('chat.memory.title')`, `t('rail.waiting', { count })`, `t.plural('chat.thoughtFor', n)`
@@ -90,6 +90,6 @@ How it is built (`src/v2/i18n/`):
   `node scripts/v2-i18n-add.cjs <area> <bundle.cjs>` (a bundle is `{ 'area.key': [en-GB, de-DE, es-ES, fr-FR, it-IT, nb-NO, nl-NL, pt-BR, sv-SE] }`; it writes all ten files, checks the
   placeholders, derives en-US spelling and regenerates `index.ts`; a new area also gets its line in `keys.ts`). `node scripts/v2-i18n-reuse.cjs <english.json> <out.cjs>` first copies what
   classic already says for the same English, so the same thing keeps the same word (Settings, Diary, Project). Tone follows classic: du, tú, vous, tu, du, je, você, du.
-  `node scripts/v2-i18n-todo.cjs` lists the English still written straight into the screens, per file.
-- **Tests.** `tests/client/v2-i18n.test.cjs`: every key in all ten languages with the same placeholders and plural forms, fallback, formatters, German and Norwegian screens, the live
-  switch, and the converted-files rule: a file listed in `CONVERTED` may not gain an English sentence, and every file that uses the layer must be listed.
+  `node scripts/v2-i18n-todo.cjs` lists the English still written straight into the screens, per file. A key may use letters, digits and `_` after the area (`projects.action.edit_file`). Keep a catalogue with the surface that uses it: a file that is always loaded (the chat, the shell) imports only the small areas it needs (`chat`, `shell`, `uploads`), and a heavy component such as the task card or the project upload strip is `lazyNamed` so its area loads on demand (`npm run build:v2` and look which chunk holds `projects.lib.yours`). A model or rule file never keeps a translated string in a module constant: it returns it from a function that calls `t()` when it is called.
+- **Tests.** `tests/client/v2-i18n.test.cjs`: every key in all ten languages with the same placeholders and plural forms, fallback, formatters, German and Norwegian screens (the Settings pages, Devices, the setup wizard, the project list, a project page and its three tabs), the live
+  switch, and the converted-files rules: a file listed in `CONVERTED` may not gain an English sentence, must import every area whose keys it writes, and every file that uses the layer must be listed. Still English on purpose: the "Show unfinished features" switch (Settings > Advanced), the Agents workspace-mode switch and the Vault sample notes.
