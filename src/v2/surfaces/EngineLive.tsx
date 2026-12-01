@@ -13,14 +13,14 @@ import type { InstalledModel } from '../../shared/types';
 import { fetchBudget } from '../data/engine-admin';
 import { usePolled } from '../data/poll';
 import { fetchDevices } from '../data/engine-devices';
-import { machinesById, serverMachine, type DeviceMachine } from '../data/engine-devices-parse';
+import { ageUnit, machinesById, readingAge, serverMachine, type DeviceMachine } from '../data/engine-devices-parse';
 import { DeviceSection, ServerCard } from './EngineDevices';
 import {
   buildCards, memoryBar, parseStats, pushReading, segmentWidths, sparkReady, summariseReadings,
   type ChipId, type LiveAssigned, type LiveCard, type LiveHealth, type LiveModel, type LiveRoles, type MemoryBar, type SparkPoint, type StatsReading,
 } from '../data/engine-live-parse';
 import { activeLocale, useT } from '../i18n';
-import { formatFixed, formatSizeGB } from '../i18n/format';
+import { formatCount, formatFixed, formatSizeGB } from '../i18n/format';
 import '../i18n/engine';
 import '../i18n/common';
 
@@ -28,8 +28,8 @@ import '../i18n/common';
 const gib = (n: number) => formatBinaryUnit(n, 'GiB', activeLocale(), { max: 1 });
 
 /** How often each reading is asked for while the section is open and the tab is visible (a hidden tab asks nothing). */
-export interface LiveIntervals { stats: number; machines: number; slow: number; /** The device readings (10 s unless a test says otherwise). */ devices?: number }
-export const LIVE_INTERVALS: LiveIntervals = { stats: 2000, machines: 15_000, slow: 60_000, devices: 10_000 };
+export interface LiveIntervals { stats: number; machines: number; slow: number; /** The device readings (10 s unless a test says otherwise). */ devices?: number; /** How often the "updated n s ago" words move on (5 s unless a test says otherwise). */ age?: number }
+export const LIVE_INTERVALS: LiveIntervals = { stats: 2000, machines: 15_000, slow: 60_000, devices: 10_000, age: 5000 };
 /** The speed line keeps the last five minutes of readings. */
 const SPARK_MINUTES = 5;
 const SPARK_WINDOW_MS = SPARK_MINUTES * 60_000;
@@ -43,6 +43,7 @@ const CHIP_KEY = {
   embedding: 'engine.live.chip.embedding', reranker: 'engine.live.chip.reranker', decision: 'engine.live.chip.decision', system: 'engine.live.chip.system',
 } as const satisfies Record<ChipId, string>;
 const HEALTH_KEY = { up: 'engine.live.mach.up', down: 'engine.live.mach.down', unreachable: 'engine.live.mach.unreachable', idle: 'engine.live.mach.idle' } as const;
+const AGE_KEY = { s: 'engine.dev.age.s', min: 'engine.dev.age.min', h: 'engine.dev.age.h' } as const;
 const HEALTH_DOT: Record<LiveHealth, DotState> = { up: 'running', idle: 'idle', down: 'disconnected', unreachable: 'busy', unknown: 'idle' };
 
 /** A status the server did not give is "not measured", said in words (the tooltip says why) and never a zero. `tip` words a different reason. */
@@ -63,6 +64,16 @@ function useStateChange(up: boolean | null): 'up' | 'down' | '' {
     seen.current = up;
   }, [up]);
   return said;
+}
+
+/** The time now, moved on every `ms`: it only drives the "updated n s ago" words. Nothing announces it (it sits in no live region), and closing the section stops it. */
+function useNow(ms: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return now;
 }
 
 function Tile({ label, children }: { label: string; children: React.ReactNode }) {
@@ -142,7 +153,7 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
   );
 }
 
-function MachineCard({ card, bar, statsUp, devices }: { card: LiveCard; bar: MemoryBar | null; /** What the engine's own reading says (null: not read). */ statsUp: boolean | null; /** What the server listed under this machine's id (null: nothing to show). */ devices: DeviceMachine | null }) {
+function MachineCard({ card, bar, statsUp, devices, stale }: { card: LiveCard; /** The device readings are older than the stale limit. */ stale: boolean; bar: MemoryBar | null; /** What the engine's own reading says (null: not read). */ statsUp: boolean | null; /** What the server listed under this machine's id (null: nothing to show). */ devices: DeviceMachine | null }) {
   const t = useT();
   const name = card.name ?? t('engine.mach.thisMachine');
   // The machine this server runs on has no health from the machines route when the reader is not an administrator (the server refuses it): its state
@@ -164,7 +175,7 @@ function MachineCard({ card, bar, statsUp, devices }: { card: LiveCard; bar: Mem
           ? (bar ? <MemoryBarView bar={bar} machine={name} /> : <p className="text-xs text-fg-muted"><NotMeasured /></p>)
           : <p className="text-xs text-fg-muted">{t('engine.live.mem.none')}</p>}
       </section>
-      {devices && <DeviceSection machine={devices} name={name} />}
+      {devices && <DeviceSection machine={devices} name={name} stale={stale} />}
       <section className="flex flex-col gap-1.5">
         <h3 className="text-xs font-medium text-fg-muted">{t('engine.models')}</h3>
         {card.entries.length === 0 ? <p className="text-xs text-fg-muted">{t('engine.live.noModels')}</p> : (
@@ -244,8 +255,14 @@ export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTER
   const byMachine = useMemo(() => machinesById(deviceReading), [deviceReading]);
   const server = useMemo(() => serverMachine(deviceReading), [deviceReading]);
   const deviceNote = devices.error !== '' && devices.data?.available !== false ? (deviceReading ? t('engine.dev.stale') : t('engine.dev.failed')) : '';
+  const now = useNow(intervals.age ?? LIVE_INTERVALS.age ?? 5000);
+  const age = deviceReading ? readingAge(deviceReading.measuredAt, now) : null;
+  const stale = age?.stale === true;
+  const ageUnits = age ? ageUnit(age.seconds) : null;
   const failedStats = stats.error !== '' && !reading;
   const machinesFailed = isAdmin && machines.error !== '' && !view;
+  // Machine cards need the list: an administrator's page makes none until it is in (a member's page has no list and shows this server's own card).
+  const machineCards = !(isAdmin && !view) && !(view && view.machines.length === 0);
   const change = useStateChange(reading ? reading.up : null);
   const announced = change === 'up' ? t('engine.live.srUp') : change === 'down' ? t('engine.live.srDown') : '';
 
@@ -259,16 +276,25 @@ export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTER
       <section aria-labelledby="v2-live-machines" className="flex flex-col gap-3">
         <h2 id="v2-live-machines" className="text-sm font-medium text-fg">{t('engine.live.machines')}</h2>
         {deviceNote && <p data-devices-note className="text-xs text-fg-muted">{deviceNote}</p>}
+        {age && ageUnits && (
+          <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-fg-muted">
+            <span data-devices-age>{t(AGE_KEY[ageUnits.unit], { n: formatCount(ageUnits.n, activeLocale(), 0) })}</span>
+            {stale && <span data-devices-stale className="font-medium text-fg">{t('engine.dev.staleReading')}</span>}
+          </p>
+        )}
+        {/* The server card comes from the devices route alone, so it never waits for the machines list or hides when that list fails: the part that is
+            missing says so in one plain line, and the machine cards (which need the list) come in when it does. */}
         {machinesFailed
-          ? <p role="alert" className="rounded-lg bg-surface p-3 text-sm text-fg-muted">{t('engine.live.machinesFailed')}</p>
-          : view && view.machines.length === 0 ? <p className="text-sm text-fg-muted">{t('engine.live.machinesNone')}</p>
-          : (isAdmin && !view) ? <p className="px-1 py-2 text-sm text-fg-muted">{t('engine.mach.reading')}</p>
-          : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {server && <ServerCard machine={server} />}
-              {cards.map((c) => <MachineCard key={c.id} card={c} bar={c.builtIn ? bar : null} statsUp={reading ? reading.up : null} devices={deviceFor(byMachine.get(c.id))} />)}
-            </div>
-          )}
+          ? <p data-machines-note role="alert" className="rounded-lg bg-surface p-3 text-sm text-fg-muted">{t('engine.live.machinesFailed')}</p>
+          : view && view.machines.length === 0 ? <p data-machines-note className="text-sm text-fg-muted">{t('engine.live.machinesNone')}</p>
+          : (isAdmin && !view) ? <p data-machines-note className="px-1 py-2 text-sm text-fg-muted">{t('engine.mach.reading')}</p>
+          : null}
+        {(server || machineCards) && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {server && <ServerCard machine={server} stale={stale} />}
+            {machineCards && cards.map((c) => <MachineCard key={c.id} card={c} bar={c.builtIn ? bar : null} statsUp={reading ? reading.up : null} devices={deviceFor(byMachine.get(c.id))} stale={stale} />)}
+          </div>
+        )}
       </section>
     </div>
   );

@@ -68,6 +68,29 @@ test('stub with QA_ENGINE_VIEW=1 serves the Live section its data', async (t) =>
   assert.ok(engineMachines.length >= 1 && engineMachines.every((m) => m.source === 'none' && m.reason === 'noExporter' && m.devices.length === 0));
   for (const name of serverMachine.devices.map((x) => x.name)) assert.doesNotMatch(name, /nvidia|amd|intel|radeon|geforce/i, 'synthetic names only');
 
+  // R3 of the review of #202: measuredAt is the time of each read (it advances), and QA_ENGINE_DEVICES_STALE=1 freezes it a minute in the past.
+  await new Promise((r) => setTimeout(r, 15));
+  const later = JSON.parse((await get(port, '/api/engine/devices', cookie)).body);
+  assert.ok(Date.parse(later.measuredAt) > Date.parse(devices.measuredAt), 'measuredAt advances between reads');
+  assert.ok(Math.abs(Date.now() - Date.parse(later.measuredAt)) < 5000, 'and is the time of the read');
+  process.env.QA_ENGINE_DEVICES_STALE = '1';
+  try {
+    const frozenA = JSON.parse((await get(port, '/api/engine/devices', cookie)).body);
+    await new Promise((r) => setTimeout(r, 15));
+    const frozenB = JSON.parse((await get(port, '/api/engine/devices', cookie)).body);
+    assert.equal(frozenA.measuredAt, frozenB.measuredAt, 'frozen');
+    assert.ok(Date.now() - Date.parse(frozenA.measuredAt) > 55_000, 'and already older than the stale limit');
+    assert.deepEqual(frozenA.machines.map((m) => m.machineId), later.machines.map((m) => m.machineId), 'the rest of the answer is the same');
+  } finally { delete process.env.QA_ENGINE_DEVICES_STALE; }
+
+  // R4 of the review of #202: QA_ENGINE_MACHINES_FAIL=1 makes the machines list fail (the devices route keeps answering).
+  process.env.QA_ENGINE_MACHINES_FAIL = '1';
+  try {
+    assert.equal((await get(port, '/api/models/machines?health=1', cookie)).status, 500);
+    assert.equal((await get(port, '/api/engine/devices', cookie)).status, 200, 'the devices route is not touched by the hook');
+  } finally { delete process.env.QA_ENGINE_MACHINES_FAIL; }
+  assert.equal((await get(port, '/api/models/machines?health=1', cookie)).status, 200, 'and it is back with the hook off');
+
   // A member gets the reduced device fields and no gauges.
   const memberLogin = await post(port, '/api/auth/login/password', { username: 'qa-member', password: 'qa-v2-password' });
   const memberCookie = (memberLogin.headers['set-cookie'] || []).map((c) => c.split(';')[0]).join('; ');

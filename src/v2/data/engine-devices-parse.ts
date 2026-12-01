@@ -40,6 +40,8 @@ export interface DevicesReading { measuredAt: string | null; machines: DeviceMac
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const nonNegative = (v: unknown): number | null => (finite(v) && v >= 0 ? v : null);
 const anyNumber = (v: unknown): number | null => (finite(v) ? v : null);
+/** A percentage of 0 to 100: a figure above 100 reads 100 (it can only be a rounding or a reader slip), a negative or non-finite one is not measured. */
+const percent = (v: unknown): number | null => (finite(v) && v >= 0 ? Math.min(100, v) : null);
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
 const has = (o: Record<string, unknown>, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -48,7 +50,7 @@ function parseDevice(raw: unknown, index: number): DeviceReading | null {
   const d = raw as Record<string, unknown>;
   const kind = (KINDS as readonly unknown[]).includes(d.kind) ? (d.kind as DeviceKind) : 'other';
   const readouts: DeviceReadouts = {};
-  if (has(d, 'utilPct')) readouts.util = nonNegative(d.utilPct);
+  if (has(d, 'utilPct')) readouts.util = percent(d.utilPct);
   if (has(d, 'tempC')) readouts.temp = anyNumber(d.tempC);
   if (has(d, 'powerW')) readouts.power = nonNegative(d.powerW);
   if (has(d, 'clockMhz')) readouts.clock = nonNegative(d.clockMhz);
@@ -99,9 +101,37 @@ export function fillPercent(used: number | null, total: number | null): number |
   return Math.max(0, Math.min(100, (used / total) * 100));
 }
 
+/** What a memory line says. `barPct` is for the drawing only (0 to 100: a bar is never wider than its track). `ratioPct` is the real used/total as measured
+ *  and can pass 100. `disagree` is true when the use is larger than the total: the two figures cannot both be right, so the words say so instead of a capped
+ *  number. Null when either figure was not measured or the total is 0. */
+export interface MemoryFigure { barPct: number; ratioPct: number; disagree: boolean }
+export function memoryFigure(used: number | null, total: number | null): MemoryFigure | null {
+  if (used == null || total == null || !(total > 0)) return null;
+  const ratioPct = (used / total) * 100;
+  return { barPct: Math.max(0, Math.min(100, ratioPct)), ratioPct, disagree: used > total };
+}
+
 /** Whether a device has a memory line to draw: graphics and RAM always do (an unmeasured one says so); a processor or other device only when it sent numbers. */
 export function hasMemoryLine(d: DeviceReading): boolean {
   return d.kind === 'igpu' || d.kind === 'gpu' || d.kind === 'ram' || d.memTotalBytes != null || d.memUsedBytes != null;
+}
+
+/** A reading older than this many seconds is stale: the server polls about every 10 s, so 30 s is about three missed polls. */
+export const STALE_AFTER_SECONDS = 30;
+export interface ReadingAge { seconds: number; stale: boolean }
+/** How old the reading is at `nowMs`, from the server's `measuredAt` (ISO-8601). Null when there is no time or it cannot be read: the screen then says nothing
+ *  about age and does not mark the reading stale (no guessing). A time ahead of this clock reads as just now. */
+export function readingAge(measuredAt: string | null, nowMs: number): ReadingAge | null {
+  if (measuredAt == null) return null;
+  const at = Date.parse(measuredAt);
+  if (!Number.isFinite(at) || !Number.isFinite(nowMs)) return null;
+  const elapsed = Math.max(0, (nowMs - at) / 1000);
+  return { seconds: Math.floor(elapsed), stale: elapsed > STALE_AFTER_SECONDS };
+}
+/** An age in the unit a person reads it in: seconds under a minute, minutes under an hour, then hours, rounded down. */
+export function ageUnit(seconds: number): { unit: 's' | 'min' | 'h'; n: number } {
+  const s = Math.max(0, Math.floor(seconds));
+  return s < 60 ? { unit: 's', n: s } : s < 3600 ? { unit: 'min', n: Math.floor(s / 60) } : { unit: 'h', n: Math.floor(s / 3600) };
 }
 
 /** The readout order on the screen. */
