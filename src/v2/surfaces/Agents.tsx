@@ -1640,9 +1640,11 @@ const SAMPLE_RUN_TASK = 't2';
 
 /** Operator Console: sessions · live subagent run tree · workspace files with previews. */
 function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask[] }) {
+  const t = useT();
   const taskList = tasks ?? TASKS;
   const isMobile = useIsMobile();
-  const [session, setSession] = useState(focus ?? (tasks ? taskList[0]?.id : SAMPLE_RUN_TASK) ?? SAMPLE_RUN_TASK);
+  // Live mode opens on the first live run (or nothing yet); only sample mode opens on the sample session.
+  const [session, setSession] = useState(focus ?? (tasks ? taskList.find((x) => !x.archived)?.id ?? '' : SAMPLE_RUN_TASK));
   const [node, setNode] = useState(RUN_TREE.id);
   const [file, setFile] = useState(WORKSPACE[0].path);
   const [pane, setPane] = useState<'sessions' | 'run' | 'files'>('run');
@@ -1709,6 +1711,10 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
         )}
         {show('files') && (
           <Pane title="Workspace" className={cn(isMobile ? 'flex-1' : 'w-80 shrink-0 border-l border-border')}>
+            {tasks ? (
+              // Live runs have no workspace file listing yet: never show the sample files (or their Download) for a real session.
+              <p data-testid="console-no-files" className="px-2 py-6 text-sm text-fg-subtle">{t('agents.console.noRunDetail')}</p>
+            ) : (<>
             <ul aria-label="Workspace files" className="flex flex-col gap-0.5 pb-2">
               {WORKSPACE.map((f) => {
                 const Icon = FILE_ICON[f.kind];
@@ -1732,6 +1738,7 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
               <pre aria-label="File preview" className="overflow-x-auto rounded-md bg-bg p-3 font-mono text-xs whitespace-pre-wrap text-fg-muted">{current.preview}</pre>
               <Button size="sm" variant="outline" onClick={() => downloadText(current.path.split('/').pop()!, current.preview)}><Download /> Download</Button>
             </div>
+            </>)}
           </Pane>
         )}
       </div>
