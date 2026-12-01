@@ -18,7 +18,7 @@ import { Later, lazyNamed } from '../shell/lazy';
 const TaskCard = lazyNamed(() => import('../components/TaskCard'), 'TaskCard');
 import { ModeCaption, ModeToggle } from '../components/ModeSwitch';
 import { useTaskAccess } from '../data/task-access';
-import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, type ChatMode } from '../../shared/chat-mode';
+import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, wireMode, type ChatMode } from '../../shared/chat-mode';
 import { senderLabelText } from '../lib/sender-label';
 import { modeName } from '../components/ModeSwitch';
 import { showDirectionControls } from '../../shared/visible-controls';
@@ -356,7 +356,7 @@ export function ChatSurface() {
     if (next === mode) return;
     if (switchNeedsNewSession(messages.length, mode, next)) { setConfirmMode(next); return; }
     setAskedMode(next);
-    if (row) void patchChat(row, { mode: next }).catch(() => undefined);
+    if (row) void patchChat(row, { mode: wireMode(next) }).catch(() => undefined);
   };
   const startNewSession = (next: ChatMode) => {
     setConfirmMode(null);
@@ -402,7 +402,7 @@ export function ChatSurface() {
     stick.current = true;
     // C27: a Task starts a coding task in the chosen repository instead of a chat reply. A Task that cannot run is sent as Chat, with a note.
     const decision = decideDispatch({ mode, harnessEnabled: access.harnessEnabled, canUseCode: access.canUseCode, projectId: taskProjectId, repository });
-    if (decision.harness === 'cowork' && repository && taskProjectId) { void chat.sendTask(text, repository, taskProjectId); return; }
+    if (decision.harness === 'codeTask' && repository && taskProjectId) { void chat.sendTask(text, repository, taskProjectId); return; }
     // C17: a new chat's first message also asks for a suggested project and tags; it never delays the reply.
     if (messages.length === 0) void frame.suggest(chatId, text, project?.id ?? started?.projectId ?? null);
     void chat.send(text, undefined, { ...turn, ...(skillPin ? { skill: skillPin as SkillPin } : {}), ...(decision.notice ? { notice: decision.notice } : {}) });

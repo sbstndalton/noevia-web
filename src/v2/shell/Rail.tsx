@@ -40,6 +40,7 @@ import '../i18n/common';
 import '../i18n/shell';
 import { useT } from '../i18n';
 import { settingsPageLabel, surfaceLabel } from '../i18n/labels';
+import { WIRE_CODE_TASK_MODE } from '../../shared/legacy-wire-names';
 
 /** Each surface's icon. Its name comes from surfaceLabel(t, id): the interface language, not a string kept here. */
 export const SURFACE_META: Record<Surface, { icon: LucideIcon }> = {
@@ -344,7 +345,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
       ) : (
         <button type="button" onClick={() => onOpen(c.id)} aria-current={surface === 'chat' && openId === c.id ? 'page' : undefined} className="flex h-full min-w-0 flex-1 items-center gap-2 text-left">
           {c.pinned && <Pin className="size-3 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-label={t('rail.pinned')} />}
-          {c.mode === 'cowork' && <Code2 className="size-3 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-label={t('rail.task')} />}
+          {c.mode === WIRE_CODE_TASK_MODE && <Code2 className="size-3 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-label={t('rail.task')} />}
           <span className={cn('flex-1 truncate', surface === 'chat' && openId === c.id && 'font-medium text-fg')}>{c.title || t('rail.untitledChat')}</span>
           <span className="shrink-0 text-xs text-fg-subtle group-hover:hidden">{shortAge(c.updatedAt)}</span>
         </button>
