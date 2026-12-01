@@ -355,6 +355,10 @@ export interface ChatMeta {
   forceLocal?: boolean;
   /** #778: the person chose "Send to cloud" and "remember for this chat". */
   allowCloud?: boolean;
+  /** #223: the model choice made for this chat alone, mirroring a project's `routing` and `model`. `routing: 'manual'` names `model`;
+   *  `routing: 'auto'` is true Auto. Absent means the chat follows its project (or the account default). `null` clears a stored value on a save. */
+  routing?: 'auto' | 'manual' | null;
+  model?: string | null;
 }
 
 export type ChatKind = 'search' | 'action' | 'idea' | 'question' | 'code';

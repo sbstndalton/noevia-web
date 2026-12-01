@@ -200,6 +200,7 @@ export const EN_GB_CHAT = {
   "chat.model.ariaEffort": "Model {name}, effort {effort}",
   "chat.model.autoHint": "Fast or Smart, picked per message",
   "chat.model.freeChats": "Free chats use your routing default. Choose a model inside a project.",
+  "chat.model.thisChat": "This choice applies to this chat only.",
   "chat.model.context": "{size}K context",
   "chat.model.effort": "Effort",
   "chat.model.effortDefault": "Effort (default for every chat)",

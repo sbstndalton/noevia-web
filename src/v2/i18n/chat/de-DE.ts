@@ -201,6 +201,7 @@ export const DE_DE_CHAT: Record<ChatKey, string> = {
   "chat.model.ariaEffort": "Modell {name}, Aufwand {effort}",
   "chat.model.autoHint": "Schnell oder Smart, pro Nachricht gewählt",
   "chat.model.freeChats": "Freie Chats nutzen deine Standard-Weiterleitung. Wähle ein Modell innerhalb eines Projekts.",
+  "chat.model.thisChat": "Diese Auswahl gilt nur für diesen Chat.",
   "chat.model.context": "{size}K Kontext",
   "chat.model.effort": "Aufwand",
   "chat.model.effortDefault": "Aufwand (Standard für jeden Chat)",

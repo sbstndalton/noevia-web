@@ -201,6 +201,7 @@ export const NL_NL_CHAT: Record<ChatKey, string> = {
   "chat.model.ariaEffort": "Model {name}, inspanning {effort}",
   "chat.model.autoHint": "Snel of Slim, per bericht gekozen",
   "chat.model.freeChats": "Losse chats gebruiken je standaardroutering. Kies een model binnen een project.",
+  "chat.model.thisChat": "Deze keuze geldt alleen voor deze chat.",
   "chat.model.context": "{size}K context",
   "chat.model.effort": "Inspanning",
   "chat.model.effortDefault": "Inspanning (standaard voor elke chat)",

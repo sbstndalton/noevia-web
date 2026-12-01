@@ -201,6 +201,7 @@ export const NB_NO_CHAT: Record<ChatKey, string> = {
   "chat.model.ariaEffort": "Modell {name}, innsats {effort}",
   "chat.model.autoHint": "Rask eller Smart, valgt per melding",
   "chat.model.freeChats": "Frie chatter bruker standardrutingen din. Velg en modell inne i et prosjekt.",
+  "chat.model.thisChat": "Dette valget gjelder bare denne chatten.",
   "chat.model.context": "{size}K kontekst",
   "chat.model.effort": "Innsats",
   "chat.model.effortDefault": "Innsats (standard for alle chatter)",
