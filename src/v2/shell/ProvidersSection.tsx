@@ -103,7 +103,11 @@ export function ProviderForm({ provider, allowShared, onSaved, onCancel }: { pro
 }
 
 /** Settings > Integrations > AI services: list, add, change and remove. */
-export function ProvidersSection({ onChanged }: { onChanged?: () => void }) {
+export function ProvidersSection({ onChanged, title, hint, addLabel, only, reloadKey = 0 }: {
+  onChanged?: () => void;
+  /** Models & connections shows this list under its own heading, without the providers its account cards already show. */
+  title?: string; hint?: string; addLabel?: string; only?: (rows: Provider[]) => Provider[]; reloadKey?: number;
+}) {
   const t = useT();
   const isAdmin = useContext(SessionContext)?.user.role === 'admin';
   const [providers, setProviders] = useState<Provider[] | null>(null);
@@ -117,10 +121,11 @@ export function ProvidersSection({ onChanged }: { onChanged?: () => void }) {
     let live = true;
     fetchProviders().then((v) => { if (live) { setProviders(v.providers); setError(''); } }).catch(() => { if (live) setError(providerFailure('load')); });
     return () => { live = false; };
-  }, [tick]);
+  }, [tick, reloadKey]);
   const refresh = () => setTick((n) => n + 1);
   // A ChatGPT connection is its own card; the server is the authority on who may change a shared row, this only hides the button.
-  const rows = (providers ?? []).filter((p) => p.kind !== 'chatgpt-oauth');
+  const all = (providers ?? []).filter((p) => p.kind !== 'chatgpt-oauth');
+  const rows = only ? only(all) : all;
   const canEdit = (p: Provider) => !p.isDefault && !p.managed && (!p.shared || isAdmin);
   const remove = async (p: Provider) => {
     setStatus('');
@@ -128,10 +133,10 @@ export function ProvidersSection({ onChanged }: { onChanged?: () => void }) {
     catch { setStatus(providerFailure('remove')); }
   };
   return (
-    <Section title={t('account.prov.title')} hint={t('account.prov.hint')}>
+    <Section title={title ?? t('account.prov.title')} hint={hint ?? t('account.prov.hint')}>
       {error && <p role="alert" className="text-xs text-danger">{error} <Button size="sm" variant="ghost" onClick={refresh}>{t('common.tryAgain')}</Button></p>}
       {!error && !providers && <p className={note}>{t('common.loading')}</p>}
-      {providers && rows.length === 0 && <p className={note}>{t('account.prov.onlyLocal')}</p>}
+      {providers && rows.length === 0 && !only && <p className={note}>{t('account.prov.onlyLocal')}</p>}
       {rows.map((p) => (
         <div key={p.id} className="flex flex-col gap-2">
           <Row label={p.label} hint={[isAdmin ? p.baseUrl : '', p.apiKeyMasked ? t('account.prov.keyMasked', { key: p.apiKeyMasked }) : '', p.shared ? t('account.prov.sharedWith') : ''].filter(Boolean).join(' · ') || undefined}>
@@ -144,7 +149,7 @@ export function ProvidersSection({ onChanged }: { onChanged?: () => void }) {
       ))}
       {adding
         ? <ProviderForm allowShared={isAdmin} onCancel={() => setAdding(false)} onSaved={(created) => { setAdding(false); setStatus(t('account.prov.connected', { name: created.label })); onChanged?.(); refresh(); }} />
-        : <Button variant="secondary" className="self-start" onClick={() => setAdding(true)}><Plus /> {t('account.prov.add')}</Button>}
+        : <Button variant="secondary" className="self-start" onClick={() => setAdding(true)}><Plus /> {addLabel ?? t('account.prov.add')}</Button>}
       {status && <p role="status" className="text-xs text-fg-muted">{status}</p>}
       <AlertDialog open={!!removing} onOpenChange={(o) => { if (!o) setRemoving(null); }}>
         <AlertDialogContent>

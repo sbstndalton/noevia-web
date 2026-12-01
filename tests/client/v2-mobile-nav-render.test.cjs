@@ -56,9 +56,10 @@ test('phone: More lists Projects and Engine under Workspace and Settings under A
     assert.ok(at('Workspace') >= 0 && at('App') > at('Workspace'), `group headings in order: ${items.join('|')}`);
     const workspace = items.slice(at('Workspace') + 1, at('App'));
     const app = items.slice(at('App') + 1);
-    assert.ok(workspace.includes('Projects') && workspace.includes('Engine'), `Workspace holds Projects and Engine: ${workspace.join('|')}`);
+    // The Engine page is called Models (Models & connections) in the navigation since 2026-12-01.
+    assert.ok(workspace.includes('Projects') && workspace.includes('Models'), `Workspace holds Projects and Models: ${workspace.join('|')}`);
     assert.ok(app.includes('Settings'), `App holds Settings: ${app.join('|')}`);
-    assert.ok(!app.includes('Projects') && !app.includes('Engine'));
+    assert.ok(!app.includes('Projects') && !app.includes('Models'));
   });
 });
 
@@ -70,7 +71,7 @@ test('phone: the sidebar (hamburger) has no Chat, Agents, Diary or Engine entrie
     assert.ok(dlg, 'the sidebar sheet is open');
     assert.match(dlg.textContent, /Live chat/, 'it still lists chats');
     const labels = [...dlg.querySelectorAll('button, a')].map((n) => n.textContent.trim());
-    for (const gone of ['Chat', 'Agents', 'Diary', 'Engine']) assert.equal(labels.includes(gone), false, `${gone} is not in the sidebar: ${labels.join('|')}`);
+    for (const gone of ['Chat', 'Agents', 'Diary', 'Models']) assert.equal(labels.includes(gone), false, `${gone} is not in the sidebar: ${labels.join('|')}`);
   });
 });
 

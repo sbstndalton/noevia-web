@@ -8,8 +8,9 @@ import { Switch } from '../components/ui/switch';
 import { Row, Section, Choice } from './settings-ui';
 import { ConnectorsSection } from './ConnectorsSection';
 import { StorageSection } from './StorageSection';
-import { ProvidersSection } from './ProvidersSection';
-import { ChatGptSection } from './ChatGptSection';
+import { useShell } from './shell-context';
+import { go } from './routes';
+import '../i18n/engine';
 import {
   apiFetch, fetchAutoRoles, fetchFramingPreferences, fetchInstalledModels, fetchProfile,
   fetchReasoningSettings, fetchRoutingDefault, fetchRoutingMode, fetchVaultMirrorPreferences, putRoutingDefault, revokeSession,
@@ -32,8 +33,8 @@ import { t as tNow, useT, type V2Key } from '../i18n';
 import { formatDateTime } from '../i18n/format';
 import { notificationsEnabled, setNotificationsEnabled } from '../../shared/notify';
 
-// Settings pages on the live endpoints. Connections (storage sign-in, Google Drive, Nextcloud, ChatGPT and AI services) are built here
-// in v2 (ConnectorsSection, StorageSection, ProvidersSection, ChatGptSection); nothing sends the person to another page.
+// Settings pages on the live endpoints. Connections (storage sign-in, Google Drive, Nextcloud) are built here in v2 (ConnectorsSection,
+// StorageSection). ChatGPT and AI services live on Models & connections (surfaces/EngineConnections.tsx); Integrations links there.
 
 /** The sentence a failure carries for the person: the server's own wording (#863) when it sent one, else the message. */
 function userFacingMessage(e: unknown): string | undefined {
@@ -216,15 +217,25 @@ export function AccountPane() {
 
 export { ConnectorsSection } from './ConnectorsSection';
 
-/** Integrations: storage, Google Drive and Nextcloud, ChatGPT and AI services, each with its own connect, repair and disconnect (G9, G10, G12). */
+/** Integrations: storage, Google Drive and Nextcloud, each with its own connect, repair and disconnect (G9, G10). AI services, cloud
+ *  accounts (ChatGPT included) and engine addresses moved to Models & connections, so there is one place for everything that runs AI. */
 export function IntegrationsPane() {
   return (
     <>
       <StorageSection />
       <ConnectorsSection />
-      <ChatGptSection />
-      <ProvidersSection />
+      <AiServicesMoved />
     </>
+  );
+}
+
+function AiServicesMoved() {
+  const t = useT();
+  const shell = useShell();
+  return (
+    <Section title={t('account.prov.title')} hint={t('engine.conn.movedHint')}>
+      <Button variant="secondary" className="self-start" onClick={() => { shell.closeSettings?.(); go('engine', 'connections'); }}>{t('engine.conn.openPage')}</Button>
+    </Section>
   );
 }
 
