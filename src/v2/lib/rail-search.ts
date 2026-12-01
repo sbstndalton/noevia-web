@@ -1,4 +1,5 @@
 import type { Project } from '../../shared/types';
+import { LEGACY_ASSISTANTS_SEARCH_WORD } from '../../shared/legacy-assistant-names';
 import { SETTINGS_PAGES } from './entry-routes';
 import { searchSettings } from './settings-search';
 
@@ -18,7 +19,7 @@ const PLACES: { id: Place; label: string; words: string }[] = [
   { id: 'diary', label: 'Diary', words: 'journal notes entry' },
   { id: 'engine', label: 'Engine', words: 'models usage downloads machines' },
   { id: 'spaces', label: 'Spaces', words: 'pages notes folders documents' },
-  { id: 'assistants', label: 'Assistants', words: 'assistants teammates helpers' },
+  { id: 'assistants', label: 'Assistants', words: `helpers teammates ${LEGACY_ASSISTANTS_SEARCH_WORD}` },
 ];
 /** The most a search shows of each kind. */
 export const MAX_DESTINATIONS = 5;

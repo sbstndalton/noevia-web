@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../components
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '../components/ui/drawer';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { AccountRow, RAIL_SEARCH_EVENT, Rail, RailSections, SURFACE_META } from './Rail';
-import { hashCommand, requestArchivedList, entryNotice, setEntryNotice, subscribeEntryNotice } from '../lib/entry-routes';
+import { hashCommand, renamedHash, requestArchivedList, entryNotice, setEntryNotice, subscribeEntryNotice } from '../lib/entry-routes';
 import { go, hashIsUnknownSurface, useSurface, type Surface } from './routes';
 import { resolveSurface, surfaceVisible } from '../lib/unfinished-model';
 import { useNavFacts } from './nav-facts';
@@ -77,7 +77,10 @@ export function AppShell() {
   }, [urlSurface, surface, probed, t]);
   // Pasting an unknown address (#/vault) into an open tab changes the hash without changing the surface.
   useEffect(() => {
-    const fix = () => { if (hashIsUnknownSurface()) window.location.replace('#/chat'); };
+    const fix = () => {
+      const renamed = renamedHash(window.location.hash); // an old Assistants address keeps its place, under the new name
+      if (renamed) window.location.replace(renamed); else if (hashIsUnknownSurface()) window.location.replace('#/chat');
+    };
     window.addEventListener('hashchange', fix);
     return () => window.removeEventListener('hashchange', fix);
   }, []);
