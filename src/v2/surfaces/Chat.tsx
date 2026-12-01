@@ -487,11 +487,11 @@ export function ChatSurface() {
         </div>
       ) : empty ? (
         <ScrollArea className="flex-1">
-          <div className="relative flex flex-col items-center px-4 pt-greeting pb-8">
+          <div className="group/home relative flex flex-col items-center px-4 pt-greeting pb-8 phone:focus-within:pt-3">
             <div aria-hidden className="pointer-events-none absolute inset-0 bg-ambient" />
             <Column width="composer" className="relative flex flex-col items-center gap-5 px-0">
-              <NoeviaMark className="size-9 text-fg" />
-              <h1 className="-mt-2 text-center text-balance font-display font-display-greeting text-display text-fg">{greeting(t, user.displayName || user.username)}</h1>
+              <NoeviaMark className="size-9 text-fg phone:group-focus-within/home:hidden" />
+              <h1 className="-mt-2 text-center phone:group-focus-within/home:hidden text-balance font-display font-display-greeting text-display text-fg">{greeting(t, user.displayName || user.username)}</h1>
               {noModel && (
                 <p role="status" className="-mt-2 text-center text-sm text-fg-muted">
                   {t('chat.noModel')}{' '}
@@ -547,8 +547,8 @@ export function ChatSurface() {
               </Column>
             </ScrollArea>
             {!atEnd && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-                <Button variant="secondary" size="sm" className="pointer-events-auto rounded-full shadow-raised" onClick={jump}><ArrowDown /> {t('chat.jumpToLatest')}</Button>
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-4 phone:justify-end">
+                <Button variant="secondary" size="sm" aria-label={t('chat.jumpToLatest')} className="pointer-events-auto rounded-full shadow-raised phone:size-11 phone:p-0" onClick={jump}><ArrowDown /><span className="phone:sr-only">{t('chat.jumpToLatest')}</span></Button>
               </div>
             )}
           </div>
