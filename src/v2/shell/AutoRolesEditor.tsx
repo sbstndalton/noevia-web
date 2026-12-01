@@ -87,7 +87,7 @@ export function AutoRolesEditor() {
   return (
     <Section title={t('settings.engine.roles.title')} hint={t('settings.engine.roles.hint')}>
       {choices.length === 0 && <p role="status" className="text-xs text-fg-muted">{t('settings.engine.roles.noModels')}</p>}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="flex flex-col gap-2">
         {ROLE_ORDER.map((role) => {
           const value = draft[role];
           const state = roleState(role, value, reply, choices);

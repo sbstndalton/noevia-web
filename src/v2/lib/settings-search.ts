@@ -16,7 +16,7 @@ export const SETTINGS_KEYWORDS: Record<string, string> = {
   Integrations: 'google drive nextcloud storage webdav s3 chatgpt openai provider providers api key connectors connect tools permissions cloud',
   Privacy: 'cloud local routing sensitive tags organising organizing mirror diary thinking reasoning',
   'Your data': 'export import download retention delete archived chats conversations history keep',
-  Engine: 'model models fast smart thinking effort sampling mtp memory budget idle unload speed gpu download',
+  Engine: 'model models roles automatic auto fast smart code creative vision thinking effort sampling mtp memory budget idle unload speed gpu download',
   Members: 'users people invite invitation recovery link add remove accounts disable',
   Features: 'switches experimental feature flags server deployment',
   Backups: 'backup backups restore recovery key google drive copy offsite off-site',
