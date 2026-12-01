@@ -524,7 +524,7 @@ const CONVERTED = [
   { file: 'shell/SettingsDialog.tsx', allow: ['Agent workspace mode', 'How the Agents surface looks. Switch any time; it is also in the Agents header.'] },
   { file: 'shell/SettingsPanes.tsx', only: ['PreferencesSection', 'PasskeysSection', 'LanguageSection', 'AccountPane', 'PrivacyPane', 'EnginePane', 'IntegrationsPane'] },
   // Phase B: Settings (Devices, Assistant, Memory, Your data, Members, Features, Backups, Web address, Integrations), setup and device approval.
-  { file: 'shell/lazy.tsx' }, { file: 'shell/DevicesPane.tsx' }, { file: 'shell/AssistantPane.tsx' }, { file: 'shell/MemoryPane.tsx' }, { file: 'shell/DataPane.tsx' }, { file: 'shell/AdminPanes.tsx' },
+  { file: 'shell/lazy.tsx' }, { file: 'shell/AutoRolesEditor.tsx' }, { file: 'shell/DevicesPane.tsx' }, { file: 'shell/AssistantPane.tsx' }, { file: 'shell/MemoryPane.tsx' }, { file: 'shell/DataPane.tsx' }, { file: 'shell/AdminPanes.tsx' },
   { file: 'shell/BackupsPane.tsx' }, { file: 'shell/WebAddressPane.tsx' }, { file: 'shell/StorageSection.tsx' }, { file: 'shell/ProvidersSection.tsx' }, { file: 'shell/ChatGptSection.tsx' },
   { file: 'shell/ConnectorsSection.tsx', allow: ['Google Drive'] },
   { file: 'lib/connections-model.ts' }, { file: 'lib/devices-model.ts' }, { file: 'data/account-data.ts' }, { file: 'components/RouteBadge.tsx' }, { file: 'shell/ErrorBoundary.tsx' }, { file: 'data/backup-api.ts' }, { file: 'data/use-source-sync.ts' }, { file: 'data/connections-api.ts' },
@@ -546,7 +546,7 @@ const CONVERTED = [
   { file: 'data/agents-parse.ts', registeredBy: 'surfaces/Agents.tsx' }, { file: 'data/agents-api.ts', registeredBy: 'surfaces/Agents.tsx' },
   // The Engine sample tabs (downloads, auto-tune, usage with sample numbers) are the same kind of preview.
   { file: 'surfaces/Engine.tsx', allow: ["Search Hugging Face or paste a GGUF link", "Search Hugging Face", "Start auto-tune", "Start an auto-tune run?", "Host MS02, both B50 GPUs. About 25 minutes. Chat on local models is paused while it runs.", "Start run", "Revert to last config", "Preview only: no run was started. Phase 2 wires this to the auto-tune script.", "Activity · last 20 weeks", "Usage over the last 20 weeks"] },
-  { file: 'surfaces/EngineAdmin.tsx' }, { file: 'data/engine-api.ts' }, { file: 'data/engine-admin.ts' },
+  { file: 'surfaces/EngineAdmin.tsx' }, { file: 'surfaces/EngineLive.tsx' }, { file: 'surfaces/EngineDevices.tsx' }, { file: 'data/poll.ts' }, { file: 'data/engine-api.ts' }, { file: 'data/engine-admin.ts' },
   // Models & connections (2026-12-01): Get a model (the paste field) and Connections (cloud accounts, services, machines).
   { file: 'surfaces/EngineGet.tsx' }, { file: 'surfaces/EngineConnections.tsx' },
   { file: 'surfaces/Spaces.tsx' }, { file: 'surfaces/SpacePageEditor.tsx' }, { file: 'surfaces/space-parts.tsx' }, { file: 'lib/spaces-model.ts' },

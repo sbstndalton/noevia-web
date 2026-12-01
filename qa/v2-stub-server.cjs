@@ -5,7 +5,7 @@
 //   npm run build && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
 //   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
 //   QA_NATIVE=1 turns native-app sign-ins on (Settings > Devices lists two synthetic apps, revocable); QA_SHARING=off|lan|unavailable sets file sharing (default off: Connect a device turns it on); QA_FAIL_DEVICES=1 makes app-password and native-app writes answer 500.
-//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
+//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_ENGINE_VIEW=1 turns the `engineView` switch on (Engine > Live) and adds the synthetic data it reads: a varying reply speed, a flagged system model, a loaded model whose name only looks like a system one, and the service assignments; QA_ENGINE_VIEW=1 also serves GET /api/engine/devices in the shape the Backend plan gives (admin: full readings; member: the reduced answer), with QA_ENGINE_NODEVICES=1 answering 404 (the route is not there) and QA_ENGINE_DEVICES_FAIL=1 answering 500; QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
 //   QA_CONNECT=drive|nextcloud sets how Settings > Integrations starts (drive: Drive connected with a backup copy switch; default: Drive not connected, Nextcloud sign-in needs repair); QA_CHATGPT=1 turns Sign in with ChatGPT on (device code QA-CHATGPT-1234, approved on the third check); QA_FAIL_CONNECT=1 makes every connection write answer 500.
 //   QA_VERSION=<id> makes /version.json report that build (a page built with another STAMP_VERSION then reloads once, as a phone home-screen app does after a deploy); old addresses such as /c/<chat> answer with the page.
 //   QA_SPACES=off|fail and QA_ASSISTANTS=off|fail: Spaces and Assistants are on by default (two Spaces with pages, one assistant); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
@@ -13,6 +13,7 @@
 //   Project tabs (D8 to D11, synthetic; state in memory, QA project 'QA HomeLab'): QA_RESEARCH=1|off|fail|unavailable (deepResearch switch on / off / the research routes answer 500 / research cannot start; a started job runs 9 s: three questions, then a saved report file; stopping it offers a partial report; QA_FAIL_RESEARCH=1 makes a start answer 500); QA_BROWSER=1|off|noproxy|down (browserExecutor on / off / no network proxy set up / proxy not answering; a started task asks to submit a form after 3 s, then finishes 3 s after the answer); QA_SKILLS=1 also serves the skills list (a skill to review, one on, one with scripts, one that needs fixing; QA_SKILLS_CONFLICT=1 makes the first switch answer 409 with a changed file); QA_CODE=1 turns the code harness on and QA_PIPELINE=1 also adds a planned, audited task with its accept card (plan, audit, evidence, reviewer findings, merge offered); the harness's own start also works (POST /api/projects/proj-qa1/code).
 //   QA_SYNC=1 gives the QA project one linked folder (its sources/sync route counts calls: /api/qa-sync-count); QA_APPEARANCE=light|dark|system is the account's saved appearance (/api/profile/appearance); a message containing 'review-events' streams the routing, scope, remembered-route and first-word events.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
+//   Settings > Automatic roles: QA_ROLE_GONE=code,vision starts those roles on a model that is gone; QA_ROLE_MACHINE=smart starts them on a model another machine serves (a save naming it is refused 400); QA_FAILED_LOAD=1 adds an installed model whose last load failed (offered, saveable); POST /api/qa-roles {moveToMachine:{model,roles:['smart']}} moves a model to another machine while the page is open.
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
 const http = require('node:http');
@@ -44,6 +45,7 @@ let USER = ACCOUNTS['qa-v2'];
 const CODE_ON = process.env.QA_CODE === '1' || process.env.QA_PIPELINE === '1';
 const RESEARCH = process.env.QA_RESEARCH || '';
 const BROWSER = process.env.QA_BROWSER || '';
+const ENGINE_VIEW = process.env.QA_ENGINE_VIEW === '1';
 const now = Date.now();
 const state = {
   signedIn: false,
@@ -92,6 +94,13 @@ const state = {
     { name: 'Synthetic-Flash', sizeGB: 9.4, loaded: false, labels: [], maxContext: 65536, suggested: false, source: 'cache' },
     { name: 'Synthetic-Embed', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, sidecarProtected: true },
     { name: 'Synthetic-Gone-3B', sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false },
+    // QA_FAILED_LOAD=1: a model whose file is there but whose last load failed (Settings > Automatic roles still offers it, marked).
+    ...(process.env.QA_FAILED_LOAD === '1' ? [{ name: 'Synthetic-Flaky-7B', sizeGB: 6.2, loaded: false, failed: true, labels: [], maxContext: 32768, suggested: false, source: 'cache' }] : []),
+    // Engine > Live (QA_ENGINE_VIEW=1): the server's own system flag marks the router; the look-alike has a system-sounding name and no flag, so it must get no System one chip.
+    ...(process.env.QA_ENGINE_VIEW === '1' ? [
+      { name: 'Synthetic-Router', sizeGB: 1.2, loaded: true, labels: [], maxContext: 8192, suggested: false, system: true, sidecarProtected: true },
+      { name: 'Synthetic-System-One-Lookalike', sizeGB: 2.2, loaded: true, labels: [], maxContext: 16384, suggested: false, source: 'cache' },
+    ] : []),
     // Models & connections: more entries whose file the app cannot see (the library folder case), so the folded group shows a count.
     ...Array.from({ length: Number(process.env.QA_MISSING || 0) }, (_, i) => ({ name: `Synthetic-Library-${i + 1}`, sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false })),
   ],
@@ -242,7 +251,8 @@ const UI_FIXTURES = {
   table: { v: 1, root: { type: 'table', title: 'GPU memory', columns: [{ id: 'c', label: 'Card' }, { id: 'v', label: 'VRAM' }, { id: 'u', label: 'Used' }], rows: [['B50 #1', '16 GB', '12.4 GB'], ['B50 #2', '16 GB', '3.1 GB'], ['Link: https://example.com/x', '-', 'plain text only']] } },
   chart: { v: 1, root: { type: 'chart', title: 'Tokens per second', kind: 'bar', xLabel: 'Quant', yLabel: 'tok/s', points: [{ label: 'Q8', value: 31 }, { label: 'Q6', value: 38 }, { label: 'Q5', value: 44 }, { label: 'Q4', value: 52 }, { label: 'Q3', value: 61 }] } },
   diagram: { v: 1, root: { type: 'diagram', title: 'Request flow', nodes: [{ id: 'u', label: 'Browser' }, { id: 'w', label: 'Web server' }, { id: 'r', label: 'Router' }, { id: 'f', label: 'Fast model' }, { id: 's', label: 'Smart model' }, { id: 'o', label: 'Reply stream' }], edges: [{ from: 'u', to: 'w' }, { from: 'w', to: 'r' }, { from: 'r', to: 'f', label: 'simple' }, { from: 'r', to: 's', label: 'hard' }, { from: 'f', to: 'o' }, { from: 's', to: 'o' }] } },
-  approval: { v: 1, nodes: [{ type: 'approval', id: 'ap', title: 'Restart the worker container?', rows: [{ key: 'Action', value: 'docker restart qa-worker' }, { key: 'Reason', value: 'Health check failed twice' }, { key: 'Risk', value: 'Jobs in flight are retried' }] }, { type: 'code', title: 'Command', text: 'docker restart qa-worker # <safe as text>' }, { type: 'diff', title: 'Config change', text: '- restart: no\n+ restart: unless-stopped' }] },
+  confirm: { v: 1, nodes: [{ type: 'confirm', id: 'ap', question: 'Shall I go ahead and restart the worker container?', rows: [{ key: 'Action', value: 'docker restart qa-worker' }, { key: 'Reason', value: 'Health check failed twice' }, { key: 'Risk', value: 'Jobs in flight are retried' }], yesLabel: 'Go ahead', noLabel: 'Not now' }, { type: 'code', title: 'Command', text: 'docker restart qa-worker # <safe as text>' }, { type: 'diff', title: 'Config change', text: '- restart: no\n+ restart: unless-stopped' }] },
+  keyvalue: { v: 1, root: { type: 'keyvalue', title: 'Worker', rows: [{ key: 'Name', value: 'qa-worker' }, { key: 'State', value: 'unhealthy' }, { key: 'Restarts', value: '2' }] } },
   progress: { v: 1, root: { type: 'progress', title: 'Release steps', steps: [{ label: 'Build web image', state: 'done' }, { label: 'Run tests', state: 'done' }, { label: 'Deploy to staging', state: 'active' }, { label: 'Switch traffic', state: 'pending' }, { label: 'Smoke test', state: 'failed' }] } },
   explainer: { v: 1, nodes: [{ type: 'explainer', heading: 'What is KV cache?', blocks: ['The KV cache stores the attention keys and values of every token already read, so the model does not recompute them.', 'It grows with context length, which is why long chats need more memory.'], tryIt: { type: 'choices', id: 'try', mode: 'multi', prompt: 'Try it: what would you like to see?', options: [{ id: 'sz', label: 'Size for 128K context' }, { id: 'sp', label: 'How spilling to RAM works' }] } }, { type: 'checklist', id: 'todo', title: 'Next steps', items: [{ id: '1', label: 'Measure f16 speed', checked: true }, { id: '2', label: 'Measure compaction' }] }] },
   bad: { v: 1, root: { type: 'form', id: 'x', fields: [{ id: 'a', kind: 'text', label: '<img src=x onerror=alert(1)>' }], injected: true } },
@@ -362,7 +372,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }] });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1' } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
@@ -691,7 +701,7 @@ http.createServer(async (req, res) => {
     if (codeTask[3] === 'cancel') { if (t.id.startsWith('qa-tc')) { t.status = 'cancelled'; t.stage = null; return json({ id: t.id, status: 'cancelled', steps: [], capabilities: [], approval: null }); } state.codeTasks = state.codeTasks.filter((x) => x.id !== t.id); return json({ id: t.id, status: 'cancelled' }); }
     return json(codeTaskView(t));
   }
-  if (p === '/api/stats') return json({ up: true, tokensPerSecond: 38.5, timeToFirstToken: 0.4, inputTokens: 120, outputTokens: 46, inputTokensTotal: 1200, outputTokensTotal: 460, requestCount: state.chatCalls, cpuPercent: 12, gpuPercent: 63, vramGb: 17.9, memoryGb: 21.4 });
+  if (p === '/api/stats') return json({ up: true, tokensPerSecond: ENGINE_VIEW ? Math.round((38.5 + 7 * Math.sin(Date.now() / 7000)) * 10) / 10 : 38.5, timeToFirstToken: 0.4, inputTokens: 120, outputTokens: 46, inputTokensTotal: 1200, outputTokensTotal: 460, requestCount: state.chatCalls, cpuPercent: 12, gpuPercent: 63, vramGb: ENGINE_VIEW ? 21.6 : 17.9, memoryGb: 21.4 });
   if (p === '/api/code/active') return json({ tasks: state.codeTasks, total: state.codeTasks.length });
   if (p === '/api/models/installed') return json(process.env.QA_NOMODEL === '1' ? [] : state.models);
   if (p === '/api/models/load' || p === '/api/models/unload') {
@@ -746,6 +756,29 @@ http.createServer(async (req, res) => {
       costs: { currency: 'USD', configured: false, allTime: cost(1000), last7: cost(500), last30: cost(1000) },
       ...(p === '/api/usage/aggregate' ? { aggregate: { accounts: 1, unreadableAccounts: 0, checkedAt: Date.now() } } : {}) });
   }
+  // Engine > Live device readings (synthetic; GET /api/engine/devices, the Backend plan's #8). "This server" carries measured readings, its built-in graphics share the RAM,
+  // a second graphics card reports only a temperature, and the machines that run the engine have no reader yet (source "none"). A member gets the reduced device fields.
+  if (p === '/api/engine/devices' && req.method === 'GET' && ENGINE_VIEW) {
+    if (process.env.QA_ENGINE_NODEVICES === '1') return json({ error: 'not_found' }, 404);
+    if (process.env.QA_ENGINE_DEVICES_FAIL === '1') return json({ error: 'boom' }, 500);
+    const wave = Math.sin(Date.now() / 9000);
+    const GIB = 1073741824;
+    const devices = [
+      { id: 'igpu0', kind: 'igpu', name: 'Synthetic iGPU', memTotalBytes: 17719517184, memUsedBytes: Math.round((2.4 + 0.2 * wave) * GIB), shared: { usedBytes: 411041792, totalBytes: 15572033536 }, sharesMemoryWith: 'ram',
+        utilPct: Math.round(14 + 8 * wave), tempC: Math.round((46 + 3 * wave) * 10) / 10, powerW: 37, powerScope: 'package', clockMhz: 600 + Math.round(40 * wave), link: null },
+      { id: 'gpu0', kind: 'gpu', name: 'Synthetic GPU', memTotalBytes: null, memUsedBytes: null, shared: null, sharesMemoryWith: null, utilPct: null, tempC: 44, powerW: null, powerScope: null, clockMhz: null, link: null },
+      { id: 'ram', kind: 'ram', name: 'RAM', memTotalBytes: 31143071744, memUsedBytes: Math.round((14.8 + 0.3 * wave) * GIB) },
+      { id: 'cpu', kind: 'cpu', name: 'CPU', utilPct: Math.round((12.5 + 4 * wave) * 10) / 10 },
+    ];
+    const reduced = (d) => ({ id: d.id, kind: d.kind, name: d.name, memTotalBytes: d.memTotalBytes ?? null, memUsedBytes: d.memUsedBytes ?? null, sharesMemoryWith: d.sharesMemoryWith ?? null });
+    const admin = USER.role === 'admin';
+    return json({ measuredAt: new Date().toISOString(), machines: [
+      { machineId: 'server', name: 'This server', kind: 'server', source: 'local', reason: null, devices: admin ? devices : devices.map(reduced) },
+      { machineId: 'local', name: 'Local engine', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
+      { machineId: 'qa-m1', name: 'Garage box', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
+    ] });
+  }
+  if (p === '/api/models/assignments' && req.method === 'GET' && ENGINE_VIEW) return json({ admin: USER.role === 'admin', services: [{ id: 'embedding', model: 'Synthetic-Embed', state: 'active', canChange: false }, { id: 'reranker', model: null, state: 'off', canChange: false }, { id: 'decision', model: 'Synthetic-Router', state: 'active', canChange: false }, { id: 'sensitivity', model: null, state: 'active', canChange: false, shared: true }] });
   if (p === '/api/models/assignments' && req.method === 'GET') return process.env.QA_RELEASE === '1' ? json({ admin: true, services: [{ id: 'embedding', model: 'Synthetic-Other', state: 'ready', canChange: true, managed: true }, { id: 'reranker', model: null, state: 'off', canChange: true }] }) : json({ error: 'Not found.' }, 404);
   if (p === '/api/models/prune-missing' && req.method === 'POST') {
     if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
@@ -774,7 +807,43 @@ http.createServer(async (req, res) => {
   if (p === '/api/reasoning-settings') { if (req.method === 'PUT') state.reasoningDefault = b.default; return json({ default: state.reasoningDefault, effort: 'default', mode: 'real', admin: true }); }
   if (p === '/api/routing-default') { if (req.method === 'PUT') state.routingDefault = b.routing; return json({ routing: state.routingDefault, updated: 0 }); }
   if (p === '/api/sampling-settings') { if (req.method === 'PUT') state.sampling = b.enabled; return json({ enabled: state.sampling, admin: true }); }
-  if (p === '/api/auto-roles') return json({ configured: true, roles: { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' }, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ['smart'] }] });
+  if (p === '/api/auto-roles') {
+    // Per account, like the server: any signed-in person reads and saves their own roles (the stub keeps one set). QA_ROLE_GONE=code (or smart,vision ...)
+    // starts those roles on a model the engine does not serve, so the editor's "gone" warning can be seen; QA_ROLE_MACHINE=smart starts those roles on a model
+    // another machine serves (this engine does not list it: a save naming it is refused 400, like the server). QA_FAILED_LOAD=1 adds an installed model whose last
+    // load failed (the server still lists and accepts it: only a missing file drops a model).
+    const ROLE_IDS = ['fast', 'smart', 'code', 'creative', 'vision'];
+    const served = () => state.models.filter((x) => !x.missingFile && !x.sidecarProtected && !(x.labels || []).some((l) => /^(embedding|rerank)/i.test(l))).map((x) => x.name);
+    if (!state.autoRoles) {
+      state.autoRoles = { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' };
+      for (const r of String(process.env.QA_ROLE_GONE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = `Synthetic-Retired-${r}`;
+      for (const r of String(process.env.QA_ROLE_MACHINE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = 'Synthetic-70B-Remote';
+    }
+    if (req.method === 'PUT') {
+      // The server's rules (noevia-rs auto_roles_routes.rs `prepared`): fast and smart are required; an omitted creative keeps its value; an omitted or empty
+      // code or vision is cleared; every name must be a model THIS engine lists (a model another machine serves is not in its list), and ONE unknown name
+      // refuses the WHOLE save (400 "unknown model(s)").
+      if (!b.fast || !b.smart) return json({ error: 'Both fast and smart model names are required.' }, 400);
+      const next = { fast: b.fast, smart: b.smart };
+      for (const r of ['code', 'vision']) if (b[r]) next[r] = b[r];
+      const creative = 'creative' in b ? b.creative : state.autoRoles.creative;
+      if (creative) next.creative = creative;
+      const unknown = Object.values(next).filter((n) => !served().includes(n));
+      if (unknown.length) return json({ error: `unknown model(s): ${[...new Set(unknown)].join(', ')}` }, 400);
+      state.autoRoles = next; state.autoRolesPuts = (state.autoRolesPuts || 0) + 1;
+      return json({ configured: true, roles: next });
+    }
+    // POST /api/qa-roles {moveToMachine:{model, roles:['smart']}} takes a model off this engine and gives it to the 'Garage box' machine while a page is open (as a
+    // change elsewhere would), so a Save that still names it is refused 400 and the editor's refreshed view shows it as served by another machine.
+    const moved = state.rolesMoved || [];
+    const machineRoles = new Set([...moved.flatMap((m) => m.roles), ...ROLE_IDS.filter((r) => state.autoRoles[r] === 'Synthetic-70B-Remote')]);
+    const missing = ROLE_IDS.filter((r) => state.autoRoles[r] && !machineRoles.has(r) && !served().includes(state.autoRoles[r]) && state.autoRoles[r] !== 'Synthetic-70B-Remote').map((r) => ({ role: r, model: state.autoRoles[r] }));
+    return json({ configured: true, roles: state.autoRoles, missing, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ROLE_IDS.some((r) => state.autoRoles[r] === 'Synthetic-70B-Remote') ? ROLE_IDS.filter((r) => state.autoRoles[r] === 'Synthetic-70B-Remote') : ['smart'] }, ...moved.map((m) => ({ model: m.model, machine: { id: 'qa-m1', name: 'Garage box' }, roles: m.roles }))] });
+  }
+  if (p === '/api/qa-roles' && req.method === 'POST') {
+    if (b.moveToMachine) { state.models = state.models.filter((x) => x.name !== b.moveToMachine.model); (state.rolesMoved = state.rolesMoved || []).push(b.moveToMachine); }
+    return json({ ok: true });
+  }
   if (p === '/api/routing-mode') return json({ enabled: true, mode: 'local', storedMode: 'local', whenSensitive: 'ask', allowed: ['local', 'hybrid', 'cloud'], admin: true });
   if (p === '/api/chat-framing/preferences') return json({ autoAccept: false, keepReasoningTraces: true });
   if (p === '/api/chat-framing/suggest' && req.method === 'POST') return process.env.QA_FRAMING === '1' ? json({ frame: { projectId: 'proj-qa1', kind: 'question', tags: ['homelab', 'shares'], links: ['qa-c1'], confirmed: false, source: 'suggested' } }) : json({ frame: null });

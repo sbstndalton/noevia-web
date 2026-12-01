@@ -156,8 +156,50 @@ test('an opened row offers one set of actions: Unload or Load, Use it for a role
     });
     await d.click(button(d, 'Set role'));
     await d.settle(120);
-    assert.deepEqual(d.requests.find((r) => r.url === '/api/auto-roles' && r.method === 'PUT').body, { fast: 'flash-9b', smart: 'synth-27b', code: 'flash-9b' });
+    assert.deepEqual(d.requests.find((r) => r.url === '/api/auto-roles' && r.method === 'PUT').body, { fast: 'flash-9b', smart: 'synth-27b', code: 'flash-9b', creative: '', vision: '' }, 'the same whole body Settings sends');
     assert.match(d.text(), /flash-9b now answers as Code/);
+  });
+});
+
+async function useItFor(d, model, role) {
+  await d.click(d.q(`[data-model="${model}"] > button`));
+  const select = d.q(`[data-model="${model}"] select`);
+  await d.act(async () => {
+    Object.getOwnPropertyDescriptor(d.w.HTMLSelectElement.prototype, 'value').set.call(select, role);
+    select.dispatchEvent(new d.w.Event('change', { bubbles: true }));
+  });
+  await d.click(button(d, 'Set role'));
+  await d.settle(120);
+}
+
+test('R5: "Use it for" with a gone optional role elsewhere sends a valid body (the gone role is cleared) instead of failing the whole save, and says so', async () => {
+  const st = world();
+  st.roles = { fast: 'flash-9b', smart: 'synth-27b', vision: 'lib-a' }; // lib-a's file is missing
+  // Like the server: one name this engine does not list refuses the whole save.
+  const listed = () => st.models.filter((m) => !m.missingFile).map((m) => m.name);
+  const inner = st.handler;
+  st.handler = (rel, method, body, requests) => (rel === '/api/auto-roles' && method === 'PUT' && Object.values(body).filter(Boolean).some((n) => !listed().includes(n)) ? json({ error: 'unknown model(s): lib-a' }, 400) : inner(rel, method, body, requests));
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await useItFor(d, 'flash-9b', 'code');
+    const puts = d.requests.filter((r) => r.url === '/api/auto-roles' && r.method === 'PUT');
+    assert.equal(puts.length, 1);
+    assert.deepEqual(puts[0].body, { fast: 'flash-9b', smart: 'synth-27b', code: 'flash-9b', creative: '', vision: '' }, 'the gone Vision role is sent empty, not as it was');
+    assert.match(d.text(), /flash-9b now answers as Code\. These roles named a model that is gone and were reset: Vision\./);
+    assert.equal(d.q('[role="alert"]'), null);
+    assert.deepEqual(st.roles, puts[0].body, 'the server accepted it');
+  });
+});
+
+test('R5: "Use it for" with a gone Fast or Smart elsewhere sends nothing, says which role needs fixing first, and links to the Engine settings', async () => {
+  const st = world();
+  st.roles = { fast: 'flash-9b', smart: 'retired-model' };
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await useItFor(d, 'flash-9b', 'code');
+    assert.equal(d.requests.filter((r) => r.url === '/api/auto-roles' && r.method === 'PUT').length, 0, 'nothing that the server would refuse is sent');
+    assert.equal(d.q('[role="alert"]').textContent, 'Another role needs fixing first: Smart. Its model is gone or runs on another machine, and Fast and Smart cannot be empty. Choose a model for it in Settings > Engine > Automatic roles, then try again.');
+    assert.ok(button(d, 'Open Engine settings'), 'a way to the page that fixes it');
   });
 });
 

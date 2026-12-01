@@ -95,6 +95,6 @@ test('the Drive, backup and setup waits use it, and no other timer in the Settin
     assert.match(src, /useVisibleInterval\(/, file.join('/'));
     assert.doesNotMatch(src, /setInterval/, `${file.join('/')} has no bare interval`);
   }
-  const engine = read('surfaces', 'Engine.tsx');
-  assert.match(engine, /document\.visibilityState === 'hidden' && started/, 'the Engine polls skip a hidden tab');
+  const poll = read('data', 'poll.ts');
+  assert.match(poll, /document\.visibilityState === 'hidden' && started/, 'the Engine polls skip a hidden tab');
 });

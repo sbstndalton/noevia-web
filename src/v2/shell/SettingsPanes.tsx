@@ -8,11 +8,12 @@ import { Switch } from '../components/ui/switch';
 import { Row, Section, Choice } from './settings-ui';
 import { ConnectorsSection } from './ConnectorsSection';
 import { StorageSection } from './StorageSection';
+import { AutoRolesEditor } from './AutoRolesEditor';
 import { useShell } from './shell-context';
 import { go } from './routes';
 import '../i18n/engine';
 import {
-  apiFetch, fetchAutoRoles, fetchFramingPreferences, fetchInstalledModels, fetchProfile,
+  apiFetch, fetchFramingPreferences, fetchInstalledModels, fetchProfile,
   fetchReasoningSettings, fetchRoutingDefault, fetchRoutingMode, fetchVaultMirrorPreferences, putRoutingDefault, revokeSession,
   removePasskey, saveFramingPreferences, saveRoutingMode, saveVaultMirrorPreferences, updateFeatures, updateProfile,
   type FramingPreferences, type PasskeyInfo, type RoutingModeSettings, type SessionInfo,
@@ -304,7 +305,6 @@ export function EnginePane() {
   const [routing, setRouting, routingError] = useLoad(fetchRoutingDefault);
   const [reasoning, setReasoning, reasoningError] = useLoad(() => fetchReasoningSettings(null));
   const [sampling, setSampling, samplingError] = useLoad<{ enabled: boolean; admin: boolean }>(() => apiFetch('/api/sampling-settings').then((r) => { if (!r.ok) throw new Error('unavailable'); return r.json(); }));
-  const [roles] = useLoad(fetchAutoRoles);
   const [tick, setTick] = useState(0);
   const [models, , modelsError] = useLoad<InstalledModel[]>(fetchInstalledModels, [tick]);
   const [status, setStatus] = useState('');
@@ -322,14 +322,8 @@ export function EnginePane() {
             onChange={(v) => void putRoutingDefault(v).then((r) => { setRouting({ routing: r.routing }); setStatus(t('settings.saved')); }).catch(fail)}
             options={[['auto', t('settings.engine.routeAuto')], ['manual', t('settings.engine.routeManual')]] as const} />
         )}
-        {roles?.roles && (
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            {(['fast', 'smart', 'code', 'vision'] as const).filter((r) => roles.roles?.[r]).map((r) => (
-              <Row key={r} label={t(`settings.engine.role.${r}` as V2Key)} hint={modelDisplayName(roles.roles![r]!)}>{null}</Row>
-            ))}
-          </div>
-        )}
       </Section>
+      <AutoRolesEditor />
       <Section title={t('settings.engine.thinking')} hint={admin ? t('settings.engine.thinkingHint') : t('settings.engine.thinkingMember')}>
         {reasoningError ? <LoadFailed /> : (
           <Choice label={t('settings.engine.effort')} value={(reasoning?.default ?? 'default') as 'default' | 'low' | 'high'} disabled={!reasoning?.admin}
