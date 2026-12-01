@@ -74,6 +74,17 @@ test('#1805: Sources shows the path inside the folder, so same-named files diffe
   assert.equal(show({ name: 'a/readme.md', source: null }), 'a/readme.md', 'without storage the name is the relative path');
 });
 
+test('#1805: ProjectView offers a labelled "Add folder" directory input and drop target, and announces the result once', () => {
+  const view = fs.readFileSync(path.join(root, 'src/components/ProjectView.tsx'), 'utf8');
+  assert.match(view, /setAttribute\('webkitdirectory', ''\)/);
+  assert.match(view, /aria-label=\{t\('projects\.folder\.inputLabel'\)\}/);
+  assert.match(view, /t\('projects\.folder\.add'\)/);
+  assert.match(view, /onDrop=\{onSourcesDrop\}/);
+  assert.match(view, /webkitGetAsEntry/);
+  assert.match(view, /role="status">\{folderAnnouncement\}/);
+  assert.match(view, /aria-live=\{folderMode \? 'off' : 'polite'\}/, 'per-file rows stay quiet during a folder import');
+});
+
 test('#1805: every folder-import string exists in all nine catalogues', () => {
   const english = fs.readFileSync(path.join(root, 'src/i18n/en-GB.ts'), 'utf8');
   const keys = [...english.matchAll(/'(projects\.folder\.[A-Za-z.]+)'/g)].map((m) => m[1]);

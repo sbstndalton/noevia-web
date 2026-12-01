@@ -20,6 +20,14 @@ function loadCatalogue(file) {
   return exports_;
 }
 
+test('#1488 the Users row words the role through the profile catalogue, never the raw key', () => {
+  const src = read('components/SettingsView.tsx');
+  const row = src.match(/<span className="model-quant">@\{u\.username\}[^\n]*/);
+  assert.ok(row, 'the Users row is present');
+  assert.doesNotMatch(row[0], /\{u\.role\}/, 'the raw role key is not rendered');
+  assert.match(row[0], /u\.role === 'admin' \? t\('profile\.admin'\) : t\('profile\.member'\)/);
+});
+
 test('#1488 every locale words both roles, never with the raw key, and the same way as the Account page', () => {
   // profile.* lives in the Settings segment (settings/<locale>.ts), registered with the base catalogue.
   const english = { ...loadCatalogue('i18n/en-GB.ts').EN_GB, ...loadCatalogue('i18n/settings/en-GB.ts').EN_GB_SETTINGS };

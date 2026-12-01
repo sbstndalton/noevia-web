@@ -190,6 +190,26 @@ test('the saved form keeps the Regenerate and Edit fields and is read back as me
   assert.equal(message.answer, 1);
 }));
 
+test('the flows are wired into App by source contract: Regenerate and Edit pass their source, and the switcher saves', () => {
+  const app = read('App.tsx');
+  assert.match(app, /variantOf: \{ kind: 'answer', user: msgs\[msgs\.length - 2\], reply: msgs\[msgs\.length - 1\] \}/);
+  assert.match(app, /\{ variantOf: \{ kind: 'branch', user: msgs\[index\], tail: msgs\.slice\(index \+ 1\) \} \}/);
+  assert.match(app, /const variantFields = turn\.variantOf\?\.kind === 'answer'/);
+  assert.match(app, /const showVariant = useCallback\(/);
+  assert.match(app, /if \(!deletedChats\.current\.has\(chatId\)\) persist\(chatId, updated\);/);
+  assert.match(app, /onChooseAnswer=\{chooseAnswer\}/);
+  assert.match(app, /onChooseVersion=\{chooseVersion\}/);
+});
+
+test('the switcher is drawn on the reply and the edited turn, and is disabled while anything streams', () => {
+  const view = read('components/ChatView.tsx');
+  assert.match(view, /<VariantSwitch index=\{\(answerUser\.answer \?\? 0\) \+ 1\} count=\{answers\} disabled=\{streaming \|\| actionBusy\}/);
+  assert.match(view, /<VariantSwitch index=\{\(m\.branch \?\? 0\) \+ 1\} count=\{versions\} disabled=\{streaming \|\| actionBusy\}/);
+  assert.match(view, /onChooseAnswer\?\.\(chatId, answerUser\.id, \(answerUser\.answer \?\? 0\) - 1\)/);
+  assert.match(view, /onChooseVersion\?\.\(chatId, m\.id, \(m\.branch \?\? 0\) - 1\)/);
+  assert.match(view, /<span aria-live="polite">\{index\}\/\{count\}<\/span>/);
+});
+
 test('every core catalogue carries the six switcher strings', () => {
   for (const file of ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE']) {
     const src = read(`i18n/${file}.ts`);

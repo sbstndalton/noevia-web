@@ -130,3 +130,9 @@ test('#2116: merging with another device keeps a real answer over a failed copy 
   const theirsKept = [u, { role: 'assistant', content: 'Half an answ', interrupted: true }];
   assert.equal(mergeTranscripts(theirsKept, [u, { role: 'assistant', content: '', failure: FAILURE }])[1].content, 'Half an answ');
 });
+
+test('#2116: the saved failed reply is on the page after a reload with Retry on the last reply (source contract)', () => {
+  const fs = require('node:fs');
+  const view = fs.readFileSync(path.join(__dirname, '../../src/components/ChatView.tsx'), 'utf8');
+  assert.match(view, /<FailedReply partial=\{m\.failure \? body : ''\} failure=\{m\.failure \?\? body\} canRetry=\{isLast\}/);
+});

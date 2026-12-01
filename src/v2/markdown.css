@@ -1,6 +1,6 @@
 /*
- * Markdown in chat replies and in the Thinking panel. The renderer is MarkdownPreview
- * (src/shared/markdown-preview.tsx), so it emits its class names; these rules restyle them from
+ * Markdown in chat replies and in the Thinking panel. The renderer is the legacy MarkdownPreview
+ * (src/components/DiaryModal.tsx), so it emits the same class names; these rules restyle them from
  * the v2 tokens only (no literals).
  */
 @layer components {
