@@ -12,7 +12,7 @@ const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const mod = {};
 vm.runInNewContext(code, { exports: mod });
-const { wheelLeavesEnd, keyLeavesEnd, reconcileScroll, isNearEnd } = mod;
+const { wheelLeavesEnd, keyLeavesEnd, touchLeavesEnd, TOUCH_SLOP, reconcileScroll, isNearEnd } = mod;
 
 const scroller = (over = {}) => ({ scrollHeight: 2000, clientHeight: 500, scrollTop: 1500, parentElement: null, ...over });
 
@@ -50,6 +50,33 @@ test('pure: the first frames of an upward scroll, still inside the threshold, do
   assert.deepEqual({ ...reconcileScroll(true, 1480, { scrollHeight: 2000, clientHeight: 500, scrollTop: 1200 }) }, { away: false, end: false }, 'outside the threshold: really away');
   assert.deepEqual({ ...reconcileScroll(true, 1200, { scrollHeight: 2000, clientHeight: 500, scrollTop: 1500 }) }, { away: false, end: true }, 'a downward scroll back to the end resumes following');
   assert.deepEqual({ ...reconcileScroll(false, 1500, { scrollHeight: 2000, clientHeight: 500, scrollTop: 1480 }) }, { away: false, end: true }, 'without the flag, the position decides as before');
+});
+
+test('pure: a Ctrl-wheel (pinch-zoom, browser zoom) never leaves the end', () => {
+  const s = scroller();
+  assert.equal(wheelLeavesEnd(-120, s, s, true), false);
+  assert.equal(wheelLeavesEnd(-120, s, s, false), true);
+  assert.equal(wheelLeavesEnd(-120, s, s), true, 'the flag is optional');
+});
+
+test('pure: a finger dragged down the screen (content scrolling up) past the slop leaves the end', () => {
+  const s = scroller();
+  assert.equal(TOUCH_SLOP, 4);
+  assert.equal(touchLeavesEnd(300, 320, s, s), true);
+  assert.equal(touchLeavesEnd(300, 305, s, s), true, 'just past the slop');
+  assert.equal(touchLeavesEnd(300, 304, s, s), false, 'exactly the slop is still a tap-sized wobble');
+  assert.equal(touchLeavesEnd(300, 300, s, s), false);
+  assert.equal(touchLeavesEnd(300, 250, s, s), false, 'a finger moving up the screen scrolls toward the end');
+  assert.equal(touchLeavesEnd(300, 320, scroller({ scrollHeight: 400 }), s), false, 'nothing to scroll');
+});
+
+test('pure: a touch a nested scroller can still use is not the reader leaving the stream', () => {
+  const s = scroller();
+  const block = { scrollHeight: 400, clientHeight: 100, scrollTop: 150, parentElement: s };
+  const inner = { scrollHeight: 20, clientHeight: 20, scrollTop: 0, parentElement: block };
+  assert.equal(touchLeavesEnd(300, 330, s, inner), false);
+  block.scrollTop = 0;
+  assert.equal(touchLeavesEnd(300, 330, s, inner), true);
 });
 
 // ---- the v2 chat surface ----
@@ -182,6 +209,74 @@ test('v2 chat: after leaving, jump to latest follows again, and a downward retur
     before = layout.writes.length;
     await grow(d, ctl, layout, ' C.');
     assert.ok(layout.writes.length > before, 'back at the end by scrolling down: following again');
+    ctl.enqueue(sseEv({ type: 'done', model: 'm' })); ctl.close(); await d.settle(100);
+  });
+});
+
+const touch = (d, el, type, y) => {
+  const ev = new d.w.Event(type, { bubbles: true, cancelable: true });
+  const list = type === 'touchend' || type === 'touchcancel' ? [] : [{ clientY: y, clientX: 10, identifier: 1, target: el }];
+  Object.defineProperty(ev, 'touches', { value: list });
+  el.dispatchEvent(ev);
+  return ev;
+};
+
+test('v2 chat: a slow finger drag that pulls the content up leaves following, so a chunk does not pin the view back down', async () => {
+  let ctl;
+  const stream = new ReadableStream({ start(c) { ctl = c; } });
+  await withDom(server, { hash: '#/chat/c1', handler: world(stream) }, async (d) => {
+    const { viewport, layout } = await openStreaming(d);
+    ctl.enqueue(sseEv({ type: 'delta', text: 'A.' })); layout.height += 40; await d.settle(120);
+    assert.equal(jumpButton(d), undefined);
+    const before = layout.writes.length;
+    let move;
+    await d.act(async () => { touch(d, viewport, 'touchstart', 300); move = touch(d, viewport, 'touchmove', 312); });
+    assert.equal(move.defaultPrevented, false, 'passive: the handler never prevents the scroll');
+    await grow(d, ctl, layout, ' B.');
+    assert.equal(layout.writes.length, before, 'a chunk after the drag began must not write scrollTop');
+    assert.ok(jumpButton(d), 'the jump to latest button is offered');
+    ctl.enqueue(sseEv({ type: 'done', model: 'm' })); ctl.close(); await d.settle(100);
+  });
+});
+
+test('v2 chat: a finger drag toward the end, a tiny wobble, or a drag after touchend leaves following alone', async () => {
+  let ctl;
+  const stream = new ReadableStream({ start(c) { ctl = c; } });
+  await withDom(server, { hash: '#/chat/c1', handler: world(stream) }, async (d) => {
+    const { viewport, layout } = await openStreaming(d);
+    ctl.enqueue(sseEv({ type: 'delta', text: 'A.' })); layout.height += 40; await d.settle(120);
+    await d.act(async () => {
+      touch(d, viewport, 'touchstart', 300); touch(d, viewport, 'touchmove', 250); // finger up: scrolls toward the end
+      touch(d, viewport, 'touchstart', 300); touch(d, viewport, 'touchmove', 303); // under the slop
+      touch(d, viewport, 'touchstart', 300); touch(d, viewport, 'touchend'); touch(d, viewport, 'touchmove', 340); // no gesture in flight
+    });
+    const before = layout.writes.length;
+    await grow(d, ctl, layout, ' B.');
+    assert.ok(layout.writes.length > before, 'still following: the chunk pins');
+    assert.equal(jumpButton(d), undefined);
+    ctl.enqueue(sseEv({ type: 'done', model: 'm' })); ctl.close(); await d.settle(100);
+  });
+});
+
+test('v2 chat: a Ctrl-wheel (zoom) and a wheel or key another handler already prevented do not leave following', async () => {
+  let ctl;
+  const stream = new ReadableStream({ start(c) { ctl = c; } });
+  await withDom(server, { hash: '#/chat/c1', handler: world(stream) }, async (d) => {
+    const { viewport, layout } = await openStreaming(d);
+    ctl.enqueue(sseEv({ type: 'delta', text: 'A.' })); layout.height += 40; await d.settle(120);
+    // A listener nearer the target than React's root runs first and prevents the default.
+    const stop = (e) => e.preventDefault();
+    const inner = d.w.document.createElement('div'); viewport.appendChild(inner);
+    inner.addEventListener('wheel', stop); inner.addEventListener('keydown', stop);
+    await d.act(async () => {
+      viewport.dispatchEvent(new d.w.WheelEvent('wheel', { deltaY: -120, ctrlKey: true, bubbles: true, cancelable: true }));
+      inner.dispatchEvent(new d.w.WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true }));
+      inner.dispatchEvent(new d.w.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    });
+    const before = layout.writes.length;
+    await grow(d, ctl, layout, ' B.');
+    assert.ok(layout.writes.length > before, 'still following: the chunk pins');
+    assert.equal(jumpButton(d), undefined);
     ctl.enqueue(sseEv({ type: 'done', model: 'm' })); ctl.close(); await d.settle(100);
   });
 });

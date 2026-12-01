@@ -40,3 +40,14 @@ test('only this row grows: it uses the row base with min-h-row, never the fixed 
 test('the title tooltip still carries both the file and the project', () => {
   assert.match(block, /title=\{t\('rail\.fileInProject', \{ file: f\.file, project: f\.projectName \}\)\}/);
 });
+
+// Review residual of #178: a screen reader read "file" and "project" as one run of words.
+test('a visually hidden comma separates the file name from the project for screen readers, between the two spans', () => {
+  const name = block.indexOf('data-testid="rail-file-name"');
+  const sep = block.indexOf('<span className="sr-only">, </span>');
+  const project = block.indexOf('data-testid="rail-file-project"');
+  assert.ok(sep > -1, 'an sr-only separator exists');
+  assert.ok(name < sep && sep < project, 'it sits between the name and the project');
+  assert.doesNotMatch(block, /aria-label=/, 'the visible text is not duplicated in an aria-label');
+  assert.match(block, /title=\{t\('rail\.fileInProject'/, 'the tooltip is unchanged');
+});
