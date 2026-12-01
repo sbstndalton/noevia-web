@@ -19,7 +19,7 @@ const MODELS = [
 const PROVIDERS = [
   { id: 'default', label: 'Local inference', baseUrl: 'http://engine/v1', isDefault: true, managed: true },
   { id: 'hosted1', label: 'Synthetic Hosted', baseUrl: 'https://hosted.example/v1', isDefault: false, managed: false },
-  { id: 'gpt1', label: 'Synthetic ChatGPT', kind: 'chatgpt-oauth', isDefault: false, managed: false },
+  { id: 'gpt1', label: 'Synthetic ChatGPT', baseUrl: 'https://chatgpt.example/v1', kind: 'chatgpt-oauth', isDefault: false, managed: false },
 ];
 const PROJECT = { id: 'p1', name: 'Kitchen', goal: '', instructions: '', memories: [], files: [], chats: [{ id: 'pc1', title: 'Dinners', updatedAt: 1, createdAt: 1 }], routing: 'manual', model: 'Synthetic-Chat-A', createdAt: 1, updatedAt: 1 };
 const sse = (...evs) => new Response(evs.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } });
@@ -73,6 +73,7 @@ for (const [provider, what] of [['hosted1', 'a hosted service'], ['gpt1', 'a Cha
     await withDom(server, { hash: '#/chat/pc1', handler: w.handler }, async (d) => {
       await screen(d);
       await openList(d);
+      assert.ok(d.requests.some((r) => r.url === '/api/providers'), 'the providers were read (a failed read would also hide it, so check it was asked)');
       assert.deepEqual(headings(d), [], 'no sections');
       assert.equal(rows(d).length, 0, 'no per-chat rows');
       await d.act(async () => { d.w.document.dispatchEvent(new d.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
@@ -113,7 +114,7 @@ test('R2: a project chat whose held model is gone reads Auto on the chip, still 
   const w = world({ chat: { routing: 'manual', model: 'Synthetic-Gone-Z' } });
   await withDom(server, { hash: '#/chat/pc1', handler: w.handler }, async (d) => {
     await screen(d);
-    assert.equal(chip(d).getAttribute('aria-label'), 'Model Auto, this chat');
+    assert.equal(chip(d).getAttribute('aria-label'), 'Model Auto, this chat only');
   });
 });
 
