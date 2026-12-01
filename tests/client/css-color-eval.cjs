@@ -8,7 +8,9 @@ const path = require('node:path');
 const TOKENS = path.join(__dirname, '..', '..', 'src', 'v2', 'tokens.css');
 
 function rulesOf(css) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  // Comments and statement at-rules (@import, @custom-variant) go first: left in, they would be glued to the front of the first selector, which would then
+  // never be found as ':root' (and the base block, the one every theme starts from, would only apply to dark).
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@[\w-]+[^;{}]*;/g, '');
   const rules = [];
   const re = /([^{}]+)\{([^{}]*)\}/g;
   let m;
@@ -26,18 +28,25 @@ function rulesOf(css) {
   return rules;
 }
 
-/** The custom properties on the root element for `mode` ('dark' | 'light'), `preset` and `oled` (true black, dark only), in cascade order. */
-function rootVars({ mode, preset = 'burgundy', oled = false, css = fs.readFileSync(TOKENS, 'utf8') }) {
+/**
+ * The custom properties on the root element for `mode` ('dark' | 'light'), `preset` and `oled` (true black, dark only), in cascade order.
+ * A Theme Studio palette passes `custom: true` (no preset block, the :root[data-custom] block instead, and [data-accent-fg="dark"] when `accentFgDark`)
+ * and `inline`, the properties theme.ts sets on the root element (a null value is not set), which win over every stylesheet rule.
+ */
+function rootVars({ mode, preset = 'burgundy', oled = false, custom = false, accentFgDark = false, inline = {}, css = fs.readFileSync(TOKENS, 'utf8') }) {
   const rules = rulesOf(css);
   const wanted = [
     [':root'],
     [`[data-theme="${mode}"]`],
-    [`[data-theme="${mode}"][data-preset="${preset}"]`],
-    [`[data-theme="${mode}"]:not([data-custom])`],
+    ...(custom ? [] : [[`[data-theme="${mode}"][data-preset="${preset}"]`], [`[data-theme="${mode}"]:not([data-custom])`]]),
+    // :root[data-custom] has the lower specificity of the two, so true black (below) wins where both set a property.
+    ...(custom ? [[':root[data-custom]']] : []),
     ...(oled ? [[`:root[data-theme="${mode}"][data-oled]`]] : []),
+    ...(custom && accentFgDark ? [[':root[data-custom][data-accent-fg="dark"]']] : []),
   ];
   const vars = {};
   for (const [sel] of wanted) for (const r of rules) if (r.selectors.includes(sel)) Object.assign(vars, r.decls);
+  for (const [k, v] of Object.entries(inline)) if (v != null) vars[k] = v;
   return vars;
 }
 

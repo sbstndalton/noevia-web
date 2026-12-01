@@ -137,7 +137,7 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
   const say = (i: (typeof items)[number]) => (i.kind ? t('engine.live.mem.itemKind', { label: i.label, value: i.value, kind: i.kind }) : t('engine.live.mem.item', { label: i.label, value: i.value }));
   return (
     <div className="flex flex-col gap-2">
-      <div role="img" aria-label={t('engine.live.mem.aria', { machine, items: items.map(say).join('; ') })} className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-field">
+      <div role="img" aria-label={t('engine.live.mem.aria', { machine, items: items.map(say).join('; ') })} className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-seg-track">
         {widths.files > 0 && <span data-seg="files" className="h-full bg-seg-model" style={{ width: `${widths.files}%` }} />}
         {widths.other > 0 && <span data-seg="other" className="h-full bg-seg-kv" style={{ width: `${widths.other}%` }} />}
       </div>
