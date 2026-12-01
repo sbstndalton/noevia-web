@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { usePref } from '../lib/persist';
-import { segTones } from '../lib/seg-tones';
+import { segDeviceTones, segTones } from '../lib/seg-tones';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
@@ -161,14 +161,16 @@ export function customRootState(custom: CustomColors, trueBlack: boolean) {
   const oled = trueBlack && mode === 'dark';
   const accentFg: 'dark' | 'light' = contrast(toHex([17, 17, 17]), custom.accent) >= contrast(toHex([255, 255, 255]), custom.accent) ? 'dark' : 'light';
   const tones = segTones({ surface: custom.surface, text: custom.text, accent: custom.accent, dark: mode === 'dark', trueBlack: oled });
+  const devices = segDeviceTones({ surface: custom.surface, text: custom.text, accent: custom.accent, dark: mode === 'dark', trueBlack: oled });
   const vars: Record<string, string | null> = {
     // True black takes the page and surface colours from tokens.css, so the picked bg/surface are not set inline.
     '--bg': oled ? null : custom.bg, '--surface': oled ? null : custom.surface, '--text': custom.text, '--accent': custom.accent,
     '--seg-model': tones?.model ?? null, '--seg-kv': tones?.kv ?? null, '--seg-track': tones?.track ?? null,
+    '--seg-dev-3': devices?.[0] ?? null, '--seg-dev-4': devices?.[1] ?? null, '--seg-dev-5': devices?.[2] ?? null, '--seg-dev-6': devices?.[3] ?? null,
   };
   return { mode, oled, accentFg, vars };
 }
-const SEG_KEYS = ['--seg-model', '--seg-kv', '--seg-track'] as const;
+const SEG_KEYS = ['--seg-model', '--seg-kv', '--seg-track', '--seg-dev-3', '--seg-dev-4', '--seg-dev-5', '--seg-dev-6'] as const;
 
 const resolveMode = (choice: ThemeChoice, prefersLight: boolean): 'light' | 'dark' =>
   choice === 'system' ? (prefersLight ? 'light' : 'dark') : choice;
