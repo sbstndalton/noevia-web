@@ -102,7 +102,7 @@ export function ResearchTab({ project, initial }: { project: Project; initial: R
         {plan && (
           <fieldset className="flex flex-col gap-2 rounded-md p-3 bg-field">
             <legend className="px-1 text-sm font-medium">{t('projects.research.thePlan')} · {t.plural('projects.research.questions', plan.length)}</legend>
-            <p className="text-xs text-fg-subtle">{t('projects.research.planHint')}</p>
+            <p className="text-xs text-fg-muted">{t('projects.research.planHint')}</p>
             <ol className="flex flex-col gap-2">
               {plan.map((item, i) => (
                 <li key={i} className="flex items-center gap-2">

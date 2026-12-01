@@ -404,6 +404,8 @@
 /* Forced colours (Windows high contrast): borders carry what background fills lose. */
 @media (forced-colors: active) {
   .forced-outline { border: 1px solid CanvasText; }
+  /* Tone-only fields have no border of their own, and a fill is dropped in this mode: give the shapes back their edge. */
+  input, select, textarea, [data-slot="button"], [role="radio"] { border: 1px solid ButtonBorder; }
 }
 
 @media (prefers-reduced-motion: reduce) {

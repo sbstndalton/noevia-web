@@ -70,7 +70,7 @@ function ToolPermissions({ tools, busy, onSet }: { tools: ConnTool[]; busy: bool
               <label className="flex items-center gap-2 text-xs text-fg-muted">
                 {t('account.conn.setAll')}
                 <select aria-label={t('account.conn.setEvery', { group: g.title })} disabled={busy} value={shared ?? ''} onChange={(e) => onSet(g.tools.map((t) => t.name), e.target.value as ToolMode)}
-                  className="h-8 rounded-md bg-elevated px-2 text-sm text-fg">
+                  className="h-8 rounded-md bg-field px-2 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {shared === null && <option value="" disabled>{t('account.conn.mixed')}</option>}
                   {modesFor(write).map((m) => <option key={m} value={m}>{modeWords(m)}</option>)}
                 </select>

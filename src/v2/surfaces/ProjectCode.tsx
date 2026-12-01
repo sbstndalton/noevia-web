@@ -27,7 +27,7 @@ import '../i18n/projects';
 import { useT } from '../i18n';
 
 const BOX = 'min-h-20 max-h-60 overflow-y-auto rounded-md px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-brand bg-field';
-const SELECT = 'h-control w-full min-w-0 rounded-md bg-bg px-2 text-sm focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50';
+const SELECT = 'h-control w-full min-w-0 rounded-md bg-field px-2 text-sm text-fg focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
 /** One task as a card: what it is doing, who must answer, the pipeline's evidence, and what it did. The same card the chat shows, in full. */
 function CodeTaskCard({ task, busy, onDecide, onStop }: { task: CodeTask | UnreadableTask; busy: string; onDecide: (task: CodeTask, d: 'approve' | 'approve_all' | 'deny', approvalId: string) => void; onStop: (task: CodeTask) => void }) {
@@ -176,7 +176,7 @@ export function CodeTab({ project, initial }: { project: Project; initial: CodeS
         </label>
         <fieldset className="flex flex-col gap-1.5 rounded-md p-3 bg-field">
           <legend className="px-1 text-sm font-medium">{t('projects.code.mayDo')}</legend>
-          <p className="text-xs text-fg-subtle">{t('projects.code.mayDoHint')}</p>
+          <p className="text-xs text-fg-muted">{t('projects.code.mayDoHint')}</p>
           <div className="grid gap-1 sm:grid-cols-2">
             {state.capabilities.map((a) => {
               const unavailable = !online && needsNetwork(a);

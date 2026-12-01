@@ -87,3 +87,25 @@ test('every curated preset still has distinguishable tones: the derived surface 
   assert.ok(ladder > last, 'the ladder block is after the last preset block');
   assert.equal([...css.matchAll(/^\[data-theme="dark"\]\[data-preset="/gm)].length, 9, 'nine named presets plus the default (burgundy)');
 });
+
+test('forced-colors mode gives the border-less fields and buttons their edge back', () => {
+  const css = fs.readFileSync(path.join(V2, 'tokens.css'), 'utf8');
+  const block = css.match(/@media \(forced-colors: active\) \{([\s\S]*?)\n\}/);
+  assert.ok(block, 'there is a forced-colors block');
+  assert.match(block[1], /input, select, textarea, \[data-slot="button"\], \[role="radio"\] \{ border: 1px solid ButtonBorder; \}/);
+});
+
+test('hint text never sits on the field wash in the faint grey (text-fg-subtle on bg-field is below AA 4.5:1 in dark and true black): use text-fg-muted', () => {
+  const bad = [];
+  for (const file of walk(V2)) {
+    fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      for (const m of line.matchAll(/(['"`])((?:\\.|(?!\1)[^\\\n])*)\1/g)) {
+        const toks = m[2].split(/\s+/);
+        if (toks.includes('bg-field') && toks.includes('text-fg-subtle')) bad.push(`${path.relative(V2, file)}:${i + 1}`);
+      }
+    });
+  }
+  assert.deepEqual(bad, []);
+  // The pipeline cards sit on the wash throughout (their labels and notes are nested a few elements down), so the whole file keeps to the readable grey.
+  assert.doesNotMatch(fs.readFileSync(path.join(V2, 'components', 'PipelineCards.tsx'), 'utf8'), /text-fg-subtle/);
+});

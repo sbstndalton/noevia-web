@@ -71,9 +71,9 @@ export function ToolsMenu({ projectId, added, onChange, disabled }: { projectId:
               <li key={b.id} className={cn('flex min-w-0 items-start gap-2 rounded-md p-2 bg-field', state === 'unavailable' && 'opacity-60')}>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm text-fg">{copy.label}</span>
-                  <span className="text-xs text-fg-subtle">{state === 'unavailable' ? t('chat.tools.unavailable') : copy.description}</span>
-                  {state !== 'unavailable' && b.tools.length > 0 && <span className="text-xs text-fg-subtle">{t.plural('chat.tools.count', b.tools.length)}.</span>}
-                  {state !== 'unavailable' && boxAccess(b) && <span className="text-xs text-fg-subtle">{boxAccess(b)}.</span>}
+                  <span className="text-xs text-fg-muted">{state === 'unavailable' ? t('chat.tools.unavailable') : copy.description}</span>
+                  {state !== 'unavailable' && b.tools.length > 0 && <span className="text-xs text-fg-muted">{t.plural('chat.tools.count', b.tools.length)}.</span>}
+                  {state !== 'unavailable' && boxAccess(b) && <span className="text-xs text-fg-muted">{boxAccess(b)}.</span>}
                 </span>
                 {state === 'on-for-chat' && <span className="shrink-0 text-xs text-success">{t('chat.tools.onForChat')}</span>}
                 {state === 'can-add' && <Switch aria-label={t('chat.tools.useFor', { name: copy.label })} checked={added.includes(b.id)} onCheckedChange={(on) => toggle(b.id, on)} />}
