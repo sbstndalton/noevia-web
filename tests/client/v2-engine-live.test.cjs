@@ -281,6 +281,55 @@ test('polling asks again while the tab is visible and stops while it is hidden',
   });
 });
 
+const setVisibility = (d, state) => {
+  Object.defineProperty(d.w.document, 'visibilityState', { configurable: true, get: () => state });
+  d.w.document.dispatchEvent(new d.w.Event('visibilitychange'));
+};
+const installedReads = (d) => d.requests.filter((r) => r.url.split('?')[0] === '/api/models/installed').length;
+
+test('the model list is read again while Live is open, so Free and Other-in-use follow an idle unload; it pauses when hidden and stops on unmount (R1)', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    const { clearRequestCache } = await d.ssr('/src/shared/request-cache.ts');
+    const { invalidateModelReads } = await d.ssr('/src/shared/model-reads.ts');
+    clearRequestCache();
+    const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
+    // The page hands over its own (soon stale) copy of the list; the section keeps its own fresh one.
+    const stale = JSON.parse(JSON.stringify(st.models));
+    await d.mount(d.React.createElement(EngineLive, { isAdmin: true, models: stale, intervals: { stats: 600_000, machines: 40, slow: 600_000 } }));
+    await d.settle(150);
+    const barLabel = () => card(d, 'local').querySelector('[role="img"][aria-label^="Memory on"]').getAttribute('aria-label');
+    assert.match(barLabel(), /Model files: 19\.1\sGiB/);
+    assert.ok(installedReads(d) >= 1, 'the section reads the list itself');
+
+    // The big model goes idle and unloads on the server: the next reading shows it.
+    st.models = st.models.map((m) => (m.name === 'synth-chat-big' ? { ...m, loaded: false } : m));
+    invalidateModelReads();
+    await d.settle(150);
+    assert.match(barLabel(), /Model files: 3\.2\sGiB/, 'the unloaded model no longer counts as a model file in memory');
+    assert.match(card(d, 'local').querySelector('[data-model="synth-chat-big"]').textContent, /Not loaded/);
+
+    // Hidden: nothing is asked. Back in view: it reads straight away.
+    setVisibility(d, 'hidden');
+    await d.settle(60);
+    invalidateModelReads();
+    const atHide = installedReads(d);
+    await d.settle(200);
+    assert.equal(installedReads(d), atHide, 'a hidden tab does not read the model list');
+    setVisibility(d, 'visible');
+    await d.settle(100);
+    assert.ok(installedReads(d) > atHide, 'coming back reads it again');
+
+    // Closing the section stops it.
+    await d.mount(d.React.createElement('p', null, 'closed'));
+    await d.settle(60);
+    invalidateModelReads();
+    const atClose = installedReads(d);
+    await d.settle(250);
+    assert.equal(installedReads(d), atClose, 'nothing is read after the section is closed');
+  });
+});
+
 test('a refusal (403) stops that read for good instead of asking every minute', async () => {
   const st = world({ role: 'member' });
   await withDom(server, { role: 'member', hash: '#/engine/live', handler: st.handler }, async (d) => {

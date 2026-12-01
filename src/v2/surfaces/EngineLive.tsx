@@ -4,7 +4,7 @@ import { Badge } from '../components/ui/badge';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { StatusDot, type DotState } from '../components/StatusDot';
 import { Sparkline } from '../components/Sparkline';
-import { fetchAutoRoles, fetchStats } from '../../shared/api';
+import { fetchAutoRoles, fetchInstalledModels, fetchStats } from '../../shared/api';
 import { fetchMachines } from '../../shared/machines-api';
 import { fetchAssignments } from '../../shared/models/assignments';
 import { formatBinaryUnit } from '../../shared/number-format';
@@ -182,9 +182,13 @@ function MachineCard({ card, bar }: { card: LiveCard; bar: MemoryBar | null }) {
 const asLiveModels = (models: readonly InstalledModel[] | null): LiveModel[] => (models ?? []).filter((m) => !m.missingFile).map((m) => ({ name: m.name, sizeGB: m.sizeGB, resident: isResident(m), system: m.system === true }));
 /** The Live section of the Engine page (behind the `engineView` switch): how the engine and each machine are doing right now, from routes the
  *  server already has. It only reads. Each card has its own reading, so one route failing leaves the others as they are. */
-export function EngineLive({ isAdmin, models, intervals = LIVE_INTERVALS }: { isAdmin: boolean; models: InstalledModel[] | null; intervals?: LiveIntervals }) {
+export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTERVALS }: { isAdmin: boolean; /** The page's own list: what shows until this section's first reading arrives. */ models: InstalledModel[] | null; intervals?: LiveIntervals }) {
   const t = useT();
   const keep = { keepRetrying: true };
+  // The model list is read again at the machines' pace (it follows an idle unload or a load made elsewhere): what is loaded decides the Free and
+  // Other-in-use figures, so a list read once would go stale. A hidden tab asks nothing and closing the section stops it (usePolled).
+  const list = usePolled(fetchInstalledModels, intervals.machines, () => true, keep);
+  const models = list.data ?? pageModels;
   const stats = usePolled(fetchStats, intervals.stats, () => true, keep);
   // Only an administrator reads the machines (the server refuses anyone else); a member's page asks nothing here and shows this server's own card.
   const machines = usePolled(isAdmin ? () => fetchMachines({ health: true }) : () => Promise.resolve(null), intervals.machines, () => isAdmin, keep);
