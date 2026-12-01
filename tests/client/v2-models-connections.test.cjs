@@ -114,6 +114,8 @@ async function page(d) {
   await d.settle(120);
 }
 const button = (d, text) => d.qa('button').find((b) => b.textContent.trim() === text);
+/** A button that is off the accessible way: aria-disabled, never the disabled attribute (a disabled button that has focus drops it). */
+const off = (b) => { assert.ok(b, 'the button exists'); assert.equal(b.hasAttribute('disabled'), false, 'not the disabled attribute'); return b.getAttribute('aria-disabled') === 'true'; };
 const dialogButton = (d, label) => d.qa('[role="alertdialog"] button').find((b) => b.textContent.trim() === label);
 
 // ---------- Grouping ----------
@@ -235,7 +237,7 @@ test('item 2: an untouched Vision that another machine serves is NOT silently re
     assert.equal(puts(d).length, 0);
     assert.equal(d.q('[role="alert"]').textContent, 'Another machine serves a role that this save would clear: Vision. Only models installed here can be saved, so choose a model for it in Settings > Engine > Automatic roles first, then try again.');
     assert.ok(!/is gone|were reset/.test(d.q('[data-model="flash-9b"]').textContent), 'it is not called gone, and nothing was reset');
-    assert.ok(button(d, 'Set role').disabled, 'blocked until the person fixes it');
+    assert.ok(off(button(d, 'Set role')), 'blocked until the person fixes it');
     assert.ok(button(d, 'Open Engine settings'), 'a plain way to the page that fixes it');
     await d.click(button(d, 'Set role'));
     assert.equal(puts(d).length, 0, 'nothing is sent, so nothing is reset');
@@ -243,7 +245,7 @@ test('item 2: an untouched Vision that another machine serves is NOT silently re
     // Choosing Vision itself for this model replaces the machine-served model, so there is nothing left to warn about.
     await openRole(d, 'flash-9b', 'vision');
     assert.equal(d.q('[data-model="flash-9b"] [role="alert"]'), null);
-    assert.ok(!button(d, 'Set role').disabled);
+    assert.ok(!off(button(d, 'Set role')));
   });
 });
 
@@ -258,7 +260,7 @@ test('item 2: a gone optional role is warned about BEFORE Set role, then reset t
     await openRole(d, 'flash-9b', 'code');
     assert.equal(puts(d).length, 0, 'nothing is saved yet');
     assert.equal(d.q('[data-model="flash-9b"] [role="status"]').textContent, 'Setting this role also resets Vision to Automatic, because its model is gone.', 'said before the press');
-    assert.ok(!button(d, 'Set role').disabled, 'a gone optional role does not block it');
+    assert.ok(!off(button(d, 'Set role')), 'a gone optional role does not block it');
     await d.click(button(d, 'Set role'));
     await d.settle(120);
     assert.equal(puts(d).length, 1);
@@ -291,11 +293,11 @@ test('item 2: a Smart that cannot be sent is shown (with Set role off and the wa
     await page(d);
     await openRole(d, 'flash-9b', 'code');
     assert.match(d.q('[data-model="flash-9b"] [role="alert"]').textContent, /^Another role needs fixing first: Smart\./);
-    assert.ok(button(d, 'Set role').disabled);
+    assert.ok(off(button(d, 'Set role')));
     assert.ok(button(d, 'Open Engine settings'));
     await openRole(d, 'flash-9b', 'smart'); // making this model Smart is itself the fix
     assert.equal(d.q('[data-model="flash-9b"] [role="alert"]'), null);
-    assert.ok(!button(d, 'Set role').disabled);
+    assert.ok(!off(button(d, 'Set role')));
   });
 });
 
@@ -324,8 +326,76 @@ test('item 3: "Use it for" with a system model in an optional role says it will 
     await page(d);
     await openRole(d, 'flash-9b', 'code');
     assert.match(d.q('[data-model="flash-9b"] [role="alert"]').textContent, /^Another role needs fixing first: Smart\. Its model is not a chat model/);
-    assert.ok(button(d, 'Set role').disabled);
+    assert.ok(off(button(d, 'Set role')));
     assert.ok(button(d, 'Open Engine settings'));
+  });
+});
+
+// R2 (#3505, third follow-up): "Set role" goes off with aria-disabled, never the disabled attribute, so keyboard focus stays on it; its reason is linked.
+test('R2: a blocked Set role is aria-disabled (not disabled), keeps focus, is linked to the reason with aria-describedby and sends nothing when pressed', async () => {
+  const st = world();
+  st.roles = { fast: 'flash-9b', smart: 'retired-model' };
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await openRole(d, 'flash-9b', 'code');
+    const btn = button(d, 'Set role');
+    const reason = d.q('[data-model="flash-9b"] [role="alert"]');
+    assert.equal(btn.getAttribute('aria-disabled'), 'true');
+    assert.equal(btn.hasAttribute('disabled'), false, 'not the disabled attribute: a disabled button drops focus to the page');
+    assert.ok(reason.id, 'the reason has an id');
+    assert.equal(btn.getAttribute('aria-describedby'), reason.id, 'the button is described by the reason');
+    assert.match(d.w.document.getElementById(btn.getAttribute('aria-describedby')).textContent, /^Another role needs fixing first: Smart\./);
+    await d.act(async () => { btn.focus(); });
+    assert.equal(d.w.document.activeElement, btn, 'it can hold focus');
+    await d.click(btn);
+    assert.equal(puts(d).length, 0, 'pressing it sends nothing');
+    assert.equal(d.w.document.activeElement, btn, 'and focus is still on it');
+    // The block goes away when the person makes this model Smart: the button is plainly enabled again, with no leftover state.
+    await openRole(d, 'flash-9b', 'smart');
+    assert.equal(button(d, 'Set role').hasAttribute('aria-disabled'), false);
+    assert.equal(button(d, 'Set role').hasAttribute('aria-describedby'), false, 'no message, nothing to describe it');
+  });
+});
+
+test('R2: Set role keeps keyboard focus when it turns off after the press (the model now holds the role), and when a reason appears while it has focus', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await openRole(d, 'flash-9b', 'code');
+    const btn = button(d, 'Set role');
+    await d.act(async () => { btn.focus(); });
+    assert.equal(d.w.document.activeElement, btn);
+    await d.click(btn);
+    await d.settle(120);
+    assert.equal(puts(d).length, 1);
+    const after = button(d, 'Set role');
+    assert.equal(after.getAttribute('aria-disabled'), 'true', 'this model now holds Code, so the button is off');
+    assert.equal(after.hasAttribute('disabled'), false);
+    assert.equal(d.w.document.activeElement, after, 'focus did not fall to the page');
+    assert.equal(after, btn, 'the same element, so nothing re-mounted under the person’s focus');
+    await d.click(after);
+    assert.equal(puts(d).length, 1, 'pressing the off button again sends nothing');
+  });
+});
+
+// R1 in the Engine page: the picker follows the server's chat-model rule. A sidecar-protected chat model gets "Use it for"; a model served elsewhere or
+// without its file does not; embedding, reranking and system models do not.
+test('R1: the Engine row offers "Use it for" by the server’s chat-model rule: sidecar-protected yes; served elsewhere, no file, system, embedding label or embed name no', async () => {
+  const st = world();
+  const base = { sizeGB: 1.1, loaded: false, maxContext: 8192, suggested: false, source: 'cache', labels: [] };
+  st.models.push(
+    { ...base, name: 'sidecar-chat', sidecarProtected: true },
+    { ...base, name: 'elsewhere-chat', servedElsewhere: true },
+    { ...base, name: 'vec-labelled', labels: ['embedding'] },
+    { ...base, name: 'my-embed-thing' },
+    { ...base, name: 'sys-flagged', system: true },
+  );
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    const offered = async (name) => { await d.click(d.q(`[data-model="${name}"] > button`)); const yes = !!d.q(`[data-model="${name}"] select`); await d.click(d.q(`[data-model="${name}"] > button`)); return yes; };
+    assert.equal(await offered('flash-9b'), true);
+    assert.equal(await offered('sidecar-chat'), true, 'sidecar protection only stops it being unloaded');
+    for (const name of ['elsewhere-chat', 'vec-labelled', 'my-embed-thing', 'sys-flagged']) assert.equal(await offered(name), false, name);
   });
 });
 

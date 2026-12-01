@@ -253,7 +253,7 @@ test('one route failing degrades only its card', async () => {
       const text = d.q('[data-engine-live]').textContent;
       assert.match(text, /Running/);
       assert.match(text, /41\.2 tok\/s/);
-      assert.match(text, /Could not read the machines right now\./);
+      assert.match(text, /Machines list unavailable/);
       assert.equal(d.qa('[data-machine]').length, 0);
     });
   }

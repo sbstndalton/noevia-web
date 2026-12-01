@@ -5,7 +5,7 @@
 //   npm run build && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
 //   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
 //   QA_NATIVE=1 turns native-app sign-ins on (Settings > Devices lists two synthetic apps, revocable); QA_SHARING=off|lan|unavailable sets file sharing (default off: Connect a device turns it on); QA_FAIL_DEVICES=1 makes app-password and native-app writes answer 500.
-//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_ENGINE_VIEW=1 turns the `engineView` switch on (Engine > Live) and adds the synthetic data it reads: a varying reply speed, a flagged system model, a loaded model whose name only looks like a system one, and the service assignments; QA_ENGINE_VIEW=1 also serves GET /api/engine/devices in the shape the Backend plan gives (admin: full readings; member: the reduced answer), with QA_ENGINE_NODEVICES=1 answering 404 (the route is not there) and QA_ENGINE_DEVICES_FAIL=1 answering 500; QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
+//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_ENGINE_VIEW=1 turns the `engineView` switch on (Engine > Live) and adds the synthetic data it reads: a varying reply speed, a flagged system model, a loaded model whose name only looks like a system one, and the service assignments; QA_ENGINE_VIEW=1 also serves GET /api/engine/devices in the shape the Backend plan gives (admin: full readings; member: the reduced answer), with QA_ENGINE_NODEVICES=1 answering 404 (the route is not there) and QA_ENGINE_DEVICES_FAIL=1 answering 500; QA_ENGINE_MACHINES_FAIL=1 makes the machines list (GET /api/models/machines) answer 500, so the Live section's "Machines list unavailable" path can be seen; QA_ENGINE_DEVICES_STALE=1 freezing measuredAt at a time a minute before the stub started (a server whose readings stopped moving: the screen must say 'Stale reading'); otherwise measuredAt is the time of each read; QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
 //   QA_CONNECT=drive|nextcloud sets how Settings > Integrations starts (drive: Drive connected with a backup copy switch; default: Drive not connected, Nextcloud sign-in needs repair); QA_CHATGPT=1 turns Sign in with ChatGPT on (device code QA-CHATGPT-1234, approved on the third check); QA_FAIL_CONNECT=1 makes every connection write answer 500.
 //   QA_VERSION=<id> makes /version.json report that build (a page built with another STAMP_VERSION then reloads once, as a phone home-screen app does after a deploy); old addresses such as /c/<chat> answer with the page.
 //   QA_SPACES=off|fail and QA_ASSISTANTS=off|fail: Spaces and Assistants are on by default (two Spaces with pages, one assistant); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
@@ -14,6 +14,7 @@
 //   QA_SYNC=1 gives the QA project one linked folder (its sources/sync route counts calls: /api/qa-sync-count); QA_APPEARANCE=light|dark|system is the account's saved appearance (/api/profile/appearance); a message containing 'review-events' streams the routing, scope, remembered-route and first-word events.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
 //   Settings > Automatic roles: QA_ROLE_GONE=code,vision starts those roles on a model that is gone; QA_ROLE_MACHINE=smart starts them on a model another machine serves (a save naming it is refused 400); QA_FAILED_LOAD=1 adds an installed model whose last load failed (offered, saveable); QA_ROLE_SYSTEM=creative starts those roles on the system model (flagged `system`: installed, but not a chat model, so the row says so and a save clears it or blocks); POST /api/qa-roles {moveToMachine:{model,roles:['smart']}} moves a model to another machine while the page is open.
+//   Chat and gone roles (#3505): QA_ROLE_FALLBACK=1 makes every reply say Smart's gone model was replaced (meta `fallbacks` and `routingDecision.fallbacks`; =bare sends only the meta list); QA_ROLES_STALE=1 makes every chat send answer the 409 `auto_roles_stale` with `missing` (=old: the English sentence only, no code).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
 const http = require('node:http');
@@ -46,6 +47,7 @@ const CODE_ON = process.env.QA_CODE === '1' || process.env.QA_PIPELINE === '1';
 const RESEARCH = process.env.QA_RESEARCH || '';
 const BROWSER = process.env.QA_BROWSER || '';
 const ENGINE_VIEW = process.env.QA_ENGINE_VIEW === '1';
+const STUB_STARTED = Date.now();
 const now = Date.now();
 const state = {
   signedIn: false,
@@ -264,7 +266,12 @@ if (process.env.QA_SYNC === '1') state.projects[0].sourceFolders = ['QA/Docs'];
 function streamReply(res, text, opts = {}) {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
   const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
-  send({ type: 'meta', model: 'Synthetic-27B', ...(opts.review ? { routing: { route: 'local', reason: 'force-local' } } : {}) });
+  // QA_ROLE_FALLBACK=1 (#3505, noevia-rs PR 757): Smart's saved model is gone, so Synthetic-27B answered. The server says so twice: `fallbacks` on this meta
+  // event and inside `routingDecision`. QA_ROLE_FALLBACK=bare sends only the top-level list (a turn that has no routing decision).
+  const fb = process.env.QA_ROLE_FALLBACK;
+  const fallbacks = fb ? [{ role: 'smart', was: 'Synthetic-Gone-Smart', now: 'Synthetic-27B', why: 'model_gone' }] : null;
+  const decision = fallbacks && fb !== 'bare' ? { offered: [{ id: 'fast', label: 'Fast' }, { id: 'smart', label: 'Smart' }], scores: { fast: 0.2, smart: 0.8 }, selectedRole: 'smart', effectiveRole: 'smart', backend: 'decision-service', model: null, calibrated: false, latencyMs: 40, status: 'accepted', fallbackReason: null, fallbacks } : null;
+  send({ type: 'meta', model: 'Synthetic-27B', ...(opts.review ? { routing: { route: 'local', reason: 'force-local' } } : {}), ...(decision ? { routingDecision: decision } : {}), ...(fallbacks ? { fallbacks } : {}) });
   if (opts.review) {
     // Review B2: what the model was given, the routing flags the server saved, and the wait for the first word.
     send({ type: 'tools_scope', text: 'Diary, Web search', boxes: [{ id: 'diary', label: 'Diary', inApp: true }, { id: 'web-search', label: 'Web search', inApp: true }] });
@@ -531,6 +538,12 @@ http.createServer(async (req, res) => {
       state.codeTasks.push({ id, projectId: pr.id, projectName: pr.name, title: String(b.message).slice(0, 60), status: 'waiting_approval', stage: 'edit', updatedAt: Date.now(), approvalAction: 'edit files', branch: 'task/qa-synthetic' });
       return json({ task: { taskId: id, branch: 'task/qa-synthetic', repository: b.repository } });
     }
+    // QA_ROLES_STALE=1 (#3505, noevia-rs PR 757 `stale_roles_body`): no served chat model can stand in for the gone roles, so the chat answers 409 with the code and the gone
+    // roles. QA_ROLES_STALE=old answers the same 409 as an older server did: the English sentence only, no code.
+    if (process.env.QA_ROLES_STALE) {
+      const text = 'Auto routing uses models that are no longer installed: Fast (Synthetic-Gone-A), Smart (Synthetic-Gone-B). Choose new ones in Settings → Models & routing.';
+      return json(process.env.QA_ROLES_STALE === 'old' ? { error: text } : { error: text, code: 'auto_roles_stale', missing: [{ role: 'fast', model: 'Synthetic-Gone-A' }, { role: 'smart', model: 'Synthetic-Gone-B' }] }, 409);
+    }
     if (ENGINE) return streamEngine(res, b);
     const msg = String(b.message || '');
     const uiKind = /^\/ui (\w+)/.exec(msg);
@@ -740,6 +753,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/model-manager/downloads' && req.method === 'GET') return json({ jobs: state.dlJobs });
   if (p === '/api/models/machines' && req.method === 'GET') {
     if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+    if (process.env.QA_ENGINE_MACHINES_FAIL === '1') return json({ error: 'boom' }, 500);
     return json({ machines: [{ id: 'local', builtIn: true, name: null, address: null, services: [] }, { id: 'qa-m1', name: 'Garage box', address: '10.0.0.42', services: ['embedding'] }],
       services: [{ id: 'chatFast', mode: 'chat', machine: 'local' }, { id: 'chatSmart', mode: 'chat', machine: 'local' }, { id: 'vision', mode: 'chat', machine: 'local' }, { id: 'embedding', mode: 'reindex', machine: 'qa-m1', model: 'Synthetic-Embed' }, { id: 'reranker', mode: 'runtime', machine: 'local' }],
       health: { services: {}, machines: { local: 'up', 'qa-m1': 'up' } } });
@@ -774,7 +788,9 @@ http.createServer(async (req, res) => {
     ];
     const reduced = (d) => ({ id: d.id, kind: d.kind, name: d.name, memTotalBytes: d.memTotalBytes ?? null, memUsedBytes: d.memUsedBytes ?? null, sharesMemoryWith: d.sharesMemoryWith ?? null });
     const admin = USER.role === 'admin';
-    return json({ measuredAt: new Date().toISOString(), machines: [
+    // measuredAt moves on with every read, unless QA_ENGINE_DEVICES_STALE=1 freezes it a minute before the stub started (the figures themselves keep moving, so only the time says they are old).
+    const measuredAt = process.env.QA_ENGINE_DEVICES_STALE === '1' ? new Date(STUB_STARTED - 60_000).toISOString() : new Date().toISOString();
+    return json({ measuredAt, machines: [
       { machineId: 'server', name: 'This server', kind: 'server', source: 'local', reason: null, devices: admin ? devices : devices.map(reduced) },
       { machineId: 'local', name: 'Local engine', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
       { machineId: 'qa-m1', name: 'Garage box', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
@@ -815,10 +831,11 @@ http.createServer(async (req, res) => {
     // another machine serves (this engine does not list it: a save naming it is refused 400, like the server). QA_FAILED_LOAD=1 adds an installed model whose last
     // load failed (the server still lists and accepts it: only a missing file drops a model).
     const ROLE_IDS = ['fast', 'smart', 'code', 'creative', 'vision'];
-    // The names this engine lists: only a missing file drops a model. The system, sidecar and embedding models are listed but refused for every role with
+    // The names this engine lists: only a missing file drops a model. The system and embedding models are listed but refused for every role with
     // 400 "needs a chat model" (a second check, after the unknown-model one).
     const served = () => state.models.filter((x) => !x.missingFile).map((x) => x.name);
-    const notChat = (name) => { const x = state.models.find((m) => m.name === name); return !!x && (x.system === true || !!x.sidecarProtected || (x.labels || []).some((l) => /^(embedding|rerank)/i.test(l))); };
+    // The server's rule exactly (noevia-rs model_kind.rs `is_chat_generation_model`): the system model, the embed/rerank name pattern, or an embedding/reranking label; sidecarProtected does not decide it.
+    const notChat = (name) => { const x = state.models.find((m) => m.name === name); return !!x && (x.system === true || /embed|rerank/i.test(x.name) || (x.labels || []).some((l) => /^(embedding|embeddings|rerank|reranking|reranker)$/i.test(l))); };
     if (!state.autoRoles) {
       state.autoRoles = { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' };
       for (const r of String(process.env.QA_ROLE_GONE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = `Synthetic-Retired-${r}`;

@@ -46,10 +46,14 @@
      against the card (the legend swatch), and the two against each other (WCAG 1.4.11). A fixed share of the accent cannot do that on ten palettes
      (a bright accent leaves no room for a lighter neighbour), so the tones are taken from the preset's own text and card with a little of its accent in
      them: dark and true black use a mid tone and the text tone, light uses the text tone and a mid tone. Checked in
-     tests/client/v2-engine-seg-contrast.test.cjs for dark, light and true black across every curated preset (a Theme Studio palette is the person's
-     own pick and is not covered). The words next to a bar name each segment and the legend swatches differ in shape, so colour is never the only key. */
+     tests/client/v2-engine-seg-contrast.test.cjs for dark, light and true black across every curated preset. A Theme Studio palette is the person's own
+     pick of four colours, which these mixes cannot be promised to work for (text near the card, a mid-grey card): theme.ts sets --seg-model and --seg-kv
+     inline for it, worked out by src/v2/lib/seg-tones.ts (and --seg-track when the wash leaves no room for two tones); the same test measures a battery of
+     such palettes. --seg-track is the bar's unfilled part: the --field wash, unless Theme Studio sets it. The words next to a bar name each segment and
+     the legend swatches differ in shape, so colour is never the only key. */
   --seg-model: color-mix(in oklab, var(--accent) 10%, color-mix(in oklab, var(--text) 47.5%, var(--surface)));
   --seg-kv: var(--text);
+  --seg-track: var(--field);
 }
 
 [data-theme="light"] {
@@ -459,6 +463,7 @@
   --color-overlay: var(--overlay);
   --color-seg-model: var(--seg-model);
   --color-seg-kv: var(--seg-kv);
+  --color-seg-track: var(--seg-track);
 
   /* shadcn aliases, so generated primitives work unchanged */
   --color-background: var(--bg);

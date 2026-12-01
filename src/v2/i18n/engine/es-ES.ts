@@ -418,7 +418,7 @@ export const ES_ES_ENGINE: Record<EngineKey, string> = {
   "engine.live.sparkRange": "Mínima {min} · máxima {max}",
   "engine.live.stale": "Se muestra la última lectura. No se pudo leer la más reciente.",
   "engine.live.machines": "Máquinas",
-  "engine.live.machinesFailed": "No se pudieron leer las máquinas ahora.",
+  "engine.live.machinesFailed": "Lista de máquinas no disponible",
   "engine.live.machinesNone": "No hay máquinas configuradas.",
   "engine.live.mach.up": "En línea",
   "engine.live.mach.down": "Caída",
@@ -476,4 +476,9 @@ export const ES_ES_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (todo el chip)",
+  "engine.dev.memDisagree": "Las cifras no coinciden: {used} de {total}",
+  "engine.dev.age.s": "Actualizado hace {n} s",
+  "engine.dev.age.min": "Actualizado hace {n} min",
+  "engine.dev.age.h": "Actualizado hace {n} h",
+  "engine.dev.staleReading": "Lectura obsoleta. El servidor no ha enviado cifras nuevas últimamente.",
 };

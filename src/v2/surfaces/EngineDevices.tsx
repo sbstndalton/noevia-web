@@ -1,7 +1,8 @@
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
+import { cn } from '../lib/utils';
 import { formatBinaryBytes } from '../../shared/number-format';
 import {
-  fillPercent, hasMemoryLine, machineState, READOUT_ORDER,
+  hasMemoryLine, machineState, memoryFigure, READOUT_ORDER,
   type DeviceKind, type DeviceMachine, type DeviceReading, type ReadoutId,
 } from '../data/engine-devices-parse';
 import { activeLocale, useT } from '../i18n';
@@ -18,6 +19,10 @@ const KIND_KEY = {
 const READOUT_KEY = {
   util: 'engine.dev.util', temp: 'engine.dev.temp', power: 'engine.dev.power', clock: 'engine.dev.clock',
 } as const satisfies Record<ReadoutId, string>;
+/** A stale reading's bar fill: the same tone but a thin line instead of the full-height bar, so frozen figures never look live. It is muted by shape, not by
+ *  fading the tone (a faded tone fell under 3:1 against the track: tests/client/v2-engine-seg-contrast.test.cjs). */
+const FILL_FULL = 'h-full';
+const FILL_STALE = 'h-1';
 /** A processor and the RAM are named by what they are (the server's name for them is a bare "CPU" or "RAM"); other devices keep the server's own name. */
 const NAMED_BY_KIND: readonly DeviceKind[] = ['ram', 'cpu'];
 
@@ -27,28 +32,31 @@ function NotMeasured() {
 }
 
 /** A bar that fills to `pct` (0 to 100). It is a meter with its numbers in words, so the drawing is never the only way to read it. */
-function Meter({ label, pct, valueText }: { label: string; pct: number; valueText: string }) {
+function Meter({ label, pct, valueText, stale }: { label: string; pct: number; valueText: string; /** The reading is old: the fill is drawn muted (the numbers beside it stay in full strength). */ stale: boolean }) {
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-valuetext={valueText} data-meter className="h-2.5 w-full overflow-hidden rounded-full bg-field">
-      <span className="block h-full rounded-full bg-seg-model" style={{ width: `${pct}%` }} />
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-valuetext={valueText} data-meter {...(stale ? { 'data-stale': 'true' } : {})} className="flex h-2.5 w-full items-center overflow-hidden rounded-full bg-seg-track">
+      <span className={cn('block rounded-full bg-seg-model', stale ? FILL_STALE : FILL_FULL)} style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-function Memory({ d, title }: { d: DeviceReading; title: string }) {
+function Memory({ d, title, stale }: { d: DeviceReading; title: string; stale: boolean }) {
   const t = useT();
   const locale = activeLocale();
   const total = d.memTotalBytes, used = d.memUsedBytes;
-  const pct = fillPercent(used, total);
+  // The bar is capped at full; the words never are: they carry the real ratio, or say plainly that the figures disagree (more used than there is).
+  const fig = memoryFigure(used, total);
   const bytes = (n: number) => formatBinaryBytes(n, locale);
-  const usedText = used != null && total != null && pct != null
-    ? t('engine.dev.memText', { used: bytes(used), total: bytes(total), pct: formatPct(pct, locale, pct > 0 && pct < 10 ? 1 : 0) })
+  const usedText = used != null && total != null && fig
+    ? fig.disagree
+      ? t('engine.dev.memDisagree', { used: bytes(used), total: bytes(total) })
+      : t('engine.dev.memText', { used: bytes(used), total: bytes(total), pct: formatPct(fig.ratioPct, locale, fig.ratioPct > 0 && fig.ratioPct < 10 ? 1 : 0) })
     : null;
   return (
     <div data-row="memory" className="flex w-full flex-col gap-1">
       <dt className="text-xs text-fg-muted">{t('engine.dev.mem')}</dt>
       <dd className="flex flex-col gap-1.5">
-        {pct != null && usedText && <Meter label={t('engine.dev.memAria', { device: title })} pct={pct} valueText={usedText} />}
+        {fig && usedText && <Meter label={t('engine.dev.memAria', { device: title })} pct={fig.barPct} valueText={usedText} stale={stale} />}
         <span className="text-sm tabular-nums text-fg">
           {usedText ?? (total != null ? t('engine.dev.memTotalOnly', { total: bytes(total) }) : used != null ? t('engine.dev.memUsedOnly', { used: bytes(used) }) : <NotMeasured />)}
         </span>
@@ -73,7 +81,7 @@ function readoutText(id: ReadoutId, value: number, d: DeviceReading, t: ReturnTy
   }
 }
 
-function DeviceView({ d }: { d: DeviceReading }) {
+function DeviceView({ d, stale }: { d: DeviceReading; stale: boolean }) {
   const t = useT();
   const kind = t(KIND_KEY[d.kind]);
   const byKind = NAMED_BY_KIND.includes(d.kind);
@@ -89,7 +97,7 @@ function DeviceView({ d }: { d: DeviceReading }) {
         {!byKind && d.name && <span className="shrink-0 text-xs text-fg-muted">{kind}</span>}
       </div>
       <dl className="flex flex-wrap gap-x-5 gap-y-2">
-        {hasMemoryLine(d) && <Memory d={d} title={title} />}
+        {hasMemoryLine(d) && <Memory d={d} title={title} stale={stale} />}
         {named.map((id) => {
           const value = d.readouts[id];
           return (
@@ -105,14 +113,14 @@ function DeviceView({ d }: { d: DeviceReading }) {
 }
 
 /** The devices part of a machine's card. `machine` is what the server said about that machine's devices. */
-export function DeviceSection({ machine, name }: { machine: DeviceMachine; name: string }) {
+export function DeviceSection({ machine, name, stale = false }: { machine: DeviceMachine; name: string; /** The reading is older than the stale limit: bars are muted. */ stale?: boolean }) {
   const t = useT();
   const state = machineState(machine);
   return (
-    <section data-devices={state} aria-label={t('engine.dev.regionAria', { machine: name })} className="flex flex-col gap-1.5">
+    <section data-devices={state} {...(stale ? { 'data-stale': 'true' } : {})} aria-label={t('engine.dev.regionAria', { machine: name })} className="flex flex-col gap-1.5">
       <h3 className="text-xs font-medium text-fg-muted">{t('engine.dev.title')}</h3>
       {state === 'devices'
-        ? <ul className="flex flex-col gap-4">{machine.devices.map((d) => <DeviceView key={d.id} d={d} />)}</ul>
+        ? <ul className="flex flex-col gap-4">{machine.devices.map((d) => <DeviceView key={d.id} d={d} stale={stale} />)}</ul>
         : state === 'noReadings'
           ? <div className="flex flex-col gap-0.5"><p data-no-readings className="text-sm text-fg-muted">{t('engine.dev.none')}</p><p className="text-xs text-fg-muted">{t('engine.dev.noneWhy')}</p></div>
           : <p className="text-sm text-fg-muted">{t('engine.dev.empty')}</p>}
@@ -121,14 +129,14 @@ export function DeviceSection({ machine, name }: { machine: DeviceMachine; name:
 }
 
 /** The card for the computer this app runs on: its own readings, named as this server, with a line saying chat models may run elsewhere. */
-export function ServerCard({ machine }: { machine: DeviceMachine }) {
+export function ServerCard({ machine, stale = false }: { machine: DeviceMachine; stale?: boolean }) {
   const t = useT();
   const name = t('engine.dev.thisServer');
   return (
     <Card data-device-card="server">
       <CardHeader><CardTitle>{name}</CardTitle></CardHeader>
       <p className="text-xs text-fg-muted">{t('engine.dev.serverNote')}</p>
-      <DeviceSection machine={machine} name={name} />
+      <DeviceSection machine={machine} name={name} stale={stale} />
     </Card>
   );
 }

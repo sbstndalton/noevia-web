@@ -359,4 +359,10 @@ export const FR_FR_CHAT: Record<ChatKey, string> = {
   "chat.model.effortLoadError": "Impossible de charger l’effort. Fermez et rouvrez pour réessayer.",
   "chat.approval.sendFailed": "Impossible d’envoyer la décision",
   "chat.routing.decideError": "Impossible d’envoyer votre choix. Réessayez.",
+  "chat.route.fallback.label": "Modèles remplacés",
+  "chat.route.fallback.modelGone": "Le rôle {role} a utilisé {now}, car {was} n’est plus installé.",
+  "chat.route.fallback.general": "Le rôle {role} a utilisé {now} au lieu de {was}.",
+  "chat.route.fallback.choose": "Choisir les modèles",
+  "chat.failure.rolesStale": "Auto ne peut pas répondre : {roles} utilisent des modèles qui ne sont plus installés.",
+  "chat.failure.rolesStaleUnnamed": "Auto ne peut pas répondre : les modèles enregistrés ne sont plus installés.",
 };

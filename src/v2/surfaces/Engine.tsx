@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { plainError } from '../lib/errors';
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Download, Loader2, Pause, TriangleAlert, X } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -18,7 +18,7 @@ import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { fetchAutoRoles, fetchInstalledModels, fetchUsage, setAutoRoles } from '../../shared/api';
 import { invalidateModelReads } from '../../shared/model-reads';
 import { ShellContext } from '../shell/shell-context';
-import { buildRolesBody, canHoldRole, parseRolesReply, type RoleId, type RolesPlan, type RolesReply } from '../lib/auto-roles';
+import { buildRolesBody, offeredForRole, parseRolesReply, type RoleId, type RolesPlan, type RolesReply } from '../lib/auto-roles';
 import { fetchMachines, type MachineServiceId, type MachinesView } from '../../shared/machines-api';
 import type { InstalledModel, UsageSummary } from '../../shared/types';
 import type { AutoRoles } from '../../shared/api';
@@ -94,6 +94,7 @@ function RolePicker({ model, roles, onSaved }: { model: EngineModel; roles: Auto
   const [role, setRole] = useState<ChatRole>('smart');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Notice | null>(null);
+  const messageId = useId();
   // The lists the warning is judged on: read when the row opens (and again whenever the roles change), and fresh again at Set role.
   const [lists, setLists] = useState<PickerLists | null>(null);
   useEffect(() => {
@@ -104,6 +105,8 @@ function RolePicker({ model, roles, onSaved }: { model: EngineModel; roles: Auto
   if (!roles) return null;
   const held = rolesOf(roles, model.name);
   const verdict = lists ? judgePicker(lists, role, model.name, t) : null;
+  const message = verdict?.block ?? verdict?.warn ?? null;
+  const unavailable = busy || held.includes(role) || !!verdict?.block;
   const save = async () => {
     if (busy) return;
     setBusy(true); setNote(null);
@@ -133,12 +136,17 @@ function RolePicker({ model, roles, onSaved }: { model: EngineModel; roles: Auto
             {CHAT_ROLES.map((r) => <option key={r} value={r}>{t(ROLE_KEY[r])}{roles[r] && roles[r] !== model.name ? ` · ${t('engine.row.nowModel', { model: roles[r]! })}` : ''}</option>)}
           </select>
         </label>
-        <Button variant="outline" disabled={busy || held.includes(role) || !!verdict?.block} onClick={() => void save()}>{busy ? t('common.saving') : t('engine.row.setRole')}</Button>
+        {/* aria-disabled, not disabled: a disabled button that has focus drops it to the page (the person pressed it, or the reason appeared under it).
+            aria-disabled keeps it focusable and announced as dimmed, with the same look, and the reason is linked with aria-describedby. */}
+        <Button variant="outline" aria-disabled={unavailable || undefined} aria-describedby={message ? messageId : undefined}
+          className="aria-disabled:pointer-events-none aria-disabled:opacity-50" onClick={() => { if (!unavailable) void save(); }}>
+          {busy ? t('common.saving') : t('engine.row.setRole')}
+        </Button>
       </div>
       {(verdict?.block || verdict?.warn) && (
         <div className="flex min-w-0 items-start gap-2 text-xs text-fg">
           <TriangleAlert aria-hidden className={cn('mt-0.5 size-4 shrink-0', verdict.block ? 'text-danger' : 'text-fg-muted')} strokeWidth={2} />
-          <p role={verdict.block ? 'alert' : 'status'} className="min-w-0 break-words">{verdict.block ?? verdict.warn}</p>
+          <p id={messageId} role={verdict.block ? 'alert' : 'status'} className="min-w-0 break-words">{verdict.block ?? verdict.warn}</p>
         </div>
       )}
       {verdict?.block && verdict.toSettings && openSettings && <Button variant="outline" size="sm" className="min-h-touch self-start" onClick={() => openSettings('Engine')}>{t('engine.row.openRoles')}</Button>}
@@ -154,7 +162,7 @@ function ModelRow({ model, roles, admin, open, onToggle, onChanged, onNotice }: 
   const held = rolesOf(roles, model.name);
   const panel = `v2-model-${model.name.replace(/[^A-Za-z0-9_-]/g, '_')}`;
   const meta = model.missingFile && model.sizeGB == null ? t('engine.st.notFound') : [gb(model.sizeGB), model.maxContext != null ? t('engine.row.context', { n: ctxLabel(model.maxContext) }) : null].filter(Boolean).join(' · ');
-  const canHold = canHoldRole(model); // a chat model the engine lists: the server refuses a system, sidecar or embedding model for every role
+  const canHold = offeredForRole(model); // a chat model by the server's rule (not a system, embedding or reranking model) whose file is here and that this engine runs
   return (
     <li data-model={model.name} className="rounded-lg bg-field">
       <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle}
