@@ -229,5 +229,6 @@ export const EN_GB_ENGINE = {
   "engine.rel.notNow": "Not now",
   "engine.rel.applying": "Applying…",
   "engine.rel.unloadAndApply": "Unload and apply",
+  "engine.tel.failed": "Could not read engine status. Trying again every 15 seconds.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

@@ -230,4 +230,5 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.rel.notNow": "Niet nu",
   "engine.rel.applying": "Wordt toegepast…",
   "engine.rel.unloadAndApply": "Ontladen en toepassen",
+  "engine.tel.failed": "Motorstatus kon niet worden gelezen. Opnieuw proberen elke 15 seconden.",
 };

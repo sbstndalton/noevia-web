@@ -230,4 +230,5 @@ export const IT_IT_ENGINE: Record<EngineKey, string> = {
   "engine.rel.notNow": "Non ora",
   "engine.rel.applying": "Applicazione…",
   "engine.rel.unloadAndApply": "Scarica e applica",
+  "engine.tel.failed": "Impossibile leggere lo stato del motore. Nuovo tentativo ogni 15 secondi.",
 };

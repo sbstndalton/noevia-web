@@ -230,4 +230,5 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.rel.notNow": "Inte nu",
   "engine.rel.applying": "Tillämpar …",
   "engine.rel.unloadAndApply": "Lasta ur och tillämpa",
+  "engine.tel.failed": "Motorstatus kunde inte läsas. Försöker igen var 15:e sekund.",
 };

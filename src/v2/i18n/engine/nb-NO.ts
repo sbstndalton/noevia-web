@@ -230,4 +230,5 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.rel.notNow": "Ikke nå",
   "engine.rel.applying": "Tar i bruk …",
   "engine.rel.unloadAndApply": "Last ut og bruk",
+  "engine.tel.failed": "Kunne ikke lese motorstatus. Prøver igjen hvert 15. sekund.",
 };

@@ -40,7 +40,7 @@ export const IT_IT_SHELL: Record<ShellKey, string> = {
   "shell.nav.agents": "Agenti",
   "shell.nav.main": "Principale",
   "shell.sheetDescription": "Cronologia e progetti",
-  "shell.moreDescription": "Spazi, colleghi, motore, impostazioni e account",
+  "shell.moreDescription": "Progetti, spazi, colleghi, motore, impostazioni e account",
   "shell.notice.spaces": "Gli spazi non sono disponibili su questo Noevia. Ti trovi nella pagina della chat.",
   "shell.notice.coworkers": "I colleghi non sono disponibili su questo Noevia. Ti trovi nella pagina della chat.",
   "rail.dailyBrief": "Riepilogo giornaliero",
@@ -106,4 +106,9 @@ export const IT_IT_SHELL: Record<ShellKey, string> = {
   "shell.workspace.loadFailed": "Non è stato possibile caricare le tue chat.",
   "shell.workspace.changeFailed": "La modifica non è stata salvata.",
   "shell.activeTaskStatusFailed": "Al momento non è stato possibile caricare lo stato delle attività di codice.",
+  "shell.workspace.listsNotLoaded": "Le tue chat non sono ancora caricate, quindi questa modifica non è stata salvata.",
+  "shell.more.workspace": "Area di lavoro",
+  "shell.more.app": "App",
+  "shell.signOutFailed": "Non è stato possibile uscire. Riprova.",
+  "rail.searchChatsFailed": "Impossibile cercare nelle chat. Riprova.",
 };
