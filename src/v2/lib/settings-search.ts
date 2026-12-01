@@ -11,7 +11,8 @@ export const SETTINGS_KEYWORDS: Record<string, string> = {
   Layout: 'sidebar rail order sections hide show density compact inspector home suggestions workspace',
   Account: 'profile name display password passkey fingerprint sign out sessions login security devices notifications enter send key diary',
   Devices: 'app password passwords obsidian webdav sync connect device native apps phone files',
-  Assistant: 'style tone length custom instructions emoji headings lists language reply personalisation personalization',
+  // The page's id stays "Assistant" (its address, `#/settings/assistant`); its visible name is "Response style" (#187), so "assistant" stays a task word.
+  Assistant: 'response style assistant answer style tone length custom instructions emoji headings lists language reply personalisation personalization',
   Memory: 'remember forget facts clear delete project memory lines',
   Integrations: 'google drive nextcloud storage webdav s3 chatgpt openai provider providers api key connectors connect tools permissions cloud',
   Privacy: 'cloud local routing sensitive tags organising organizing mirror diary thinking reasoning',

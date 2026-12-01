@@ -30,7 +30,7 @@ export const NB_NO_SHELL: Record<ShellKey, string> = {
   "settingsPage.appearance": "Utseende",
   "settingsPage.layout": "Oppsett",
   "settingsPage.account": "Konto",
-  "settingsPage.assistant": "Assistent",
+  "settingsPage.assistant": "Svarstil",
   "settingsPage.memory": "Minne",
   "settingsPage.engine": "Motor",
   "settingsPage.features": "Funksjoner",

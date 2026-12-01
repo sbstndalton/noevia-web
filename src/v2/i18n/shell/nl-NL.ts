@@ -30,7 +30,7 @@ export const NL_NL_SHELL: Record<ShellKey, string> = {
   "settingsPage.appearance": "Weergave",
   "settingsPage.layout": "Indeling",
   "settingsPage.account": "Account",
-  "settingsPage.assistant": "Assistent",
+  "settingsPage.assistant": "Antwoordstijl",
   "settingsPage.memory": "Geheugen",
   "settingsPage.engine": "Engine",
   "settingsPage.features": "Functies",

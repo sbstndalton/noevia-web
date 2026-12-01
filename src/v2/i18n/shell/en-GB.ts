@@ -29,7 +29,7 @@ export const EN_GB_SHELL = {
   "settingsPage.appearance": "Appearance",
   "settingsPage.layout": "Layout",
   "settingsPage.account": "Account",
-  "settingsPage.assistant": "Assistant",
+  "settingsPage.assistant": "Response style",
   "settingsPage.memory": "Memory",
   "settingsPage.engine": "Engine",
   "settingsPage.features": "Features",
