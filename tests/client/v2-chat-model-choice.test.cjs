@@ -202,7 +202,7 @@ test('a saved chat on a model: the chip and the checked row come back after a re
   });
 });
 
-test('a chat saved on Auto reads as Auto after a reload; a stored model that is no longer installed shows plainly and Auto can be chosen again', async () => {
+test('a chat saved on Auto reads as Auto after a reload; a stored model that is no longer installed reads as Auto and Auto can be chosen again', async () => {
   const w = world({ free: [{ id: 'c1', title: 'Dinners', updatedAt: 5, createdAt: 1, routing: 'auto' }, { id: 'c2', title: 'Old pick', updatedAt: 4, createdAt: 1, routing: 'manual', model: 'Synthetic-Gone-Z' }] });
   await withDom(server, { hash: '#/chat/c1', handler: w.handler }, async (d) => {
     await screen(d);
@@ -212,7 +212,7 @@ test('a chat saved on Auto reads as Auto after a reload; a stored model that is 
   });
   await withDom(server, { hash: '#/chat/c2', handler: w.handler }, async (d) => {
     await screen(d);
-    assert.equal(chip(d).getAttribute('aria-label'), 'Model Synthetic-Gone-Z', 'the stored name, plainly');
+    assert.equal(chip(d).getAttribute('aria-label'), 'Model Auto', 'a model that is no longer installed reads as Auto: the server answers it with Auto (#223 R2)');
     await openList(d);
     assert.deepEqual(rows(d).map((r) => r.getAttribute('aria-checked')), ['false', 'false', 'false'], 'no listed model is marked');
     await d.click(rowNamed(d, 'Auto'));

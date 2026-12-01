@@ -371,6 +371,10 @@ export const ES_ES_CHAT: Record<ChatKey, string> = {
   "chat.route.fallback.modelGone": "El rol {role} usó {now} porque {was} ya no está instalado.",
   "chat.route.fallback.general": "El rol {role} usó {now} en lugar de {was}.",
   "chat.route.fallback.choose": "Elegir modelos",
+  "chat.route.fallback.chatModelGone": "Este chat usó {now} porque {was} ya no está instalado.",
+  "chat.route.fallback.chatGeneral": "Este chat usó {now} en lugar de {was}.",
+  "chat.failure.useAuto": "Usar Auto",
+  "chat.failure.useProjectDefault": "Usar el valor del proyecto",
   "chat.failure.rolesStale": "Auto no puede responder: {roles} usan modelos que ya no están instalados.",
   "chat.failure.rolesStaleUnnamed": "Auto no puede responder: los modelos guardados ya no están instalados.",
 };

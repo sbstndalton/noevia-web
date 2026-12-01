@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { fetchProviders } from '../../shared/api';
+import type { Project } from '../../shared/types';
+import { modelSource } from '../lib/model-pick';
 import { choiceOf, clearedFields, metaFields, sameChoice, type ChatModelChoice } from '../lib/chat-model-choice';
 import { useFeature } from './features';
 import { useWorkspace, type ChatRow } from './workspace';
@@ -27,4 +30,22 @@ export function useChatModelChoice(chatId: string, row: ChatRow | null, ready: b
     if (row && choiceOf(row)) void patchChat(row, clearedFields()).catch(() => undefined);
   }, [chatId, patchChat, row]);
   return { enabled, choice, choose, clear };
+}
+
+/** #223 Whether the project's models are this server's own. The chat's own list is the local installed models, and the server refuses (409 `chat_model_deferred`) a
+ *  choice on a project that runs on a cloud service, a hosted one or another machine, so the "This chat" choice is offered only where the project is local.
+ *  No project, or one on the built-in provider, is local at once; any other provider is looked up, and until that is known (or when it fails) the answer is no. */
+export function useProjectIsLocal(project: Pick<Project, 'provider'> | null): boolean {
+  const plain = !project || !project.provider || project.provider === 'lemonade';
+  const providerId = plain ? '' : (project?.provider ?? '');
+  const [known, setKnown] = useState<{ id: string; local: boolean } | null>(null);
+  useEffect(() => {
+    if (!providerId) return;
+    let live = true;
+    fetchProviders()
+      .then((r) => { const p = (r.providers ?? []).find((x) => x.id === providerId); if (live) setKnown({ id: providerId, local: !!p && modelSource(p) === 'local' }); })
+      .catch(() => { if (live) setKnown({ id: providerId, local: false }); });
+    return () => { live = false; };
+  }, [providerId]);
+  return plain || (known?.id === providerId && known.local);
 }

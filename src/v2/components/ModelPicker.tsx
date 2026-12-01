@@ -241,9 +241,22 @@ export function ModelPicker({ project = null, chatModel, className }: { project?
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const perChat = !project && !!chatModel;
+  // #223: a model the chat holds that is no longer installed is answered with Auto by the server, so the chip reads Auto (not a name that cannot answer).
+  const held = chatModel?.choice ?? null;
+  const [installedNames, setInstalledNames] = useState<string[] | null>(null);
+  const heldModel = held?.routing === 'manual' ? held.model : '';
+  useEffect(() => {
+    if (!heldModel) return;
+    let live = true;
+    // Every installed row counts (a model hidden from the list because it cannot answer a chat is still installed: it keeps its name); a failed read changes nothing.
+    fetchInstalledModels().then((rows) => { if (live) setInstalledNames(rows.map((m) => m.name)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [heldModel]);
+  const heldGone = !!heldModel && installedNames !== null && !installedNames.includes(heldModel);
+  const shown = heldGone ? { routing: 'auto' as const } : held;
   // A project chat that holds its own choice shows it, flagged as "this chat"; one that holds none shows what its project resolves to, as before.
-  const own = !!project && !!chatModel?.choice;
-  const name = perChat || own ? chipName(chatModel?.choice ?? null, t('chat.model.auto'), modelDisplayName)
+  const own = !!project && !!shown;
+  const name = perChat || own ? chipName(shown, t('chat.model.auto'), modelDisplayName)
     : project && project.routing === 'manual' && project.model ? modelDisplayName(project.model) : t('chat.model.auto');
   const effort = project?.reasoningEffort === 'low' ? t('chat.model.effort.low') : project?.reasoningEffort === 'high' ? t('chat.model.effort.high') : '';
   const label = own ? (effort ? t('chat.model.ariaThisChatEffort', { name, effort }) : t('chat.model.ariaThisChat', { name }))

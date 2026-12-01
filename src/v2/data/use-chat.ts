@@ -10,7 +10,7 @@ import { declinedNames, editBase, modelHistory, rerunBase } from '../../shared/a
 import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../shared/chat-title';
 import { STOPPED_SENDER, CODE_TASK_SENDER } from '../../shared/chat-labels';
 import { WIRE_CODE_TASK_MODE } from '../../shared/legacy-wire-names';
-import { codeTaskStartFailure, failedReply, failureCopy } from '../../shared/failure-copy';
+import { codeTaskStartFailure, failedReply, failureCopy, isChatModelRefusal } from '../../shared/failure-copy';
 import { startFailureText } from '../lib/task-start-failure';
 import { t as sharedT } from '../../shared/i18n';
 import '../i18n/chat';
@@ -288,7 +288,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
         } else {
           // #3505: the 409 `auto_roles_stale` (every Automatic role names a model that is gone) is worded here, in the interface language, with a way to the roles.
           const stale = staleRolesOf(err);
-          patchReply(replyId, (m) => (stale ? failedReply(m, staleRolesSentence(stale.missing), 'auto-roles') : failedReply(m, failureCopy(err, sharedT, Boolean(m.content.trim())))));
+          patchReply(replyId, (m) => (stale ? failedReply(m, staleRolesSentence(stale.missing), 'auto-roles') : failedReply(m, failureCopy(err, sharedT, Boolean(m.content.trim())), isChatModelRefusal(err) && choiceRef.current ? 'chat-model' : undefined)));
           notifyIfAway(t('chat.notify.failedTitle'), t('chat.notify.failedBody'), `reply-${chatId}`, 'replyFinished');
         }
       }

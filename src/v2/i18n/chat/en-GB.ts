@@ -370,6 +370,10 @@ export const EN_GB_CHAT = {
   "chat.route.fallback.modelGone": "The {role} role used {now} because {was} is no longer installed.",
   "chat.route.fallback.general": "The {role} role used {now} instead of {was}.",
   "chat.route.fallback.choose": "Choose models",
+  "chat.route.fallback.chatModelGone": "This chat used {now} because {was} is no longer installed.",
+  "chat.route.fallback.chatGeneral": "This chat used {now} instead of {was}.",
+  "chat.failure.useAuto": "Use Auto",
+  "chat.failure.useProjectDefault": "Use the project default",
   "chat.failure.rolesStale": "Auto can’t answer: {roles} use models that are no longer installed.",
   "chat.failure.rolesStaleUnnamed": "Auto can’t answer: its saved models are no longer installed.",
 };
