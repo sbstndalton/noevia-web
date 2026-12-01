@@ -42,6 +42,14 @@
   --field-hover: color-mix(in oklab, var(--text) 11%, transparent);
   --shadow-raised: 0 2px 8px #0000001f;
   --shadow-overlay: 0 4px 12px #00000066, 0 16px 40px #00000080;
+  /* Engine Live bars (stacked memory segments): two tones, never an outline. Each must reach 3:1 against the track (the --field wash over the card) and
+     against the card (the legend swatch), and the two against each other (WCAG 1.4.11). A fixed share of the accent cannot do that on ten palettes
+     (a bright accent leaves no room for a lighter neighbour), so the tones are taken from the preset's own text and card with a little of its accent in
+     them: dark and true black use a mid tone and the text tone, light uses the text tone and a mid tone. Checked in
+     tests/client/v2-engine-seg-contrast.test.cjs for dark, light and true black across every curated preset (a Theme Studio palette is the person's
+     own pick and is not covered). The words next to a bar name each segment and the legend swatches differ in shape, so colour is never the only key. */
+  --seg-model: color-mix(in oklab, var(--accent) 10%, color-mix(in oklab, var(--text) 47.5%, var(--surface)));
+  --seg-kv: var(--text);
 }
 
 [data-theme="light"] {
@@ -68,6 +76,8 @@
   --field-hover: color-mix(in oklab, var(--text) 9%, transparent);
   --shadow-raised: 0 1px 4px #0000000f;
   --shadow-overlay: 0 4px 12px #0000001a, 0 16px 40px #0000001f;
+  --seg-model: color-mix(in oklab, var(--accent) 10%, var(--text));
+  --seg-kv: color-mix(in oklab, var(--accent) 10%, color-mix(in oklab, var(--text) 52.5%, var(--surface)));
 }
 
 /* Curated presets. "burgundy" (the default) is the two blocks above. Contrast floors for every block
@@ -447,6 +457,8 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-overlay: var(--overlay);
+  --color-seg-model: var(--seg-model);
+  --color-seg-kv: var(--seg-kv);
 
   /* shadcn aliases, so generated primitives work unchanged */
   --color-background: var(--bg);

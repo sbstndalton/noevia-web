@@ -1,7 +1,8 @@
 'use strict';
 // Settings > Models & routing > Automatic roles (#3505). jsdom through Vite SSR with stub routes for GET/PUT /api/auto-roles and the
-// installed-model list. The stub PUT checks like the server: Fast and Smart are required, and ONE model the engine does not serve
-// refuses the WHOLE save. Model names are synthetic. jsdom has no layout: the pictures are checked in a real browser (see the PR).
+// installed-model list. The stub PUT checks like the server (noevia-rs auto_roles_routes.rs `prepared`): Fast and Smart are required, and ONE model
+// this engine does not list refuses the WHOLE save with 400 (a model another machine serves is not in its list; a model whose last load failed is).
+// Model names are synthetic. jsdom has no layout: the pictures are checked in a real browser (see the PR).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -19,30 +20,40 @@ const A = 'Synthetic-Chat-A';
 const B = 'Synthetic-Chat-B';
 const V = 'Synthetic-Vision-C';
 const row = (name, extra = {}) => ({ name, sizeGB: 8, loaded: false, labels: [], maxContext: 32768, suggested: false, ...extra });
+const FLAKY = 'Synthetic-Flaky-7B';
 const MODELS = [
   row(A, { loaded: true }), row(B), row(V, { labels: ['vision'] }),
   row('Synthetic-Embed', { labels: ['embedding'], sidecarProtected: true }),
   row('Synthetic-Gone-3B', { missingFile: true, failed: true, sizeGB: null }),
 ];
-const SERVED = [A, B, V];
+const FLAKY_ROW = row(FLAKY, { failed: true });
+const SYSTEM_ROW = row('Synthetic-System-1B', { system: true });
 const FIVE = ['fast', 'smart', 'code', 'creative', 'vision'];
 
-/** A stub of the two routes, with the server's save rules. `fail` makes the PUT answer 409 with the server's own English sentence. */
-function stub({ roles, machineModels = [], fail = false, status = 409 }) {
-  const st = { roles: { ...roles }, puts: [] };
+/** A stub of the two routes, with the server's save rules. `fail` makes the PUT answer with the server's own English sentence. `models` is the installed list;
+ *  `machineModels` the models other machines serve (they are NOT in this engine's list). `st.moveToMachine(model, machine, roles)` takes a model off this engine and
+ *  gives it to a machine, as another change would while the page is open. `st.removed` holds models gone from this engine. */
+function stub({ roles, machineModels = [], fail = false, status = 400, models = MODELS }) {
+  const st = { roles: { ...roles }, puts: [], machineModels: [...machineModels], removed: new Set(), gets: 0 };
+  st.moveToMachine = (model, machine, forRoles) => { st.removed.add(model); st.machineModels.push({ model, machine: { id: 'm1', name: machine }, roles: forRoles }); };
+  const installed = () => models.filter((m) => !st.removed.has(m.name));
+  // The names this engine lists: a missing file drops a model, a failed load does not; the system and sidecar models are not chat models.
+  const served = () => installed().filter((m) => !m.missingFile && !m.sidecarProtected && !m.system && !m.labels.some((l) => /^(embedding|rerank)/i.test(l))).map((m) => m.name);
   const handler = (rel, method, body) => {
-    if (rel === '/api/models/installed') return MODELS;
+    if (rel === '/api/models/installed') return installed();
     if (rel === '/api/auto-roles' && method === 'GET') {
-      const missing = FIVE.filter((r) => st.roles[r] && !SERVED.includes(st.roles[r]) && !machineModels.some((m) => m.model === st.roles[r])).map((r) => ({ role: r, model: st.roles[r] }));
-      return { configured: true, roles: st.roles, missing, machineModels, somethingNew: { ignored: true } };
+      st.gets += 1;
+      const machineRoles = st.machineModels.flatMap((m) => m.roles);
+      const missing = FIVE.filter((r) => st.roles[r] && !machineRoles.includes(r) && !served().includes(st.roles[r])).map((r) => ({ role: r, model: st.roles[r] }));
+      return { configured: true, roles: st.roles, missing, machineModels: st.machineModels, somethingNew: { ignored: true } };
     }
     if (rel === '/api/auto-roles' && method === 'PUT') {
       st.puts.push(body);
       if (fail) return json({ error: 'unknown model(s): Secret-Server-Text' }, status);
       if (!body.fast || !body.smart) return json({ error: 'both fast and smart model names are required' }, 400);
       const names = FIVE.map((r) => body[r]).filter(Boolean);
-      const unknown = names.filter((n) => !SERVED.includes(n) && !machineModels.some((m) => m.model === n));
-      if (unknown.length) return json({ error: `unknown model(s): ${unknown.join(', ')}` }, 409);
+      const unknown = names.filter((n) => !served().includes(n));
+      if (unknown.length) return json({ error: `unknown model(s): ${unknown.join(', ')}` }, 400);
       st.roles = Object.fromEntries(FIVE.filter((r) => body[r]).map((r) => [r, body[r]]));
       return { configured: true, roles: st.roles };
     }
@@ -128,7 +139,7 @@ test('MIXED: two roles gone and one fine: one Save sends ONE PUT that replaces t
     await h.click(useBtn(h, B, 'Smart')); // Smart borrows from the nearest role that still works: Code is gone, so Creative (Synthetic-Chat-B)
     const smartPick = select(h, 'smart').value;
     assert.equal(smartPick, B);
-    assert.ok(SERVED.includes(smartPick), 'an installed model');
+    assert.ok([A, B, V].includes(smartPick), 'an installed model');
     assert.ok(!button(h, 'Save roles').disabled, 'every required role has a model');
     assert.equal(h.qa('[data-role="code"] svg[aria-hidden="true"]').length, 1, 'Code is still gone: it is cleared by Save, not left to fail the save');
     await h.click(button(h, 'Save roles'));
@@ -236,18 +247,191 @@ test('Reset puts the saved values back and Save goes quiet again', async () => {
   });
 });
 
-test('a role another machine serves is shown read-only and sent back unchanged, never called gone', async () => {
-  const remote = 'Synthetic-Remote-70B';
-  const { st, handler } = stub({ roles: { fast: A, smart: remote, code: 'Synthetic-Retired-Code' }, machineModels: [{ model: remote, machine: { id: 'm1', name: 'Synthetic machine' }, roles: ['smart'] }] });
+const REMOTE = 'Synthetic-Remote-70B';
+const machineWorld = (extra = {}) => stub({ roles: { fast: A, smart: REMOTE, ...extra.roles }, machineModels: [{ model: REMOTE, machine: { id: 'm1', name: 'Synthetic machine' }, roles: ['smart', ...(extra.machineRoles || [])] }] });
+
+test('R1: the stub refuses a role another machine serves with 400, like the server (its model is not in this engine’s list)', async () => {
+  const { st, handler } = machineWorld();
+  const res = await handler('/api/auto-roles', 'PUT', { fast: A, smart: REMOTE });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /unknown model\(s\): Synthetic-Remote-70B/);
+  assert.equal(st.puts.length, 1);
+  assert.equal((await handler('/api/auto-roles', 'PUT', { fast: A, smart: B })).status, undefined, 'a listed model is accepted');
+});
+
+test('R1: a required role another machine serves is named plainly, offers an installed model, and blocks Save until it is replaced; it is never sent as it is', async () => {
+  const { st, handler } = machineWorld();
   await withDom(server, { handler }, async (h) => {
     await open(h);
-    assert.ok(select(h, 'smart').disabled);
-    assert.equal(select(h, 'smart').value, remote);
-    assert.match(h.q('[data-role="smart"]').textContent, /Runs on Synthetic machine; kept as it is\./);
-    assert.equal(h.qa('[data-role="smart"] svg[aria-hidden="true"]').length, 0);
+    const rowEl = h.q('[data-role="smart"]');
+    assert.ok(!select(h, 'smart').disabled, 'the person can replace it');
+    assert.match(rowEl.textContent, /Another machine\./, 'a word, not only a colour');
+    assert.match(rowEl.textContent, /Smart uses Synthetic-Remote-70B, which Synthetic machine serves\. Only models installed on this machine can be saved here\. Choose another model to save\./);
+    assert.ok(!/not installed any more/.test(rowEl.textContent), 'it is not called gone');
+    assert.deepEqual(optionTexts(select(h, 'smart')).slice(0, 1), ['Synthetic-Remote-70B (on Synthetic machine)']);
+    assert.ok(rowEl.querySelector('svg[aria-hidden="true"]'));
+    assert.equal(select(h, 'smart').getAttribute('aria-invalid'), 'true');
+    assert.ok(button(h, 'Save roles').disabled);
+    assert.match(h.text(), /Choose a model for these roles before saving: Smart\./);
+    await h.click(button(h, 'Save roles'));
+    assert.equal(st.puts.length, 0, 'nothing is sent that the server would refuse');
+    await h.click(useBtn(h, A, 'Smart'));
+    assert.equal(select(h, 'smart').value, A);
+    assert.ok(!button(h, 'Save roles').disabled);
     await h.click(button(h, 'Save roles'));
     await h.settle();
-    assert.deepEqual(st.puts[0], { fast: A, smart: remote, code: '', creative: '', vision: '' });
+    assert.deepEqual(st.puts, [{ fast: A, smart: A, code: '', creative: '', vision: '' }]);
+    assert.match(h.text(), /Roles saved\./);
+  });
+});
+
+test('R1: an optional role another machine serves is sent empty (the server takes an empty name), and the row says so before Save', async () => {
+  const { st, handler } = stub({ roles: { fast: A, smart: B, code: REMOTE }, machineModels: [{ model: REMOTE, machine: { id: 'm1', name: 'Synthetic machine' }, roles: ['code'] }] });
+  await withDom(server, { handler }, async (h) => {
+    await open(h);
+    assert.match(h.q('[data-role="code"]').textContent, /Saving now sets it to “Uses the Smart model”\./);
+    assert.ok(!button(h, 'Save roles').disabled, 'an optional role never blocks the save');
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.deepEqual(st.puts, [{ fast: A, smart: B, code: '', creative: '', vision: '' }]);
+    assert.match(h.text(), /Roles saved\./);
+  });
+});
+
+test('R1+R4: a model that moved to another machine while the page was open: Save is refused (400), both lists are read again, and the row names the role and offers an installed model', async () => {
+  const { st, handler } = stub({ roles: { fast: A, smart: B } });
+  await withDom(server, { handler }, async (h) => {
+    await open(h);
+    assert.equal(h.qa('[data-role] svg[aria-hidden="true"]').length, 0, 'everything looks fine when the page opens');
+    await pick(h, select(h, 'code'), V); // an unsaved pick that stays valid
+    st.moveToMachine(B, 'Synthetic machine', ['smart']); // B leaves this engine and a machine serves it for Smart
+    const getsBefore = { roles: h.requests.filter((r) => r.url === '/api/auto-roles' && r.method === 'GET').length, installed: h.requests.filter((r) => r.url === '/api/models/installed').length };
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.equal(st.puts.length, 1, 'the save was sent once and the server refused it with 400');
+    const after = h.requests.slice(h.requests.findIndex((r) => r.method === 'PUT'));
+    assert.ok(after.some((r) => r.url === '/api/auto-roles' && r.method === 'GET'), 'the roles are read again');
+    assert.ok(after.some((r) => r.url === '/api/models/installed'), 'and so is the installed-model list');
+    assert.ok(h.requests.filter((r) => r.url === '/api/auto-roles' && r.method === 'GET').length > getsBefore.roles);
+    assert.ok(h.requests.filter((r) => r.url === '/api/models/installed').length > getsBefore.installed);
+    const alert = h.q('[role="alert"]');
+    assert.equal(alert.textContent, 'Nothing was saved. This machine can only save models installed on it, and another machine serves: Smart. Choose an installed model for each, then save again.');
+    assert.match(h.q('[data-role="smart"]').textContent, /Smart uses Synthetic-Chat-B, which Synthetic machine serves\./);
+    assert.equal(h.w.document.activeElement, select(h, 'smart'), 'the picker of that role has focus');
+    assert.equal(select(h, 'code').value, V, 'the unsaved pick that is still valid is kept');
+    assert.ok(button(h, 'Save roles').disabled, 'Smart is required: replace it first');
+    const use = useBtn(h, V, 'Smart'); // the nearest role that still works is Code, which holds the vision model
+    assert.ok(use, 'an installed model is offered');
+    await h.click(use);
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.deepEqual(st.puts[1], { fast: A, smart: V, code: V, creative: '', vision: '' });
+    assert.match(h.text(), /Roles saved\./);
+  });
+});
+
+test('R4: a model removed while the page was open: the refused save re-reads both lists, the pick that vanished is named, and the others stay', async () => {
+  const { st, handler } = stub({ roles: { fast: A, smart: B } });
+  await withDom(server, { handler }, async (h) => {
+    await open(h);
+    await pick(h, select(h, 'code'), V);
+    await pick(h, select(h, 'fast'), B);
+    st.removed.add(V);
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.equal(st.puts.length, 1);
+    assert.equal(h.q('[role="alert"]').textContent, 'Nothing was saved. A model was removed in the meantime: Code. The page now shows what is installed. Choose another model and save again.');
+    assert.deepEqual(optionTexts(select(h, 'code')), ['Uses the Smart model', A, B], 'the list is fresh: the removed model is not offered');
+    assert.equal(select(h, 'code').value, '', 'the vanished pick is dropped');
+    assert.equal(select(h, 'fast').value, B, 'a pick that is still valid stays');
+    assert.equal(h.w.document.activeElement, select(h, 'code'));
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.deepEqual(st.puts[1], { fast: B, smart: B, code: '', creative: '', vision: '' });
+    assert.match(h.text(), /Roles saved\./);
+  });
+});
+
+test('R4: only a refusal (400, 409, 422) re-reads the lists; a 403 or a broken connection does not', async () => {
+  for (const [status, reads] of [[400, true], [409, true], [422, true], [403, false], [500, false]]) {
+    const base = stub({ roles: { fast: A, smart: B } });
+    const handler = (rel, method, body) => (rel === '/api/auto-roles' && method === 'PUT' ? json({ error: 'x' }, status) : base.handler(rel, method, body));
+    await withDom(server, { handler }, async (h) => {
+      await open(h);
+      await pick(h, select(h, 'fast'), V);
+      const n = h.requests.filter((r) => r.method === 'GET').length;
+      await h.click(button(h, 'Save roles'));
+      await h.settle();
+      const more = h.requests.filter((r) => r.method === 'GET').length - n;
+      assert.equal(more > 0, reads, `${status}: ${more} reads after the save`);
+      assert.equal(select(h, 'fast').value, V, `${status}: the pick stays`);
+    });
+  }
+});
+
+test('R2: a model whose last load failed is offered in every picker (marked in words), is not called gone, and saves', async () => {
+  const { st, handler } = stub({ roles: { fast: A, smart: B }, models: [...MODELS, FLAKY_ROW, SYSTEM_ROW] });
+  await withDom(server, { handler }, async (h) => {
+    await open(h);
+    for (const r of FIVE) assert.ok(optionTexts(select(h, r)).includes('Synthetic-Flaky-7B (failed to load last time)'), `${r} offers it`);
+    for (const r of FIVE) assert.ok(!optionTexts(select(h, r)).some((x) => /System/.test(x)), `${r}: the system model (by its flag) is not offered`);
+    await pick(h, select(h, 'fast'), FLAKY);
+    assert.equal(h.qa('[data-role] svg[aria-hidden="true"]').length, 0, 'no warning');
+    assert.ok(!/not installed any more|Model gone/.test(h.text()));
+    assert.match(h.q('[data-role="fast"]').textContent, /Synthetic-Flaky-7B failed to load last time\. It is still installed, so you can keep it\./);
+    assert.ok(select(h, 'fast').getAttribute('aria-describedby').split(' ').some((id) => byId(h, id)?.textContent.includes('failed to load last time')));
+    assert.ok(!button(h, 'Save roles').disabled);
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.deepEqual(st.puts, [{ fast: FLAKY, smart: B, code: '', creative: '', vision: '' }]);
+    assert.match(h.text(), /Roles saved\./);
+  });
+  // A role that already holds it opens fine: not gone, Save is not blocked.
+  const again = stub({ roles: { fast: FLAKY, smart: B, code: 'Synthetic-Gone-3B' }, models: [...MODELS, FLAKY_ROW] });
+  await withDom(server, { handler: again.handler }, async (h) => {
+    await open(h);
+    assert.equal(select(h, 'fast').value, FLAKY);
+    assert.equal(h.qa('[data-role="fast"] svg[aria-hidden="true"]').length, 0);
+    assert.equal(h.qa('[data-role="code"] svg[aria-hidden="true"]').length, 1, 'a model whose FILE is missing is still gone');
+    assert.ok(!button(h, 'Save roles').disabled);
+    assert.equal(button(h, `Use ${B}`)?.getAttribute('aria-label'), `Use ${B} for Code`, 'the suggestion is a model that works, never the failed one');
+  });
+});
+
+test('R2: gone means the server says the file is missing or the installed list no longer has it; a failed load, a system model or a model served elsewhere is not gone', async () => {
+  const lib = await server.ssrLoadModule('/src/v2/lib/auto-roles.ts');
+  const reply = (extra = {}) => ({ configured: true, roles: lib.emptyDraft(), missing: {}, machine: {}, ...extra });
+  const rows = [row('ok-a'), row('flaky', { failed: true }), row('nofile', { failed: true, missingFile: true }), row('sys', { system: true }), row('elsewhere', { servedElsewhere: true })];
+  assert.equal(lib.roleState('code', 'ok-a', reply(), rows), 'ok');
+  assert.equal(lib.roleState('code', 'flaky', reply(), rows), 'ok', 'failed load');
+  assert.equal(lib.roleState('code', 'sys', reply(), rows), 'ok', 'system model: not offered, but not gone');
+  assert.equal(lib.roleState('code', 'elsewhere', reply(), rows), 'ok', 'served elsewhere');
+  assert.equal(lib.roleState('code', 'nofile', reply(), rows), 'gone', 'file missing');
+  assert.equal(lib.roleState('code', 'unlisted', reply(), rows), 'gone', 'not in the installed list');
+  assert.equal(lib.roleState('code', 'ok-a', reply({ missing: { code: 'ok-a' } }), rows), 'gone', 'the server says so');
+  assert.equal(lib.roleState('code', 'unlisted', reply(), null), 'ok', 'the list could not be read: nothing is called gone');
+  assert.equal(lib.roleState('code', 'x', reply({ machine: { code: { model: 'x', machine: 'm' } } }), rows), 'machine');
+  assert.deepEqual(lib.roleChoices(rows).map((m) => m.name), ['ok-a', 'flaky'], 'pickers: no missing file, no system, no served-elsewhere; the failed load stays');
+});
+
+test('R3: Vision’s “Use <model>” only ever suggests a model labelled vision; with none, nothing is suggested and the row says what Automatic does', async () => {
+  const lib = await server.ssrLoadModule('/src/v2/lib/auto-roles.ts');
+  const reply = { configured: true, roles: lib.emptyDraft(), missing: {}, machine: {} };
+  const draft = { fast: A, smart: B, code: '', creative: '', vision: 'Synthetic-Retired-Vision' };
+  assert.equal(lib.suggestFor('vision', draft, reply, MODELS), V, 'a vision model exists: suggested');
+  assert.equal(lib.suggestFor('vision', draft, reply, MODELS.filter((m) => m.name !== V)), null, 'none labelled vision: none suggested');
+  assert.equal(lib.suggestFor('vision', draft, reply, [row(V, { labels: ['vision'], failed: true }), row(A)]), V, 'a failed one is only offered when nothing healthy sees images');
+  assert.equal(lib.suggestFor('smart', { ...draft, smart: 'x' }, reply, MODELS.filter((m) => m.name !== V)), A);
+  const noVision = MODELS.filter((m) => m.name !== V);
+  const { st, handler } = stub({ roles: { fast: A, smart: B, vision: 'Synthetic-Retired-Vision' }, models: noVision });
+  await withDom(server, { handler }, async (h) => {
+    await open(h);
+    assert.match(h.q('[data-role="vision"]').textContent, /Vision uses Synthetic-Retired-Vision, which is not installed any more\. Saving now sets it to “The chat model looks at images itself”\./);
+    assert.equal(h.q('[data-role="vision"] button'), null, 'no Use button on Vision');
+    assert.ok(!button(h, 'Save roles').disabled);
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.deepEqual(st.puts, [{ fast: A, smart: B, code: '', creative: '', vision: '' }]);
   });
 });
 
@@ -292,7 +476,7 @@ test('parseRolesReply ignores unknown and missing fields, and reads the ones it 
   assert.equal(r.configured, true);
 });
 
-test('the wording and every language: the three unset labels in English, and the same keys in all ten catalogues', () => {
+test('the wording and every language: the three unset labels in English, and the same keys in all ten catalogues (settings and engine)', () => {
   const load = (f) => {
     const code = ts.transpileModule(fs.readFileSync(f, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const exp = {}; vm.runInNewContext(code, { exports: exp, require: () => ({}) });
@@ -305,12 +489,25 @@ test('the wording and every language: the three unset labels in English, and the
   assert.equal(en['settings.engine.roles.unset.vision'], 'The chat model looks at images itself');
   assert.ok(!('settings.engine.roles.unset.fast' in en) && !('settings.engine.roles.unset.smart' in en), 'Fast and Smart have no unset choice');
   const keys = Object.keys(en).filter((k) => k.startsWith('settings.engine.roles.') || k === 'settings.engine.role.creative');
-  assert.ok(keys.length >= 25);
+  assert.ok(keys.length >= 30);
+  for (const k of ['machineLabel', 'machine', 'machineOption', 'failedOption', 'failedNote', 'errMachine', 'errGone']) assert.ok(keys.includes(`settings.engine.roles.${k}`), `${k} is a role string`);
+  assert.ok(!keys.includes('settings.engine.roles.machineNote'), 'the old read-only note is gone');
+  const eDir = path.join(ROOT, 'src', 'v2', 'i18n', 'engine');
+  const eEn = load(path.join(eDir, 'en-GB.ts'));
+  const eKeys = ['engine.row.roleFixFirst', 'engine.row.roleReset', 'engine.row.openRoles'];
+  for (const k of eKeys) assert.ok(eEn[k], k);
   for (const loc of ['de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE']) {
     const mine = load(path.join(dir, `${loc}.ts`));
     for (const k of keys) assert.ok(mine[k] && mine[k].trim(), `${loc} has ${k}`);
+    assert.ok(!('settings.engine.roles.machineNote' in mine), `${loc}: no stale key`);
+    const eMine = load(path.join(eDir, `${loc}.ts`));
+    for (const k of eKeys) assert.ok(eMine[k] && eMine[k].trim(), `${loc} has ${k}`);
+    for (const k of ['settings.engine.roles.machine', 'settings.engine.roles.errMachine', 'settings.engine.roles.errGone', 'settings.engine.roles.failedOption', 'settings.engine.roles.machineOption']) {
+      const want = (en[k].match(/\{\w+\}/g) || []).sort().join();
+      assert.equal((mine[k].match(/\{\w+\}/g) || []).sort().join(), want, `${loc} ${k}: the same placeholders as English`);
+    }
   }
-  for (const text of keys.map((k) => en[k])) assert.ok(!/laya|kev|gemma|qwen|llama/i.test(text), `no model or assistant name in: ${text}`);
+  for (const text of [...keys.map((k) => en[k]), ...eKeys.map((k) => eEn[k])]) assert.ok(!/laya|kev|gemma|qwen|llama/i.test(text), `no model or assistant name in: ${text}`);
 });
 
 test('no model or assistant name is written into the editor, its rules or its stub', () => {

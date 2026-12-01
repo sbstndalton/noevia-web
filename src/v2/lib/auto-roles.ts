@@ -4,8 +4,10 @@ import { chatGenerationModels } from '../../shared/model-kind';
 import { isSystemModel } from '../../shared/model-system';
 
 // The rules behind Settings > Models & routing > Automatic roles. Pure, so the whole-body save (the part that is easy to get
-// wrong) is tested without a screen. The server rejects the WHOLE save when any role still names a model it does not serve, and
-// Fast and Smart cannot be empty: one save therefore has to replace or clear every gone role at once.
+// wrong) is tested without a screen. The server (noevia-rs auto_roles_routes.rs, `prepared`) rejects the WHOLE save when any role
+// names a model its own engine does not list (400 "unknown model(s)": a model another machine serves is not in that list), and
+// Fast and Smart cannot be empty (400): one save therefore has to replace or clear every unusable role at once. The engine lists a
+// model whose last load failed (only a missing file drops it, `missing` in the same file), so a failed-load model is usable.
 
 export const ROLE_ORDER = ['fast', 'smart', 'code', 'creative', 'vision'] as const;
 export type RoleId = (typeof ROLE_ORDER)[number];
@@ -22,7 +24,7 @@ export interface RolesReply {
   roles: RolesDraft;
   /** Roles the server itself reported as naming a model it does not serve. */
   missing: Partial<Record<RoleId, string>>;
-  /** Roles another inference machine serves: shown read-only and sent back unchanged. */
+  /** Roles another inference machine serves: the model is not in this machine's list, so the server refuses it; the person replaces it. */
   machine: Partial<Record<RoleId, { model: string; machine: string }>>;
 }
 
@@ -51,24 +53,35 @@ export function parseRolesReply(raw: unknown): RolesReply {
   return { configured: src.configured === true, roles, missing, machine };
 }
 
-/** The installed models a role can hold: the same rule the Engine page uses for "Use it for". Vision lists vision models first. */
+/** A model whose last load failed but whose file is there: the server still lists and accepts it, so it is usable (and marked, not hidden). */
+export const isFailedLoad = (m: InstalledModel): boolean => m.failed === true && !m.missingFile;
+
+const seesImages = (m: InstalledModel): boolean => m.labels.some((l) => /^vision$/i.test(l));
+
+/** The installed models a role can hold: chat models the engine lists. Left out: a file that is missing, and the system and sidecar
+ *  models (by the server's own flags, never by name). A failed-load model stays in. Vision lists vision models first. */
 export function roleChoices(rows: readonly InstalledModel[], role?: RoleId): InstalledModel[] {
-  const served = chatGenerationModels(rows.filter((m) => !m.system && !m.failed && !m.missingFile && !m.servedElsewhere && !m.sidecarProtected && !isSystemModel(m.name))) ?? [];
+  const served = chatGenerationModels(rows.filter((m) => !m.system && !m.missingFile && !m.servedElsewhere && !m.sidecarProtected && !isSystemModel(m.name))) ?? [];
   if (role !== 'vision') return served;
-  const sees = (m: InstalledModel) => m.labels.some((l) => /^vision$/i.test(l));
-  return [...served.filter(sees), ...served.filter((m) => !sees(m))];
+  return [...served.filter(seesImages), ...served.filter((m) => !seesImages(m))];
 }
 
 export type RoleState = 'ok' | 'unset' | 'gone' | 'machine';
 
-/** Whether a role's value is usable. `choices` null means the model list could not be read: nothing is called gone then. */
-export function roleState(role: RoleId, value: string, reply: RolesReply, choices: readonly InstalledModel[] | null): RoleState {
+/** Whether a role's value is usable. `rows` null means the model list could not be read: nothing is called gone then. A model is
+ *  gone only when the server says its file is missing (`reply.missing`) or the installed list no longer has it, or has it with a
+ *  missing file; a failed load, a system model or a model served elsewhere is not "gone". */
+export function roleState(role: RoleId, value: string, reply: RolesReply, rows: readonly InstalledModel[] | null): RoleState {
   if (!value) return 'unset';
   if (reply.machine[role]?.model === value) return 'machine';
-  if (!choices) return 'ok';
+  if (!rows) return 'ok';
   if (reply.missing[role] === value) return 'gone';
-  return choices.some((m) => m.name === value) ? 'ok' : 'gone';
+  const found = rows.find((m) => m.name === value);
+  return !found || found.missingFile ? 'gone' : 'ok';
 }
+
+/** A role that cannot be saved as it stands: its model is gone, or another machine serves it (this machine's list does not have it). */
+export const needsReplacing = (state: RoleState): boolean => state === 'gone' || state === 'machine';
 
 /** Which other role's model a gone role borrows first, nearest first (same order as the server's own fallback). */
 const NEAREST: Record<RoleId, readonly RoleId[]> = {
@@ -79,16 +92,19 @@ const NEAREST: Record<RoleId, readonly RoleId[]> = {
   vision: ['smart', 'fast', 'code', 'creative'],
 };
 
-/** A sensible installed model for a gone role: a vision model for Vision, else the nearest role that still works, else the first loaded chat model. Null when none is installed. */
+/** A sensible installed model for a role that needs replacing: Vision only ever gets a model labelled vision (none, when none is);
+ *  the others borrow the nearest role that still works, else the first loaded chat model. A model that failed to load is only a last resort. Null when none fits. */
 export function suggestFor(role: RoleId, draft: RolesDraft, reply: RolesReply, rows: readonly InstalledModel[]): string | null {
   const choices = roleChoices(rows, role);
-  if (!choices.length) return null;
-  if (role === 'vision' && choices[0].labels.some((l) => /^vision$/i.test(l))) return choices[0].name;
+  const healthy = choices.filter((m) => !isFailedLoad(m));
+  const pool = healthy.length ? healthy : choices;
+  if (!pool.length) return null;
+  if (role === 'vision') { const seers = choices.filter(seesImages); return (seers.find((m) => !isFailedLoad(m)) ?? seers[0])?.name ?? null; }
   for (const other of NEAREST[role]) {
     const v = draft[other];
-    if (v && roleState(other, v, reply, choices) === 'ok') return v;
+    if (v && roleState(other, v, reply, rows) === 'ok' && pool.some((m) => m.name === v)) return v;
   }
-  return (choices.find((m) => m.loaded) ?? choices[0]).name;
+  return (pool.find((m) => m.loaded) ?? pool[0]).name;
 }
 
 export interface RolesPlan {
@@ -96,23 +112,37 @@ export interface RolesPlan {
   body: AutoRoles & { code: string; creative: string; vision: string };
   /** Required roles that are empty or gone: the save is blocked until the person picks a model. */
   unresolved: RoleId[];
-  /** Optional roles that were gone and are sent as '' (Automatic), so the server does not reject the whole save. */
+  /** Optional roles that were gone, or served by another machine, and are sent as '' (Automatic), so the server does not reject the whole save. */
   cleared: RoleId[];
 }
 
-/** One save that replaces or clears every gone role at once. */
-export function buildRolesBody(draft: RolesDraft, reply: RolesReply, choices: readonly InstalledModel[] | null): RolesPlan {
+/** One save that replaces or clears every unusable role at once. The server needs Fast and Smart to hold a model it lists and takes an
+ *  empty name for the other three (an omitted Creative would keep the old name, so it is sent empty too): a role another machine
+ *  serves cannot be sent as it is, so it is sent empty when optional and blocks the save when required. */
+export function buildRolesBody(draft: RolesDraft, reply: RolesReply, rows: readonly InstalledModel[] | null): RolesPlan {
   const out = emptyDraft();
   const unresolved: RoleId[] = [];
   const cleared: RoleId[] = [];
   for (const role of ROLE_ORDER) {
     const value = draft[role];
-    const state = roleState(role, value, reply, choices);
-    if (state === 'ok' || state === 'machine') out[role] = value;
+    const state = roleState(role, value, reply, rows);
+    if (state === 'ok') out[role] = value;
     else if (isRequiredRole(role)) unresolved.push(role);
-    else if (state === 'gone') cleared.push(role);
+    else if (needsReplacing(state)) cleared.push(role);
   }
   return { body: out, unresolved, cleared };
+}
+
+/** After a refused save, the editor re-reads the lists. The person's own unsaved picks stay where they are still usable; every other
+ *  role takes what the server holds now. */
+export function mergeAfterRefresh(oldSaved: RolesDraft, draft: RolesDraft, reply: RolesReply, rows: readonly InstalledModel[] | null): RolesDraft {
+  const out = emptyDraft();
+  for (const role of ROLE_ORDER) {
+    const edited = draft[role] !== oldSaved[role];
+    const usable = !needsReplacing(roleState(role, draft[role], reply, rows));
+    out[role] = edited && usable ? draft[role] : reply.roles[role];
+  }
+  return out;
 }
 
 export const sameDraft = (a: RolesDraft, b: RolesDraft): boolean => ROLE_ORDER.every((r) => a[r] === b[r]);
@@ -124,4 +154,10 @@ export function saveFailureKey(e: unknown): 'settings.engine.roles.errForbidden'
   if (err.status === 403) return 'settings.engine.roles.errForbidden';
   if (err.status === 400 || err.status === 409 || err.status === 422) return 'settings.engine.roles.errRejected';
   return 'settings.engine.roles.errGeneric';
+}
+
+/** A save the server refused for what was in it (not a missing right or a broken connection): the lists are re-read after it. */
+export function isRefusal(e: unknown): boolean {
+  const status = (e && typeof e === 'object' ? (e as { status?: unknown }).status : undefined);
+  return status === 400 || status === 409 || status === 422;
 }
