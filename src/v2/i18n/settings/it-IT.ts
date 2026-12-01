@@ -233,4 +233,7 @@ export const IT_IT_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} non si è caricato l’ultima volta. È ancora installato, quindi puoi tenerlo.",
   "settings.engine.roles.errMachine": "Non è stato salvato nulla. Questa macchina può salvare solo modelli installati su di essa, e un’altra macchina serve: {roles}. Scegli un modello installato per ciascuno e salva di nuovo.",
   "settings.engine.roles.errGone": "Non è stato salvato nulla. Nel frattempo è stato rimosso un modello: {roles}. La pagina ora mostra ciò che è installato. Scegli un altro modello e salva di nuovo.",
+  "settings.engine.roles.errPartMachine": "Un’altra macchina serve: {roles}.",
+  "settings.engine.roles.errPartGone": "Rimosso nel frattempo: {roles}.",
+  "settings.engine.roles.errMulti": "Non è stato salvato nulla. {problems} Scegli un modello installato per ciascuno e salva di nuovo.",
 };

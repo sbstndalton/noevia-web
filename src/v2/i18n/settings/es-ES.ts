@@ -233,4 +233,7 @@ export const ES_ES_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} no se cargó la última vez. Sigue instalado, así que puedes conservarlo.",
   "settings.engine.roles.errMachine": "No se guardó nada. Esta máquina solo puede guardar modelos instalados en ella, y otra máquina sirve: {roles}. Elige un modelo instalado para cada uno y guarda de nuevo.",
   "settings.engine.roles.errGone": "No se guardó nada. Mientras tanto se quitó un modelo: {roles}. La página ahora muestra lo que está instalado. Elige otro modelo y guarda de nuevo.",
+  "settings.engine.roles.errPartMachine": "Otra máquina sirve: {roles}.",
+  "settings.engine.roles.errPartGone": "Quitado mientras tanto: {roles}.",
+  "settings.engine.roles.errMulti": "No se guardó nada. {problems} Elige un modelo instalado para cada uno y guarda de nuevo.",
 };

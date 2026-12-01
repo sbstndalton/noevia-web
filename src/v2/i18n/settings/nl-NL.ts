@@ -233,4 +233,7 @@ export const NL_NL_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} kon de vorige keer niet laden. Het is nog geïnstalleerd, dus je kunt het houden.",
   "settings.engine.roles.errMachine": "Er is niets opgeslagen. Deze machine kan alleen modellen opslaan die erop zijn geïnstalleerd, en een andere machine levert: {roles}. Kies voor elk een geïnstalleerd model en sla opnieuw op.",
   "settings.engine.roles.errGone": "Er is niets opgeslagen. Er is intussen een model verwijderd: {roles}. De pagina toont nu wat is geïnstalleerd. Kies een ander model en sla opnieuw op.",
+  "settings.engine.roles.errPartMachine": "Een andere machine levert: {roles}.",
+  "settings.engine.roles.errPartGone": "Intussen verwijderd: {roles}.",
+  "settings.engine.roles.errMulti": "Er is niets opgeslagen. {problems} Kies voor elk een geïnstalleerd model en sla opnieuw op.",
 };

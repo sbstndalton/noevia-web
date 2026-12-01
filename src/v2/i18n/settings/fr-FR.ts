@@ -233,4 +233,7 @@ export const FR_FR_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} n’a pas pu se charger la dernière fois. Il est toujours installé, vous pouvez le garder.",
   "settings.engine.roles.errMachine": "Rien n’a été enregistré. Cette machine ne peut enregistrer que des modèles installés sur elle, et une autre machine fournit : {roles}. Choisissez un modèle installé pour chacun, puis enregistrez de nouveau.",
   "settings.engine.roles.errGone": "Rien n’a été enregistré. Un modèle a été retiré entre-temps : {roles}. La page montre maintenant ce qui est installé. Choisissez un autre modèle et enregistrez de nouveau.",
+  "settings.engine.roles.errPartMachine": "Une autre machine fournit : {roles}.",
+  "settings.engine.roles.errPartGone": "Retiré entre-temps : {roles}.",
+  "settings.engine.roles.errMulti": "Rien n’a été enregistré. {problems} Choisissez un modèle installé pour chacun, puis enregistrez de nouveau.",
 };

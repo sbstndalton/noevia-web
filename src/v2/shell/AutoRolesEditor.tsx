@@ -9,8 +9,8 @@ import { notifyModelsChanged } from '../../shared/models-changed';
 import { modelDisplayName } from '../../shared/model-display-name';
 import type { InstalledModel } from '../../shared/types';
 import {
-  ROLE_ORDER, buildRolesBody, emptyDraft, isFailedLoad, isRefusal, isRequiredRole, mergeAfterRefresh, needsReplacing, parseRolesReply, roleChoices,
-  roleState, sameDraft, saveFailureKey, suggestFor,
+  ROLE_ORDER, buildRolesBody, emptyDraft, isFailedLoad, isRefusal, isRequiredRole, mergeAfterRefresh, needsReplacing, parseRolesReply, refusalCauses,
+  roleChoices, roleState, sameDraft, saveFailureKey, suggestFor,
   type RoleId, type RolesDraft, type RolesReply,
 } from '../lib/auto-roles';
 import '../i18n/common';
@@ -78,13 +78,15 @@ export function AutoRolesEditor() {
       const parsed = parseRolesReply(raw);
       const merged = mergeAfterRefresh(saved, draft, parsed, models);
       setReply(parsed); setRows(models); setSaved(parsed.roles); setDraft(merged);
-      // Name the roles the refused body held that no longer work (judged on what the person had, so a pick that vanished is named too).
-      const states = ROLE_ORDER.map((r) => [r, roleState(r, draft[r], parsed, models)] as const);
-      const machine = states.filter(([, s]) => s === 'machine').map(([r]) => r);
-      const gone = states.filter(([, s]) => s === 'gone').map(([r]) => r);
+      // Name the roles of the body that was SENT (never the draft: a role the person only edited did not cause the refusal) that no longer work,
+      // and BOTH kinds of cause when both are there.
+      const { machine, gone } = refusalCauses(plan.body, parsed, models);
       const names = (list: RoleId[]) => list.map((r) => t(roleName(r))).join(', ');
       const focus = [...machine, ...gone].find(isRequiredRole) ?? machine[0] ?? gone[0];
-      if (machine.length) setResult({ ok: false, text: t('settings.engine.roles.errMachine', { roles: names(machine) }) });
+      if (machine.length && gone.length) {
+        const problems = [t('settings.engine.roles.errPartMachine', { roles: names(machine) }), t('settings.engine.roles.errPartGone', { roles: names(gone) })].join(' ');
+        setResult({ ok: false, text: t('settings.engine.roles.errMulti', { problems }) });
+      } else if (machine.length) setResult({ ok: false, text: t('settings.engine.roles.errMachine', { roles: names(machine) }) });
       else if (gone.length) setResult({ ok: false, text: t('settings.engine.roles.errGone', { roles: names(gone) }) });
       else setResult({ ok: false, text: t(saveFailureKey(e)) });
       if (focus) setFocusRole(focus);

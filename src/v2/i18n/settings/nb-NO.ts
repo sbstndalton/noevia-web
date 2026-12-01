@@ -233,4 +233,7 @@ export const NB_NO_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} kunne ikke lastes sist. Den er fortsatt installert, så du kan beholde den.",
   "settings.engine.roles.errMachine": "Ingenting ble lagret. Denne maskinen kan bare lagre modeller som er installert på den, og en annen maskin leverer: {roles}. Velg en installert modell for hver, og lagre på nytt.",
   "settings.engine.roles.errGone": "Ingenting ble lagret. En modell ble fjernet i mellomtiden: {roles}. Siden viser nå hva som er installert. Velg en annen modell og lagre på nytt.",
+  "settings.engine.roles.errPartMachine": "En annen maskin leverer: {roles}.",
+  "settings.engine.roles.errPartGone": "Fjernet i mellomtiden: {roles}.",
+  "settings.engine.roles.errMulti": "Ingenting ble lagret. {problems} Velg en installert modell for hver, og lagre på nytt.",
 };

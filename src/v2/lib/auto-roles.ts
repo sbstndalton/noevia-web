@@ -147,6 +147,15 @@ export function mergeAfterRefresh(oldSaved: RolesDraft, draft: RolesDraft, reply
 
 export const sameDraft = (a: RolesDraft, b: RolesDraft): boolean => ROLE_ORDER.every((r) => a[r] === b[r]);
 
+/** After a refused save: which of the roles that were SENT (the non-empty ones of the PUT body, never the unsaved draft) the fresh lists now
+ *  call unusable. Judging the draft would blame a role the person only edited (Code) when the real cause was one that was sent (Fast). */
+export interface RefusalCauses { machine: RoleId[]; gone: RoleId[]; sent: RoleId[] }
+export function refusalCauses(sent: RolesDraft, reply: RolesReply, rows: readonly InstalledModel[] | null): RefusalCauses {
+  const roles = ROLE_ORDER.filter((r) => sent[r] !== '');
+  const by = (state: RoleState) => roles.filter((r) => roleState(r, sent[r], reply, rows) === state);
+  return { machine: by('machine'), gone: by('gone'), sent: [...roles] };
+}
+
 /** The translated key for a failed save: fixed plain sentences, keyed on the server's stable code (or the status), never its own text. */
 export function saveFailureKey(e: unknown): 'settings.engine.roles.errForbidden' | 'settings.engine.roles.errStale' | 'settings.engine.roles.errRejected' | 'settings.engine.roles.errGeneric' {
   const err = (e && typeof e === 'object' ? e : {}) as { code?: unknown; status?: unknown };

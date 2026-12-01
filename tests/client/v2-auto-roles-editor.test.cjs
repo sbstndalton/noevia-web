@@ -352,6 +352,37 @@ test('R4: a model removed while the page was open: the refused save re-reads bot
   });
 });
 
+test('item 1: the refusal names the roles that were SENT, not the draft: Fast was the cause, Code (a machine-served role cleared to empty) is not blamed', async () => {
+  const { st, handler } = stub({ roles: { fast: A, smart: B, code: REMOTE }, machineModels: [{ model: REMOTE, machine: { id: 'm1', name: 'Garage box' }, roles: ['code'] }] });
+  await withDom(server, { handler }, async (h) => {
+    await open(h);
+    assert.match(h.q('[data-role="code"]').textContent, /Garage box/, 'Code is warned about and will be sent empty');
+    st.removed.add(A); // Fast's model goes while the page is open
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.deepEqual(st.puts, [{ fast: A, smart: B, code: '', creative: '', vision: '' }], 'Code was sent empty, Fast was the cause');
+    const alert = h.q('[role="alert"]').textContent;
+    assert.equal(alert, 'Nothing was saved. A model was removed in the meantime: Fast. The page now shows what is installed. Choose another model and save again.');
+    assert.ok(!/Code/.test(alert), 'the draft’s machine-served Code did not cause it');
+    assert.equal(h.w.document.activeElement, select(h, 'fast'), 'focus goes to the role that caused it');
+  });
+});
+
+test('item 1: when a sent role is gone AND another is served by another machine, the refusal names both lists', async () => {
+  const { st, handler } = stub({ roles: { fast: A, smart: B, code: V } });
+  await withDom(server, { handler }, async (h) => {
+    await open(h);
+    await pick(h, select(h, 'vision'), V); // an edit, so Save is on; it is fine and not the cause
+    st.moveToMachine(A, 'Garage box', ['fast']); // Fast's model moves to another machine
+    st.removed.add(B); // Smart's model is removed
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    assert.equal(st.puts.length, 1);
+    assert.equal(h.q('[role="alert"]').textContent, 'Nothing was saved. Another machine serves: Fast. Removed in the meantime: Smart. Choose an installed model for each, then save again.');
+    assert.equal(h.w.document.activeElement, select(h, 'fast'), 'focus goes to the first required role at fault');
+  });
+});
+
 test('R4: only a refusal (400, 409, 422) re-reads the lists; a 403 or a broken connection does not', async () => {
   for (const [status, reads] of [[400, true], [409, true], [422, true], [403, false], [500, false]]) {
     const base = stub({ roles: { fast: A, smart: B } });

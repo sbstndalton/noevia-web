@@ -233,4 +233,7 @@ export const SV_SE_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} kunde inte laddas senast. Den är fortfarande installerad, så du kan behålla den.",
   "settings.engine.roles.errMachine": "Inget sparades. Den här maskinen kan bara spara modeller som är installerade på den, och en annan maskin tillhandahåller: {roles}. Välj en installerad modell för var och en och spara igen.",
   "settings.engine.roles.errGone": "Inget sparades. En modell togs bort under tiden: {roles}. Sidan visar nu vad som är installerat. Välj en annan modell och spara igen.",
+  "settings.engine.roles.errPartMachine": "En annan maskin tillhandahåller: {roles}.",
+  "settings.engine.roles.errPartGone": "Borttaget under tiden: {roles}.",
+  "settings.engine.roles.errMulti": "Inget sparades. {problems} Välj en installerad modell för var och en och spara igen.",
 };
