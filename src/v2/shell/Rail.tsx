@@ -146,7 +146,8 @@ function SectionLabel({ children, trailing }: { children: ReactNode; trailing?: 
   );
 }
 
-const LIST_ROW = 'group flex h-row w-full min-w-0 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-instant hover:bg-hover hover:text-fg';
+const LIST_ROW_BASE = 'group flex w-full min-w-0 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-instant hover:bg-hover hover:text-fg';
+const LIST_ROW = `${LIST_ROW_BASE} h-row`;
 
 /** The one Projects entry in the rail: its heading opens the Projects surface, the rows are the person's projects. */
 function ProjectsList({ nav, active }: { nav: Nav; active: boolean }) {
@@ -421,8 +422,12 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
         <div role="group" aria-label={t('rail.filesInProjects')} className="flex flex-col gap-0.5 pb-1">
           <span className="px-2 pt-1 text-xs text-fg-subtle">{t('rail.filesInProjects')}</span>
           {fileMatches.map((f) => (
-            <button key={`${f.projectId}:${f.file}`} type="button" onClick={() => go('projects', f.projectId)} className={cn(LIST_ROW, 'text-fg-muted')} title={t('rail.fileInProject', { file: f.file, project: f.projectName })}>
-              <span className="min-w-0 flex-1 truncate text-left">{f.file} <span className="text-fg-subtle">· {f.projectName}</span></span>
+            <button key={`${f.projectId}:${f.file}`} type="button" onClick={() => go('projects', f.projectId)} className={cn(LIST_ROW_BASE, 'min-h-row py-1.5 text-fg-muted')} title={t('rail.fileInProject', { file: f.file, project: f.projectName })}>
+              {/* noevia#2964: file name and project are stacked, each truncating on its own line, so a long file name never hides the project. */}
+              <span className="flex min-w-0 flex-1 flex-col text-left" data-testid="rail-file-result">
+                <span className="truncate" data-testid="rail-file-name">{f.file}</span>
+                <span className="truncate text-xs text-fg-subtle" data-testid="rail-file-project">{f.projectName}</span>
+              </span>
             </button>
           ))}
         </div>
