@@ -149,7 +149,7 @@ test('picking a model for this chat: the chip says so, it is saved on the chat a
     await d.settle(300);
     assert.equal(pop(d), null, 'picking closes the list');
     assert.equal(chip(d).getAttribute('aria-label'), 'Model Synthetic-Chat-B, this chat only');
-    assert.equal(chip(d).textContent.replace(/\s+/g, ' ').trim(), 'Synthetic-Chat-B this chat');
+    assert.deepEqual([...chip(d).querySelectorAll('span')].map((x) => x.textContent), ['Synthetic-Chat-B', 'this chat'], 'the name, then a small marker');
     const saved = lastProjectSave(w).find((c) => c.id === 'pc1');
     assert.equal(saved.routing, 'manual');
     assert.equal(saved.model, 'Synthetic-Chat-B');
