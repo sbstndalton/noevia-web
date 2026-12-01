@@ -507,6 +507,7 @@ function SettingsDialogBody({ open, category, onOpenChange, themeState, layoutSt
   // A page is found by its name in the interface language as well as by its English name and task words.
   const findPages = (q: string) => searchSettings(categories, q).concat(q.trim() ? categories.filter((c) => settingsPageLabel(t, c).toLowerCase().includes(q.trim().toLowerCase()) && !searchSettings(categories, q).some((m) => m.id === c)).map((id) => ({ id, via: null })) : []);
   const matches = findPages(query);
+  const noMatch = !!query.trim() && matches.length === 0;
   // Typing that hides the open page opens the first match, so the page on screen is always one the list shows.
   const searchFor = (next: string) => {
     setQuery(next);
@@ -573,9 +574,15 @@ function SettingsDialogBody({ open, category, onOpenChange, themeState, layoutSt
             )}
           </nav>
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
-            <DialogTitle>{settingsPageLabel(t, cat)}</DialogTitle>
+            <DialogTitle className={noMatch ? 'sr-only' : undefined}>{settingsPageLabel(t, cat)}</DialogTitle>
             <DialogDescription className="sr-only">{t('settings.pageDescription', { page: settingsPageLabel(t, cat) })}</DialogDescription>
-            {cat === 'Appearance' || cat === 'Layout' ? (
+            {/* A search that finds nothing hides the page behind it, so what is on screen always matches the list. */}
+            {noMatch ? (
+              <div data-testid="settings-no-match" className="flex flex-col items-start gap-3 text-sm text-fg-muted">
+                <p>{t('settings.noMatch')}</p>
+                <Button size="sm" variant="outline" onClick={() => setQuery('')}>{t('settings.clearSearch')}</Button>
+              </div>
+            ) : cat === 'Appearance' || cat === 'Layout' ? (
               <>
                 {cat === 'Appearance' ? <AppearancePane themeState={themeState} /> : <LayoutPane layoutState={layoutState} />}
                 <ResetUiButton onReset={onResetUi} />
