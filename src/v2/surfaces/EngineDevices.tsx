@@ -13,7 +13,7 @@ import '../i18n/engine';
 // computer's RAM says "Uses RAM" and is never added to the RAM figure. No live region lives here: a reading that changes is not announced by itself.
 
 const KIND_KEY = {
-  igpu: 'engine.dev.kind.igpu', gpu: 'engine.dev.kind.gpu', ram: 'engine.dev.kind.ram', cpu: 'engine.dev.kind.cpu', ssd: 'engine.dev.kind.ssd', other: 'engine.dev.kind.other',
+  igpu: 'engine.dev.kind.igpu', gpu: 'engine.dev.kind.gpu', ram: 'engine.dev.kind.ram', cpu: 'engine.dev.kind.cpu', ssd: 'engine.dev.kind.ssd', other: 'engine.dev.kind.generic',
 } as const satisfies Record<DeviceKind, string>;
 const READOUT_KEY = {
   util: 'engine.dev.util', temp: 'engine.dev.temp', power: 'engine.dev.power', clock: 'engine.dev.clock',

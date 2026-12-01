@@ -449,7 +449,7 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "engine.dev.kind.ram": "Mémoire (RAM)",
   "engine.dev.kind.cpu": "Processeur",
   "engine.dev.kind.ssd": "Stockage",
-  "engine.dev.kind.other": "Appareil",
+  "engine.dev.kind.generic": "Appareil",
   "engine.dev.mem": "Mémoire",
   "engine.dev.memText": "{used} utilisés sur {total} ({pct})",
   "engine.dev.memTotalOnly": "{total} au total. La quantité utilisée n’a pas été mesurée.",

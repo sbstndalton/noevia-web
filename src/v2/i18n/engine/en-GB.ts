@@ -448,7 +448,7 @@ export const EN_GB_ENGINE = {
   "engine.dev.kind.ram": "Memory (RAM)",
   "engine.dev.kind.cpu": "Processor",
   "engine.dev.kind.ssd": "Storage",
-  "engine.dev.kind.other": "Device",
+  "engine.dev.kind.generic": "Device",
   "engine.dev.mem": "Memory",
   "engine.dev.memText": "{used} of {total} used ({pct})",
   "engine.dev.memTotalOnly": "{total} in total. How much is in use was not measured.",

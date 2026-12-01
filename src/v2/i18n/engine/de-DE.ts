@@ -449,7 +449,7 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.dev.kind.ram": "Arbeitsspeicher (RAM)",
   "engine.dev.kind.cpu": "Prozessor",
   "engine.dev.kind.ssd": "Speicher",
-  "engine.dev.kind.other": "Gerät",
+  "engine.dev.kind.generic": "Gerät",
   "engine.dev.mem": "Speicher",
   "engine.dev.memText": "{used} von {total} belegt ({pct})",
   "engine.dev.memTotalOnly": "{total} insgesamt. Wie viel belegt ist, wurde nicht gemessen.",

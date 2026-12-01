@@ -449,7 +449,7 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.dev.kind.ram": "Minne (RAM)",
   "engine.dev.kind.cpu": "Processor",
   "engine.dev.kind.ssd": "Lagring",
-  "engine.dev.kind.other": "Enhet",
+  "engine.dev.kind.generic": "Enhet",
   "engine.dev.mem": "Minne",
   "engine.dev.memText": "{used} av {total} används ({pct})",
   "engine.dev.memTotalOnly": "{total} totalt. Hur mycket som används har inte mätts.",

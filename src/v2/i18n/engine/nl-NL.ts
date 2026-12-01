@@ -449,7 +449,7 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.dev.kind.ram": "Geheugen (RAM)",
   "engine.dev.kind.cpu": "Processor",
   "engine.dev.kind.ssd": "Opslag",
-  "engine.dev.kind.other": "Apparaat",
+  "engine.dev.kind.generic": "Apparaat",
   "engine.dev.mem": "Geheugen",
   "engine.dev.memText": "{used} van {total} in gebruik ({pct})",
   "engine.dev.memTotalOnly": "{total} in totaal. Hoeveel er gebruikt, is niet gemeten.",

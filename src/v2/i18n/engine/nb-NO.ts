@@ -449,7 +449,7 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.dev.kind.ram": "Minne (RAM)",
   "engine.dev.kind.cpu": "Prosessor",
   "engine.dev.kind.ssd": "Lagring",
-  "engine.dev.kind.other": "Enhet",
+  "engine.dev.kind.generic": "Enhet",
   "engine.dev.mem": "Minne",
   "engine.dev.memText": "{used} av {total} i bruk ({pct})",
   "engine.dev.memTotalOnly": "{total} totalt. Hvor mye som er i bruk, ble ikke målt.",
