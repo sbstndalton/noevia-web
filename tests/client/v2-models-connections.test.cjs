@@ -260,6 +260,66 @@ test('Connections: one card per cloud account; not connected shows Connect with 
   });
 });
 
+// #167: where `-webkit-text-security` is not drawn (older Firefox) the CSS mask does nothing, so the box becomes a real password box.
+const openKeyBox = async (d, supports) => {
+  global.CSS = { ...global.CSS, supports };
+  await page(d);
+  await d.click(card(d, 'anthropic').querySelector('button[aria-label="Connect Anthropic with an API key"]'));
+  return card(d, 'anthropic').querySelector('input[name="provider-key"]');
+};
+const noValueInAria = (el, value) => {
+  for (const a of el.getAttributeNames()) if (/^aria-/.test(a)) assert.ok(!el.getAttribute(a).includes(value), `${a} must not hold the key`);
+  assert.ok(!el.hasAttribute('aria-valuetext'));
+};
+
+test('Secret key box: where text-security is supported it stays a masked text box, and the key never reaches aria attributes', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: st.handler }, async (d) => {
+    const key = await openKeyBox(d, (p, v) => p === '-webkit-text-security' && v === 'disc');
+    assert.equal(key.getAttribute('type'), 'text');
+    assert.equal(key.getAttribute('autocomplete'), 'off');
+    assert.match(key.getAttribute('style'), /text-security:\s*disc/);
+    assert.equal(key.getAttribute('data-mask'), 'css');
+    await d.setValue(key, 'sk-ant-secret-WXYZ');
+    const now = card(d, 'anthropic').querySelector('input[name="provider-key"]');
+    noValueInAria(now, 'sk-ant-secret-WXYZ');
+    assert.equal(now.getAttribute('aria-description'), 'Secret key, hidden on screen.', 'the hint does not claim screen readers stay silent');
+    assert.ok(!now.hasAttribute('aria-label'));
+    await d.click(card(d, 'anthropic').querySelector('button[aria-label="Show key"]'));
+    const shown = card(d, 'anthropic').querySelector('input[name="provider-key"]');
+    assert.equal(shown.getAttribute('type'), 'text');
+    assert.equal(shown.getAttribute('style') || '', '', 'Show key drops the CSS mask');
+    assert.equal(shown.getAttribute('data-masked'), 'false');
+    await d.click(card(d, 'anthropic').querySelector('button[aria-label="Hide key"]'));
+    const hidden = card(d, 'anthropic').querySelector('input[name="provider-key"]');
+    assert.equal(hidden.getAttribute('type'), 'text', 'still never a password box where the mask works');
+    assert.match(hidden.getAttribute('style'), /text-security:\s*disc/, 'masked again');
+  });
+});
+
+test('Secret key box: where text-security is unsupported it falls back to type=password, still without the key in aria attributes', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: st.handler }, async (d) => {
+    const key = await openKeyBox(d, () => false);
+    assert.equal(key.getAttribute('type'), 'password');
+    assert.equal(key.getAttribute('autocomplete'), 'new-password');
+    assert.equal(key.getAttribute('name'), 'provider-key');
+    assert.ok(key.hasAttribute('data-1p-ignore'));
+    assert.equal(key.getAttribute('data-lpignore'), 'true');
+    assert.ok(key.hasAttribute('data-bwignore'));
+    assert.equal(key.getAttribute('data-mask'), 'password');
+    assert.ok(!(key.getAttribute('style') || '').includes('text-security'));
+    await d.setValue(key, 'sk-ant-secret-WXYZ');
+    const now = card(d, 'anthropic').querySelector('input[name="provider-key"]');
+    noValueInAria(now, 'sk-ant-secret-WXYZ');
+    assert.ok(now.getAttribute('aria-description'));
+    await d.click(card(d, 'anthropic').querySelector('button[aria-label="Show key"]'));
+    assert.equal(card(d, 'anthropic').querySelector('input[name="provider-key"]').getAttribute('type'), 'text', 'Show key reveals it');
+    await d.click(card(d, 'anthropic').querySelector('button[aria-label="Hide key"]'));
+    assert.equal(card(d, 'anthropic').querySelector('input[name="provider-key"]').getAttribute('type'), 'password');
+  });
+});
+
 test('Connections: entering an API key tests it, then saves it; the key leaves the page and is never kept in the browser', async () => {
   const st = world();
   await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: st.handler }, async (d) => {
@@ -272,10 +332,10 @@ test('Connections: entering an API key tests it, then saves it; the key leaves t
     assert.doesNotMatch(key.getAttribute('name'), /password/i);
     assert.match(key.getAttribute('style'), /text-security:\s*disc/);
     const toggle = card(d, 'anthropic').querySelector('button[aria-label="Show key"]');
-    assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+    assert.ok(!toggle.hasAttribute('aria-pressed'), 'the changing label alone says the state (no pressed "Hide key")');
     await d.click(toggle);
     assert.equal(card(d, 'anthropic').querySelector('input[name="provider-key"]').getAttribute('style') || '', '', 'unmasked');
-    assert.equal(card(d, 'anthropic').querySelector('button[aria-label="Hide key"]').getAttribute('aria-pressed'), 'true');
+    assert.ok(!card(d, 'anthropic').querySelector('button[aria-label="Hide key"]').hasAttribute('aria-pressed'));
     await d.click(card(d, 'anthropic').querySelector('button[aria-label="Hide key"]'));
     assert.match(card(d, 'anthropic').querySelector('input[name="provider-key"]').getAttribute('style'), /text-security:\s*disc/, 'masked again');
     await d.setValue(key, 'sk-ant-secret-WXYZ');
