@@ -225,6 +225,12 @@ export const EN_GB_SETTINGS = {
   "settings.engine.roles.errForbidden": "You can’t change these roles.",
   "settings.engine.roles.errStale": "A model changed while you were editing. Check each role and save again.",
   "settings.engine.roles.noModels": "No chat model is installed yet, so there is nothing to choose.",
-  "settings.engine.roles.machineNote": "Runs on {machine}; kept as it is.",
+  "settings.engine.roles.machineLabel": "Another machine.",
+  "settings.engine.roles.machine": "{role} uses {model}, which {machine} serves. Only models installed on this machine can be saved here.",
+  "settings.engine.roles.machineOption": "{model} (on {machine})",
+  "settings.engine.roles.failedOption": "{model} (failed to load last time)",
+  "settings.engine.roles.failedNote": "{model} failed to load last time. It is still installed, so you can keep it.",
+  "settings.engine.roles.errMachine": "Nothing was saved. This machine can only save models installed on it, and another machine serves: {roles}. Choose an installed model for each, then save again.",
+  "settings.engine.roles.errGone": "Nothing was saved. A model was removed in the meantime: {roles}. The page now shows what is installed. Choose another model and save again.",
 };
 export type SettingsKey = keyof typeof EN_GB_SETTINGS;

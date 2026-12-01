@@ -226,5 +226,11 @@ export const IT_IT_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errForbidden": "Non puoi modificare questi ruoli.",
   "settings.engine.roles.errStale": "Un modello è cambiato mentre modificavi. Controlla ogni ruolo e salva di nuovo.",
   "settings.engine.roles.noModels": "Non è ancora installato alcun modello di chat, quindi non c’è nulla da scegliere.",
-  "settings.engine.roles.machineNote": "Gira su {machine}; resta com’è.",
+  "settings.engine.roles.machineLabel": "Un’altra macchina.",
+  "settings.engine.roles.machine": "{role} usa {model}, che è servito da {machine}. Qui si possono salvare solo modelli installati su questa macchina.",
+  "settings.engine.roles.machineOption": "{model} (su {machine})",
+  "settings.engine.roles.failedOption": "{model} (caricamento non riuscito l’ultima volta)",
+  "settings.engine.roles.failedNote": "{model} non si è caricato l’ultima volta. È ancora installato, quindi puoi tenerlo.",
+  "settings.engine.roles.errMachine": "Non è stato salvato nulla. Questa macchina può salvare solo modelli installati su di essa, e un’altra macchina serve: {roles}. Scegli un modello installato per ciascuno e salva di nuovo.",
+  "settings.engine.roles.errGone": "Non è stato salvato nulla. Nel frattempo è stato rimosso un modello: {roles}. La pagina ora mostra ciò che è installato. Scegli un altro modello e salva di nuovo.",
 };
