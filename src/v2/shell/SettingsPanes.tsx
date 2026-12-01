@@ -167,7 +167,7 @@ export function PasskeysSection({ passkeys, act }: { passkeys: PasskeyInfo[]; ac
 
 export function AccountPane() {
   const t = useT();
-  const { user, signOut } = useSession();
+  const { user, signOut, setDiaryEnabled } = useSession();
   const [tick, setTick] = useState(0);
   const [profile, , error] = useLoad(fetchProfile, [tick]);
   const [name, setName] = useState(user.displayName);
@@ -192,7 +192,7 @@ export function AccountPane() {
           </span>
         </label>
         <Row label={t('settings.account.diary')} hint={t('settings.account.diaryHint')}>
-          <Switch aria-label={t('settings.account.diary')} checked={diary} onCheckedChange={(v) => void act(() => updateFeatures(v), v ? t('settings.account.diaryOn') : t('settings.account.diaryOff'))} />
+          <Switch aria-label={t('settings.account.diary')} checked={diary} onCheckedChange={(v) => void act(async () => { const saved = await updateFeatures(v); setDiaryEnabled(saved.diaryEnabled); }, v ? t('settings.account.diaryOn') : t('settings.account.diaryOff'))} />
         </Row>
       </Section>
       <LanguageSection act={act} />
