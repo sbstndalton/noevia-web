@@ -469,5 +469,9 @@ export const EN_GB_ENGINE = {
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (whole chip)",
   "engine.dev.memDisagree": "Figures disagree: {used} of {total}",
+  "engine.dev.age.s": "Updated {n} s ago",
+  "engine.dev.age.min": "Updated {n} min ago",
+  "engine.dev.age.h": "Updated {n} h ago",
+  "engine.dev.staleReading": "Stale reading. The server has not sent new figures lately.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

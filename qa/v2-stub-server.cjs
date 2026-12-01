@@ -5,7 +5,7 @@
 //   npm run build && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
 //   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
 //   QA_NATIVE=1 turns native-app sign-ins on (Settings > Devices lists two synthetic apps, revocable); QA_SHARING=off|lan|unavailable sets file sharing (default off: Connect a device turns it on); QA_FAIL_DEVICES=1 makes app-password and native-app writes answer 500.
-//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_ENGINE_VIEW=1 turns the `engineView` switch on (Engine > Live) and adds the synthetic data it reads: a varying reply speed, a flagged system model, a loaded model whose name only looks like a system one, and the service assignments; QA_ENGINE_VIEW=1 also serves GET /api/engine/devices in the shape the Backend plan gives (admin: full readings; member: the reduced answer), with QA_ENGINE_NODEVICES=1 answering 404 (the route is not there) and QA_ENGINE_DEVICES_FAIL=1 answering 500; QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
+//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_ENGINE_VIEW=1 turns the `engineView` switch on (Engine > Live) and adds the synthetic data it reads: a varying reply speed, a flagged system model, a loaded model whose name only looks like a system one, and the service assignments; QA_ENGINE_VIEW=1 also serves GET /api/engine/devices in the shape the Backend plan gives (admin: full readings; member: the reduced answer), with QA_ENGINE_NODEVICES=1 answering 404 (the route is not there) and QA_ENGINE_DEVICES_FAIL=1 answering 500; QA_ENGINE_DEVICES_STALE=1 freezing measuredAt at a time a minute before the stub started (a server whose readings stopped moving: the screen must say 'Stale reading'); otherwise measuredAt is the time of each read; QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
 //   QA_CONNECT=drive|nextcloud sets how Settings > Integrations starts (drive: Drive connected with a backup copy switch; default: Drive not connected, Nextcloud sign-in needs repair); QA_CHATGPT=1 turns Sign in with ChatGPT on (device code QA-CHATGPT-1234, approved on the third check); QA_FAIL_CONNECT=1 makes every connection write answer 500.
 //   QA_VERSION=<id> makes /version.json report that build (a page built with another STAMP_VERSION then reloads once, as a phone home-screen app does after a deploy); old addresses such as /c/<chat> answer with the page.
 //   QA_SPACES=off|fail and QA_ASSISTANTS=off|fail: Spaces and Assistants are on by default (two Spaces with pages, one assistant); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
@@ -46,6 +46,7 @@ const CODE_ON = process.env.QA_CODE === '1' || process.env.QA_PIPELINE === '1';
 const RESEARCH = process.env.QA_RESEARCH || '';
 const BROWSER = process.env.QA_BROWSER || '';
 const ENGINE_VIEW = process.env.QA_ENGINE_VIEW === '1';
+const STUB_STARTED = Date.now();
 const now = Date.now();
 const state = {
   signedIn: false,
@@ -772,7 +773,9 @@ http.createServer(async (req, res) => {
     ];
     const reduced = (d) => ({ id: d.id, kind: d.kind, name: d.name, memTotalBytes: d.memTotalBytes ?? null, memUsedBytes: d.memUsedBytes ?? null, sharesMemoryWith: d.sharesMemoryWith ?? null });
     const admin = USER.role === 'admin';
-    return json({ measuredAt: new Date().toISOString(), machines: [
+    // measuredAt moves on with every read, unless QA_ENGINE_DEVICES_STALE=1 freezes it a minute before the stub started (the figures themselves keep moving, so only the time says they are old).
+    const measuredAt = process.env.QA_ENGINE_DEVICES_STALE === '1' ? new Date(STUB_STARTED - 60_000).toISOString() : new Date().toISOString();
+    return json({ measuredAt, machines: [
       { machineId: 'server', name: 'This server', kind: 'server', source: 'local', reason: null, devices: admin ? devices : devices.map(reduced) },
       { machineId: 'local', name: 'Local engine', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
       { machineId: 'qa-m1', name: 'Garage box', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },

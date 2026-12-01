@@ -470,4 +470,8 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (gesamter Chip)",
   "engine.dev.memDisagree": "Werte widersprechen sich: {used} von {total}",
+  "engine.dev.age.s": "Vor {n} s aktualisiert",
+  "engine.dev.age.min": "Vor {n} min aktualisiert",
+  "engine.dev.age.h": "Vor {n} h aktualisiert",
+  "engine.dev.staleReading": "Veraltete Messung. Der Server hat zuletzt keine neuen Werte geschickt.",
 };

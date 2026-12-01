@@ -470,4 +470,8 @@ export const ES_ES_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (todo el chip)",
   "engine.dev.memDisagree": "Las cifras no coinciden: {used} de {total}",
+  "engine.dev.age.s": "Actualizado hace {n} s",
+  "engine.dev.age.min": "Actualizado hace {n} min",
+  "engine.dev.age.h": "Actualizado hace {n} h",
+  "engine.dev.staleReading": "Lectura obsoleta. El servidor no ha enviado cifras nuevas últimamente.",
 };

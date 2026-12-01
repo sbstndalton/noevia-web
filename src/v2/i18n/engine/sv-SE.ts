@@ -470,4 +470,8 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (hela chippet)",
   "engine.dev.memDisagree": "Siffrorna stämmer inte: {used} av {total}",
+  "engine.dev.age.s": "Uppdaterad för {n} s sedan",
+  "engine.dev.age.min": "Uppdaterad för {n} min sedan",
+  "engine.dev.age.h": "Uppdaterad för {n} h sedan",
+  "engine.dev.staleReading": "Föråldrad mätning. Servern har inte skickat nya siffror på ett tag.",
 };

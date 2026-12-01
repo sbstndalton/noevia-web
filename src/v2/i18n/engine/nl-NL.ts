@@ -470,4 +470,8 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (hele chip)",
   "engine.dev.memDisagree": "De cijfers komen niet overeen: {used} van {total}",
+  "engine.dev.age.s": "{n} s geleden bijgewerkt",
+  "engine.dev.age.min": "{n} min geleden bijgewerkt",
+  "engine.dev.age.h": "{n} u geleden bijgewerkt",
+  "engine.dev.staleReading": "Verouderde meting. De server heeft de laatste tijd geen nieuwe cijfers gestuurd.",
 };

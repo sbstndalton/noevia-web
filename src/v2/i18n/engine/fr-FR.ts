@@ -470,4 +470,8 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (puce entière)",
   "engine.dev.memDisagree": "Les chiffres ne concordent pas : {used} sur {total}",
+  "engine.dev.age.s": "Mis à jour il y a {n} s",
+  "engine.dev.age.min": "Mis à jour il y a {n} min",
+  "engine.dev.age.h": "Mis à jour il y a {n} h",
+  "engine.dev.staleReading": "Mesure périmée. Le serveur n’a pas envoyé de nouveaux chiffres récemment.",
 };

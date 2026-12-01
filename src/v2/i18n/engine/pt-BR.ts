@@ -470,4 +470,8 @@ export const PT_BR_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (chip inteiro)",
   "engine.dev.memDisagree": "Os números não batem: {used} de {total}",
+  "engine.dev.age.s": "Atualizado há {n} s",
+  "engine.dev.age.min": "Atualizado há {n} min",
+  "engine.dev.age.h": "Atualizado há {n} h",
+  "engine.dev.staleReading": "Leitura desatualizada. O servidor não enviou números novos recentemente.",
 };

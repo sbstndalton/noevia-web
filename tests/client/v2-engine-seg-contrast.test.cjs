@@ -79,6 +79,23 @@ test('tokens.css keeps exactly the two segment tokens, tone only (no outline, no
   assert.doesNotMatch(css, /--seg-(compute|spill)/, 'no unused segment tokens');
 });
 
+// R3 of the review of #202: the memory bar of a stale device reading is drawn muted. A faded tone fell to about 2.1:1 against the track (dark/burgundy), under the
+// 3:1 of WCAG 1.4.11, so it is muted by SHAPE (a thin line instead of the full-height bar) and keeps the full tone: the fill must carry no opacity class, and the
+// stale words (text-fg on the card) stay 4.5:1 in every palette, dark / light / true black.
+test('a muted (stale) device bar is thinner, not faded: it keeps the full tone (3:1 above) and the stale note keeps 4.5:1', () => {
+  const src = fs.readFileSync(path.join(V2, 'surfaces', 'EngineDevices.tsx'), 'utf8');
+  assert.match(src, /FILL_STALE = 'h-1'/, 'the stale fill is a thin line');
+  assert.doesNotMatch(src.slice(src.indexOf('FILL_FULL')), /opacity-/, 'no faded tone on the bar');
+  for (const [mode, oled] of THEMES) {
+    for (const preset of presetIds()) {
+      const vars = rootVars({ mode, oled, preset });
+      const card = resolve('var(--surface)', vars);
+      const text = contrastOf(resolve('var(--text)', vars), card);
+      assert.ok(text >= 4.5, `${NAME(mode, oled, preset)}: stale note text on the card ${text.toFixed(2)}:1`);
+    }
+  }
+});
+
 // ---------- the legend does not rely on colour alone ----------
 
 let server;

@@ -116,6 +116,24 @@ export function hasMemoryLine(d: DeviceReading): boolean {
   return d.kind === 'igpu' || d.kind === 'gpu' || d.kind === 'ram' || d.memTotalBytes != null || d.memUsedBytes != null;
 }
 
+/** A reading older than this many seconds is stale: the server polls about every 10 s, so 30 s is about three missed polls. */
+export const STALE_AFTER_SECONDS = 30;
+export interface ReadingAge { seconds: number; stale: boolean }
+/** How old the reading is at `nowMs`, from the server's `measuredAt` (ISO-8601). Null when there is no time or it cannot be read: the screen then says nothing
+ *  about age and does not mark the reading stale (no guessing). A time ahead of this clock reads as just now. */
+export function readingAge(measuredAt: string | null, nowMs: number): ReadingAge | null {
+  if (measuredAt == null) return null;
+  const at = Date.parse(measuredAt);
+  if (!Number.isFinite(at) || !Number.isFinite(nowMs)) return null;
+  const elapsed = Math.max(0, (nowMs - at) / 1000);
+  return { seconds: Math.floor(elapsed), stale: elapsed > STALE_AFTER_SECONDS };
+}
+/** An age in the unit a person reads it in: seconds under a minute, minutes under an hour, then hours, rounded down. */
+export function ageUnit(seconds: number): { unit: 's' | 'min' | 'h'; n: number } {
+  const s = Math.max(0, Math.floor(seconds));
+  return s < 60 ? { unit: 's', n: s } : s < 3600 ? { unit: 'min', n: Math.floor(s / 60) } : { unit: 'h', n: Math.floor(s / 3600) };
+}
+
 /** The readout order on the screen. */
 export const READOUT_ORDER: readonly ReadoutId[] = ['util', 'temp', 'power', 'clock'];
 

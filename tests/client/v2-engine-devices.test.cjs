@@ -26,8 +26,10 @@ const MACHINES = () => ({
 const STATS = { up: true, tokensPerSecond: 41.2, timeToFirstToken: 0.4, requestCount: 7, cpuPercent: 10, gpuPercent: 50, vramGb: 21.6, memoryGb: 30 };
 
 /** The Backend plan's #8 answer, with synthetic device names. */
+/** An ISO-8601 time `sec` seconds ago (the server's `measuredAt`). */
+const ago = (sec) => new Date(Date.now() - sec * 1000).toISOString();
 const FULL = () => ({
-  measuredAt: '2026-12-01T12:00:00Z',
+  measuredAt: ago(2),
   machines: [
     { machineId: 'server', name: 'This server', kind: 'server', source: 'local', reason: null, devices: [
       { id: 'igpu0', kind: 'igpu', name: 'Synthetic iGPU', memTotalBytes: 17719517184, memUsedBytes: Math.round(2.4 * GIB), shared: { usedBytes: 411041792, totalBytes: 15572033536 }, sharesMemoryWith: 'ram', utilPct: 12, tempC: 46.5, powerW: 37, powerScope: 'package', clockMhz: 600, link: null },
@@ -75,11 +77,11 @@ async function page(d, hash = '#/engine/live') {
   await d.settle(250);
 }
 /** Mounts the Live section alone with short intervals, so polling can be watched in a short time. */
-async function live(d, st, { isAdmin = true, devices = 30 } = {}) {
+async function live(d, st, { isAdmin = true, devices = 30, age } = {}) {
   const { clearRequestCache } = await d.ssr('/src/shared/request-cache.ts');
   clearRequestCache();
   const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
-  await d.mount(d.React.createElement(EngineLive, { isAdmin, models: st.models, intervals: { stats: 600_000, machines: 600_000, slow: 600_000, devices } }));
+  await d.mount(d.React.createElement(EngineLive, { isAdmin, models: st.models, intervals: { stats: 600_000, machines: 600_000, slow: 600_000, devices, ...(age ? { age } : {}) } }));
 }
 const count = (d) => d.requests.filter((r) => r.url.split('?')[0] === '/api/engine/devices').length;
 const server_ = (d) => d.q('[data-device-card="server"]');
@@ -430,5 +432,85 @@ test('R2: memory used larger than the total says the figures disagree, with the 
     assert.match(meter.firstElementChild.getAttribute('style'), /width:\s*100%/, 'and never wider than the track');
     // A device whose figures agree still reads as before.
     assert.match(dev(server_(d), 'ram').querySelector('[data-row="memory"]').textContent, /14\.8\sGiB of 29\sGiB used \(51%\)/);
+  });
+});
+
+// ---------- R3 of the review of #202: how old the readings are, and a plain mark when they are frozen ----------
+
+const ageText = (d) => d.q('[data-devices-age]')?.textContent;
+const fillOf = (d) => d.q('[data-device-card="server"] [role="meter"]');
+
+test('R3: a fresh reading says how old it is ("Updated 12 s ago") and is not marked stale', async () => {
+  const reading = FULL(); reading.measuredAt = ago(12);
+  const st = world({ devices: reading });
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await page(d);
+    assert.match(ageText(d), /^Updated 1[2-5] s ago$/);
+    assert.equal(d.q('[data-devices-stale]'), null, 'no stale note');
+    assert.equal(fillOf(d).hasAttribute('data-stale'), false, 'the bars are drawn as usual');
+    assert.ok(fillOf(d).firstElementChild.className.includes('h-full'), 'a full-height fill');
+    assert.equal(d.q('[data-device-card="server"] [data-devices]').hasAttribute('data-stale'), false);
+    assert.equal(d.qa('[data-engine-live] [aria-live], [data-engine-live] [role="status"]:not(.sr-only)').filter((e) => e.contains(d.q('[data-devices-age]'))).length, 0, 'the age is not in a live region');
+  });
+});
+
+test('R3: a reading older than 30 s (frozen on the server) is marked "Stale reading" and its bars are muted, with the numbers still there', async () => {
+  const reading = FULL(); reading.measuredAt = ago(45);
+  const st = world({ devices: reading });
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await page(d);
+    assert.match(ageText(d), /^Updated 4[5-9] s ago$/);
+    assert.match(d.q('[data-devices-stale]').textContent, /^Stale reading/);
+    const meter = fillOf(d);
+    assert.equal(meter.getAttribute('data-stale'), 'true', 'the bar is drawn muted');
+    assert.ok(meter.firstElementChild.className.includes('h-1') && !meter.firstElementChild.className.includes('h-full'), 'the fill is muted: a thin line, same tone');
+    assert.ok(meter.firstElementChild.className.includes('bg-seg-model'), 'the tone is kept (3:1 against the track)');
+    assert.match(dev(server_(d), 'igpu0').textContent, /2\.4\sGiB of 16\.5\sGiB used/, 'the last figures are still shown in words');
+    assert.equal(server_(d).querySelector('[data-devices]').getAttribute('data-stale'), 'true');
+  });
+});
+
+test('R3: a minutes-old reading says minutes; exactly at the limit is still live', async () => {
+  const reading = FULL(); reading.measuredAt = ago(150);
+  const st = world({ devices: reading });
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await page(d);
+    assert.match(ageText(d), /^Updated 2 min ago$/);
+    assert.ok(d.q('[data-devices-stale]'));
+  });
+  const edge = FULL(); edge.measuredAt = ago(29);
+  const st2 = world({ devices: edge });
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st2.handler }, async (d) => {
+    await page(d);
+    assert.equal(d.q('[data-devices-stale]'), null, '29 s is not stale');
+  });
+});
+
+test('R3: no measuredAt, or one that cannot be read, shows nothing about age and is not marked stale (no guessing)', async () => {
+  for (const bad of [undefined, null, '', 'yesterday-ish', '2026-13-45T99:99:99Z']) {
+    const reading = FULL(); if (bad === undefined) delete reading.measuredAt; else reading.measuredAt = bad;
+    const st = world({ devices: reading });
+    await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+      await page(d);
+      assert.ok(dev(server_(d), 'igpu0'), `readings still drawn (${String(bad)})`);
+      assert.equal(d.q('[data-devices-age]'), null, `no age for ${String(bad)}`);
+      assert.equal(d.q('[data-devices-stale]'), null, `no stale mark for ${String(bad)}`);
+      assert.equal(fillOf(d).hasAttribute('data-stale'), false);
+    });
+  }
+});
+
+test('R3: the age moves on by itself and crosses into stale without a new poll', async () => {
+  const reading = FULL(); reading.measuredAt = ago(29.85);
+  const st = world({ devices: reading });
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await live(d, st, { devices: 600_000, age: 40 });
+    await d.settle(20);
+    assert.ok(dev(server_(d), 'igpu0'));
+    assert.equal(d.q('[data-devices-stale]'), null, 'live at first');
+    await d.settle(400);
+    assert.ok(d.q('[data-devices-stale]'), 'stale a moment later, with the server asked only once');
+    assert.equal(count(d), 1);
+    assert.equal(fillOf(d).getAttribute('data-stale'), 'true');
   });
 });

@@ -180,3 +180,24 @@ test('memory figure: the bar is capped at 100, and "used larger than total" is f
   assert.equal(P.memoryFigure(8, null), null);
   assert.equal(P.memoryFigure(8, 0), null, 'a total of 0 gives no ratio');
 });
+
+// ---------- R3: the reading's age, and when it counts as stale ----------
+
+test('reading age: seconds since measuredAt, stale past 30 s, nothing when it cannot be told', () => {
+  const now = Date.parse('2026-12-01T12:00:45Z');
+  assert.deepEqual(plain(P.readingAge('2026-12-01T12:00:33Z', now)), { seconds: 12, stale: false });
+  assert.deepEqual(plain(P.readingAge('2026-12-01T12:00:15Z', now)), { seconds: 30, stale: false }, 'exactly 30 s is still live');
+  assert.deepEqual(plain(P.readingAge('2026-12-01T12:00:14Z', now)), { seconds: 31, stale: true });
+  assert.deepEqual(plain(P.readingAge('2026-12-01T12:00:50Z', now)), { seconds: 0, stale: false }, 'a time ahead of this clock reads as just now');
+  assert.equal(P.STALE_AFTER_SECONDS, 30);
+  for (const bad of [null, '', 'soon', '2026-99-99T00:00:00Z']) assert.equal(P.readingAge(bad, now), null, String(bad));
+});
+
+test('age unit: seconds under a minute, minutes under an hour, then hours (always whole numbers, rounded down)', () => {
+  assert.deepEqual(plain(P.ageUnit(0)), { unit: 's', n: 0 });
+  assert.deepEqual(plain(P.ageUnit(59)), { unit: 's', n: 59 });
+  assert.deepEqual(plain(P.ageUnit(60)), { unit: 'min', n: 1 });
+  assert.deepEqual(plain(P.ageUnit(3599)), { unit: 'min', n: 59 });
+  assert.deepEqual(plain(P.ageUnit(3600)), { unit: 'h', n: 1 });
+  assert.deepEqual(plain(P.ageUnit(7300)), { unit: 'h', n: 2 });
+});

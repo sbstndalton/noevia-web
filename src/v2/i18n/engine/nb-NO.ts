@@ -470,4 +470,8 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (hele brikken)",
   "engine.dev.memDisagree": "Tallene stemmer ikke: {used} av {total}",
+  "engine.dev.age.s": "Oppdatert for {n} s siden",
+  "engine.dev.age.min": "Oppdatert for {n} min siden",
+  "engine.dev.age.h": "Oppdatert for {n} t siden",
+  "engine.dev.staleReading": "Utdatert måling. Tjeneren har ikke sendt nye tall på en stund.",
 };
