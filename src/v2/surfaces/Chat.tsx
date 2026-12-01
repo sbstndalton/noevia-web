@@ -46,7 +46,7 @@ import { fetchInstalledModels } from '../../shared/api';
 import { useShowUnfinished } from '../lib/unfinished';
 import { useWorkspace } from '../data/workspace';
 import { uid, useChat } from '../data/use-chat';
-import { useChatModelChoice } from '../data/chat-model-choice';
+import { useChatModelChoice, useProjectIsLocal } from '../data/chat-model-choice';
 import { peekProjectChat, takeProjectChat } from '../data/new-chat';
 import { answerCount, branchCount } from '../../shared/transcript-variants';
 import '../i18n/common';
@@ -197,7 +197,7 @@ function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
 // Interactions will POST to /api/chat/ui-events once the backend exists; until then they are logged for QA only.
 const onUiEvent = (e: UiEvent) => { (window as unknown as { __uiEvents?: UiEvent[] }).__uiEvents?.push(e); };
 
-function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?: Message; last: boolean; chat: ChatApi; project?: Project | null }) {
+function AssistantMessage({ m, prev, last, chat, project, resetModel }: { m: Message; prev?: Message; last: boolean; chat: ChatApi; project?: Project | null; /** #223: takes this chat's own model choice away (shown when the server refused it). */ resetModel?: () => void }) {
   const t = useT();
   const openSettings = useContext(ShellContext)?.openSettings;
   const live = last && chat.streaming;
@@ -245,6 +245,8 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
           <span className={cn('flex-1', m.failureAction && 'basis-full')}>{m.failure || m.content || t('chat.replyFailed')}</span>
           {/* #3505: every saved Automatic role names a model that is gone: the way out is Settings, where the roles are chosen. */}
           {m.failureAction === 'auto-roles' && openSettings && <Button size="sm" variant="secondary" onClick={() => openSettings('Engine')}>{t('chat.route.fallback.choose')}</Button>}
+          {/* #223: the server refused this chat's own model: the way out is Auto, or the project's setting in a project chat. */}
+          {m.failureAction === 'chat-model' && resetModel && <Button size="sm" variant="secondary" onClick={resetModel}>{project ? t('chat.failure.useProjectDefault') : t('chat.failure.useAuto')}</Button>}
           {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.retry')}</Button>}
         </div>
       )}
@@ -327,10 +329,13 @@ export function ChatSurface() {
   // (this surface stays mounted when another chat opens, so a value kept from the first render would belong to an earlier chat).
   const started = peekProjectChat(chatId);
   const chatHome = row ? row.projectId ?? null : started?.projectId ?? freshHere?.projectId ?? null;
-  // #223: the model chosen for this chat, for a free chat only (not before the lists are read: a project chat opened by address has no row yet).
-  const modelChoice = useChatModelChoice(chatId, row, loaded && chatHome === null);
+  const project = projects.find((p) => p.id === row?.projectId) ?? null;
+  // #223: the model chosen for this chat. A free chat holds one; so does a project chat the project is known for (not before the lists are read, and not a
+  // chat started from a project page before its first message: it has no row, so no project here yet).
+  const projectLocal = useProjectIsLocal(project);
+  const modelChoice = useChatModelChoice(chatId, row, loaded && (chatHome === null || (!!project && projectLocal)));
   const chat = useChat(chatId, row, !!sub && !started, chatHome, modelChoice.choice);
-  const chatModelProp = modelChoice.enabled ? { choice: modelChoice.choice, onChoose: modelChoice.choose } : undefined;
+  const chatModelProp = modelChoice.enabled ? { choice: modelChoice.choice, onChoose: modelChoice.choose, onClear: modelChoice.clear } : undefined;
   // C17: chat organising (suggested project and tags) is the server's switch; off means no request of its own.
   const framing = useFeature('chatFraming').on;
   const frame = useChatFrame(framing);
@@ -339,7 +344,6 @@ export function ChatSurface() {
   const suggestRef = useRef(frame.suggest);
   suggestRef.current = frame.suggest;
   useEffect(() => { const s = takeProjectChat(chatId); if (s) { void suggestRef.current(chatId, s.text, s.projectId); void sendRef.current(s.text); } }, [chatId]);
-  const project = projects.find((p) => p.id === row?.projectId) ?? null;
   // Files attached to a message: into the open project, or (free chat) the chat's own storage. A chat started from a project page is already in it.
   const attachProject = project ?? projects.find((p) => p.id === (started?.projectId ?? freshHere?.projectId)) ?? null;
   const attachments = useChatAttachments(chatId, attachProject, refresh);
@@ -537,7 +541,7 @@ export function ChatSurface() {
                     )}
                   </div>
                 ) : (
-                  <AssistantMessage key={m.id} m={m} prev={messages[i - 1]?.role === 'user' ? messages[i - 1] : undefined} last={i === messages.length - 1} chat={chat} project={project} />
+                  <AssistantMessage key={m.id} m={m} prev={messages[i - 1]?.role === 'user' ? messages[i - 1] : undefined} last={i === messages.length - 1} chat={chat} project={project} resetModel={modelChoice.enabled && modelChoice.choice ? modelChoice.clear : undefined} />
                 ))}
                 <WaitingApproval chat={chat} />
               </Column>

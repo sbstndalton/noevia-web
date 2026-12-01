@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile } from '../lib/use-mobile';
@@ -24,7 +24,8 @@ import { formatCount, formatSizeGB } from '../i18n/format';
 // model popup's save). A free chat follows the account's routing default and the deployment's
 // effort default (Settings → Engine), so its list says what will answer instead of offering a
 // choice the server would ignore. #223: where the server honours a model per chat (the `perChatModel` feature), a free chat is given `chatModel`
-// and its list is live: Auto and the installed chat models, saved on the chat itself and sent with each message.
+// and its list is live: Auto and the installed chat models, saved on the chat itself and sent with each message. A project chat gets the same list as a
+// "This chat" section above the project's own controls, which stay but are labelled "Project default" (what is saved to the project, for every chat in it).
 
 const EFFORTS = [
   { id: 'default', label: 'chat.model.effort.auto', hint: 'chat.model.effort.autoHint' },
@@ -33,8 +34,9 @@ const EFFORTS = [
 ] as const satisfies readonly { id: string; label: V2Key; hint: V2Key }[];
 type Effort = (typeof EFFORTS)[number]['id'];
 
-/** The model choice of one free chat (#223): what it holds now (no choice reads as Auto), and how a pick is stored. */
-export interface ChatModelProp { choice: ChatModelChoice | null; onChoose: (choice: ChatModelChoice) => void }
+/** The model choice of one chat (#223): what it holds now, and how a pick is stored. A free chat with no choice reads as Auto; a project chat with none follows its
+ *  project, so nothing is ticked for it, and `onClear` (project chats) gives the choice back to the project. */
+export interface ChatModelProp { choice: ChatModelChoice | null; onChoose: (choice: ChatModelChoice) => void; onClear?: () => void }
 
 export function useChatModels(): { models: InstalledModel[] | null; failed: boolean } {
   const [state, setState] = useState<{ models: InstalledModel[] | null; failed: boolean }>({ models: null, failed: false });
@@ -53,18 +55,19 @@ function modelFacts(m: InstalledModel, t: ReturnType<typeof useT>): string {
   return [m.loaded ? t('chat.model.loaded') : null, m.sizeGB ? formatSizeGB(m.sizeGB) : null, m.maxContext ? t('chat.model.context', { size: formatCount(Math.round(m.maxContext / 1024), t.locale, 0) }) : null].filter(Boolean).join(' · ') || t('chat.model.installed');
 }
 
-/** #223: a free chat's own choice. One menu of radio items: Auto, then every installed chat model. Arrow keys move between rows, Enter or Space picks one,
- *  the checked row (Auto when the chat holds no choice) is the one Tab reaches. Rows are at least 44 px tall. */
-function ChatModelRows({ models, choice, onChoose }: { models: InstalledModel[] | null; choice: ChatModelChoice | null; onChoose: (choice: ChatModelChoice) => void }) {
+/** #223: one chat's own choice. One menu of radio items: Auto, then every installed chat model. Arrow keys move between rows, Enter or Space picks one,
+ *  the checked row is the one Tab reaches (Auto when nothing is checked). A free chat with no choice reads as Auto; a project chat with none (`inherits`) ticks
+ *  nothing, because what answers is its project's setting, and offers `onClear` to go back to it. Rows are at least 44 px tall. */
+function ChatModelRows({ models, choice, inherits = false, projectName, onChoose, onClear }: { models: InstalledModel[] | null; choice: ChatModelChoice | null; inherits?: boolean; projectName?: string; onChoose: (choice: ChatModelChoice) => void; onClear?: () => void }) {
   const t = useT();
   const chosen = choice?.routing === 'manual' ? choice.model : null;
-  const checkedAuto = chosen === null;
+  const checkedAuto = choice ? chosen === null : !inherits;
   // Tab stops at one row: the checked one, or Auto when the chat names a model that is not in the list (nothing is checked then).
   const stop = chosen !== null && models?.some((m) => m.name === chosen) ? chosen : null;
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
     if (!keys.includes(e.key)) return;
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]'));
     const at = items.indexOf(document.activeElement as HTMLElement);
     if (!items.length) return;
     e.preventDefault();
@@ -90,6 +93,11 @@ function ChatModelRows({ models, choice, onChoose }: { models: InstalledModel[] 
           {chosen === m.name && <Check aria-hidden className="mt-0.5 size-4 text-brand" />}
         </button>
       ))}
+      {onClear && choice && (
+        <button type="button" role="menuitem" tabIndex={-1} onClick={onClear} className={cn(row, 'items-center border-t border-border rounded-t-none text-sm text-fg-muted hover:text-fg')}>
+          {t('chat.model.useProject', { name: projectName ?? t('chat.model.auto') })}
+        </button>
+      )}
     </div>
   );
 }
@@ -97,6 +105,9 @@ function ChatModelRows({ models, choice, onChoose }: { models: InstalledModel[] 
 function PickerList({ project, chatModel, onDone }: { project: Project | null; chatModel?: ChatModelProp; onDone: () => void }) {
   const t = useT();
   const perChat = !project && !!chatModel;
+  // A project chat with its own choice available (#223 PR B): a "This chat" section on top, the project's controls below it as "Project default".
+  const override = !!project && !!chatModel;
+  const sectionId = useId();
   const { models, failed: modelsFailed } = useChatModels();
   const { refresh } = useWorkspace();
   const [effort, setEffort] = useState<{ value: Effort; admin: boolean } | null>(null);
@@ -154,9 +165,11 @@ function PickerList({ project, chatModel, onDone }: { project: Project | null; c
     } catch (e) { setError(e instanceof Error ? e.message : t('chat.model.effortFailed')); }
   };
   const canEffort = !!project || !!effort?.admin;
+  const projectName = project && project.routing === 'manual' && project.model ? modelDisplayName(project.model) : t('chat.model.auto');
 
-  return (
-    <div className="flex flex-col">
+  // The project's own controls: what is saved to the project. In a project chat with its own choice they sit under "Project default".
+  const controls = (
+    <>
       {!project && (perChat
         ? <p className="px-2 pt-1 pb-2 text-xs text-fg-muted">{t('chat.model.thisChat')}</p>
         : <p className="px-2 pt-1 pb-2 text-xs text-fg-subtle">{t('chat.model.freeChats')}</p>)}
@@ -196,26 +209,66 @@ function PickerList({ project, chatModel, onDone }: { project: Project | null; c
       {error && <p role="alert" className="px-2 py-1 text-xs text-danger">{error}</p>}
       <div className="my-1 h-px bg-border" />
       <button type="button" onClick={() => { onDone(); go('engine'); }} className="flex h-row items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg">{t('chat.model.moreInEngine')}</button>
+    </>
+  );
+
+  return (
+    <div className="flex flex-col">
+      {override && (
+        <section aria-labelledby={`${sectionId}-chat`} className="flex flex-col">
+          <h3 id={`${sectionId}-chat`} className="px-2 pt-1 text-xs font-semibold text-fg">{t('chat.model.sectionThisChat')}</h3>
+          <p className="px-2 pb-1 text-xs text-fg-muted">{t('chat.model.thisChat')}</p>
+          {source !== 'local' && models === null && !modelsFailed && <span className="px-2 py-2 text-xs text-fg-muted">{t('chat.model.loading')}</span>}
+          {source !== 'local' && modelsFailed && <p role="alert" className="px-2 py-1 text-xs text-danger">{t('chat.model.loadError')}</p>}
+          <ChatModelRows models={models} choice={chatModel.choice} inherits projectName={projectName} onChoose={(c) => { chatModel.onChoose(c); onDone(); }} onClear={chatModel.onClear && (() => { chatModel.onClear?.(); onDone(); })} />
+          <div className="my-2 h-px bg-border" />
+        </section>
+      )}
+      {override ? (
+        <div role="group" aria-labelledby={`${sectionId}-project`} className="flex flex-col">
+          <h3 id={`${sectionId}-project`} className="px-2 text-xs font-semibold text-fg">{t('chat.model.sectionProject')}</h3>
+          <p className="px-2 pb-1 text-xs text-fg-muted">{t('chat.model.sectionProjectHint')}</p>
+          {controls}
+        </div>
+      ) : controls}
     </div>
   );
 }
 
 /** C3: one list for model + effort. Popover on desktop, bottom sheet on mobile. */
-export function ModelPicker({ project = null, chatModel, className }: { project?: Project | null; /** A free chat's own choice (#223); without it a free chat follows the routing default. */ chatModel?: ChatModelProp; className?: string }) {
+export function ModelPicker({ project = null, chatModel, className }: { project?: Project | null; /** The chat's own choice (#223); without it a free chat follows the routing default and a project chat the project's setting. */ chatModel?: ChatModelProp; className?: string }) {
   const t = useT();
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const perChat = !project && !!chatModel;
-  const name = perChat ? chipName(chatModel.choice, t('chat.model.auto'), modelDisplayName)
+  // #223: a model the chat holds that is no longer installed is answered with Auto by the server, so the chip reads Auto (not a name that cannot answer).
+  const held = chatModel?.choice ?? null;
+  const [installedNames, setInstalledNames] = useState<string[] | null>(null);
+  const heldModel = held?.routing === 'manual' ? held.model : '';
+  useEffect(() => {
+    if (!heldModel) return;
+    let live = true;
+    // Every installed row counts (a model hidden from the list because it cannot answer a chat is still installed: it keeps its name); a failed read changes nothing.
+    fetchInstalledModels().then((rows) => { if (live) setInstalledNames(rows.map((m) => m.name)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [heldModel]);
+  const heldGone = !!heldModel && installedNames !== null && !installedNames.includes(heldModel);
+  const shown = heldGone ? { routing: 'auto' as const } : held;
+  // A project chat that holds its own choice shows it, flagged as "this chat"; one that holds none shows what its project resolves to, as before.
+  const own = !!project && !!shown;
+  const name = perChat || own ? chipName(shown, t('chat.model.auto'), modelDisplayName)
     : project && project.routing === 'manual' && project.model ? modelDisplayName(project.model) : t('chat.model.auto');
   const effort = project?.reasoningEffort === 'low' ? t('chat.model.effort.low') : project?.reasoningEffort === 'high' ? t('chat.model.effort.high') : '';
+  const label = own ? (effort ? t('chat.model.ariaThisChatEffort', { name, effort }) : t('chat.model.ariaThisChat', { name }))
+    : effort ? t('chat.model.ariaEffort', { name, effort }) : t('chat.model.aria', { name });
   const trigger = (
     <button
       type="button"
-      aria-label={effort ? t('chat.model.ariaEffort', { name, effort }) : t('chat.model.aria', { name })}
+      aria-label={label}
       className={cn('inline-flex h-8 min-w-0 items-center gap-1 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg', className)}
     >
       <span className="truncate">{name}</span>
+      {own && <span className="shrink-0 rounded-sm bg-hover px-1 text-xs text-fg-muted">{t('chat.model.chipThisChat')}</span>}
       {effort && <span className="text-fg-subtle">{effort}</span>}
       <ChevronDown className="size-3.5 shrink-0" />
     </button>

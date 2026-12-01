@@ -202,7 +202,7 @@ test('a saved chat on a model: the chip and the checked row come back after a re
   });
 });
 
-test('a chat saved on Auto reads as Auto after a reload; a stored model that is no longer installed shows plainly and Auto can be chosen again', async () => {
+test('a chat saved on Auto reads as Auto after a reload; a stored model that is no longer installed reads as Auto and Auto can be chosen again', async () => {
   const w = world({ free: [{ id: 'c1', title: 'Dinners', updatedAt: 5, createdAt: 1, routing: 'auto' }, { id: 'c2', title: 'Old pick', updatedAt: 4, createdAt: 1, routing: 'manual', model: 'Synthetic-Gone-Z' }] });
   await withDom(server, { hash: '#/chat/c1', handler: w.handler }, async (d) => {
     await screen(d);
@@ -212,7 +212,7 @@ test('a chat saved on Auto reads as Auto after a reload; a stored model that is 
   });
   await withDom(server, { hash: '#/chat/c2', handler: w.handler }, async (d) => {
     await screen(d);
-    assert.equal(chip(d).getAttribute('aria-label'), 'Model Synthetic-Gone-Z', 'the stored name, plainly');
+    assert.equal(chip(d).getAttribute('aria-label'), 'Model Auto', 'a model that is no longer installed reads as Auto: the server answers it with Auto (#223 R2)');
     await openList(d);
     assert.deepEqual(rows(d).map((r) => r.getAttribute('aria-checked')), ['false', 'false', 'false'], 'no listed model is marked');
     await d.click(rowNamed(d, 'Auto'));
@@ -224,15 +224,14 @@ test('a chat saved on Auto reads as Auto after a reload; a stored model that is 
   });
 });
 
-test('a project chat is unchanged with the feature on: its model is the project\'s, a pick saves to the project, no request carries a chat model', async () => {
+test('a project chat with the feature on (PR A\'s view): the project\'s own pick still saves to the project and no request carries a chat model until the chat holds one (PR B adds its "This chat" section: v2-chat-model-project.test.cjs)', async () => {
   const w = world({ withProject: true });
   await withDom(server, { hash: '#/chat/pc1', handler: w.handler }, async (d) => {
     await screen(d);
     assert.equal(chip(d).getAttribute('aria-label'), 'Model Synthetic-Chat-A', "the project's model");
     await openList(d);
-    assert.equal(rows(d).length, 0, 'the project list is the project list, not the per-chat menu');
-    assert.doesNotMatch(pop(d).textContent, /applies to this chat only/);
-    const pick = d.qa('[data-slot="popover-content"] button').find((b) => b.textContent.includes('Synthetic-Chat-B'));
+    assert.equal(rows(d).length, 3, "PR B: a project chat's own list sits above the project's controls");
+    const pick = d.qa('[data-slot="popover-content"] button').find((b) => b.getAttribute('role') !== 'menuitemradio' && b.textContent.includes('Synthetic-Chat-B'));
     await d.click(pick);
     await d.settle(300);
     assert.deepEqual(w.configSaves, [{ routing: 'manual', model: 'Synthetic-Chat-B' }]);
