@@ -44,7 +44,6 @@ export function SecretInput(props: Omit<ComponentProps<typeof Input>, 'type'>) {
         type="button"
         className="inline-flex size-control shrink-0 items-center justify-center rounded-md text-fg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
         aria-label={t(shown ? 'account.prov.keyHide' : 'account.prov.keyShow')}
-        aria-pressed={shown}
         onClick={() => setShown((s) => !s)}
       >
         {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
