@@ -24,8 +24,9 @@ test('#154 dropdown content keeps a safe margin from the screen edge (collision 
   assert.match(content, /collisionPadding = 8/);
   assert.match(content, /collisionPadding=\{collisionPadding\}/);
   const mode = /function AgentModeMenu[\s\S]*?\n}\n/.exec(agentsSrc)[0];
-  assert.match(mode, /DropdownMenuContent[^>]*max-w-\[calc\(100vw-1rem\)\]/);
-  assert.match(mode, /DropdownMenuItem[^>]*items-start[^>]*py-1\.5/);
+  assert.match(mode, /DropdownMenuContent[^>]*max-w-menu/);
+  assert.match(read('src/v2/tokens.css'), /--container-menu: calc\(100vw - 1rem\)/);
+  assert.match(mode, /DropdownMenuItem[\s\S]*?items-start py-1\.5/);
 });
 
 test('#154 the layout menu rows are not fixed-height in the Agents layout menu either', () => {

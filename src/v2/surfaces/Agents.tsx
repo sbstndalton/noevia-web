@@ -1522,7 +1522,7 @@ function AgentModeMenu() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" aria-label={`Agent workspace mode: ${current.label}`}><Icon /> <span className="hidden sm:inline">{current.label}</span></Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
+      <DropdownMenuContent align="end" className="w-72 max-w-menu">
         {AGENT_MODES.map((m) => {
           const MIcon = MODE_ICON[m.id];
           return (
