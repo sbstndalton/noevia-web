@@ -401,6 +401,7 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.live.speed": "Antwortgeschwindigkeit",
   "engine.live.requests": "Anfragen",
   "engine.live.waiting": "Warten gerade",
+  "engine.live.waitingTip": "Der Server meldet das noch nicht.",
   "engine.live.memory": "Belegter Speicher",
   "engine.live.of": "{used} von {budget}",
   "engine.live.notMeasured": "Nicht gemessen",

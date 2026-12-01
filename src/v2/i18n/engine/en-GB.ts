@@ -400,6 +400,7 @@ export const EN_GB_ENGINE = {
   "engine.live.speed": "Reply speed",
   "engine.live.requests": "Requests",
   "engine.live.waiting": "Waiting now",
+  "engine.live.waitingTip": "The server does not report this yet.",
   "engine.live.memory": "Memory in use",
   "engine.live.of": "{used} of {budget}",
   "engine.live.notMeasured": "Not measured",

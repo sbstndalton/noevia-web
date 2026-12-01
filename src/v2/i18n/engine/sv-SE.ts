@@ -401,6 +401,7 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.live.speed": "Svarshastighet",
   "engine.live.requests": "Förfrågningar",
   "engine.live.waiting": "Väntar nu",
+  "engine.live.waitingTip": "Servern rapporterar inte detta ännu.",
   "engine.live.memory": "Minne i bruk",
   "engine.live.of": "{used} av {budget}",
   "engine.live.notMeasured": "Inte uppmätt",

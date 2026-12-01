@@ -401,6 +401,7 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.live.speed": "Antwoordsnelheid",
   "engine.live.requests": "Verzoeken",
   "engine.live.waiting": "Nu wachtend",
+  "engine.live.waitingTip": "De server meldt dit nog niet.",
   "engine.live.memory": "Geheugen in gebruik",
   "engine.live.of": "{used} van {budget}",
   "engine.live.notMeasured": "Niet gemeten",

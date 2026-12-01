@@ -40,10 +40,10 @@ const CHIP_KEY = {
 const HEALTH_KEY = { up: 'engine.live.mach.up', down: 'engine.live.mach.down', unreachable: 'engine.live.mach.unreachable', idle: 'engine.live.mach.idle' } as const;
 const HEALTH_DOT: Record<LiveHealth, DotState> = { up: 'running', idle: 'idle', down: 'disconnected', unreachable: 'busy', unknown: 'idle' };
 
-/** A status the server did not give is "not measured", said in words (the tooltip says why) and never a zero. */
-function NotMeasured() {
+/** A status the server did not give is "not measured", said in words (the tooltip says why) and never a zero. `tip` words a different reason. */
+function NotMeasured({ tip }: { tip?: string }) {
   const t = useT();
-  return <span title={t('engine.live.notMeasuredTip')} className="text-fg-muted">{t('engine.live.notMeasured')}</span>;
+  return <span title={tip ?? t('engine.live.notMeasuredTip')} className="text-fg-muted">{t('engine.live.notMeasured')}</span>;
 }
 
 /** What a screen reader is told about the engine: nothing until its state CHANGES (running to stopped or back), then that change, and the same words stay
@@ -94,7 +94,7 @@ function Summary({ stats, failed, series, budgetGib, intervals }: { stats: Stats
       </Tile>
       <Tile label={t('engine.live.requests')}>
         <span className="text-xl">{!stats ? missing : stats.requests != null ? t.plural('engine.tel.requests', stats.requests) : empty}</span>
-        <span className="flex flex-wrap gap-x-1 text-xs font-normal text-fg-muted"><span>{t('engine.live.waiting')}:</span><NotMeasured /></span>
+        <span className="flex flex-wrap gap-x-1 text-xs font-normal text-fg-muted"><span>{t('engine.live.waiting')}:</span><NotMeasured tip={t('engine.live.waitingTip')} /></span>
       </Tile>
       <Tile label={t('engine.live.memory')}>
         <span className="text-xl">{!stats ? missing : stats.vramGib != null ? (budgetGib != null ? t('engine.live.of', { used: gib(stats.vramGib), budget: gib(budgetGib) }) : gib(stats.vramGib)) : empty}</span>
@@ -183,22 +183,27 @@ function MachineCard({ card, bar, statsUp }: { card: LiveCard; bar: MemoryBar | 
   );
 }
 
+/** The reads, one function each for the life of the page (usePolled reads them through a ref, so an inline arrow would also work; these are stable on purpose). */
+const loadMachines = () => fetchMachines({ health: true });
+const loadRoles = () => fetchAutoRoles().then((r) => r.roles);
+const keepTrying = { keepRetrying: true } as const;
+const notAsked = { enabled: false } as const;
+
 const asLiveModels = (models: readonly InstalledModel[] | null): LiveModel[] => (models ?? []).filter((m) => !m.missingFile).map((m) => ({ name: m.name, sizeGB: m.sizeGB, resident: isResident(m), system: m.system === true }));
 /** The Live section of the Engine page (behind the `engineView` switch): how the engine and each machine are doing right now, from routes the
  *  server already has. It only reads. Each card has its own reading, so one route failing leaves the others as they are. */
 export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTERVALS }: { isAdmin: boolean; /** The page's own list: what shows until this section's first reading arrives. */ models: InstalledModel[] | null; intervals?: LiveIntervals }) {
   const t = useT();
-  const keep = { keepRetrying: true };
   // The model list is read again at the machines' pace (it follows an idle unload or a load made elsewhere): what is loaded decides the Free and
   // Other-in-use figures, so a list read once would go stale. A hidden tab asks nothing and closing the section stops it (usePolled).
-  const list = usePolled(fetchInstalledModels, intervals.machines, () => true, keep);
+  const list = usePolled(fetchInstalledModels, intervals.machines, () => true, keepTrying);
   const models = list.data ?? pageModels;
-  const stats = usePolled(fetchStats, intervals.stats, () => true, keep);
+  const stats = usePolled(fetchStats, intervals.stats, () => true, keepTrying);
   // Only an administrator reads the machines (the server refuses anyone else); a member's page asks nothing here and shows this server's own card.
-  const machines = usePolled(isAdmin ? () => fetchMachines({ health: true }) : () => Promise.resolve(null), intervals.machines, () => isAdmin, keep);
+  const machines = usePolled(loadMachines, intervals.machines, () => true, isAdmin ? keepTrying : notAsked);
   const budget = usePolled(fetchBudget, intervals.slow, () => false);
-  const roles = usePolled(() => fetchAutoRoles().then((r) => r.roles), intervals.slow, () => true, keep);
-  const assignments = usePolled(fetchAssignments, intervals.slow, () => true, keep);
+  const roles = usePolled(loadRoles, intervals.slow, () => true, keepTrying);
+  const assignments = usePolled(fetchAssignments, intervals.slow, () => true, keepTrying);
 
   const reading = useMemo(() => parseStats(stats.data), [stats.data]);
   // Each answer adds a reading with the time it was taken. A failed read or a tick skipped while the tab was hidden adds nothing, so the time between

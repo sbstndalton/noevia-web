@@ -401,6 +401,7 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.live.speed": "Svarhastighet",
   "engine.live.requests": "Forespørsler",
   "engine.live.waiting": "Venter nå",
+  "engine.live.waitingTip": "Serveren rapporterer ikke dette ennå.",
   "engine.live.memory": "Minne i bruk",
   "engine.live.of": "{used} av {budget}",
   "engine.live.notMeasured": "Ikke målt",
