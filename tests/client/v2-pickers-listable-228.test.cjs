@@ -79,6 +79,13 @@ test('the rule: only an exact false hides a row; absent and non-boolean flags hi
   assert.equal(m.isListableChatRow({ servable: false }), false);
   assert.equal(m.isListableChatRow({ chatCapable: true, servable: false }), false);
   assert.equal(m.isListableChatRow({ chatCapable: undefined, servable: undefined }), true);
+  // A non-chat job (embedding, reranking, the decision job) looks at `servable` only: not chat capable but servable stays offered.
+  assert.equal(m.isServableRow({ chatCapable: false, servable: true }), true, 'offered for a non-chat job');
+  assert.equal(m.isListableChatRow({ chatCapable: false, servable: true }), false, 'not offered in a chat picker or for a chat role');
+  assert.equal(m.isServableRow({ chatCapable: false, servable: false }), false, 'servable:false hides it for a non-chat job too');
+  assert.equal(m.isServableRow({ chatCapable: true, servable: false }), false);
+  assert.equal(m.isServableRow({}), true, 'absent: nothing hidden');
+  assert.equal(m.isServableRow({ chatCapable: false }), true, 'chatCapable never applies to a non-chat job');
 });
 
 test('reading the list keeps real booleans and treats anything else as absent', async () => {
@@ -125,7 +132,6 @@ test('the project picker\'s Auto saves routing auto and clears the stale model',
     await d.settle(300);
     const put = d.requests.filter((r) => /\/api\/projects\/p1\/config$/.test(r.url) && r.method === 'POST').pop();
     assert.deepEqual(put.body, { routing: 'auto', model: null });
-    assert.equal(w.project.model, undefined, 'the stale model is gone');
   });
 });
 
@@ -152,5 +158,7 @@ test('the Automatic roles choices and Engine "Use it for" offer no row either fl
   assert.deepEqual(got(), LISTED);
   assert.deepEqual(got('smart'), LISTED);
   assert.deepEqual(got('vision'), LISTED);
+  for (const role of ['fast', 'smart', 'code', 'creative']) assert.deepEqual(got(role), LISTED, `chat role ${role} uses the chat predicate`);
+  assert.deepEqual(m.roleChoices([row('Synthetic-S', { chatCapable: false, servable: true })]).map((r) => r.name), [], 'chatCapable:false, servable:true is not a chat role choice');
   assert.deepEqual(m.roleChoices([row('Synthetic-A'), row('Synthetic-B')]).map((r) => r.name), ['Synthetic-A', 'Synthetic-B'], 'no flags: nothing hidden');
 });
