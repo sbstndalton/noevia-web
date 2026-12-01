@@ -29,6 +29,9 @@ export function metaFields(choice: ChatModelChoice, before: Pick<ChatMeta, 'mode
   return before?.model ? { routing: 'auto', model: null } : { routing: 'auto' };
 }
 
+/** Taking the chat's choice away: both saved fields sent as null (the server's "key present with null clears"), so the chat follows its project again. */
+export const clearedFields = (): Pick<ChatMeta, 'routing' | 'model'> => ({ routing: null, model: null });
+
 export const sameChoice = (a: ChatModelChoice | null, b: ChatModelChoice | null): boolean =>
   !a || !b ? a === b : a.routing === b.routing && (a.routing === 'auto' || (b.routing === 'manual' && a.model === b.model));
 

@@ -327,10 +327,12 @@ export function ChatSurface() {
   // (this surface stays mounted when another chat opens, so a value kept from the first render would belong to an earlier chat).
   const started = peekProjectChat(chatId);
   const chatHome = row ? row.projectId ?? null : started?.projectId ?? freshHere?.projectId ?? null;
-  // #223: the model chosen for this chat, for a free chat only (not before the lists are read: a project chat opened by address has no row yet).
-  const modelChoice = useChatModelChoice(chatId, row, loaded && chatHome === null);
+  const project = projects.find((p) => p.id === row?.projectId) ?? null;
+  // #223: the model chosen for this chat. A free chat holds one; so does a project chat the project is known for (not before the lists are read, and not a
+  // chat started from a project page before its first message: it has no row, so no project here yet).
+  const modelChoice = useChatModelChoice(chatId, row, loaded && (chatHome === null || !!project));
   const chat = useChat(chatId, row, !!sub && !started, chatHome, modelChoice.choice);
-  const chatModelProp = modelChoice.enabled ? { choice: modelChoice.choice, onChoose: modelChoice.choose } : undefined;
+  const chatModelProp = modelChoice.enabled ? { choice: modelChoice.choice, onChoose: modelChoice.choose, onClear: modelChoice.clear } : undefined;
   // C17: chat organising (suggested project and tags) is the server's switch; off means no request of its own.
   const framing = useFeature('chatFraming').on;
   const frame = useChatFrame(framing);
@@ -339,7 +341,6 @@ export function ChatSurface() {
   const suggestRef = useRef(frame.suggest);
   suggestRef.current = frame.suggest;
   useEffect(() => { const s = takeProjectChat(chatId); if (s) { void suggestRef.current(chatId, s.text, s.projectId); void sendRef.current(s.text); } }, [chatId]);
-  const project = projects.find((p) => p.id === row?.projectId) ?? null;
   // Files attached to a message: into the open project, or (free chat) the chat's own storage. A chat started from a project page is already in it.
   const attachProject = project ?? projects.find((p) => p.id === (started?.projectId ?? freshHere?.projectId)) ?? null;
   const attachments = useChatAttachments(chatId, attachProject, refresh);
