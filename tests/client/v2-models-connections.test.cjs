@@ -265,8 +265,19 @@ test('Connections: entering an API key tests it, then saves it; the key leaves t
   await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: st.handler }, async (d) => {
     await page(d);
     await d.click(card(d, 'anthropic').querySelector('button[aria-label="Connect Anthropic with an API key"]'));
-    const key = card(d, 'anthropic').querySelector('input[type="password"]');
-    assert.ok(key, 'a password box for the key');
+    const key = card(d, 'anthropic').querySelector('input[name="provider-key"]');
+    assert.ok(key, 'a box for the key');
+    assert.notEqual(key.getAttribute('type'), 'password', 'iOS would offer the site login on a password box');
+    assert.equal(key.getAttribute('autocomplete'), 'off');
+    assert.doesNotMatch(key.getAttribute('name'), /password/i);
+    assert.match(key.getAttribute('style'), /text-security:\s*disc/);
+    const toggle = card(d, 'anthropic').querySelector('button[aria-label="Show key"]');
+    assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+    await d.click(toggle);
+    assert.equal(card(d, 'anthropic').querySelector('input[name="provider-key"]').getAttribute('style') || '', '', 'unmasked');
+    assert.equal(card(d, 'anthropic').querySelector('button[aria-label="Hide key"]').getAttribute('aria-pressed'), 'true');
+    await d.click(card(d, 'anthropic').querySelector('button[aria-label="Hide key"]'));
+    assert.match(card(d, 'anthropic').querySelector('input[name="provider-key"]').getAttribute('style'), /text-security:\s*disc/, 'masked again');
     await d.setValue(key, 'sk-ant-secret-WXYZ');
     await d.click(button(d, 'Check and connect'));
     await d.settle(150);
@@ -284,7 +295,7 @@ test('Connections: entering an API key tests it, then saves it; the key leaves t
   await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: refused.handler }, async (d) => {
     await page(d);
     await d.click(card(d, 'openai').querySelector('button[aria-label="Connect OpenAI with an API key"]'));
-    await d.setValue(card(d, 'openai').querySelector('input[type="password"]'), 'sk-bad');
+    await d.setValue(card(d, 'openai').querySelector('input[name="provider-key"]'), 'sk-bad');
     await d.click(button(d, 'Check and connect'));
     await d.settle(150);
     assert.ok(card(d, 'openai').querySelector('[role="alert"]'));
@@ -580,17 +591,17 @@ test('Connections: an account card changes its default model and memory size (as
     assert.match(a().textContent, /Model: claude-x · Memory: 100,000 tokens/);
     await d.click(a().querySelector('button[aria-label="Change Anthropic"]'));
     const input = (label) => [...a().querySelectorAll('label')].find((l) => l.textContent.startsWith(label))?.querySelector('input');
-    const key = a().querySelector('input[type="password"]');
+    const key = a().querySelector('input[name="provider-key"]');
     assert.equal(key.getAttribute('autocomplete'), 'off');
     assert.equal(key.getAttribute('data-lpignore'), 'true');
     assert.ok(key.hasAttribute('data-1p-ignore'));
     assert.equal(input('Model to use').value, 'claude-x');
-    assert.equal(input('Memory size').value, '100000');
+    assert.equal(input('Context length').value, '100000');
     await d.setValue(input('Model to use'), 'claude-y');
-    await d.setValue(input('Memory size'), '12');
+    await d.setValue(input('Context length'), '12');
     await d.click(button(d, 'Save changes'));
     assert.match(a().querySelector('[role="alert"]').textContent, /2,048/, 'a size out of range is refused before sending');
-    await d.setValue(input('Memory size'), '200000');
+    await d.setValue(input('Context length'), '200000');
     await d.click(button(d, 'Save changes'));
     await d.settle(150);
     assert.equal(d.requests.some((r) => r.url === '/api/providers/test'), false, 'no new key, so no new test');
@@ -599,7 +610,7 @@ test('Connections: an account card changes its default model and memory size (as
     assert.match(a().textContent, /Anthropic was saved/);
     // A new key is tested first, then saved with the rest.
     await d.click(a().querySelector('button[aria-label="Change Anthropic"]'));
-    await d.setValue(a().querySelector('input[type="password"]'), 'sk-ant-new-WXYZ');
+    await d.setValue(a().querySelector('input[name="provider-key"]'), 'sk-ant-new-WXYZ');
     await d.click(button(d, 'Save changes'));
     await d.settle(150);
     assert.deepEqual(d.requests.find((r) => r.url === '/api/providers/test').body, { baseUrl: 'https://api.anthropic.com/v1', apiKey: 'sk-ant-new-WXYZ', providerId: 'p9' });

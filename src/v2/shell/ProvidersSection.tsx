@@ -4,6 +4,7 @@ import { createProvider, deleteProvider, fetchProviders, testProvider, updatePro
 import type { Provider } from '../../shared/types';
 import { plainError } from '../lib/errors';
 import { Button, buttonVariants } from '../components/ui/button';
+import { SecretInput } from '../components/SecretInput';
 import { Input } from '../components/ui/input';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -85,7 +86,7 @@ export function ProviderForm({ provider, allowShared, onSaved, onCancel }: { pro
       <Field label={t('account.prov.name')} hint={t('account.prov.nameHint')}><Input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} autoFocus /></Field>
       <Field label={t('account.prov.url')} hint={t('account.prov.urlHint')}><Input value={baseUrl} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => { setBaseUrl(e.target.value); setError(''); }} /></Field>
       <Field label={t('account.prov.key')} hint={editing && provider?.apiKeyMasked ? t('account.storage.keepSaved') : t('account.prov.keyHint')}>
-        <Input type="password" autoComplete="new-password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+        <SecretInput value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
       </Field>
       <Field label={t('account.prov.model')} hint={t('account.prov.modelHint')}><Input value={model} onChange={(e) => setModel(e.target.value)} /></Field>
       <Field label={t('account.prov.context')} hint={t('account.prov.contextHint')}><Input inputMode="numeric" value={context} onChange={(e) => { setContext(e.target.value); setError(''); }} /></Field>

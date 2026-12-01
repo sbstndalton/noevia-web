@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { Button, buttonVariants } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
+import { SecretInput } from '../components/SecretInput';
 import { Input } from '../components/ui/input';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -129,7 +130,7 @@ function AccountCard({ preset, provider, admin, routing, onChanged }: { preset: 
           <label className="flex min-w-0 flex-col gap-1 text-xs text-fg-muted">
             {t('engine.acct.keyLabel', { name: preset.name })}
             {/* Not a password the browser or a password manager should offer to save or fill: it is a key for another service. */}
-            <Input type="password" autoComplete="off" data-1p-ignore="" data-lpignore="true" data-bwignore="" placeholder={connected ? provider!.apiKeyMasked ?? preset.keyPlaceholder : preset.keyPlaceholder} value={key} onChange={(e) => { setKey(e.target.value); setError(''); }} autoFocus />
+            <SecretInput placeholder={connected ? provider!.apiKeyMasked ?? preset.keyPlaceholder : preset.keyPlaceholder} value={key} onChange={(e) => { setKey(e.target.value); setError(''); }} autoFocus />
             <span className={note}>{connected ? t('account.storage.keepSaved') : t('engine.acct.keyNote')}</span>
           </label>
           <label className="flex min-w-0 flex-col gap-1 text-xs text-fg-muted">
