@@ -145,5 +145,6 @@ export const DE_DE_AGENTS: Record<AgentsKey, string> = {
   "agents.harness.start": "Starten ↵",
   "agents.tools.stillPreparing": "Die Werkzeugliste wird noch vorbereitet. Lade die Seite neu, um es erneut zu versuchen.",
   "agents.console.noRunDetail": "Für diese Sitzung gibt es noch keine Laufdetails.",
+  "agents.console.noFiles": "Für diesen Lauf gibt es noch keine Dateien.",
   "agents.console.pickSession": "Wähle eine Sitzung, um ihren Lauf zu sehen.",
 };

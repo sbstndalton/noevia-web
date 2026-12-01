@@ -145,5 +145,6 @@ export const SV_SE_AGENTS: Record<AgentsKey, string> = {
   "agents.harness.start": "Starta ↵",
   "agents.tools.stillPreparing": "Verktygslistan förbereds fortfarande. Ladda om sidan för att försöka igen.",
   "agents.console.noRunDetail": "Inga körningsdetaljer för den här sessionen än.",
+  "agents.console.noFiles": "Inga filer för den här körningen än.",
   "agents.console.pickSession": "Välj en session för att se körningen.",
 };

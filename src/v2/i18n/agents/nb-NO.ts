@@ -145,5 +145,6 @@ export const NB_NO_AGENTS: Record<AgentsKey, string> = {
   "agents.harness.start": "Start ↵",
   "agents.tools.stillPreparing": "Verktøylisten er fortsatt under forberedelse. Last siden på nytt for å prøve igjen.",
   "agents.console.noRunDetail": "Ingen kjøredetaljer for denne økten ennå.",
+  "agents.console.noFiles": "Ingen filer for denne kjøringen ennå.",
   "agents.console.pickSession": "Velg en økt for å se kjøringen.",
 };
