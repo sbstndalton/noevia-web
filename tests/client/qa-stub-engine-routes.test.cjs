@@ -6,7 +6,6 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const http = require('node:http');
-const { spawn } = require('node:child_process');
 const ts = require('typescript');
 
 function load(rel) {
@@ -33,11 +32,19 @@ const post = (port, p, obj) => new Promise((resolve, reject) => {
 });
 
 test('stub serves Engine Auto-tune and Usage routes in the parsed shape', async (t) => {
+  // In-process (the hermetic-network preload refuses connections to a child's port): capture the stub's server so the test can close it.
   const port = 31600 + Math.floor(Math.random() * 300);
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-stub-dist-'));
-  const child = spawn(process.execPath, [path.join(__dirname, '../../qa/v2-stub-server.cjs'), String(port)], { env: { ...process.env, QA_DIST: dist }, stdio: ['ignore', 'pipe', 'inherit'] });
-  t.after(() => { child.kill(); fs.rmSync(dist, { recursive: true, force: true }); });
-  await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', (c) => reject(new Error(`stub exited ${c}`))); child.stdout.on('data', (b) => { if (String(b).includes('v2 stub on')) resolve(); }); });
+  const realCreate = http.createServer;
+  let server;
+  http.createServer = (...a) => { server = realCreate.apply(http, a); return server; };
+  const savedArgv = process.argv[2];
+  process.argv[2] = String(port);
+  process.env.QA_DIST = dist;
+  const log = console.log; console.log = () => {};
+  try { require('../../qa/v2-stub-server.cjs'); } finally { http.createServer = realCreate; console.log = log; process.argv[2] = savedArgv; }
+  t.after(() => { server.close(); server.closeAllConnections?.(); fs.rmSync(dist, { recursive: true, force: true }); });
+  if (!server.listening) await new Promise((resolve) => server.once('listening', resolve));
 
   const login = await post(port, '/api/auth/login/password', { username: 'qa-v2', password: 'qa-v2-password' });
   const cookie = (login.headers['set-cookie'] || []).map((c) => c.split(';')[0]).join('; ');
