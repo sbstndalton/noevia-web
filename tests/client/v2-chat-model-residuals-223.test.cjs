@@ -121,7 +121,7 @@ test('R2: a project chat whose held model is gone reads Auto on the chip, still 
 test('R4: the server\'s refusals are worded in the interface language, and "Use Auto" takes the choice away', async () => {
   const f = await server.ssrLoadModule('/src/shared/failure-copy.ts');
   const say = (k) => `<${k}>`;
-  for (const [code, key] of [['chat_model_deferred', 'modelDeferred'], ['chat_model_invalid', 'modelInvalid'], ['chat_model_refused', 'modelRefused']]) {
+  for (const [code, key] of [['chat_model_deferred', 'modelDeferred'], ['chat_model_invalid', 'modelInvalid'], ['chat_model_refused', 'modelRefused'], ['chat_model_unavailable', 'modelUnavailable'], ['chat_model_not_chat', 'modelNotChat']]) {
     assert.equal(f.failureCopy(Object.assign(new Error('English server text'), { code }), say), `<chat.failure.${key}>`);
     assert.equal(f.isChatModelRefusal(Object.assign(new Error('x'), { code })), true);
   }
@@ -132,6 +132,8 @@ test('R4: the server\'s refusals are worded in the interface language, and "Use 
 for (const [name, reply, sentence] of [
   ['chat_model_deferred', () => json({ error: 'Deferred to Core', code: 'chat_model_deferred' }, 409), /model choice can't be used right now/],
   ['chat_model_invalid', () => json({ error: 'Invalid', code: 'chat_model_invalid' }, 400), /model choice isn't valid/],
+  ['chat_model_unavailable', () => json({ error: 'Model is not served', code: 'chat_model_unavailable' }, 409), /isn't available right now/],
+  ['chat_model_not_chat', () => json({ error: 'Embedding model', code: 'chat_model_not_chat' }, 409), /can't chat/],
   ['an uncoded 409 for a chat holding a model that cannot answer a chat', () => json({ error: 'That model is not a chat model' }, 409), /can't answer here/],
 ]) {
   test(`R4: ${name}: a sentence in words, a "Use Auto" button, and the next message carries no choice`, async () => {
@@ -148,7 +150,7 @@ for (const [name, reply, sentence] of [
       const card = d.q('[role="alert"]');
       assert.ok(card, 'the failure card');
       assert.match(card.textContent, sentence);
-      assert.doesNotMatch(card.textContent, /Deferred to Core|Invalid|not a chat model/, 'the server\'s English text is not shown');
+      assert.doesNotMatch(card.textContent, /Deferred to Core|Invalid|not a chat model|Model is not served|Embedding model/, 'the server\'s English text is not shown');
       const useAuto = [...card.querySelectorAll('button')].find((x) => x.textContent.includes('Use Auto'));
       assert.ok(useAuto, 'Use Auto is offered');
       await d.click(useAuto);

@@ -844,6 +844,8 @@ export const NB_NO: Catalogue = {
   'chat.failure.modelDeferred': "Modellvalget for denne samtalen kan ikke brukes akkurat nå. Bytt tilbake til Auto og prøv igjen.",
   'chat.failure.modelInvalid': "Dette modellvalget er ikke gyldig. Bytt tilbake til Auto og prøv igjen.",
   'chat.failure.modelRefused': "Denne modellen kan ikke svare her. Bytt tilbake til Auto, eller velg en annen modell.",
+  'chat.failure.modelUnavailable': "Den modellen er ikke tilgjengelig akkurat nå. Bytt tilbake til Auto eller velg en annen modell.",
+  'chat.failure.modelNotChat': "Den modellen kan ikke chatte. Velg en annen modell eller bruk Auto.",
   'chat.files.label': "Vedlagte filer",
   'composer.attached.label': "Vedlagt denne meldingen",
   'chat.stopped.sender': "Stoppet",

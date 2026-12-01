@@ -30,12 +30,15 @@ const GATE_FAILURES: Record<string, MessageKey> = {
   chat_model_deferred: 'chat.failure.modelDeferred',
   chat_model_invalid: 'chat.failure.modelInvalid',
   chat_model_refused: 'chat.failure.modelRefused',
+  // The Node side's two refusals (noevia#3548): the model is not served here / it is an embedding or reranker model.
+  chat_model_unavailable: 'chat.failure.modelUnavailable',
+  chat_model_not_chat: 'chat.failure.modelNotChat',
 };
 
 /** Whether a failed request was the server refusing this chat's own model choice: the card then offers to go back to Auto / the project default. */
 export const isChatModelRefusal = (err: unknown): boolean => {
   const code = (err as { code?: unknown } | null)?.code;
-  return code === 'chat_model_deferred' || code === 'chat_model_invalid' || code === 'chat_model_refused';
+  return code === 'chat_model_deferred' || code === 'chat_model_invalid' || code === 'chat_model_refused' || code === 'chat_model_unavailable' || code === 'chat_model_not_chat';
 };
 
 /** The sentence to show for a failed request. `say` is the interface translator. `partialShown` is true

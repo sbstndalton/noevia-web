@@ -844,6 +844,8 @@ export const IT_IT: Catalogue = {
   'chat.failure.modelDeferred': "La scelta del modello di questa chat non può essere usata ora. Torna ad Auto e riprova.",
   'chat.failure.modelInvalid': "Questa scelta del modello non è valida. Torna ad Auto e riprova.",
   'chat.failure.modelRefused': "Questo modello non può rispondere qui. Torna ad Auto o scegli un altro modello.",
+  'chat.failure.modelUnavailable': "Quel modello non è disponibile al momento. Torna ad Auto o scegli un altro modello.",
+  'chat.failure.modelNotChat': "Quel modello non può chattare. Scegli un altro modello o usa Auto.",
   'chat.files.label': "File allegati",
   'composer.attached.label': "Allegato a questo messaggio",
   'chat.stopped.sender': "Interrotto",

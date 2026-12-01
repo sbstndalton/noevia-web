@@ -844,6 +844,8 @@ export const NL_NL: Catalogue = {
   'chat.failure.modelDeferred': "De modelkeuze van deze chat kan nu niet worden gebruikt. Schakel terug naar Auto en probeer het opnieuw.",
   'chat.failure.modelInvalid': "Die modelkeuze is niet geldig. Schakel terug naar Auto en probeer het opnieuw.",
   'chat.failure.modelRefused': "Dit model kan hier niet antwoorden. Schakel terug naar Auto of kies een ander model.",
+  'chat.failure.modelUnavailable': "Dat model is nu niet beschikbaar. Schakel terug naar Auto of kies een ander model.",
+  'chat.failure.modelNotChat': "Dat model kan niet chatten. Kies een ander model of gebruik Auto.",
   'chat.files.label': "Bijgevoegde bestanden",
   'composer.attached.label': "Bij dit bericht gevoegd",
   'chat.stopped.sender': "Gestopt",
