@@ -58,7 +58,7 @@
   --text-subtle: #6b6962;
   --accent: #8a2a3b;
   --accent-fg: #ffffff;
-  --success: #1f7a45;
+  --success: #19693b;
   --warning: #8a5a00;
   --danger: #b3261e;
   --overlay: #0000004d;
@@ -404,6 +404,8 @@
 /* Forced colours (Windows high contrast): borders carry what background fills lose. */
 @media (forced-colors: active) {
   .forced-outline { border: 1px solid CanvasText; }
+  /* Tone-only fields have no border of their own, and a fill is dropped in this mode: give the shapes back their edge. */
+  input, select, textarea, [data-slot="button"], [role="radio"] { border: 1px solid ButtonBorder; }
 }
 
 @media (prefers-reduced-motion: reduce) {

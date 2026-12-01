@@ -78,7 +78,7 @@ function RolePicker({ model, roles, onSaved }: { model: EngineModel; roles: Auto
         <label className="flex min-w-0 flex-col gap-1 text-xs text-fg-muted">
           {t('engine.row.useFor')}
           <select value={role} disabled={busy} onChange={(e) => { setRole(e.target.value as ChatRole); setNote(null); }}
-            className="min-h-touch w-full max-w-xs rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand">
+            className="min-h-touch w-full max-w-xs rounded-md bg-field px-2 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-brand">
             {CHAT_ROLES.map((r) => <option key={r} value={r}>{t(ROLE_KEY[r])}{roles[r] && roles[r] !== model.name ? ` · ${t('engine.row.nowModel', { model: roles[r]! })}` : ''}</option>)}
           </select>
         </label>
@@ -98,7 +98,7 @@ function ModelRow({ model, roles, admin, open, onToggle, onChanged, onNotice }: 
   const meta = model.missingFile && model.sizeGB == null ? t('engine.st.notFound') : [gb(model.sizeGB), model.maxContext != null ? t('engine.row.context', { n: ctxLabel(model.maxContext) }) : null].filter(Boolean).join(' · ');
   const canHoldRole = !model.missingFile && !model.servedElsewhere && !model.sidecarProtected && !isSystemModel(model.name);
   return (
-    <li data-model={model.name} className={cn('rounded-lg bg-field', open && 'ring-1 ring-border')}>
+    <li data-model={model.name} className="rounded-lg bg-field">
       <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle}
         className="flex min-h-touch w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none transition-colors duration-fast hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring">
         <StatusDot state={dotFor(model)} />
@@ -426,7 +426,7 @@ function RealDownloads({ onFinished, refreshKey = 0 }: { onFinished?: () => void
       }).catch(() => undefined);
     }
   }, [jobs]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (error && !jobs) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !jobs) return <p role="alert" className="rounded-lg bg-surface px-3 py-4 text-sm text-fg-muted">{error}</p>;
   if (!jobs) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.dl.reading')}</p>;
   const running = (j: DownloadJob) => j.status === 'queued' || j.status === 'downloading';
   const shown = [...jobs.filter(running), ...jobs.filter((j) => !running(j)).slice(0, 5)];
@@ -469,7 +469,7 @@ function RealDownloads({ onFinished, refreshKey = 0 }: { onFinished?: () => void
 function RealAutoTune({ model }: { model: string }) {
   const t = useT();
   const { data, error } = usePolled<TuneStatus>(() => fetchAutotuneStatus(model), 3000, (v) => v.job?.status === 'running');
-  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg px-3 py-4 text-sm text-fg-muted bg-surface">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.tune.reading')}</p>;
   const { history } = data;
   // A tune for another model is not this model's: the same ownership rule the classic Models page uses.
@@ -520,7 +520,7 @@ const serviceLabel = (id: string): string => (id in SERVICE_KEY ? t(SERVICE_KEY[
 function RealMachines() {
   const t = useT();
   const { data, error } = usePolled<MachinesView>(() => fetchMachines(), 60_000, () => false);
-  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg px-3 py-4 text-sm text-fg-muted bg-surface">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.mach.reading')}</p>;
   if (data.machines.length === 0) return <p className="text-sm text-fg-subtle">{t('engine.mach.none')}</p>;
   return (
@@ -552,7 +552,7 @@ function RealMachines() {
 function RealUsage() {
   const t = useT();
   const { data, error } = usePolled<UsageSummary>(() => fetchUsage(), 60_000, () => false);
-  if (error && !data) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
+  if (error && !data) return <p role="alert" className="rounded-lg px-3 py-4 text-sm text-fg-muted bg-surface">{error}</p>;
   if (!data) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.use.reading')}</p>;
   const tiles = [
     { label: t('engine.use.replies'), value: compactCount(data.allTime.replies) },
@@ -616,7 +616,7 @@ function AutoTunePicker({ models, roles }: { models: InstalledModel[] | null; ro
       <label className="flex min-w-0 flex-col gap-1 text-xs text-fg-muted">
         {t('engine.tune.modelLabel')}
         <select value={model} onChange={(e) => setPicked(e.target.value)}
-          className="min-h-touch w-full max-w-sm rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand">
+          className="min-h-touch w-full max-w-sm rounded-md bg-field px-2 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-brand">
           {list.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
         </select>
       </label>
