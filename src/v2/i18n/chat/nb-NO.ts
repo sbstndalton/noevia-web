@@ -359,4 +359,10 @@ export const NB_NO_CHAT: Record<ChatKey, string> = {
   "chat.model.effortLoadError": "Innsatsen kunne ikke lastes. Lukk og åpne på nytt for å prøve igjen.",
   "chat.approval.sendFailed": "Kunne ikke sende avgjørelsen",
   "chat.routing.decideError": "Kunne ikke sende valget ditt. Prøv igjen.",
+  "chat.route.fallback.label": "Erstattede modeller",
+  "chat.route.fallback.modelGone": "Rollen {role} brukte {now} fordi {was} ikke lenger er installert.",
+  "chat.route.fallback.other": "Rollen {role} brukte {now} i stedet for {was}.",
+  "chat.route.fallback.choose": "Velg modeller",
+  "chat.failure.rolesStale": "Auto kan ikke svare: {roles} bruker modeller som ikke lenger er installert.",
+  "chat.failure.rolesStaleUnnamed": "Auto kan ikke svare: de lagrede modellene er ikke lenger installert.",
 };

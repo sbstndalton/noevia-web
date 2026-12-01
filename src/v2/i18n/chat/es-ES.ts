@@ -359,4 +359,10 @@ export const ES_ES_CHAT: Record<ChatKey, string> = {
   "chat.model.effortLoadError": "No se pudo cargar el esfuerzo. Cierra y vuelve a abrir para reintentar.",
   "chat.approval.sendFailed": "No se pudo enviar la decisión",
   "chat.routing.decideError": "No se pudo enviar tu elección. Inténtalo de nuevo.",
+  "chat.route.fallback.label": "Modelos sustituidos",
+  "chat.route.fallback.modelGone": "El rol {role} usó {now} porque {was} ya no está instalado.",
+  "chat.route.fallback.other": "El rol {role} usó {now} en lugar de {was}.",
+  "chat.route.fallback.choose": "Elegir modelos",
+  "chat.failure.rolesStale": "Auto no puede responder: {roles} usan modelos que ya no están instalados.",
+  "chat.failure.rolesStaleUnnamed": "Auto no puede responder: los modelos guardados ya no están instalados.",
 };
