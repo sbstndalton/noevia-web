@@ -80,6 +80,8 @@ function DeviceView({ d }: { d: DeviceReading }) {
   const title = byKind ? kind : d.name ?? kind;
   // Only the gauges the server named are drawn: a member's reduced answer names none.
   const named = READOUT_ORDER.filter((id) => id in d.readouts);
+  // A device with nothing to show (a member's processor: no memory, no gauges) is left out rather than drawn as a bare heading.
+  if (!hasMemoryLine(d) && named.length === 0) return null;
   return (
     <li data-device={d.id} data-kind={d.kind} className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 items-baseline justify-between gap-2">
@@ -112,7 +114,7 @@ export function DeviceSection({ machine, name }: { machine: DeviceMachine; name:
       {state === 'devices'
         ? <ul className="flex flex-col gap-4">{machine.devices.map((d) => <DeviceView key={d.id} d={d} />)}</ul>
         : state === 'noReadings'
-          ? <p className="text-sm text-fg-muted"><span data-no-readings>{t('engine.dev.none')}</span> <span className="text-xs">{t('engine.dev.noneWhy')}</span></p>
+          ? <div className="flex flex-col gap-0.5"><p data-no-readings className="text-sm text-fg-muted">{t('engine.dev.none')}</p><p className="text-xs text-fg-muted">{t('engine.dev.noneWhy')}</p></div>
           : <p className="text-sm text-fg-muted">{t('engine.dev.empty')}</p>}
     </section>
   );

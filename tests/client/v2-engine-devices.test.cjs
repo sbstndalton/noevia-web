@@ -161,6 +161,7 @@ test('an engine machine with no reader says "No device readings yet", and so doe
       const sec = card.querySelector('[data-devices]');
       assert.equal(sec.getAttribute('data-devices'), 'noReadings', id);
       assert.match(sec.textContent, /No device readings yet/, id);
+      assert.equal(sec.querySelector('[data-no-readings]').textContent, 'No device readings yet', `${id}: the sentence stands on its own line`);
       assert.equal(card.querySelector('[role="meter"]'), null, `${id}: no bar, no number, no guess`);
       assert.doesNotMatch(sec.textContent, /\d/, `${id}: not a single number`);
     }
@@ -196,6 +197,7 @@ test('member: the reduced answer shows names and memory and none of the gauges',
     assert.ok(dev(card, 'igpu0').querySelector('[role="meter"]'));
     assert.ok(dev(card, 'igpu0').querySelector('[data-uses-ram]'), 'the shared-memory note reaches a member');
     assert.equal(card.querySelectorAll('[data-readout]').length, 0, 'no utilisation, temperature, power or clock for a member');
+    assert.equal(dev(card, 'cpu'), null, 'a processor has nothing to show a member, so it is left out rather than drawn as a bare heading');
     assert.doesNotMatch(card.textContent, /Busy|Temperature|Power|Clock speed|°C|MHz/);
     // The second graphics card has no memory numbers in the reduced shape: it says so.
     assert.match(dev(card, 'gpu0').textContent, /Not measured/);
