@@ -415,7 +415,7 @@ export const EN_GB_ENGINE = {
   "engine.live.sparkRange": "Lowest {min} · highest {max}",
   "engine.live.stale": "Showing the last reading. The newest one could not be read.",
   "engine.live.machines": "Machines",
-  "engine.live.machinesFailed": "Could not read the machines right now.",
+  "engine.live.machinesFailed": "Machines list unavailable",
   "engine.live.machinesNone": "No machines are set up.",
   "engine.live.mach.up": "Up",
   "engine.live.mach.down": "Down",

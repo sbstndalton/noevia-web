@@ -416,7 +416,7 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.live.sparkRange": "Lägsta {min} · högsta {max}",
   "engine.live.stale": "Visar senaste mätvärdet. Det nyaste gick inte att läsa.",
   "engine.live.machines": "Maskiner",
-  "engine.live.machinesFailed": "Det gick inte att läsa maskinerna just nu.",
+  "engine.live.machinesFailed": "Maskinlistan är inte tillgänglig",
   "engine.live.machinesNone": "Inga maskiner är konfigurerade.",
   "engine.live.mach.up": "Uppe",
   "engine.live.mach.down": "Nere",

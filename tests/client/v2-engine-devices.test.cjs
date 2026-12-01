@@ -514,3 +514,69 @@ test('R3: the age moves on by itself and crosses into stale without a new poll',
     assert.equal(fillOf(d).getAttribute('data-stale'), 'true');
   });
 });
+
+// ---------- R4 of the review of #202: the server card does not wait for, or depend on, the machines list ----------
+
+test('R4: an admin whose machines list failed still gets the "This server" card, with a plain note for the part that failed', async () => {
+  const st = world();
+  st.machines = json({ error: 'boom' }, 500);
+  const base = st.handler;
+  st.handler = (rel, ...rest) => (rel.split('?')[0] === '/api/models/machines' ? st.machines : base(rel, ...rest));
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await live(d, st, { devices: 600_000 });
+    await d.settle(300);
+    const card = server_(d);
+    assert.ok(card, 'the server card is there');
+    assert.ok(dev(card, 'igpu0'), 'with its readings');
+    const note = d.q('[data-machines-note]');
+    assert.ok(note, 'a note for the part that failed');
+    assert.match(note.textContent, /^Machines list unavailable$/);
+    assert.equal(d.qa('[data-machine]').length, 0, 'no machine cards are made up while the list is missing');
+    assert.doesNotMatch(d.text(), /Reading machines/);
+  });
+});
+
+test('R4: while the machines list is still loading, the "This server" card is already there, with "Reading machines…" beside it', async () => {
+  const st = world();
+  const base = st.handler;
+  st.handler = (rel, ...rest) => (rel.split('?')[0] === '/api/models/machines' ? new Promise(() => {}) : base(rel, ...rest));
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await live(d, st, { devices: 600_000 });
+    await d.settle(300);
+    assert.ok(dev(server_(d), 'igpu0'), 'the server card is not held back by the slow list');
+    assert.match(d.q('[data-machines-note]').textContent, /^Reading machines…$/);
+    assert.equal(d.qa('[data-machine]').length, 0);
+  });
+});
+
+test('R4: when the devices route has nothing (404) and the machines list failed, there is the one note and no card (no crash, no empty card)', async () => {
+  const st = world({ devices: null });
+  const base = st.handler;
+  st.handler = (rel, ...rest) => (rel.split('?')[0] === '/api/models/machines' ? json({ error: 'boom' }, 500) : base(rel, ...rest));
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await live(d, st, { devices: 600_000 });
+    await d.settle(300);
+    assert.equal(server_(d), null);
+    assert.match(d.q('[data-machines-note]').textContent, /Machines list unavailable/);
+  });
+});
+
+test('R4: once the slow machines list arrives the note goes and the machine cards come in beside the same server card', async () => {
+  const st = world();
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const base = st.handler;
+  st.handler = (rel, ...rest) => (rel.split('?')[0] === '/api/models/machines' ? gate.then(() => st.machines) : base(rel, ...rest));
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await live(d, st, { devices: 600_000 });
+    await d.settle(250);
+    assert.match(d.q('[data-machines-note]').textContent, /Reading machines/);
+    const card = server_(d);
+    assert.ok(card);
+    release();
+    await d.settle(250);
+    assert.equal(d.q('[data-machines-note]'), null, 'the note is gone');
+    assert.ok(d.q('[data-machine="local"]') && d.q('[data-machine="m2"]'), 'the machine cards are in');
+    assert.equal(d.qa('[data-device-card="server"]').length, 1, 'one server card, not two');
+  });
+});

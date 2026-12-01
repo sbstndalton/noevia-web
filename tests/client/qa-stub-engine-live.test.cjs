@@ -83,6 +83,14 @@ test('stub with QA_ENGINE_VIEW=1 serves the Live section its data', async (t) =>
     assert.deepEqual(frozenA.machines.map((m) => m.machineId), later.machines.map((m) => m.machineId), 'the rest of the answer is the same');
   } finally { delete process.env.QA_ENGINE_DEVICES_STALE; }
 
+  // R4 of the review of #202: QA_ENGINE_MACHINES_FAIL=1 makes the machines list fail (the devices route keeps answering).
+  process.env.QA_ENGINE_MACHINES_FAIL = '1';
+  try {
+    assert.equal((await get(port, '/api/models/machines?health=1', cookie)).status, 500);
+    assert.equal((await get(port, '/api/engine/devices', cookie)).status, 200, 'the devices route is not touched by the hook');
+  } finally { delete process.env.QA_ENGINE_MACHINES_FAIL; }
+  assert.equal((await get(port, '/api/models/machines?health=1', cookie)).status, 200, 'and it is back with the hook off');
+
   // A member gets the reduced device fields and no gauges.
   const memberLogin = await post(port, '/api/auth/login/password', { username: 'qa-member', password: 'qa-v2-password' });
   const memberCookie = (memberLogin.headers['set-cookie'] || []).map((c) => c.split(';')[0]).join('; ');

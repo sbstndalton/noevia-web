@@ -416,7 +416,7 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.live.sparkRange": "Laveste {min} · høyeste {max}",
   "engine.live.stale": "Viser siste måling. Den nyeste kunne ikke leses.",
   "engine.live.machines": "Maskiner",
-  "engine.live.machinesFailed": "Kunne ikke lese maskinene akkurat nå.",
+  "engine.live.machinesFailed": "Maskinlisten er ikke tilgjengelig",
   "engine.live.machinesNone": "Ingen maskiner er satt opp.",
   "engine.live.mach.up": "Oppe",
   "engine.live.mach.down": "Nede",

@@ -416,7 +416,7 @@ export const PT_BR_ENGINE: Record<EngineKey, string> = {
   "engine.live.sparkRange": "Mínima {min} · máxima {max}",
   "engine.live.stale": "Mostrando a última leitura. A mais recente não pôde ser lida.",
   "engine.live.machines": "Máquinas",
-  "engine.live.machinesFailed": "Não foi possível ler as máquinas agora.",
+  "engine.live.machinesFailed": "Lista de máquinas indisponível",
   "engine.live.machinesNone": "Nenhuma máquina configurada.",
   "engine.live.mach.up": "Online",
   "engine.live.mach.down": "Fora do ar",

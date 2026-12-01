@@ -261,6 +261,8 @@ export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTER
   const ageUnits = age ? ageUnit(age.seconds) : null;
   const failedStats = stats.error !== '' && !reading;
   const machinesFailed = isAdmin && machines.error !== '' && !view;
+  // Machine cards need the list: an administrator's page makes none until it is in (a member's page has no list and shows this server's own card).
+  const machineCards = !(isAdmin && !view) && !(view && view.machines.length === 0);
   const change = useStateChange(reading ? reading.up : null);
   const announced = change === 'up' ? t('engine.live.srUp') : change === 'down' ? t('engine.live.srDown') : '';
 
@@ -280,16 +282,19 @@ export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTER
             {stale && <span data-devices-stale className="font-medium text-fg">{t('engine.dev.staleReading')}</span>}
           </p>
         )}
+        {/* The server card comes from the devices route alone, so it never waits for the machines list or hides when that list fails: the part that is
+            missing says so in one plain line, and the machine cards (which need the list) come in when it does. */}
         {machinesFailed
-          ? <p role="alert" className="rounded-lg bg-surface p-3 text-sm text-fg-muted">{t('engine.live.machinesFailed')}</p>
-          : view && view.machines.length === 0 ? <p className="text-sm text-fg-muted">{t('engine.live.machinesNone')}</p>
-          : (isAdmin && !view) ? <p className="px-1 py-2 text-sm text-fg-muted">{t('engine.mach.reading')}</p>
-          : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {server && <ServerCard machine={server} stale={stale} />}
-              {cards.map((c) => <MachineCard key={c.id} card={c} bar={c.builtIn ? bar : null} statsUp={reading ? reading.up : null} devices={deviceFor(byMachine.get(c.id))} stale={stale} />)}
-            </div>
-          )}
+          ? <p data-machines-note role="alert" className="rounded-lg bg-surface p-3 text-sm text-fg-muted">{t('engine.live.machinesFailed')}</p>
+          : view && view.machines.length === 0 ? <p data-machines-note className="text-sm text-fg-muted">{t('engine.live.machinesNone')}</p>
+          : (isAdmin && !view) ? <p data-machines-note className="px-1 py-2 text-sm text-fg-muted">{t('engine.mach.reading')}</p>
+          : null}
+        {(server || machineCards) && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {server && <ServerCard machine={server} stale={stale} />}
+            {machineCards && cards.map((c) => <MachineCard key={c.id} card={c} bar={c.builtIn ? bar : null} statsUp={reading ? reading.up : null} devices={deviceFor(byMachine.get(c.id))} stale={stale} />)}
+          </div>
+        )}
       </section>
     </div>
   );

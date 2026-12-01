@@ -416,7 +416,7 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.live.sparkRange": "Laagste {min} · hoogste {max}",
   "engine.live.stale": "Laatste meting getoond. De nieuwste kon niet worden gelezen.",
   "engine.live.machines": "Machines",
-  "engine.live.machinesFailed": "De machines konden nu niet worden gelezen.",
+  "engine.live.machinesFailed": "Lijst met machines niet beschikbaar",
   "engine.live.machinesNone": "Er zijn geen machines ingesteld.",
   "engine.live.mach.up": "Online",
   "engine.live.mach.down": "Uit",
