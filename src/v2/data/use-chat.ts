@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, startCowork, streamChat } from '../../shared/api';
+import { decideRoute, decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, startCodeTask, streamChat } from '../../shared/api';
 import { turnBoxesFor } from '../../shared/tool-catalogue';
 import { turnImageIdsToSend } from '../../shared/turn-images';
 import { storablePin } from '../../shared/skill-pin-store';
@@ -8,8 +8,9 @@ import { notifyIfAway } from '../../shared/notify';
 import { readPref } from '../lib/persist';
 import { declinedNames, editBase, modelHistory, rerunBase } from '../../shared/applied-writes';
 import { deriveChatTitle, titleAfterSend, adoptGeneratedTitle } from '../../shared/chat-title';
-import { STOPPED_SENDER, COWORK_SENDER } from '../../shared/chat-labels';
-import { coworkStartFailure, failedReply, failureCopy } from '../../shared/failure-copy';
+import { STOPPED_SENDER, CODE_TASK_SENDER } from '../../shared/chat-labels';
+import { WIRE_CODE_TASK_MODE } from '../../shared/legacy-wire-names';
+import { codeTaskStartFailure, failedReply, failureCopy } from '../../shared/failure-copy';
 import { startFailureText } from '../lib/task-start-failure';
 import { t as sharedT } from '../../shared/i18n';
 import '../i18n/chat';
@@ -296,20 +297,20 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const before = base ?? ref.current;
     const replyId = uid();
     loadedFor.current = chatId;
-    setMessages([...before, { id: uid(), role: 'user', content: text }, { id: replyId, role: 'assistant', content: '', senderLabel: COWORK_SENDER, processingStatus: t('chat.taskStarting') }]);
+    setMessages([...before, { id: uid(), role: 'user', content: text }, { id: replyId, role: 'assistant', content: '', senderLabel: CODE_TASK_SENDER, processingStatus: t('chat.taskStarting') }]);
     setStreaming(true);
     const sentAt = Date.now();
     await upsertChat(projectId, chatId, (meta) => meta
-      ? { ...meta, preview: text.slice(0, 200), updatedAt: sentAt, mode: 'cowork' }
-      : { id: chatId, title: deriveChatTitle(text), preview: text.slice(0, 200), updatedAt: sentAt, createdAt: sentAt, mode: 'cowork' }).catch(() => undefined);
+      ? { ...meta, preview: text.slice(0, 200), updatedAt: sentAt, mode: WIRE_CODE_TASK_MODE }
+      : { id: chatId, title: deriveChatTitle(text), preview: text.slice(0, 200), updatedAt: sentAt, createdAt: sentAt, mode: WIRE_CODE_TASK_MODE }).catch(() => undefined);
     persist(chatId, ref.current.slice(0, -1));
     let patch: Partial<Message>;
     try {
-      const task = await startCowork({ projectId, chatId, repository, message: text });
+      const task = await startCodeTask({ projectId, chatId, repository, message: text });
       const repo = task.repository || repository;
       patch = { content: task.branch ? t('chat.taskStartedBranch', { repo, branch: task.branch }) : t('chat.taskStarted', { repo }), coworkTask: { projectId, taskId: task.taskId, repository: repo }, processingStatus: undefined };
     } catch (err) {
-      patch = coworkStartFailure(startFailureText(err), repository);
+      patch = codeTaskStartFailure(startFailureText(err), repository);
     }
     setStreaming(false);
     patchReply(replyId, patch);
