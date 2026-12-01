@@ -18,12 +18,11 @@ import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { fetchAutoRoles, fetchInstalledModels, fetchUsage, setAutoRoles } from '../../shared/api';
 import { invalidateModelReads } from '../../shared/model-reads';
 import { ShellContext } from '../shell/shell-context';
-import { buildRolesBody, parseRolesReply, type RoleId, type RolesPlan, type RolesReply } from '../lib/auto-roles';
+import { buildRolesBody, canHoldRole, parseRolesReply, type RoleId, type RolesPlan, type RolesReply } from '../lib/auto-roles';
 import { fetchMachines, type MachineServiceId, type MachinesView } from '../../shared/machines-api';
 import type { InstalledModel, UsageSummary } from '../../shared/types';
 import type { AutoRoles } from '../../shared/api';
 import { isResident, isSleeping } from '../../shared/model-residency';
-import { isSystemModel } from '../../shared/model-system';
 import { isChatGenerationModel } from '../../shared/model-kind';
 import { useShowUnfinished } from '../lib/unfinished';
 import { t, useT } from '../i18n';
@@ -76,11 +75,16 @@ function judgePicker(lists: PickerLists, role: ChatRole, modelName: string, t: R
   const names = (rs: RoleId[]) => rs.map((r) => t(ROLE_KEY[r])).join(', ');
   const machine = plan.cleared.filter((r) => plan.reasons[r] === 'machine');
   const gone = plan.cleared.filter((r) => plan.reasons[r] === 'gone');
+  const notChat = plan.cleared.filter((r) => plan.reasons[r] === 'notChat');
   // The model itself cannot hold the role any more (it left the list since the page loaded): nothing to fix elsewhere.
   if (plan.body[role] !== modelName) return { plan, block: t('engine.row.roleFailed'), toSettings: false, warn: null };
-  if (plan.unresolved.length) return { plan, block: t('engine.row.roleFixFirst', { roles: names(plan.unresolved) }), toSettings: true, warn: null };
+  if (plan.unresolved.length) {
+    const onlyNotChat = plan.unresolved.every((r) => plan.reasons[r] === 'notChat');
+    return { plan, block: t(onlyNotChat ? 'engine.row.roleFixFirstChat' : 'engine.row.roleFixFirst', { roles: names(plan.unresolved) }), toSettings: true, warn: null };
+  }
   if (machine.length) return { plan, block: t('engine.row.roleMachineFirst', { roles: names(machine) }), toSettings: true, warn: null };
-  return { plan, block: null, toSettings: false, warn: gone.length ? t('engine.row.roleWillResetGone', { roles: names(gone) }) : null };
+  const warn = [gone.length ? t('engine.row.roleWillResetGone', { roles: names(gone) }) : '', notChat.length ? t('engine.row.roleWillResetNotChat', { roles: names(notChat) }) : ''].filter(Boolean).join(' ');
+  return { plan, block: null, toSettings: false, warn: warn || null };
 }
 
 /** "Use it for": point one chat role at this model. Administrators only. */
@@ -112,7 +116,8 @@ function RolePicker({ model, roles, onSaved }: { model: EngineModel; roles: Auto
       // Nothing is sent while a role needs fixing, or while the fresh lists add a reset the person has not been shown yet: the note under the picker says it, then they press again.
       if (now.block || (now.warn && now.warn !== verdict?.warn)) { setLists(fresh); return; }
       await setAutoRoles(now.plan.body);
-      const reset = now.plan.cleared.length ? ` ${t('engine.row.roleReset', { roles: now.plan.cleared.map((r) => t(ROLE_KEY[r])).join(', ') })}` : '';
+      const resetOf = (why: 'gone' | 'notChat') => now.plan.cleared.filter((r) => now.plan.reasons[r] === why).map((r) => t(ROLE_KEY[r])).join(', ');
+      const reset = [resetOf('gone') && t('engine.row.roleReset', { roles: resetOf('gone') }), resetOf('notChat') && t('engine.row.roleResetNotChat', { roles: resetOf('notChat') })].filter(Boolean).map((x) => ` ${x}`).join('');
       setLists({ reply: { ...fresh.reply, roles: now.plan.body, missing: {}, machine: {} }, rows });
       setNote({ ok: true, text: `${t('engine.row.roleSaved', { name: model.name, role: t(ROLE_KEY[role]) })}${reset}` });
       onSaved();
@@ -149,7 +154,7 @@ function ModelRow({ model, roles, admin, open, onToggle, onChanged, onNotice }: 
   const held = rolesOf(roles, model.name);
   const panel = `v2-model-${model.name.replace(/[^A-Za-z0-9_-]/g, '_')}`;
   const meta = model.missingFile && model.sizeGB == null ? t('engine.st.notFound') : [gb(model.sizeGB), model.maxContext != null ? t('engine.row.context', { n: ctxLabel(model.maxContext) }) : null].filter(Boolean).join(' · ');
-  const canHoldRole = !model.missingFile && !model.servedElsewhere && !model.sidecarProtected && !isSystemModel(model.name);
+  const canHold = canHoldRole(model); // a chat model the engine lists: the server refuses a system, sidecar or embedding model for every role
   return (
     <li data-model={model.name} className="rounded-lg bg-field">
       <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle}
@@ -176,7 +181,7 @@ function ModelRow({ model, roles, admin, open, onToggle, onChanged, onNotice }: 
           </dl>
           {model.labels.length > 0 && <p className="text-xs text-fg-subtle">{t('engine.row.reported', { labels: model.labels.join(', ') })}</p>}
           {admin && <ModelAdminControls model={model} onChanged={onChanged} onNotice={onNotice} />}
-          {admin && canHoldRole && <RolePicker model={model} roles={roles} onSaved={() => { notifyModelsChanged(); onChanged(); }} />}
+          {admin && canHold && <RolePicker model={model} roles={roles} onSaved={() => { notifyModelsChanged(); onChanged(); }} />}
         </div>
       )}
     </li>

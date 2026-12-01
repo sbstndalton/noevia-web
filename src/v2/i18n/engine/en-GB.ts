@@ -440,5 +440,8 @@ export const EN_GB_ENGINE = {
   "engine.live.srDown": "The engine is not running.",
   "engine.row.roleMachineFirst": "Another machine serves a role that this save would clear: {roles}. Only models installed here can be saved, so choose a model for it in Settings > Engine > Automatic roles first, then try again.",
   "engine.row.roleWillResetGone": "Setting this role also resets {roles} to Automatic, because its model is gone.",
+  "engine.row.roleFixFirstChat": "Another role needs fixing first: {roles}. Its model is not a chat model, and Fast and Smart cannot be empty. Choose a chat model for it in Settings > Engine > Automatic roles, then try again.",
+  "engine.row.roleWillResetNotChat": "Setting this role also resets {roles} to Automatic, because its model is not a chat model.",
+  "engine.row.roleResetNotChat": "These roles named a model that is not a chat model and were reset: {roles}.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

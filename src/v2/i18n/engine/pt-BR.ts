@@ -441,4 +441,7 @@ export const PT_BR_ENGINE: Record<EngineKey, string> = {
   "engine.live.srDown": "O motor está parado.",
   "engine.row.roleMachineFirst": "Outra máquina fornece uma função que este salvamento esvaziaria: {roles}. Só modelos instalados aqui podem ser salvos; escolha antes um modelo para ela em Configurações > Motor > Funções automáticas e tente de novo.",
   "engine.row.roleWillResetGone": "Definir esta função também redefine {roles} para Automático, porque o modelo sumiu.",
+  "engine.row.roleFixFirstChat": "Outra função precisa ser corrigida primeiro: {roles}. O modelo dela não é um modelo de chat, e Rápido e Inteligente não podem ficar vazios. Escolha um modelo de chat para ela em Configurações > Motor > Funções automáticas e tente de novo.",
+  "engine.row.roleWillResetNotChat": "Definir esta função também redefine {roles} para Automático, porque o modelo não é um modelo de chat.",
+  "engine.row.roleResetNotChat": "Estas funções citavam um modelo que não é de chat e foram redefinidas: {roles}.",
 };

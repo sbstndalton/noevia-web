@@ -441,4 +441,7 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.live.srDown": "De engine is niet actief.",
   "engine.row.roleMachineFirst": "Een andere machine levert een rol die deze keuze zou leegmaken: {roles}. Alleen hier geïnstalleerde modellen kunnen worden opgeslagen, dus kies eerst een model ervoor in Instellingen > Engine > Automatische rollen en probeer het opnieuw.",
   "engine.row.roleWillResetGone": "Deze rol instellen zet ook {roles} terug op Automatisch, omdat het model is verdwenen.",
+  "engine.row.roleFixFirstChat": "Eerst moet een andere rol worden hersteld: {roles}. Het model is geen chatmodel, en Snel en Slim mogen niet leeg zijn. Kies er een chatmodel voor in Instellingen > Engine > Automatische rollen en probeer het opnieuw.",
+  "engine.row.roleWillResetNotChat": "Deze rol instellen zet ook {roles} terug op Automatisch, omdat het model geen chatmodel is.",
+  "engine.row.roleResetNotChat": "Deze rollen noemden een model dat geen chatmodel is en zijn teruggezet: {roles}.",
 };

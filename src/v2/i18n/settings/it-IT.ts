@@ -236,4 +236,10 @@ export const IT_IT_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errPartMachine": "Un’altra macchina serve: {roles}.",
   "settings.engine.roles.errPartGone": "Rimosso nel frattempo: {roles}.",
   "settings.engine.roles.errMulti": "Non è stato salvato nulla. {problems} Scegli un modello installato per ciascuno e salva di nuovo.",
+  "settings.engine.roles.notChatLabel": "Non è un modello di chat.",
+  "settings.engine.roles.notChat": "{role} usa {model}, che è un modello di sistema, di embedding o di instradamento, non un modello di chat.",
+  "settings.engine.roles.notChatOption": "{model} (non è un modello di chat)",
+  "settings.engine.roles.errPartNotChat": "Non è un modello di chat: {roles}.",
+  "settings.engine.roles.errNotChat": "Non è stato salvato nulla. Un ruolo richiede un modello di chat, e questi hanno un altro tipo di modello: {roles}. Scegli un modello di chat per ciascuno e salva di nuovo.",
+  "settings.engine.roles.errRejectedRoles": "Queste scelte non sono state accettate, quindi non è stato salvato nulla. Controlla questi ruoli e riprova: {roles}.",
 };

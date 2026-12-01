@@ -236,4 +236,10 @@ export const ES_ES_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errPartMachine": "Otra máquina sirve: {roles}.",
   "settings.engine.roles.errPartGone": "Quitado mientras tanto: {roles}.",
   "settings.engine.roles.errMulti": "No se guardó nada. {problems} Elige un modelo instalado para cada uno y guarda de nuevo.",
+  "settings.engine.roles.notChatLabel": "No es un modelo de chat.",
+  "settings.engine.roles.notChat": "{role} usa {model}, que es un modelo de sistema, de embeddings o de enrutamiento, no un modelo de chat.",
+  "settings.engine.roles.notChatOption": "{model} (no es un modelo de chat)",
+  "settings.engine.roles.errPartNotChat": "No es un modelo de chat: {roles}.",
+  "settings.engine.roles.errNotChat": "No se guardó nada. Un rol necesita un modelo de chat, y estos tienen otro tipo de modelo: {roles}. Elige un modelo de chat para cada uno y guarda de nuevo.",
+  "settings.engine.roles.errRejectedRoles": "No se aceptaron estas elecciones, así que no se guardó nada. Revisa estos roles e inténtalo de nuevo: {roles}.",
 };

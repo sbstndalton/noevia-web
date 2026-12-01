@@ -236,4 +236,10 @@ export const FR_FR_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errPartMachine": "Une autre machine fournit : {roles}.",
   "settings.engine.roles.errPartGone": "Retiré entre-temps : {roles}.",
   "settings.engine.roles.errMulti": "Rien n’a été enregistré. {problems} Choisissez un modèle installé pour chacun, puis enregistrez de nouveau.",
+  "settings.engine.roles.notChatLabel": "Pas un modèle de chat.",
+  "settings.engine.roles.notChat": "{role} utilise {model}, un modèle système, d’embeddings ou de routage, pas un modèle de chat.",
+  "settings.engine.roles.notChatOption": "{model} (pas un modèle de chat)",
+  "settings.engine.roles.errPartNotChat": "Pas un modèle de chat : {roles}.",
+  "settings.engine.roles.errNotChat": "Rien n’a été enregistré. Un rôle a besoin d’un modèle de chat, et ceux-ci ont un autre type de modèle : {roles}. Choisissez un modèle de chat pour chacun, puis enregistrez de nouveau.",
+  "settings.engine.roles.errRejectedRoles": "Ces choix n’ont pas été acceptés, donc rien n’a été enregistré. Vérifiez ces rôles et réessayez : {roles}.",
 };

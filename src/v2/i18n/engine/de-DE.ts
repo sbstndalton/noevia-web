@@ -441,4 +441,7 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.live.srDown": "Die Engine läuft nicht.",
   "engine.row.roleMachineFirst": "Eine andere Maschine stellt eine Rolle bereit, die dieses Speichern leeren würde: {roles}. Nur hier installierte Modelle können gespeichert werden. Wähle zuerst dafür ein Modell unter Einstellungen > Engine > Automatische Rollen und versuche es dann erneut.",
   "engine.row.roleWillResetGone": "Diese Rolle zu setzen setzt auch {roles} auf Automatisch zurück, weil das Modell nicht mehr da ist.",
+  "engine.row.roleFixFirstChat": "Zuerst muss eine andere Rolle repariert werden: {roles}. Ihr Modell ist kein Chat-Modell, und Schnell und Intelligent dürfen nicht leer sein. Wähle dafür ein Chat-Modell unter Einstellungen > Engine > Automatische Rollen und versuche es erneut.",
+  "engine.row.roleWillResetNotChat": "Diese Rolle zu setzen setzt auch {roles} auf Automatisch zurück, weil das Modell kein Chat-Modell ist.",
+  "engine.row.roleResetNotChat": "Diese Rollen nannten ein Modell, das kein Chat-Modell ist, und wurden zurückgesetzt: {roles}.",
 };

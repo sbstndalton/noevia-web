@@ -441,4 +441,7 @@ export const ES_ES_ENGINE: Record<EngineKey, string> = {
   "engine.live.srDown": "El motor está detenido.",
   "engine.row.roleMachineFirst": "Otra máquina sirve una función que este guardado vaciaría: {roles}. Solo se pueden guardar modelos instalados aquí, así que elige primero un modelo para ella en Ajustes > Motor > Roles automáticos e inténtalo de nuevo.",
   "engine.row.roleWillResetGone": "Establecer este rol también restablece {roles} a Automático, porque su modelo ya no está.",
+  "engine.row.roleFixFirstChat": "Primero hay que arreglar otra función: {roles}. Su modelo no es un modelo de chat, y Rápido e Inteligente no pueden quedar vacíos. Elige un modelo de chat para ella en Ajustes > Motor > Roles automáticos e inténtalo de nuevo.",
+  "engine.row.roleWillResetNotChat": "Establecer este rol también restablece {roles} a Automático, porque su modelo no es un modelo de chat.",
+  "engine.row.roleResetNotChat": "Estas funciones nombraban un modelo que no es de chat y se restablecieron: {roles}.",
 };

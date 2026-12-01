@@ -441,4 +441,7 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.live.srDown": "Motorn är inte igång.",
   "engine.row.roleMachineFirst": "En annan maskin tillhandahåller en roll som den här sparningen skulle tömma: {roles}. Bara modeller som är installerade här kan sparas, så välj först en modell för den i Inställningar > Motor > Automatiska roller och försök igen.",
   "engine.row.roleWillResetGone": "Att ställa in den här rollen återställer också {roles} till Automatiskt, eftersom modellen inte finns kvar.",
+  "engine.row.roleFixFirstChat": "En annan roll måste åtgärdas först: {roles}. Dess modell är inte en chattmodell, och Snabb och Smart får inte vara tomma. Välj en chattmodell för den i Inställningar > Motor > Automatiska roller och försök igen.",
+  "engine.row.roleWillResetNotChat": "Att ställa in den här rollen återställer också {roles} till Automatiskt, eftersom modellen inte är en chattmodell.",
+  "engine.row.roleResetNotChat": "Dessa roller angav en modell som inte är en chattmodell och återställdes: {roles}.",
 };

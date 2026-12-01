@@ -236,4 +236,10 @@ export const NB_NO_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errPartMachine": "En annen maskin leverer: {roles}.",
   "settings.engine.roles.errPartGone": "Fjernet i mellomtiden: {roles}.",
   "settings.engine.roles.errMulti": "Ingenting ble lagret. {problems} Velg en installert modell for hver, og lagre på nytt.",
+  "settings.engine.roles.notChatLabel": "Ikke en chatmodell.",
+  "settings.engine.roles.notChat": "{role} bruker {model}, som er en system-, embedding- eller rutingmodell og ikke en chatmodell.",
+  "settings.engine.roles.notChatOption": "{model} (ikke en chatmodell)",
+  "settings.engine.roles.errPartNotChat": "Ikke en chatmodell: {roles}.",
+  "settings.engine.roles.errNotChat": "Ingenting ble lagret. En rolle trenger en chatmodell, og disse har en annen type modell: {roles}. Velg en chatmodell for hver, og lagre på nytt.",
+  "settings.engine.roles.errRejectedRoles": "Valgene ble ikke godtatt, så ingenting ble lagret. Sjekk disse rollene og prøv igjen: {roles}.",
 };

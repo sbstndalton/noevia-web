@@ -236,4 +236,10 @@ export const NL_NL_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errPartMachine": "Een andere machine levert: {roles}.",
   "settings.engine.roles.errPartGone": "Intussen verwijderd: {roles}.",
   "settings.engine.roles.errMulti": "Er is niets opgeslagen. {problems} Kies voor elk een geïnstalleerd model en sla opnieuw op.",
+  "settings.engine.roles.notChatLabel": "Geen chatmodel.",
+  "settings.engine.roles.notChat": "{role} gebruikt {model}, een systeem-, embedding- of routeringsmodel en geen chatmodel.",
+  "settings.engine.roles.notChatOption": "{model} (geen chatmodel)",
+  "settings.engine.roles.errPartNotChat": "Geen chatmodel: {roles}.",
+  "settings.engine.roles.errNotChat": "Er is niets opgeslagen. Een rol heeft een chatmodel nodig en deze hebben een ander soort model: {roles}. Kies voor elk een chatmodel en sla opnieuw op.",
+  "settings.engine.roles.errRejectedRoles": "Deze keuzes zijn niet geaccepteerd, dus er is niets opgeslagen. Controleer deze rollen en probeer het opnieuw: {roles}.",
 };

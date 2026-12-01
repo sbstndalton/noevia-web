@@ -1,13 +1,14 @@
 import type { AutoRoles } from '../../shared/api';
 import type { InstalledModel } from '../../shared/types';
-import { chatGenerationModels } from '../../shared/model-kind';
+import { isChatGenerationModel } from '../../shared/model-kind';
 import { isSystemModel } from '../../shared/model-system';
 
 // The rules behind Settings > Models & routing > Automatic roles. Pure, so the whole-body save (the part that is easy to get
 // wrong) is tested without a screen. The server (noevia-rs auto_roles_routes.rs, `prepared`) rejects the WHOLE save when any role
 // names a model its own engine does not list (400 "unknown model(s)": a model another machine serves is not in that list), and
 // Fast and Smart cannot be empty (400): one save therefore has to replace or clear every unusable role at once. The engine lists a
-// model whose last load failed (only a missing file drops it, `missing` in the same file), so a failed-load model is usable.
+// model whose last load failed (only a missing file drops it, `missing` in the same file), so a failed-load model is usable. Every role
+// also needs a CHAT model (400 "The <role> role needs a chat model"): a system, sidecar or embedding model is listed but refused.
 
 export const ROLE_ORDER = ['fast', 'smart', 'code', 'creative', 'vision'] as const;
 export type RoleId = (typeof ROLE_ORDER)[number];
@@ -58,30 +59,36 @@ export const isFailedLoad = (m: InstalledModel): boolean => m.failed === true &&
 
 const seesImages = (m: InstalledModel): boolean => m.labels.some((l) => /^vision$/i.test(l));
 
-/** The installed models a role can hold: chat models the engine lists. Left out: a file that is missing, and the system and sidecar
- *  models (by the server's own flags, never by name). A failed-load model stays in. Vision lists vision models first. */
+/** Whether an installed model can hold a role at all: a chat model whose file is there. Left out: the system and sidecar models and anything
+ *  labelled embedding or reranking (by the server's own flags and labels, never by a model's name). A failed-load model stays in. */
+export const canHoldRole = (m: InstalledModel): boolean =>
+  !m.system && !m.missingFile && !m.servedElsewhere && !m.sidecarProtected && !isSystemModel(m.name) && isChatGenerationModel(m.name, m.labels ?? []);
+
+/** The installed models a role can hold (see canHoldRole). Vision lists vision models first. */
 export function roleChoices(rows: readonly InstalledModel[], role?: RoleId): InstalledModel[] {
-  const served = chatGenerationModels(rows.filter((m) => !m.system && !m.missingFile && !m.servedElsewhere && !m.sidecarProtected && !isSystemModel(m.name))) ?? [];
+  const served = rows.filter(canHoldRole);
   if (role !== 'vision') return served;
   return [...served.filter(seesImages), ...served.filter((m) => !seesImages(m))];
 }
 
-export type RoleState = 'ok' | 'unset' | 'gone' | 'machine';
+/** `notChat`: the model is installed but is a system, sidecar or embedding model, which the server refuses for any role (400 "needs a chat model"). */
+export type RoleState = 'ok' | 'unset' | 'gone' | 'machine' | 'notChat';
 
 /** Whether a role's value is usable. `rows` null means the model list could not be read: nothing is called gone then. A model is
  *  gone only when the server says its file is missing (`reply.missing`) or the installed list no longer has it, or has it with a
- *  missing file; a failed load, a system model or a model served elsewhere is not "gone". */
+ *  missing file; a failed load is not "gone". A system, sidecar or embedding model is `notChat`. */
 export function roleState(role: RoleId, value: string, reply: RolesReply, rows: readonly InstalledModel[] | null): RoleState {
   if (!value) return 'unset';
   if (reply.machine[role]?.model === value) return 'machine';
   if (!rows) return 'ok';
   if (reply.missing[role] === value) return 'gone';
   const found = rows.find((m) => m.name === value);
-  return !found || found.missingFile ? 'gone' : 'ok';
+  if (!found || found.missingFile) return 'gone';
+  return canHoldRole(found) ? 'ok' : 'notChat';
 }
 
-/** A role that cannot be saved as it stands: its model is gone, or another machine serves it (this machine's list does not have it). */
-export const needsReplacing = (state: RoleState): boolean => state === 'gone' || state === 'machine';
+/** A role that cannot be saved as it stands: its model is gone, another machine serves it (this machine's list does not have it), or it is not a chat model. */
+export const needsReplacing = (state: RoleState): boolean => state === 'gone' || state === 'machine' || state === 'notChat';
 
 /** Which other role's model a gone role borrows first, nearest first (same order as the server's own fallback). */
 const NEAREST: Record<RoleId, readonly RoleId[]> = {
@@ -112,9 +119,9 @@ export interface RolesPlan {
   body: AutoRoles & { code: string; creative: string; vision: string };
   /** Required roles that are empty or gone: the save is blocked until the person picks a model. */
   unresolved: RoleId[];
-  /** Optional roles that were gone, or served by another machine, and are sent as '' (Automatic), so the server does not reject the whole save. */
+  /** Optional roles that were gone, served by another machine, or not a chat model, and are sent as '' (Automatic), so the server does not reject the whole save. */
   cleared: RoleId[];
-  /** Why each unresolved or cleared role cannot be sent as it is, so a message can say it plainly and tell the cases apart (gone, or served by another machine). */
+  /** Why each unresolved or cleared role cannot be sent as it is, so a message can say it plainly and tell the cases apart (gone, served by another machine, not a chat model). */
   reasons: Partial<Record<RoleId, RoleState>>;
 }
 
@@ -152,11 +159,11 @@ export const sameDraft = (a: RolesDraft, b: RolesDraft): boolean => ROLE_ORDER.e
 
 /** After a refused save: which of the roles that were SENT (the non-empty ones of the PUT body, never the unsaved draft) the fresh lists now
  *  call unusable. Judging the draft would blame a role the person only edited (Code) when the real cause was one that was sent (Fast). */
-export interface RefusalCauses { machine: RoleId[]; gone: RoleId[]; sent: RoleId[] }
+export interface RefusalCauses { machine: RoleId[]; gone: RoleId[]; notChat: RoleId[]; sent: RoleId[] }
 export function refusalCauses(sent: RolesDraft, reply: RolesReply, rows: readonly InstalledModel[] | null): RefusalCauses {
   const roles = ROLE_ORDER.filter((r) => sent[r] !== '');
   const by = (state: RoleState) => roles.filter((r) => roleState(r, sent[r], reply, rows) === state);
-  return { machine: by('machine'), gone: by('gone'), sent: [...roles] };
+  return { machine: by('machine'), gone: by('gone'), notChat: by('notChat'), sent: [...roles] };
 }
 
 /** The translated key for a failed save: fixed plain sentences, keyed on the server's stable code (or the status), never its own text. */

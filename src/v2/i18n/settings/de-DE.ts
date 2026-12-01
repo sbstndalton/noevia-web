@@ -236,4 +236,10 @@ export const DE_DE_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errPartMachine": "Eine andere Maschine stellt bereit: {roles}.",
   "settings.engine.roles.errPartGone": "Inzwischen entfernt: {roles}.",
   "settings.engine.roles.errMulti": "Es wurde nichts gespeichert. {problems} Wähle für jede Rolle ein installiertes Modell und speichere erneut.",
+  "settings.engine.roles.notChatLabel": "Kein Chat-Modell.",
+  "settings.engine.roles.notChat": "{role} nutzt {model}, ein System-, Embedding- oder Routing-Modell und kein Chat-Modell.",
+  "settings.engine.roles.notChatOption": "{model} (kein Chat-Modell)",
+  "settings.engine.roles.errPartNotChat": "Kein Chat-Modell: {roles}.",
+  "settings.engine.roles.errNotChat": "Es wurde nichts gespeichert. Eine Rolle braucht ein Chat-Modell, und diese haben ein anderes Modell: {roles}. Wähle für jede ein Chat-Modell und speichere erneut.",
+  "settings.engine.roles.errRejectedRoles": "Diese Auswahl wurde nicht akzeptiert, deshalb wurde nichts gespeichert. Prüfe diese Rollen und versuche es erneut: {roles}.",
 };

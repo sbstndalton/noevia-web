@@ -441,4 +441,7 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "engine.live.srDown": "Le moteur est à l’arrêt.",
   "engine.row.roleMachineFirst": "Une autre machine fournit un rôle que cet enregistrement viderait : {roles}. Seuls les modèles installés ici peuvent être enregistrés ; choisissez d’abord un modèle pour ce rôle dans Réglages > Moteur > Rôles automatiques, puis réessayez.",
   "engine.row.roleWillResetGone": "Définir ce rôle réinitialise aussi {roles} sur Automatique, car son modèle a disparu.",
+  "engine.row.roleFixFirstChat": "Un autre rôle doit d’abord être corrigé : {roles}. Son modèle n’est pas un modèle de chat, et Rapide et Intelligent ne peuvent pas rester vides. Choisissez-lui un modèle de chat dans Réglages > Moteur > Rôles automatiques, puis réessayez.",
+  "engine.row.roleWillResetNotChat": "Définir ce rôle réinitialise aussi {roles} sur Automatique, car son modèle n’est pas un modèle de chat.",
+  "engine.row.roleResetNotChat": "Ces rôles nommaient un modèle qui n’est pas un modèle de chat et ont été réinitialisés : {roles}.",
 };

@@ -299,6 +299,36 @@ test('item 2: a Smart that cannot be sent is shown (with Set role off and the wa
   });
 });
 
+test('item 3: "Use it for" with a system model in an optional role says it will be reset before Set role, resets it, and a system model itself gets no "Use it for"', async () => {
+  const st = world();
+  st.models.push({ name: 'sys-1b', sizeGB: 1.1, loaded: true, labels: [], maxContext: 8192, suggested: false, system: true, source: 'cache' });
+  st.roles = { fast: 'flash-9b', smart: 'synth-27b', creative: 'sys-1b' };
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await d.click(d.q('[data-model="sys-1b"] > button'));
+    assert.equal(d.q('[data-model="sys-1b"] select'), null, 'the server refuses a system model for every role, so it is not offered one');
+    await d.click(d.q('[data-model="sys-1b"] > button'));
+    await openRole(d, 'flash-9b', 'code');
+    assert.equal(puts(d).length, 0);
+    assert.equal(d.q('[data-model="flash-9b"] [role="status"]').textContent, 'Setting this role also resets Creative to Automatic, because its model is not a chat model.');
+    await d.click(button(d, 'Set role'));
+    await d.settle(120);
+    assert.deepEqual(puts(d)[0].body, { fast: 'flash-9b', smart: 'synth-27b', code: 'flash-9b', creative: '', vision: '' });
+    assert.match(d.text(), /flash-9b now answers as Code\. These roles named a model that is not a chat model and were reset: Creative\./);
+  });
+  // A Smart that holds one cannot be cleared: fix-first, with its own wording.
+  const req = world();
+  req.models.push({ name: 'sys-1b', sizeGB: 1.1, loaded: true, labels: [], maxContext: 8192, suggested: false, system: true, source: 'cache' });
+  req.roles = { fast: 'flash-9b', smart: 'sys-1b' };
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: req.handler }, async (d) => {
+    await page(d);
+    await openRole(d, 'flash-9b', 'code');
+    assert.match(d.q('[data-model="flash-9b"] [role="alert"]').textContent, /^Another role needs fixing first: Smart\. Its model is not a chat model/);
+    assert.ok(button(d, 'Set role').disabled);
+    assert.ok(button(d, 'Open Engine settings'));
+  });
+});
+
 // ---------- Get a model ----------
 
 const field = (d) => d.q('input[aria-label="Model link or id"]');

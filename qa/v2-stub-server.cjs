@@ -13,7 +13,7 @@
 //   Project tabs (D8 to D11, synthetic; state in memory, QA project 'QA HomeLab'): QA_RESEARCH=1|off|fail|unavailable (deepResearch switch on / off / the research routes answer 500 / research cannot start; a started job runs 9 s: three questions, then a saved report file; stopping it offers a partial report; QA_FAIL_RESEARCH=1 makes a start answer 500); QA_BROWSER=1|off|noproxy|down (browserExecutor on / off / no network proxy set up / proxy not answering; a started task asks to submit a form after 3 s, then finishes 3 s after the answer); QA_SKILLS=1 also serves the skills list (a skill to review, one on, one with scripts, one that needs fixing; QA_SKILLS_CONFLICT=1 makes the first switch answer 409 with a changed file); QA_CODE=1 turns the code harness on and QA_PIPELINE=1 also adds a planned, audited task with its accept card (plan, audit, evidence, reviewer findings, merge offered); the harness's own start also works (POST /api/projects/proj-qa1/code).
 //   QA_SYNC=1 gives the QA project one linked folder (its sources/sync route counts calls: /api/qa-sync-count); QA_APPEARANCE=light|dark|system is the account's saved appearance (/api/profile/appearance); a message containing 'review-events' streams the routing, scope, remembered-route and first-word events.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
-//   Settings > Automatic roles: QA_ROLE_GONE=code,vision starts those roles on a model that is gone; QA_ROLE_MACHINE=smart starts them on a model another machine serves (a save naming it is refused 400); QA_FAILED_LOAD=1 adds an installed model whose last load failed (offered, saveable); POST /api/qa-roles {moveToMachine:{model,roles:['smart']}} moves a model to another machine while the page is open.
+//   Settings > Automatic roles: QA_ROLE_GONE=code,vision starts those roles on a model that is gone; QA_ROLE_MACHINE=smart starts them on a model another machine serves (a save naming it is refused 400); QA_FAILED_LOAD=1 adds an installed model whose last load failed (offered, saveable); QA_ROLE_SYSTEM=creative starts those roles on the system model (flagged `system`: installed, but not a chat model, so the row says so and a save clears it or blocks); POST /api/qa-roles {moveToMachine:{model,roles:['smart']}} moves a model to another machine while the page is open.
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
 const http = require('node:http');
@@ -95,6 +95,8 @@ const state = {
     { name: 'Synthetic-Embed', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, sidecarProtected: true },
     { name: 'Synthetic-Gone-3B', sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false },
     // QA_FAILED_LOAD=1: a model whose file is there but whose last load failed (Settings > Automatic roles still offers it, marked).
+    // QA_ROLE_SYSTEM=creative: the system model, flagged by the server's own `system` field (installed, but a role cannot hold it).
+    ...(process.env.QA_ROLE_SYSTEM ? [{ name: 'Synthetic-System-1B', sizeGB: 1.1, loaded: true, labels: [], maxContext: 8192, suggested: false, system: true }] : []),
     ...(process.env.QA_FAILED_LOAD === '1' ? [{ name: 'Synthetic-Flaky-7B', sizeGB: 6.2, loaded: false, failed: true, labels: [], maxContext: 32768, suggested: false, source: 'cache' }] : []),
     // Engine > Live (QA_ENGINE_VIEW=1): the server's own system flag marks the router; the look-alike has a system-sounding name and no flag, so it must get no System one chip.
     ...(process.env.QA_ENGINE_VIEW === '1' ? [
@@ -790,10 +792,14 @@ http.createServer(async (req, res) => {
     // another machine serves (this engine does not list it: a save naming it is refused 400, like the server). QA_FAILED_LOAD=1 adds an installed model whose last
     // load failed (the server still lists and accepts it: only a missing file drops a model).
     const ROLE_IDS = ['fast', 'smart', 'code', 'creative', 'vision'];
-    const served = () => state.models.filter((x) => !x.missingFile && !x.sidecarProtected && !(x.labels || []).some((l) => /^(embedding|rerank)/i.test(l))).map((x) => x.name);
+    // The names this engine lists: only a missing file drops a model. The system, sidecar and embedding models are listed but refused for every role with
+    // 400 "needs a chat model" (a second check, after the unknown-model one).
+    const served = () => state.models.filter((x) => !x.missingFile).map((x) => x.name);
+    const notChat = (name) => { const x = state.models.find((m) => m.name === name); return !!x && (x.system === true || !!x.sidecarProtected || (x.labels || []).some((l) => /^(embedding|rerank)/i.test(l))); };
     if (!state.autoRoles) {
       state.autoRoles = { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' };
       for (const r of String(process.env.QA_ROLE_GONE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = `Synthetic-Retired-${r}`;
+      for (const r of String(process.env.QA_ROLE_SYSTEM || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = 'Synthetic-System-1B';
       for (const r of String(process.env.QA_ROLE_MACHINE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = 'Synthetic-70B-Remote';
     }
     if (req.method === 'PUT') {
@@ -807,6 +813,7 @@ http.createServer(async (req, res) => {
       if (creative) next.creative = creative;
       const unknown = Object.values(next).filter((n) => !served().includes(n));
       if (unknown.length) return json({ error: `unknown model(s): ${[...new Set(unknown)].join(', ')}` }, 400);
+      for (const r of ROLE_IDS) if (next[r] && notChat(next[r])) return json({ error: `The ${r} role needs a chat model; ${next[r]} is an embedding, reranking or routing model.` }, 400);
       state.autoRoles = next; state.autoRolesPuts = (state.autoRolesPuts || 0) + 1;
       return json({ configured: true, roles: next });
     }
