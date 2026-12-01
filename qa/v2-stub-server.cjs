@@ -168,12 +168,6 @@ const state = {
     { id: '9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d', title: 'Daily brief', channel: 'brief', state: 'done', elapsedMs: 4210, bucket: 'finished', trigger: 'manual', kind: 'brief', createdAt: now - 3600000, archived: false },
     { id: '8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e', title: 'Brief run', channel: 'brief', state: 'failed', elapsedMs: 900, bucket: 'finished', trigger: 'manual', kind: 'brief', createdAt: now - 7200000, archived: false },
     { id: '7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f', title: 'Older brief', channel: 'brief', state: 'done', elapsedMs: 3900, bucket: 'finished', trigger: 'schedule', kind: 'brief', createdAt: now - 86400000, archived: true },
-    // QA_AGENTS_MIX=1: one synthetic run per status so the Operator Console session list shows every status mark (#156).
-    ...(process.env.QA_AGENTS_MIX === '1' ? [
-      { id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90', title: 'Summarise the QA inbox', channel: 'ops', state: 'running', elapsedMs: 65000, bucket: 'active', trigger: 'manual', kind: 'task', createdAt: now - 65000, archived: false },
-      { id: 'b1b2c3d4e5f60718293a4b5c6d7e8f90', title: 'Tidy the QA notes', channel: 'ops', state: 'needs-input', elapsedMs: 120000, bucket: 'active', trigger: 'manual', kind: 'task', createdAt: now - 120000, archived: false },
-      { id: 'c1b2c3d4e5f60718293a4b5c6d7e8f90', title: 'Weekly QA digest', channel: 'ops', state: 'queued', elapsedMs: 0, bucket: 'today', trigger: 'schedule', kind: 'task', createdAt: now - 30000, archived: false },
-    ] : []),
   ],
   agentsSettings: { paused: false, fullAuto: false, dailyTokenCap: 300000, usedToday: 508, runTokenCap: 50000, maxRunSecs: 600 },
   // QA switches, set with POST /api/qa-agents {noModel,busy,cap,fail500}.
