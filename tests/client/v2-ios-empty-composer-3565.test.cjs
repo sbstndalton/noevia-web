@@ -15,19 +15,19 @@ test('#3565: on a phone the greeting block collapses while the empty-state compo
   const wrapper = chat.match(/<div className="([^"]*pt-greeting[^"]*)">/);
   assert.ok(wrapper, 'the empty-state wrapper exists');
   assert.match(wrapper[1], /\bgroup\/home\b/, 'the wrapper is the group');
-  assert.match(wrapper[1], /phone:focus-within:pt-3/, 'the top padding shrinks while focused');
+  assert.match(wrapper[1], /max-md:focus-within:pt-3/, 'the top padding shrinks while focused');
   const mark = chat.match(/<NoeviaMark className="([^"]*)" \/>\n\s*<h1 className="([^"]*)"/);
   assert.ok(mark, 'logo and greeting found');
-  assert.match(mark[1], /phone:group-focus-within\/home:hidden/, 'logo hides while focused');
-  assert.match(mark[2], /phone:group-focus-within\/home:hidden/, 'greeting hides while focused');
+  assert.match(mark[1], /max-md:group-focus-within\/home:hidden/, 'logo hides while focused');
+  assert.match(mark[2], /max-md:group-focus-within\/home:hidden/, 'greeting hides while focused');
 });
 
 test('#3566: the jump pill is a right-edge round button on a phone and keeps its words for screen readers', () => {
   const i = chat.indexOf('onClick={jump}');
   assert.ok(i > 0);
   const block = chat.slice(chat.lastIndexOf('<div className="pointer-events-none', i), i + 200);
-  assert.match(block, /phone:justify-end/, 'right edge on a phone');
-  assert.match(block, /phone:size-11/, 'a 44 px round button');
+  assert.match(block, /max-md:justify-end/, 'right edge on a phone');
+  assert.match(block, /max-md:size-11/, 'a 44 px round button');
   assert.match(block, /aria-label=\{t\('chat\.jumpToLatest'\)\}/);
-  assert.match(block, /phone:sr-only/, 'the words are hidden visually only');
+  assert.match(block, /max-md:sr-only/, 'the words are hidden visually only');
 });
