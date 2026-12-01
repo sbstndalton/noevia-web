@@ -243,7 +243,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-sm text-danger bg-danger/10">
           <span className={cn('flex-1', m.failureAction && 'basis-full')}>{m.failure || m.content || t('chat.replyFailed')}</span>
           {/* #3505: every saved Automatic role names a model that is gone: the way out is Settings, where the roles are chosen. */}
-          {m.failureAction === 'auto-roles' && openSettings && <Button size="sm" variant="secondary" className="min-h-touch sm:min-h-8" onClick={() => openSettings('Engine')}>{t('chat.route.fallback.choose')}</Button>}
+          {m.failureAction === 'auto-roles' && openSettings && <Button size="sm" variant="secondary" onClick={() => openSettings('Engine')}>{t('chat.route.fallback.choose')}</Button>}
           {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.retry')}</Button>}
         </div>
       )}
