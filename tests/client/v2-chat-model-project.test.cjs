@@ -22,7 +22,7 @@ const MODELS = [
 const PROJECT = { id: 'p1', name: 'Kitchen', goal: '', instructions: '', memories: [], files: [], chats: [{ id: 'pc1', title: 'Dinners', updatedAt: 1, createdAt: 1 }], routing: 'manual', model: 'Synthetic-Chat-A', createdAt: 1, updatedAt: 1 };
 const sse = (...evs) => new Response(evs.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } });
 
-function world({ flag = true, chat = {}, free = [], slowConfig = null } = {}) {
+function world({ flag = true, chat = {}, free = [], slowConfig = null, models = MODELS } = {}) {
   const w = { free, project: { ...PROJECT, chats: [{ ...PROJECT.chats[0], ...chat }] }, freeSaves: [], projectChatSaves: [], configSaves: [], history: {} };
   w.handler = (rel, method, body) => {
     if (rel === '/api/workspace') return { projects: [w.project], freeChats: w.free };
@@ -39,7 +39,7 @@ function world({ flag = true, chat = {}, free = [], slowConfig = null } = {}) {
       if (method === 'GET') return w.history[m[1]] ? { history: w.history[m[1]], revision: 'r1' } : { history: [], revision: 'r0' };
       w.history[m[1]] = body.history; return { ok: true, revision: `r${Date.now()}` };
     }
-    if (rel === '/api/models/installed') return MODELS;
+    if (rel === '/api/models/installed') return models;
     if (rel === '/api/providers' && method === 'GET') return { providers: [{ id: 'default', label: 'Local inference', baseUrl: 'http://engine/v1', isDefault: true, managed: true }] };
     if (rel === '/api/auto-roles') return { configured: true, roles: { fast: 'Synthetic-Chat-B', smart: 'Synthetic-Chat-A' }, machineModels: [] };
     if (rel.split('?')[0] === '/api/reasoning-settings') return { default: 'default', effort: 'default', mode: 'real', admin: true };
@@ -218,7 +218,7 @@ test('the project-level controls still save to the project, under "Project defau
     await openList(d);
     await d.click(projectButton(d, 'Auto'));
     await d.settle(300);
-    assert.deepEqual(w.configSaves[1], { routing: 'auto' });
+    assert.deepEqual(w.configSaves[1], { routing: 'auto', model: null }, "the project's own Auto clears the project's model (#228); the chat's 'Use the project default' is a different call");
     assert.equal(w.projectChatSaves.length, 0);
     await send(d, 'Plan Friday');
     noModelFields(chatBodies(d)[0]);
@@ -264,6 +264,23 @@ test('a saved choice on a project chat comes back after a reload; "Use the proje
   await withDom(server, { hash: '#/chat/pc1', handler: w.handler }, async (d) => {
     await screen(d);
     assert.equal(chip(d).getAttribute('aria-label'), 'Model Synthetic-Chat-A');
+  });
+});
+
+test('#228: a model the server says cannot chat or be served is not listed in "This chat" (nor in the project\'s list); a chat that still holds one shows it as its choice', async () => {
+  const hidden = [{ name: 'Synthetic-No-Chat', sizeGB: 2, loaded: false, labels: [], maxContext: 8192, chatCapable: false }, { name: 'Synthetic-No-Serve', sizeGB: 3, loaded: false, labels: [], maxContext: 8192, servable: false }];
+  const w = world({ models: [...MODELS, ...hidden], chat: { routing: 'manual', model: 'Synthetic-No-Chat' } });
+  await withDom(server, { hash: '#/chat/pc1', handler: w.handler }, async (d) => {
+    await screen(d);
+    assert.equal(chip(d).getAttribute('aria-label'), 'Model Synthetic-No-Chat, this chat only', 'the stored choice is still the current one, shown plainly');
+    await openList(d);
+    assert.deepEqual(chatRows(d).map(rowText), ['Auto', 'Synthetic-Chat-A', 'Synthetic-Chat-B'], 'hidden rows are hidden here too');
+    assert.deepEqual(chatRows(d).map((r) => r.getAttribute('aria-checked')), ['false', 'false', 'false'], 'no listed model is ticked');
+    assert.doesNotMatch(pop(d).textContent, /Synthetic-No-/, 'the list says nothing of the hidden models');
+    assert.equal([...group(d).querySelectorAll('button')].some((b) => /Synthetic-No-/.test(b.textContent)), false, "nor in the project's list");
+    assert.ok(pop(d).querySelector('[role="menuitem"]'), 'the way back to the project is offered');
+    await send(d, 'Plan Friday');
+    assert.equal(chatBodies(d)[0].model, 'Synthetic-No-Chat', 'the saved choice is still sent: the server decides what answers');
   });
 });
 
