@@ -105,9 +105,9 @@ test('admin: tiles, machine cards, memory bar with text values, and role chips',
     assert.match(text, /7 requests/);
     assert.match(text, /Waiting now:\s*Not measured/, 'the queue is not something an existing route says');
     assert.match(text, /20\.1\sGiB of 24\sGiB/, 'memory in use against the budget the server reports');
-    // The speed line is drawn and says its numbers in words.
-    const spark = d.q('svg[role="img"]');
-    assert.match(spark.getAttribute('aria-label'), /Reply speed over the last 5 minutes: now 41\.2 tok\/s, lowest 41\.2 tok\/s, highest 41\.2 tok\/s/);
+    // One reading is no line: the tile says it is collecting readings instead of drawing a blip (the full line is in the next test).
+    assert.equal(d.q('svg[role="img"]'), null, 'no sparkline from a single reading');
+    assert.match(d.q('[data-spark-collecting]').textContent, /Collecting readings/);
 
     const local = card(d, 'local');
     assert.match(local.textContent, /This machine/);
@@ -153,11 +153,32 @@ test('values the server cannot measure say "Not measured", never zero', async ()
     assert.match(tiles[2], /Not measured/);
     assert.match(tiles[3], /Not measured/);
     assert.doesNotMatch(tiles.join(' '), /\b0\s(requests|tok\/s|GiB)/);
-    assert.match(d.q('svg[role="img"]').getAttribute('aria-label'), /no readings yet/);
+    assert.equal(d.q('svg[role="img"]'), null, 'nothing measured: no line');
+    assert.match(d.q('[data-spark-collecting]').textContent, /Collecting readings/);
     const tip = [...d.qa('[data-engine-live] [title]')].find((n) => n.getAttribute('title') === 'Not measured on this machine');
     assert.ok(tip, 'the tooltip says why');
     // With nothing measured, the machine's memory shows the model files alone (an estimate) and no "other" number.
     assert.match(card(d, 'local').querySelector('[role="img"][aria-label^="Memory on"]').getAttribute('aria-label'), /Other in use: Not measured/);
+  });
+});
+
+test('the speed line is drawn once enough readings exist, and says its numbers in words (R2; gaps are tested in engine-live-parse)', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    const { clearRequestCache } = await d.ssr('/src/shared/request-cache.ts');
+    clearRequestCache();
+    const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
+    await d.mount(d.React.createElement(EngineLive, { isAdmin: true, models: st.models, intervals: { stats: 25, machines: 600_000, slow: 600_000 } }));
+    await d.settle(60);
+    assert.equal(d.q('svg[role="img"]'), null, 'only a few readings so far: still collecting');
+    assert.ok(d.q('[data-spark-collecting]'));
+    // Each pause ends React's act scope, which is what draws the readings that arrived in it: a run of short pauses is a run of separate readings.
+    for (let i = 0; i < 12; i++) await d.settle(30);
+    const spark = d.q('svg[role="img"]');
+    assert.ok(spark, 'enough readings: the line is drawn');
+    assert.equal(d.q('[data-spark-collecting]'), null);
+    assert.match(spark.getAttribute('aria-label'), /Reply speed over the last 5 minutes: now 41\.2 tok\/s, lowest 41\.2 tok\/s, highest 41\.2 tok\/s/);
+    assert.match(d.q('[data-engine-live]').textContent, /Lowest 41\.2 tok\/s · highest 41\.2 tok\/s/);
   });
 });
 

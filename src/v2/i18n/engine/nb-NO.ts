@@ -408,7 +408,7 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.live.estimate": "Anslag",
   "engine.live.measured": "Målt",
   "engine.live.spark": "Svarhastighet de siste {minutes} minuttene: nå {now}, laveste {min}, høyeste {max}",
-  "engine.live.sparkNone": "Svarhastighet: ingen målinger ennå",
+  "engine.live.sparkCollecting": "Samler inn målinger …",
   "engine.live.sparkRange": "Laveste {min} · høyeste {max}",
   "engine.live.stale": "Viser siste måling. Den nyeste kunne ikke leses.",
   "engine.live.machines": "Maskiner",

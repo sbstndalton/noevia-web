@@ -408,7 +408,7 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.live.estimate": "Uppskattning",
   "engine.live.measured": "Uppmätt",
   "engine.live.spark": "Svarshastighet de senaste {minutes} minuterna: nu {now}, lägsta {min}, högsta {max}",
-  "engine.live.sparkNone": "Svarshastighet: inga mätvärden än",
+  "engine.live.sparkCollecting": "Samlar in mätvärden …",
   "engine.live.sparkRange": "Lägsta {min} · högsta {max}",
   "engine.live.stale": "Visar senaste mätvärdet. Det nyaste gick inte att läsa.",
   "engine.live.machines": "Maskiner",

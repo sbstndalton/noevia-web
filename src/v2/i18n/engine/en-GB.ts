@@ -407,7 +407,7 @@ export const EN_GB_ENGINE = {
   "engine.live.estimate": "Estimate",
   "engine.live.measured": "Measured",
   "engine.live.spark": "Reply speed over the last {minutes} minutes: now {now}, lowest {min}, highest {max}",
-  "engine.live.sparkNone": "Reply speed: no readings yet",
+  "engine.live.sparkCollecting": "Collecting readings…",
   "engine.live.sparkRange": "Lowest {min} · highest {max}",
   "engine.live.stale": "Showing the last reading. The newest one could not be read.",
   "engine.live.machines": "Machines",

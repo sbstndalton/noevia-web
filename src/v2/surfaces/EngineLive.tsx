@@ -13,8 +13,8 @@ import type { InstalledModel } from '../../shared/types';
 import { fetchBudget } from '../data/engine-admin';
 import { usePolled } from '../data/poll';
 import {
-  buildCards, memoryBar, parseStats, pushReading, segmentWidths, summariseReadings,
-  type ChipId, type LiveAssigned, type LiveCard, type LiveHealth, type LiveModel, type LiveRoles, type MemoryBar, type StatsReading,
+  buildCards, measuredCount, memoryBar, parseStats, pushReading, segmentWidths, SPARK_MIN_POINTS, summariseReadings,
+  type ChipId, type LiveAssigned, type LiveCard, type LiveHealth, type LiveModel, type LiveRoles, type MemoryBar, type SparkPoint, type StatsReading,
 } from '../data/engine-live-parse';
 import { activeLocale, useT } from '../i18n';
 import { formatFixed, formatSizeGB } from '../i18n/format';
@@ -29,6 +29,9 @@ export interface LiveIntervals { stats: number; machines: number; slow: number }
 export const LIVE_INTERVALS: LiveIntervals = { stats: 2000, machines: 15_000, slow: 60_000 };
 /** The speed line keeps the last five minutes of readings. */
 const SPARK_MINUTES = 5;
+const SPARK_WINDOW_MS = SPARK_MINUTES * 60_000;
+/** Two readings further apart than this many polls (a failed read, a hidden tab) are not joined by a line. */
+const SPARK_GAP_POLLS = 2.5;
 /** What a screen reader hears of the live numbers changes at most this often. */
 const ANNOUNCE_MS = 10_000;
 
@@ -71,14 +74,16 @@ function Tile({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Summary({ stats, failed, series, budgetGib, intervals }: { stats: StatsReading | null; failed: boolean; series: (number | null)[]; budgetGib: number | null; intervals: LiveIntervals }) {
+function Summary({ stats, failed, series, budgetGib, intervals }: { stats: StatsReading | null; failed: boolean; series: SparkPoint[]; budgetGib: number | null; intervals: LiveIntervals }) {
   const t = useT();
   const spark = summariseReadings(series);
   const tok = (n: number) => t('engine.tune.tokS', { n: formatFixed(n, 1) });
   const minutes = String(SPARK_MINUTES);
+  // A few readings are no line: until there are enough the tile says it is collecting them (no blip, no lowest/highest from one or two numbers).
+  const drawn = measuredCount(series) >= SPARK_MIN_POINTS;
   const sparkLabel = spark && spark.latest != null
     ? t('engine.live.spark', { minutes, now: tok(spark.latest), min: tok(spark.min), max: tok(spark.max) })
-    : t('engine.live.sparkNone');
+    : t('engine.live.sparkCollecting');
   // Until the first answer a tile says it is reading; after a failed first answer it says "not measured". A field the server left empty is "not measured" too.
   const missing = failed ? <span className="text-base font-medium"><NotMeasured /></span> : <span className="text-sm font-normal text-fg-muted">{t('engine.tel.reading')}</span>;
   const empty = <span className="text-base font-medium"><NotMeasured /></span>;
@@ -89,8 +94,8 @@ function Summary({ stats, failed, series, budgetGib, intervals }: { stats: Stats
       </Tile>
       <Tile label={t('engine.live.speed')}>
         <span className="text-xl">{!stats ? missing : stats.tokPerSec != null ? tok(stats.tokPerSec) : stats.up ? <span className="text-base font-medium text-fg-muted">{t('engine.tel.idle')}</span> : empty}</span>
-        <Sparkline values={series} capacity={Math.round((SPARK_MINUTES * 60_000) / intervals.stats)} label={sparkLabel} />
-        {spark && <span className="text-xs font-normal text-fg-muted">{t('engine.live.sparkRange', { min: tok(spark.min), max: tok(spark.max) })}</span>}
+        <Sparkline points={series} windowMs={SPARK_WINDOW_MS} gapMs={intervals.stats * SPARK_GAP_POLLS} label={sparkLabel} collecting={t('engine.live.sparkCollecting')} />
+        {spark && drawn && <span className="text-xs font-normal text-fg-muted">{t('engine.live.sparkRange', { min: tok(spark.min), max: tok(spark.max) })}</span>}
       </Tile>
       <Tile label={t('engine.live.requests')}>
         <span className="text-xl">{!stats ? missing : stats.requests != null ? t.plural('engine.tel.requests', stats.requests) : empty}</span>
@@ -197,9 +202,10 @@ export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTER
   const assignments = usePolled(fetchAssignments, intervals.slow, () => true, keep);
 
   const reading = useMemo(() => parseStats(stats.data), [stats.data]);
-  const [series, setSeries] = useState<(number | null)[]>([]);
-  const points = Math.round((SPARK_MINUTES * 60_000) / intervals.stats);
-  useEffect(() => { if (reading) setSeries((s) => pushReading(s, reading.tokPerSec, points)); }, [reading, points]);
+  // Each answer adds a reading with the time it was taken. A failed read or a tick skipped while the tab was hidden adds nothing, so the time between
+  // two readings is the gap in the line (see sparkRuns).
+  const [series, setSeries] = useState<SparkPoint[]>([]);
+  useEffect(() => { if (reading) setSeries((s) => pushReading(s, Date.now(), reading.tokPerSec, SPARK_WINDOW_MS)); }, [reading]);
 
   const installed = useMemo(() => asLiveModels(models), [models]);
   const assigned = useMemo<LiveAssigned>(() => {

@@ -408,7 +408,7 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.live.estimate": "Schatting",
   "engine.live.measured": "Gemeten",
   "engine.live.spark": "Antwoordsnelheid van de afgelopen {minutes} minuten: nu {now}, laagste {min}, hoogste {max}",
-  "engine.live.sparkNone": "Antwoordsnelheid: nog geen metingen",
+  "engine.live.sparkCollecting": "Metingen worden verzameld…",
   "engine.live.sparkRange": "Laagste {min} · hoogste {max}",
   "engine.live.stale": "Laatste meting getoond. De nieuwste kon niet worden gelezen.",
   "engine.live.machines": "Machines",

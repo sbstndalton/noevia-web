@@ -408,7 +408,7 @@ export const PT_BR_ENGINE: Record<EngineKey, string> = {
   "engine.live.estimate": "Estimativa",
   "engine.live.measured": "Medido",
   "engine.live.spark": "Velocidade de resposta nos últimos {minutes} minutos: agora {now}, mínima {min}, máxima {max}",
-  "engine.live.sparkNone": "Velocidade de resposta: ainda sem leituras",
+  "engine.live.sparkCollecting": "Coletando medições…",
   "engine.live.sparkRange": "Mínima {min} · máxima {max}",
   "engine.live.stale": "Mostrando a última leitura. A mais recente não pôde ser lida.",
   "engine.live.machines": "Máquinas",
