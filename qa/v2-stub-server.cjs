@@ -92,6 +92,8 @@ const state = {
     { name: 'Synthetic-Flash', sizeGB: 9.4, loaded: false, labels: [], maxContext: 65536, suggested: false, source: 'cache' },
     { name: 'Synthetic-Embed', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, sidecarProtected: true },
     { name: 'Synthetic-Gone-3B', sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false },
+    // QA_FAILED_LOAD=1: a model whose file is there but whose last load failed (Settings > Automatic roles still offers it, marked).
+    ...(process.env.QA_FAILED_LOAD === '1' ? [{ name: 'Synthetic-Flaky-7B', sizeGB: 6.2, loaded: false, failed: true, labels: [], maxContext: 32768, suggested: false, source: 'cache' }] : []),
     // Models & connections: more entries whose file the app cannot see (the library folder case), so the folded group shows a count.
     ...Array.from({ length: Number(process.env.QA_MISSING || 0) }, (_, i) => ({ name: `Synthetic-Library-${i + 1}`, sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false })),
   ],
@@ -776,28 +778,32 @@ http.createServer(async (req, res) => {
   if (p === '/api/sampling-settings') { if (req.method === 'PUT') state.sampling = b.enabled; return json({ enabled: state.sampling, admin: true }); }
   if (p === '/api/auto-roles') {
     // Per account, like the server: any signed-in person reads and saves their own roles (the stub keeps one set). QA_ROLE_GONE=code (or smart,vision ...)
-    // starts those roles on a model the engine does not serve, so the editor's "gone" warning can be seen.
+    // starts those roles on a model the engine does not serve, so the editor's "gone" warning can be seen; QA_ROLE_MACHINE=smart starts those roles on a model
+    // another machine serves (this engine does not list it: a save naming it is refused 400, like the server). QA_FAILED_LOAD=1 adds an installed model whose last
+    // load failed (the server still lists and accepts it: only a missing file drops a model).
     const ROLE_IDS = ['fast', 'smart', 'code', 'creative', 'vision'];
-    const served = () => state.models.filter((x) => !x.missingFile && !x.failed && !x.sidecarProtected && !(x.labels || []).some((l) => /^(embedding|rerank)/i.test(l))).map((x) => x.name);
+    const served = () => state.models.filter((x) => !x.missingFile && !x.sidecarProtected && !(x.labels || []).some((l) => /^(embedding|rerank)/i.test(l))).map((x) => x.name);
     if (!state.autoRoles) {
       state.autoRoles = { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' };
       for (const r of String(process.env.QA_ROLE_GONE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = `Synthetic-Retired-${r}`;
+      for (const r of String(process.env.QA_ROLE_MACHINE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = 'Synthetic-70B-Remote';
     }
     if (req.method === 'PUT') {
-      // The server's rules: fast and smart are required; an omitted creative keeps its value; an omitted or empty code or vision is cleared; every
-      // name must be a served chat model, and ONE unknown name refuses the WHOLE save (409 with a plain sentence).
+      // The server's rules (noevia-rs auto_roles_routes.rs `prepared`): fast and smart are required; an omitted creative keeps its value; an omitted or empty
+      // code or vision is cleared; every name must be a model THIS engine lists (a model another machine serves is not in its list), and ONE unknown name
+      // refuses the WHOLE save (400 "unknown model(s)").
       if (!b.fast || !b.smart) return json({ error: 'Both fast and smart model names are required.' }, 400);
       const next = { fast: b.fast, smart: b.smart };
       for (const r of ['code', 'vision']) if (b[r]) next[r] = b[r];
       const creative = 'creative' in b ? b.creative : state.autoRoles.creative;
       if (creative) next.creative = creative;
-      const unknown = Object.values(next).filter((n) => !served().includes(n) && n !== 'Synthetic-70B-Remote');
-      if (unknown.length) return json({ error: `unknown model(s): ${[...new Set(unknown)].join(', ')}` }, 409);
+      const unknown = Object.values(next).filter((n) => !served().includes(n));
+      if (unknown.length) return json({ error: `unknown model(s): ${[...new Set(unknown)].join(', ')}` }, 400);
       state.autoRoles = next; state.autoRolesPuts = (state.autoRolesPuts || 0) + 1;
       return json({ configured: true, roles: next });
     }
     const missing = ROLE_IDS.filter((r) => state.autoRoles[r] && !served().includes(state.autoRoles[r]) && state.autoRoles[r] !== 'Synthetic-70B-Remote').map((r) => ({ role: r, model: state.autoRoles[r] }));
-    return json({ configured: true, roles: state.autoRoles, missing, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ['smart'] }] });
+    return json({ configured: true, roles: state.autoRoles, missing, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ROLE_IDS.some((r) => state.autoRoles[r] === 'Synthetic-70B-Remote') ? ROLE_IDS.filter((r) => state.autoRoles[r] === 'Synthetic-70B-Remote') : ['smart'] }] });
   }
   if (p === '/api/routing-mode') return json({ enabled: true, mode: 'local', storedMode: 'local', whenSensitive: 'ask', allowed: ['local', 'hybrid', 'cloud'], admin: true });
   if (p === '/api/chat-framing/preferences') return json({ autoAccept: false, keepReasoningTraces: true });

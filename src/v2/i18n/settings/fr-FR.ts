@@ -226,5 +226,11 @@ export const FR_FR_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errForbidden": "Vous ne pouvez pas modifier ces rôles.",
   "settings.engine.roles.errStale": "Un modèle a changé pendant votre modification. Vérifiez chaque rôle et enregistrez de nouveau.",
   "settings.engine.roles.noModels": "Aucun modèle de discussion n’est encore installé, il n’y a donc rien à choisir.",
-  "settings.engine.roles.machineNote": "Fonctionne sur {machine} ; laissé tel quel.",
+  "settings.engine.roles.machineLabel": "Autre machine.",
+  "settings.engine.roles.machine": "{role} utilise {model}, que {machine} fournit. Ici, seuls les modèles installés sur cette machine peuvent être enregistrés.",
+  "settings.engine.roles.machineOption": "{model} (sur {machine})",
+  "settings.engine.roles.failedOption": "{model} (échec du chargement la dernière fois)",
+  "settings.engine.roles.failedNote": "{model} n’a pas pu se charger la dernière fois. Il est toujours installé, vous pouvez le garder.",
+  "settings.engine.roles.errMachine": "Rien n’a été enregistré. Cette machine ne peut enregistrer que des modèles installés sur elle, et une autre machine fournit : {roles}. Choisissez un modèle installé pour chacun, puis enregistrez de nouveau.",
+  "settings.engine.roles.errGone": "Rien n’a été enregistré. Un modèle a été retiré entre-temps : {roles}. La page montre maintenant ce qui est installé. Choisissez un autre modèle et enregistrez de nouveau.",
 };

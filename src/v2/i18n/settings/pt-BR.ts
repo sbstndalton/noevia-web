@@ -226,5 +226,11 @@ export const PT_BR_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errForbidden": "Você não pode alterar estas funções.",
   "settings.engine.roles.errStale": "Um modelo mudou enquanto você editava. Verifique cada função e salve de novo.",
   "settings.engine.roles.noModels": "Nenhum modelo de chat está instalado ainda, então não há o que escolher.",
-  "settings.engine.roles.machineNote": "Roda em {machine}; fica como está.",
+  "settings.engine.roles.machineLabel": "Outra máquina.",
+  "settings.engine.roles.machine": "{role} usa {model}, que {machine} fornece. Aqui só é possível salvar modelos instalados nesta máquina.",
+  "settings.engine.roles.machineOption": "{model} (em {machine})",
+  "settings.engine.roles.failedOption": "{model} (falhou ao carregar da última vez)",
+  "settings.engine.roles.failedNote": "{model} falhou ao carregar da última vez. Ele continua instalado, então você pode mantê-lo.",
+  "settings.engine.roles.errMachine": "Nada foi salvo. Esta máquina só pode salvar modelos instalados nela, e outra máquina fornece: {roles}. Escolha um modelo instalado para cada uma e salve de novo.",
+  "settings.engine.roles.errGone": "Nada foi salvo. Um modelo foi removido nesse meio-tempo: {roles}. A página agora mostra o que está instalado. Escolha outro modelo e salve de novo.",
 };
