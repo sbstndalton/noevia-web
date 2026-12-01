@@ -73,18 +73,21 @@ test('an administrator is unchanged: every control, no read-only line', async ()
   await openProject(server, { role: 'admin', flags: FLAGS, tab: 'code', routes: a.routes }, async (d) => {
     assert.equal(d.text().includes(LINE), false);
     assert.ok(d.q('textarea[aria-label="What the task should do"]') && d.q('select[aria-label="Repository"]') && d.button('Start task'));
-    assert.ok(d.byText('legend', 'What it may do'), 'the capability boxes');
+    assert.ok(d.byText('legend', 'What this task may do'), 'the capability boxes');
     assert.ok(d.button('Allow once') && d.button('Decline'), 'the answer buttons');
   });
 });
 
 test('a member whose read answers 403 (the server before its read-only view) or 404 (not their project) gets no tab and no error banner; the project stays usable', async () => {
+  let quiet = 0; // the page's own alerts with the switch off: the same number must remain
+  await openProject(server, { role: 'member', flags: {}, routes: memberServer().routes }, async (d) => { quiet = d.qa('[role="alert"]').length; });
   for (const read of [403, 404]) {
     const c = memberServer({}, { read });
     await openProject(server, { role: 'member', flags: FLAGS, routes: c.routes }, async (d) => {
       assert.deepEqual(d.tabs(), [], `read ${read}`);
       assert.ok(d.q('textarea[aria-label="Project instructions"]'), `read ${read}: project still usable`);
-      assert.equal(d.qa('[role="alert"]').length, 0, `read ${read}: no error banner`);
+      assert.equal(d.qa('[role="alert"]').length, quiet, `read ${read}: no error banner`);
+      assert.doesNotMatch(d.text(), /Administrator required|project not found/);
       assert.equal(count(d.requests, /\/code$/, 'GET'), 1, 'one probe');
       assert.equal(writes(d).length, 0);
     });
@@ -127,7 +130,7 @@ test('the request helpers refuse start, approve and cancel for anyone but an adm
 test('the read-only line is translated in all nine locales, in plain words, not the English sentence', () => {
   const dir = path.join(__dirname, '../../src/v2/i18n/projects');
   const seen = new Set();
-  const files = fs.readdirSync(dir).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f));
+  const files = fs.readdirSync(dir).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts'); // en-US takes English from en-GB, key by key
   assert.equal(files.length, 9);
   for (const f of files) {
     const m = /"projects\.code\.readOnly": "([^"]+)"/.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
