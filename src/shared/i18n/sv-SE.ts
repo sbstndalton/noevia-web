@@ -844,6 +844,8 @@ export const SV_SE: Catalogue = {
   'chat.failure.modelDeferred': "Modellvalet för den här chatten kan inte användas just nu. Byt tillbaka till Auto och försök igen.",
   'chat.failure.modelInvalid': "Det modellvalet är inte giltigt. Byt tillbaka till Auto och försök igen.",
   'chat.failure.modelRefused': "Den här modellen kan inte svara här. Byt tillbaka till Auto eller välj en annan modell.",
+  'chat.failure.modelUnavailable': "Den modellen är inte tillgänglig just nu. Byt tillbaka till Auto eller välj en annan modell.",
+  'chat.failure.modelNotChat': "Den modellen kan inte chatta. Välj en annan modell eller använd Auto.",
   'chat.files.label': "Bifogade filer",
   'composer.attached.label': "Bifogat till det här meddelandet",
   'chat.stopped.sender': "Stoppad",

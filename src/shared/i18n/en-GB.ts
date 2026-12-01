@@ -855,6 +855,8 @@ export const EN_GB = {
   'chat.failure.modelDeferred': "This chat's model choice can't be used right now. Switch back to Auto and try again.",
   'chat.failure.modelInvalid': "That model choice isn't valid. Switch back to Auto and try again.",
   'chat.failure.modelRefused': "This model can't answer here. Switch back to Auto, or pick another model.",
+  'chat.failure.modelUnavailable': "That model isn't available right now. Switch back to Auto or pick another model.",
+  'chat.failure.modelNotChat': "That model can't chat. Pick another model or use Auto.",
   'chat.files.label': "Attached files",
   'composer.attached.label': "Attached to this message",
   'chat.stopped.sender': "Stopped",
