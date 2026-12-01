@@ -585,8 +585,16 @@ export const fetchRoutingDefault = () => getJson<{ routing: 'auto' | 'manual' }>
 export const putRoutingDefault = (routing: 'auto' | 'manual', applyToExisting = false) =>
   putJson<{ routing: 'auto' | 'manual'; updated: number }>('/api/routing-default', { routing, applyToExisting });
 
-export function setAutoRoles(roles: AutoRoles): Promise<{ configured: boolean }> {
-  return putJson<{ configured: boolean }>('/api/auto-roles', roles).then(v => { invalidateModelReads(); return v; });
+/** The error keeps the server's stable `code` (when it sends one) and the HTTP status, so the editor words the failure itself. */
+export async function setAutoRoles(roles: AutoRoles): Promise<{ configured: boolean }> {
+  const res = await apiFetch('/api/auto-roles', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(roles) });
+  if (!res.ok) {
+    const payload = await res.clone().json().catch(() => null) as { error?: unknown; code?: unknown } | null;
+    throw failureWithCode(typeof payload?.error === 'string' && payload.error ? payload.error : `PUT /api/auto-roles failed: ${res.status}`, payload?.code, res.status);
+  }
+  const v = await res.json() as { configured: boolean };
+  invalidateModelReads();
+  return v;
 }
 
 /** A whole-list chat save; `skipped` lists ids another list holds, which were not saved (#765). */

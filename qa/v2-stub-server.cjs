@@ -774,7 +774,31 @@ http.createServer(async (req, res) => {
   if (p === '/api/reasoning-settings') { if (req.method === 'PUT') state.reasoningDefault = b.default; return json({ default: state.reasoningDefault, effort: 'default', mode: 'real', admin: true }); }
   if (p === '/api/routing-default') { if (req.method === 'PUT') state.routingDefault = b.routing; return json({ routing: state.routingDefault, updated: 0 }); }
   if (p === '/api/sampling-settings') { if (req.method === 'PUT') state.sampling = b.enabled; return json({ enabled: state.sampling, admin: true }); }
-  if (p === '/api/auto-roles') return json({ configured: true, roles: { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' }, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ['smart'] }] });
+  if (p === '/api/auto-roles') {
+    // Per account, like the server: any signed-in person reads and saves their own roles (the stub keeps one set). QA_ROLE_GONE=code (or smart,vision ...)
+    // starts those roles on a model the engine does not serve, so the editor's "gone" warning can be seen.
+    const ROLE_IDS = ['fast', 'smart', 'code', 'creative', 'vision'];
+    const served = () => state.models.filter((x) => !x.missingFile && !x.failed && !x.sidecarProtected && !(x.labels || []).some((l) => /^(embedding|rerank)/i.test(l))).map((x) => x.name);
+    if (!state.autoRoles) {
+      state.autoRoles = { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' };
+      for (const r of String(process.env.QA_ROLE_GONE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = `Synthetic-Retired-${r}`;
+    }
+    if (req.method === 'PUT') {
+      // The server's rules: fast and smart are required; an omitted creative keeps its value; an omitted or empty code or vision is cleared; every
+      // name must be a served chat model, and ONE unknown name refuses the WHOLE save (409 with a plain sentence).
+      if (!b.fast || !b.smart) return json({ error: 'Both fast and smart model names are required.' }, 400);
+      const next = { fast: b.fast, smart: b.smart };
+      for (const r of ['code', 'vision']) if (b[r]) next[r] = b[r];
+      const creative = 'creative' in b ? b.creative : state.autoRoles.creative;
+      if (creative) next.creative = creative;
+      const unknown = Object.values(next).filter((n) => !served().includes(n) && n !== 'Synthetic-70B-Remote');
+      if (unknown.length) return json({ error: `unknown model(s): ${[...new Set(unknown)].join(', ')}` }, 409);
+      state.autoRoles = next; state.autoRolesPuts = (state.autoRolesPuts || 0) + 1;
+      return json({ configured: true, roles: next });
+    }
+    const missing = ROLE_IDS.filter((r) => state.autoRoles[r] && !served().includes(state.autoRoles[r]) && state.autoRoles[r] !== 'Synthetic-70B-Remote').map((r) => ({ role: r, model: state.autoRoles[r] }));
+    return json({ configured: true, roles: state.autoRoles, missing, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ['smart'] }] });
+  }
   if (p === '/api/routing-mode') return json({ enabled: true, mode: 'local', storedMode: 'local', whenSensitive: 'ask', allowed: ['local', 'hybrid', 'cloud'], admin: true });
   if (p === '/api/chat-framing/preferences') return json({ autoAccept: false, keepReasoningTraces: true });
   if (p === '/api/chat-framing/suggest' && req.method === 'POST') return process.env.QA_FRAMING === '1' ? json({ frame: { projectId: 'proj-qa1', kind: 'question', tags: ['homelab', 'shares'], links: ['qa-c1'], confirmed: false, source: 'suggested' } }) : json({ frame: null });
