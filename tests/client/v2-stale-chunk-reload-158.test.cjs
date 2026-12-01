@@ -33,6 +33,26 @@ test('a failed chunk load reloads once, then lets the error through within the m
 test('without storage the error shows (no reload loop possible)', async () => {
   const { reloadOnceForNewBuild } = await server.ssrLoadModule('/src/v2/shell/lazy.tsx');
   let reloads = 0;
-  await assert.rejects(reloadOnceForNewBuild(new Error('x'), null, () => { reloads += 1; }), /x/);
+  await assert.rejects(reloadOnceForNewBuild(new TypeError('Failed to fetch dynamically imported module: /a.js'), null, () => { reloads += 1; }), /dynamically/);
   assert.equal(reloads, 0);
+});
+
+test('offline: a failed chunk load does not reload (it would land on the offline page and lose unsent text)', async () => {
+  const { reloadOnceForNewBuild } = await server.ssrLoadModule('/src/v2/shell/lazy.tsx');
+  let reloads = 0;
+  const err = new TypeError('Failed to fetch dynamically imported module: /v2-assets/Coworkers-old.js');
+  await assert.rejects(reloadOnceForNewBuild(err, memStore(), () => { reloads += 1; }, 5_000_000, false), /dynamically imported/);
+  assert.equal(reloads, 0);
+});
+
+test('only chunk-load errors reload; Safari and Firefox wording count, other errors do not', async () => {
+  const { reloadOnceForNewBuild } = await server.ssrLoadModule('/src/v2/shell/lazy.tsx');
+  for (const msg of ['Importing a module script failed.', 'error loading dynamically imported module: /a.js']) {
+    let reloads = 0;
+    void reloadOnceForNewBuild(new TypeError(msg), memStore(), () => { reloads += 1; }, 9_000_000, true);
+    assert.equal(reloads, 1, msg);
+  }
+  let reloads = 0;
+  await assert.rejects(reloadOnceForNewBuild(new Error('Cannot read properties of undefined'), memStore(), () => { reloads += 1; }, 9_000_000, true), /undefined/);
+  assert.equal(reloads, 0, 'a render or code error is not a reason to reload');
 });

@@ -12,7 +12,12 @@ const CHUNK_RELOAD_KEY = 'noevia.v2.chunkReloadAt';
 
 /** A tab left open over a release asks for a screen chunk whose hashed name no longer exists. Reload once to pick up the new
  *  build (at most once a minute, so a chunk that is really missing shows the error instead of looping); otherwise rethrow. */
-export function reloadOnceForNewBuild(error: unknown, store: Pick<Storage, 'getItem' | 'setItem'> | null = safeSession, reload: () => void = () => window.location.reload(), now = Date.now()): Promise<never> {
+/** The messages browsers use when a module chunk cannot be fetched (Chromium, Safari, Firefox). Other failures are real errors. */
+const CHUNK_LOAD_ERROR = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+
+export function reloadOnceForNewBuild(error: unknown, store: Pick<Storage, 'getItem' | 'setItem'> | null = safeSession, reload: () => void = () => window.location.reload(), now = Date.now(), online: boolean = typeof navigator === 'undefined' ? true : navigator.onLine !== false): Promise<never> {
+  // Offline, a reload lands on the browser's offline page and loses unsent text: show the error instead. Only a missing chunk reloads.
+  if (!online || !CHUNK_LOAD_ERROR.test(error instanceof Error ? error.message : String(error))) return Promise.reject(error);
   try {
     const last = Number(store?.getItem(CHUNK_RELOAD_KEY) ?? 0);
     if (store && now - last > 60_000) {
