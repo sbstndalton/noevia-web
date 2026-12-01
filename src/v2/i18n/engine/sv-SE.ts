@@ -416,7 +416,7 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.live.sparkRange": "Lägsta {min} · högsta {max}",
   "engine.live.stale": "Visar senaste mätvärdet. Det nyaste gick inte att läsa.",
   "engine.live.machines": "Maskiner",
-  "engine.live.machinesFailed": "Det gick inte att läsa maskinerna just nu.",
+  "engine.live.machinesFailed": "Maskinlistan är inte tillgänglig",
   "engine.live.machinesNone": "Inga maskiner är konfigurerade.",
   "engine.live.mach.up": "Uppe",
   "engine.live.mach.down": "Nere",
@@ -474,4 +474,9 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (hela chippet)",
+  "engine.dev.memDisagree": "Siffrorna stämmer inte: {used} av {total}",
+  "engine.dev.age.s": "Uppdaterad för {n} s sedan",
+  "engine.dev.age.min": "Uppdaterad för {n} min sedan",
+  "engine.dev.age.h": "Uppdaterad för {n} h sedan",
+  "engine.dev.staleReading": "Föråldrad mätning. Servern har inte skickat nya siffror på ett tag.",
 };
