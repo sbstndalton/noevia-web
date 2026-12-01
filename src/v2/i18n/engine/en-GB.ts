@@ -98,6 +98,8 @@ export const EN_GB_ENGINE = {
   "engine.api.adminOnly": "Only administrators can see this.",
   "engine.api.answered": "The server answered {status}.",
   "engine.err.inUse": "{name} is answering a request. Try again when it is idle.",
+  "engine.err.forceRefused": "{name} could not be unloaded, even when forced. It is still answering a request. Nothing was stopped; try again in a little while.",
+  "engine.err.forceNotAllowed": "This server does not allow unloading a model that is answering a request, so {name} stays loaded. Ask an administrator to set that up, or try again when it is idle.",
   "engine.err.busy": "The local model is busy with another request. Try again when it has finished.",
   "engine.err.unavailable": "The engine is not available right now. Try again in a moment.",
   "engine.err.switching": "The engine is still switching models. Try again in a moment.",

@@ -31,6 +31,10 @@ type DeleteHow = 'cache' | 'file' | 'notFound' | 'unknown' | 'checking' | 'byNam
 /** A refusal in plain words: the codes classic words, then plainError's fixed fallback. */
 export function modelErrorText(e: unknown, fallback: string, name: string): string {
   const err = e as Partial<ModelOpError> | null;
+  // The person chose "Unload anyway" and the server still refused: word it as a refused forced unload (codes of noevia-rs load_model.rs:
+  // 403 `admin_required` when the server has no gate admin token, 409 `model_in_use` when the gate still refuses), never as "try again when idle".
+  if (err?.forced && err.code === 'admin_required') return t('engine.err.forceNotAllowed', { name });
+  if (err?.forced && err.code === 'model_in_use') return t('engine.err.forceRefused', { name });
   if (err?.code === 'model_in_use') return t('engine.err.inUse', { name });
   if (err?.code && ['inference_queue_timeout', 'inference_queue_full', 'gate_busy', 'engine_busy'].includes(err.code)) return t('engine.err.busy');
   if (err?.code === 'engine_unavailable') return t('engine.err.unavailable');

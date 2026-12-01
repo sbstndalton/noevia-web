@@ -99,6 +99,8 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.api.adminOnly": "Dit kunnen alleen beheerders zien.",
   "engine.api.answered": "De server antwoordde {status}.",
   "engine.err.inUse": "{name} beantwoordt een verzoek. Probeer het opnieuw als het inactief is.",
+  "engine.err.forceRefused": "{name} kon niet worden ontladen, ook niet geforceerd. Het beantwoordt nog een verzoek. Er is niets gestopt; probeer het over een poosje opnieuw.",
+  "engine.err.forceNotAllowed": "Deze server staat niet toe een model te ontladen dat een verzoek beantwoordt, dus {name} blijft geladen. Vraag een beheerder dit in te stellen, of probeer het opnieuw als het inactief is.",
   "engine.err.busy": "Het lokale model is bezig met een ander verzoek. Probeer het opnieuw als het klaar is.",
   "engine.err.unavailable": "De engine is nu niet beschikbaar. Probeer het zo opnieuw.",
   "engine.err.switching": "De engine wisselt nog van model. Probeer het zo opnieuw.",

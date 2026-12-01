@@ -99,6 +99,8 @@ export const ES_ES_ENGINE: Record<EngineKey, string> = {
   "engine.api.adminOnly": "Solo los administradores pueden ver esto.",
   "engine.api.answered": "El servidor respondió {status}.",
   "engine.err.inUse": "{name} está respondiendo una solicitud. Inténtalo de nuevo cuando esté libre.",
+  "engine.err.forceRefused": "No se pudo descargar {name}, ni siquiera forzándolo. Sigue respondiendo una solicitud. No se detuvo nada; inténtalo de nuevo dentro de un rato.",
+  "engine.err.forceNotAllowed": "Este servidor no permite descargar un modelo que está respondiendo una solicitud, así que {name} sigue cargado. Pide a un administrador que lo configure o inténtalo de nuevo cuando esté libre.",
   "engine.err.busy": "El modelo local está ocupado con otra solicitud. Inténtalo de nuevo cuando termine.",
   "engine.err.unavailable": "El motor no está disponible ahora. Inténtalo de nuevo en un momento.",
   "engine.err.switching": "El motor sigue cambiando de modelo. Inténtalo de nuevo en un momento.",

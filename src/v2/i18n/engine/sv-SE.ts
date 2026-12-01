@@ -99,6 +99,8 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.api.adminOnly": "Bara administratörer kan se detta.",
   "engine.api.answered": "Servern svarade {status}.",
   "engine.err.inUse": "{name} svarar på en begäran. Försök igen när den är inaktiv.",
+  "engine.err.forceRefused": "{name} kunde inte lastas ur, inte ens med tvång. Den svarar fortfarande på en begäran. Inget stoppades; försök igen om en stund.",
+  "engine.err.forceNotAllowed": "Den här servern tillåter inte att en modell som svarar på en begäran lastas ur, så {name} förblir laddad. Be en administratör ställa in det, eller försök igen när den är inaktiv.",
   "engine.err.busy": "Den lokala modellen är upptagen med en annan begäran. Försök igen när den är klar.",
   "engine.err.unavailable": "Motorn är inte tillgänglig just nu. Försök igen om en stund.",
   "engine.err.switching": "Motorn byter fortfarande modell. Försök igen om en stund.",

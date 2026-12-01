@@ -99,6 +99,8 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "engine.api.adminOnly": "Seuls les administrateurs peuvent voir cela.",
   "engine.api.answered": "Le serveur a répondu {status}.",
   "engine.err.inUse": "{name} répond à une requête. Réessaie quand il sera inactif.",
+  "engine.err.forceRefused": "{name} n'a pas pu être déchargé, même de force. Il répond encore à une requête. Rien n'a été arrêté ; réessaie dans un moment.",
+  "engine.err.forceNotAllowed": "Ce serveur n'autorise pas à décharger un modèle qui répond à une requête, donc {name} reste chargé. Demande à un administrateur de l'activer, ou réessaie quand il sera inactif.",
   "engine.err.busy": "Le modèle local est occupé avec une autre requête. Réessaie quand il aura terminé.",
   "engine.err.unavailable": "Le moteur n’est pas disponible pour le moment. Réessaie dans un instant.",
   "engine.err.switching": "Le moteur change encore de modèle. Réessaie dans un instant.",
