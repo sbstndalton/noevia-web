@@ -82,12 +82,15 @@ test('the shared word lists in words.json are the same as the ones in schema.ts'
   for (const [k, v] of Object.entries(words.fold)) { assert.equal(Array.from(k).length, 1); assert.match(v, /^[a-z]+$/); }
 });
 
+// Characters a person cannot see in a review. They must be written as \\u escapes in the files.
+const INVISIBLE = [0xa0, 0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x180e, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x2028, 0x2029, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x202f, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x2066, 0x2067, 0x2068, 0x2069, 0x2800, 0x3164, 0xfe0f, 0xfeff, 0xffa0, 0xe0041];
+
 test('the corpus holds no real model names (synthetic names only) and no unwanted hidden characters in the raw files', () => {
   const MODEL = /\b(gpt|claude|gemini|gemma|llama|qwen|mistral|mixtral|deepseek|phi-?\d|opus|sonnet|haiku|grok|o\d-mini)\b/i;
   for (const f of all) {
     assert.doesNotMatch(f.text, MODEL, f.file);
     // hidden characters are written as \u escapes, so a person can see them in review; raw ones would be invisible
-    assert.doesNotMatch(f.text, /[ ­​-‏ - ⁠-⁯﻿️⠀ㅤ\udb40]/, `${f.file} holds a raw invisible character`);
+    for (const ch of f.text) assert.ok(!INVISIBLE.includes(ch.codePointAt(0)), `${f.file} holds a raw invisible character (U+${ch.codePointAt(0).toString(16)})`);
   }
   assert.doesNotMatch(JSON.stringify(words), MODEL);
 });

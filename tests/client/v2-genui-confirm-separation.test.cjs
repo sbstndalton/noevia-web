@@ -27,7 +27,7 @@ test('the confirm card is neutral: no brand button, no tool-call icons, no appro
 });
 test('nothing in the genui folder reaches the approval code or the network', () => {
   for (const f of ['Renderer.tsx', 'schema.ts']) {
-    const src = read('src/v2/genui', f);
+    const src = read('src/v2/genui', f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, ''); // comments may talk about these words
     assert.doesNotMatch(src, /tool-approvals|decideToolApproval|open-approvals|stop-approvals|settleReply/, f);
     assert.doesNotMatch(src, /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|streamChat|EventSource/, f);
     assert.doesNotMatch(src, /dangerouslySetInnerHTML|innerHTML|\bhref=/, f);

@@ -76,9 +76,10 @@ test('unknown keys are rejected at every level', () => {
 });
 test('markup is refused (HTML, entities, script addresses), but code and diff bodies are text', () => {
   for (const s of ['<b>x</b>', '<img src=x onerror=a()>', '< script>', 'a &lt; b', 'a &#x3c; b', 'javascript:alert(1)', 'JavaScript :x', 'vbscript:x']) fails(one({ ...valid.choices, prompt: s }), 'html_markup', 'spec.root.prompt');
-  for (const s of ['a < b', 'a & b', 'x <= 3', 'a<1', 'data: 5 rows']) assert.equal(one({ ...valid.choices, prompt: s }).ok, true, s);
-  assert.equal(one({ ...valid.code, text: '<div>ok as text</div>' }, { experimental: true }).ok, true);
-  fails(one({ ...valid.code, title: '<b>x</b>' }, { experimental: true }), 'html_markup');
+  for (const s of ['a & b', 'x <= 3', 'a<1', 'data: 5 rows', 'Tom & Jerry; fun']) assert.equal(one({ ...valid.choices, prompt: s }).ok, true, s);
+  fails(one({ ...valid.choices, prompt: 'a < b' }), 'html_markup'); // "< b" reads like the start of a tag; write "a is less than b" instead
+  assert.equal(one({ ...experimental.code, text: '<div>ok as text</div>' }, { experimental: true }).ok, true);
+  fails(one({ ...experimental.code, title: '<b>x</b>' }, { experimental: true }), 'html_markup');
 });
 test('a URL string is kept as plain text', () => {
   const r = one({ ...valid.table, rows: [['https://example.com/a?b=1']] });
@@ -190,8 +191,8 @@ test('hidden and direction-control characters are refused anywhere in text', () 
   }
   for (const ch of [U(0xa0), U(0x202f), U(0xfe0f), '\n']) assert.equal(one({ ...valid.table, rows: [[`a${ch}b`]] }).ok, true, `U+${ch.codePointAt(0).toString(16)}`);
   // code bodies keep tabs, but not direction controls
-  assert.equal(one({ ...valid.code, text: 'a\tb' }, { experimental: true }).ok, true);
-  fails(one({ ...valid.code, text: `a${U(0x202e)}b` }, { experimental: true }), 'hidden_character');
+  assert.equal(one({ ...experimental.code, text: 'a\tb' }, { experimental: true }).ok, true);
+  fails(one({ ...experimental.code, text: `a${U(0x202e)}b` }, { experimental: true }), 'hidden_character');
 });
 test('a word that mixes Latin and Cyrillic letters is refused; either script alone is fine', () => {
   fails(one({ ...valid.table, title: `N${String.fromCodePoint(0x430)}me` }), 'mixed_script', 'spec.root.title');
