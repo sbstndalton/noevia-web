@@ -70,6 +70,9 @@ export function AppShell() {
   const probed = urlSurface === 'agents' ? agentsProbed : urlSurface === 'spaces' || urlSurface === 'assistants' ? areasSettled : true;
   // Keep the address honest too: `#/agents/tasks` would otherwise open Chat with a chat id of "tasks".
   useEffect(() => {
+    // An old Assistants address (`#/<old>/<id>`) reads as Chat here, so apply the rename first: the check below would send it to Chat before the listener further down renames it.
+    const renamed = renamedHash(window.location.hash);
+    if (renamed) { window.location.replace(renamed); return; }
     if ((urlSurface !== surface && probed) || hashIsUnknownSurface()) {
       if (urlSurface !== surface && probed && (urlSurface === 'spaces' || urlSurface === 'assistants')) setEntryNotice(urlSurface === 'spaces' ? t('shell.notice.spaces') : t('shell.notice.assistants'));
       window.location.replace('#/chat');

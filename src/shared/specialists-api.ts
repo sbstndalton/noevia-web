@@ -8,7 +8,7 @@ export interface Specialist {
   /** The backing project and conversation: null until the server creates them. */
   projectId: string | null; chatId: string | null;
   spaces: string[]; defaultSpace: string | null;
-  /** Allowed toolboxes. Present only when the server keeps them on the record (see AssistantSettings). */
+  /** Allowed toolboxes. Present only when the server keeps them on the record (see src/v2/surfaces/AssistantForm.tsx). */
   toolboxes?: string[];
   createdAt: number; updatedAt: number;
 }
