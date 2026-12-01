@@ -233,4 +233,13 @@ export const IT_IT_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} non si è caricato l’ultima volta. È ancora installato, quindi puoi tenerlo.",
   "settings.engine.roles.errMachine": "Non è stato salvato nulla. Questa macchina può salvare solo modelli installati su di essa, e un’altra macchina serve: {roles}. Scegli un modello installato per ciascuno e salva di nuovo.",
   "settings.engine.roles.errGone": "Non è stato salvato nulla. Nel frattempo è stato rimosso un modello: {roles}. La pagina ora mostra ciò che è installato. Scegli un altro modello e salva di nuovo.",
+  "settings.engine.roles.errPartMachine": "Un’altra macchina serve: {roles}.",
+  "settings.engine.roles.errPartGone": "Rimosso nel frattempo: {roles}.",
+  "settings.engine.roles.errMulti": "Non è stato salvato nulla. {problems} Scegli un modello installato per ciascuno e salva di nuovo.",
+  "settings.engine.roles.notChatLabel": "Non è un modello di chat.",
+  "settings.engine.roles.notChat": "{role} usa {model}, che è un modello di sistema, di embedding o di instradamento, non un modello di chat.",
+  "settings.engine.roles.notChatOption": "{model} (non è un modello di chat)",
+  "settings.engine.roles.errPartNotChat": "Non è un modello di chat: {roles}.",
+  "settings.engine.roles.errNotChat": "Non è stato salvato nulla. Un ruolo richiede un modello di chat, e questi hanno un altro tipo di modello: {roles}. Scegli un modello di chat per ciascuno e salva di nuovo.",
+  "settings.engine.roles.errRejectedRoles": "Queste scelte non sono state accettate, quindi non è stato salvato nulla. Controlla questi ruoli e riprova: {roles}.",
 };

@@ -233,4 +233,13 @@ export const PT_BR_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} falhou ao carregar da última vez. Ele continua instalado, então você pode mantê-lo.",
   "settings.engine.roles.errMachine": "Nada foi salvo. Esta máquina só pode salvar modelos instalados nela, e outra máquina fornece: {roles}. Escolha um modelo instalado para cada uma e salve de novo.",
   "settings.engine.roles.errGone": "Nada foi salvo. Um modelo foi removido nesse meio-tempo: {roles}. A página agora mostra o que está instalado. Escolha outro modelo e salve de novo.",
+  "settings.engine.roles.errPartMachine": "Outra máquina fornece: {roles}.",
+  "settings.engine.roles.errPartGone": "Removido nesse meio-tempo: {roles}.",
+  "settings.engine.roles.errMulti": "Nada foi salvo. {problems} Escolha um modelo instalado para cada uma e salve de novo.",
+  "settings.engine.roles.notChatLabel": "Não é um modelo de chat.",
+  "settings.engine.roles.notChat": "{role} usa {model}, que é um modelo de sistema, de embeddings ou de roteamento, não um modelo de chat.",
+  "settings.engine.roles.notChatOption": "{model} (não é um modelo de chat)",
+  "settings.engine.roles.errPartNotChat": "Não é um modelo de chat: {roles}.",
+  "settings.engine.roles.errNotChat": "Nada foi salvo. Uma função precisa de um modelo de chat, e estas têm outro tipo de modelo: {roles}. Escolha um modelo de chat para cada uma e salve de novo.",
+  "settings.engine.roles.errRejectedRoles": "Essas escolhas não foram aceitas, então nada foi salvo. Verifique estas funções e tente de novo: {roles}.",
 };

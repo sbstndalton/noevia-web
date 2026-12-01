@@ -233,4 +233,13 @@ export const SV_SE_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.failedNote": "{model} kunde inte laddas senast. Den är fortfarande installerad, så du kan behålla den.",
   "settings.engine.roles.errMachine": "Inget sparades. Den här maskinen kan bara spara modeller som är installerade på den, och en annan maskin tillhandahåller: {roles}. Välj en installerad modell för var och en och spara igen.",
   "settings.engine.roles.errGone": "Inget sparades. En modell togs bort under tiden: {roles}. Sidan visar nu vad som är installerat. Välj en annan modell och spara igen.",
+  "settings.engine.roles.errPartMachine": "En annan maskin tillhandahåller: {roles}.",
+  "settings.engine.roles.errPartGone": "Borttaget under tiden: {roles}.",
+  "settings.engine.roles.errMulti": "Inget sparades. {problems} Välj en installerad modell för var och en och spara igen.",
+  "settings.engine.roles.notChatLabel": "Ingen chattmodell.",
+  "settings.engine.roles.notChat": "{role} använder {model}, som är en system-, embedding- eller routningsmodell och inte en chattmodell.",
+  "settings.engine.roles.notChatOption": "{model} (ingen chattmodell)",
+  "settings.engine.roles.errPartNotChat": "Ingen chattmodell: {roles}.",
+  "settings.engine.roles.errNotChat": "Inget sparades. En roll behöver en chattmodell, och dessa har en annan sorts modell: {roles}. Välj en chattmodell för var och en och spara igen.",
+  "settings.engine.roles.errRejectedRoles": "Valen godtogs inte, så inget sparades. Kontrollera dessa roller och försök igen: {roles}.",
 };

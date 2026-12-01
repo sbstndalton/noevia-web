@@ -203,6 +203,132 @@ test('R5: "Use it for" with a gone Fast or Smart elsewhere sends nothing, says w
   });
 });
 
+// "Use it for" warns BEFORE Set role (#3505): the same checks as Settings, shown under the picker, and nothing is ever reset silently.
+const openRole = async (d, model, role) => {
+  if (d.q(`[data-model="${model}"] > button`).getAttribute('aria-expanded') !== 'true') await d.click(d.q(`[data-model="${model}"] > button`));
+  const sel = d.q(`[data-model="${model}"] select`);
+  await d.act(async () => {
+    Object.getOwnPropertyDescriptor(d.w.HTMLSelectElement.prototype, 'value').set.call(sel, role);
+    sel.dispatchEvent(new d.w.Event('change', { bubbles: true }));
+  });
+  await d.settle(120);
+};
+const puts = (d) => d.requests.filter((r) => r.url === '/api/auto-roles' && r.method === 'PUT');
+/** The editor's route as the server answers it when another machine serves a role's model (that model is not in this engine's list). */
+const withMachineVision = (st, model) => {
+  const inner = st.handler;
+  st.handler = (rel, method, body, requests) => {
+    if (rel === '/api/auto-roles' && method === 'GET') return { configured: true, roles: st.roles, machineModels: [{ model, machine: { id: 'm9', name: 'Garage box' }, roles: ['vision'] }] };
+    if (rel === '/api/auto-roles' && method === 'PUT' && Object.values(body).includes(model)) return json({ error: `unknown model(s): ${model}` }, 400);
+    return inner(rel, method, body, requests);
+  };
+};
+
+test('item 2: an untouched Vision that another machine serves is NOT silently reset: the warning shows before Set role, Set role is off, and the fix-first path is offered', async () => {
+  const st = world();
+  st.roles = { fast: 'flash-9b', smart: 'synth-27b', vision: 'remote-70b' };
+  withMachineVision(st, 'remote-70b');
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await openRole(d, 'flash-9b', 'code');
+    // Before anything is pressed:
+    assert.equal(puts(d).length, 0);
+    assert.equal(d.q('[role="alert"]').textContent, 'Another machine serves a role that this save would clear: Vision. Only models installed here can be saved, so choose a model for it in Settings > Engine > Automatic roles first, then try again.');
+    assert.ok(!/is gone|were reset/.test(d.q('[data-model="flash-9b"]').textContent), 'it is not called gone, and nothing was reset');
+    assert.ok(button(d, 'Set role').disabled, 'blocked until the person fixes it');
+    assert.ok(button(d, 'Open Engine settings'), 'a plain way to the page that fixes it');
+    await d.click(button(d, 'Set role'));
+    assert.equal(puts(d).length, 0, 'nothing is sent, so nothing is reset');
+    assert.deepEqual(st.roles, { fast: 'flash-9b', smart: 'synth-27b', vision: 'remote-70b' }, 'the saved roles are untouched');
+    // Choosing Vision itself for this model replaces the machine-served model, so there is nothing left to warn about.
+    await openRole(d, 'flash-9b', 'vision');
+    assert.equal(d.q('[data-model="flash-9b"] [role="alert"]'), null);
+    assert.ok(!button(d, 'Set role').disabled);
+  });
+});
+
+test('item 2: a gone optional role is warned about BEFORE Set role, then reset to Automatic and said so; a reset the person has not seen yet is shown first, not applied', async () => {
+  const st = world();
+  st.roles = { fast: 'flash-9b', smart: 'synth-27b', vision: 'lib-a' }; // lib-a's file is missing
+  const listed = () => st.models.filter((m) => !m.missingFile).map((m) => m.name);
+  const inner = st.handler;
+  st.handler = (rel, method, body, requests) => (rel === '/api/auto-roles' && method === 'PUT' && Object.values(body).filter(Boolean).some((n) => !listed().includes(n)) ? json({ error: 'unknown model(s): lib-a' }, 400) : inner(rel, method, body, requests));
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await openRole(d, 'flash-9b', 'code');
+    assert.equal(puts(d).length, 0, 'nothing is saved yet');
+    assert.equal(d.q('[data-model="flash-9b"] [role="status"]').textContent, 'Setting this role also resets Vision to Automatic, because its model is gone.', 'said before the press');
+    assert.ok(!button(d, 'Set role').disabled, 'a gone optional role does not block it');
+    await d.click(button(d, 'Set role'));
+    await d.settle(120);
+    assert.equal(puts(d).length, 1);
+    assert.deepEqual(puts(d)[0].body, { fast: 'flash-9b', smart: 'synth-27b', code: 'flash-9b', creative: '', vision: '' });
+    assert.match(d.text(), /flash-9b now answers as Code\. These roles named a model that is gone and were reset: Vision\./);
+  });
+  // The role goes bad only AFTER the person opened the row: the first press shows the new warning and sends nothing; the second press saves.
+  const late = world();
+  late.roles = { fast: 'flash-9b', smart: 'synth-27b', vision: 'nap-4b' };
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: late.handler }, async (d) => {
+    await page(d);
+    await openRole(d, 'flash-9b', 'code');
+    assert.equal(d.q('[data-model="flash-9b"] [role="status"]'), null, 'nothing wrong yet');
+    late.models = late.models.map((m) => (m.name === 'nap-4b' ? { ...m, missingFile: true, failed: true } : m));
+    await d.click(button(d, 'Set role'));
+    await d.settle(120);
+    assert.equal(puts(d).length, 0, 'a reset the person has not been shown is not applied');
+    assert.equal(d.q('[data-model="flash-9b"] [role="status"]').textContent, 'Setting this role also resets Vision to Automatic, because its model is gone.');
+    await d.click(button(d, 'Set role'));
+    await d.settle(120);
+    assert.equal(puts(d).length, 1);
+    assert.equal(puts(d)[0].body.vision, '');
+  });
+});
+
+test('item 2: a Smart that cannot be sent is shown (with Set role off and the way to Settings) as soon as the row opens, not only after pressing', async () => {
+  const st = world();
+  st.roles = { fast: 'flash-9b', smart: 'retired-model' };
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await openRole(d, 'flash-9b', 'code');
+    assert.match(d.q('[data-model="flash-9b"] [role="alert"]').textContent, /^Another role needs fixing first: Smart\./);
+    assert.ok(button(d, 'Set role').disabled);
+    assert.ok(button(d, 'Open Engine settings'));
+    await openRole(d, 'flash-9b', 'smart'); // making this model Smart is itself the fix
+    assert.equal(d.q('[data-model="flash-9b"] [role="alert"]'), null);
+    assert.ok(!button(d, 'Set role').disabled);
+  });
+});
+
+test('item 3: "Use it for" with a system model in an optional role says it will be reset before Set role, resets it, and a system model itself gets no "Use it for"', async () => {
+  const st = world();
+  st.models.push({ name: 'sys-1b', sizeGB: 1.1, loaded: true, labels: [], maxContext: 8192, suggested: false, system: true, source: 'cache' });
+  st.roles = { fast: 'flash-9b', smart: 'synth-27b', creative: 'sys-1b' };
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    await d.click(d.q('[data-model="sys-1b"] > button'));
+    assert.equal(d.q('[data-model="sys-1b"] select'), null, 'the server refuses a system model for every role, so it is not offered one');
+    await d.click(d.q('[data-model="sys-1b"] > button'));
+    await openRole(d, 'flash-9b', 'code');
+    assert.equal(puts(d).length, 0);
+    assert.equal(d.q('[data-model="flash-9b"] [role="status"]').textContent, 'Setting this role also resets Creative to Automatic, because its model is not a chat model.');
+    await d.click(button(d, 'Set role'));
+    await d.settle(120);
+    assert.deepEqual(puts(d)[0].body, { fast: 'flash-9b', smart: 'synth-27b', code: 'flash-9b', creative: '', vision: '' });
+    assert.match(d.text(), /flash-9b now answers as Code\. These roles named a model that is not a chat model and were reset: Creative\./);
+  });
+  // A Smart that holds one cannot be cleared: fix-first, with its own wording.
+  const req = world();
+  req.models.push({ name: 'sys-1b', sizeGB: 1.1, loaded: true, labels: [], maxContext: 8192, suggested: false, system: true, source: 'cache' });
+  req.roles = { fast: 'flash-9b', smart: 'sys-1b' };
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: req.handler }, async (d) => {
+    await page(d);
+    await openRole(d, 'flash-9b', 'code');
+    assert.match(d.q('[data-model="flash-9b"] [role="alert"]').textContent, /^Another role needs fixing first: Smart\. Its model is not a chat model/);
+    assert.ok(button(d, 'Set role').disabled);
+    assert.ok(button(d, 'Open Engine settings'));
+  });
+});
+
 // ---------- Get a model ----------
 
 const field = (d) => d.q('input[aria-label="Model link or id"]');

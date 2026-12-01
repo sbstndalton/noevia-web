@@ -232,5 +232,14 @@ export const EN_GB_SETTINGS = {
   "settings.engine.roles.failedNote": "{model} failed to load last time. It is still installed, so you can keep it.",
   "settings.engine.roles.errMachine": "Nothing was saved. This machine can only save models installed on it, and another machine serves: {roles}. Choose an installed model for each, then save again.",
   "settings.engine.roles.errGone": "Nothing was saved. A model was removed in the meantime: {roles}. The page now shows what is installed. Choose another model and save again.",
+  "settings.engine.roles.errPartMachine": "Another machine serves: {roles}.",
+  "settings.engine.roles.errPartGone": "Removed in the meantime: {roles}.",
+  "settings.engine.roles.errMulti": "Nothing was saved. {problems} Choose an installed model for each, then save again.",
+  "settings.engine.roles.notChatLabel": "Not a chat model.",
+  "settings.engine.roles.notChat": "{role} uses {model}, which is a system, embedding or routing model, not a chat model.",
+  "settings.engine.roles.notChatOption": "{model} (not a chat model)",
+  "settings.engine.roles.errPartNotChat": "Not a chat model: {roles}.",
+  "settings.engine.roles.errNotChat": "Nothing was saved. A role needs a chat model, and these hold another kind of model: {roles}. Choose a chat model for each, then save again.",
+  "settings.engine.roles.errRejectedRoles": "These choices were not accepted, so nothing was saved. Check these roles and try again: {roles}.",
 };
 export type SettingsKey = keyof typeof EN_GB_SETTINGS;

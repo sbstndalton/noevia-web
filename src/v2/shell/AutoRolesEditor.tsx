@@ -9,8 +9,8 @@ import { notifyModelsChanged } from '../../shared/models-changed';
 import { modelDisplayName } from '../../shared/model-display-name';
 import type { InstalledModel } from '../../shared/types';
 import {
-  ROLE_ORDER, buildRolesBody, emptyDraft, isFailedLoad, isRefusal, isRequiredRole, mergeAfterRefresh, needsReplacing, parseRolesReply, roleChoices,
-  roleState, sameDraft, saveFailureKey, suggestFor,
+  ROLE_ORDER, buildRolesBody, emptyDraft, isFailedLoad, isRefusal, isRequiredRole, mergeAfterRefresh, needsReplacing, parseRolesReply, refusalCauses,
+  roleChoices, roleState, sameDraft, saveFailureKey, suggestFor,
   type RoleId, type RolesDraft, type RolesReply,
 } from '../lib/auto-roles';
 import '../i18n/common';
@@ -70,6 +70,14 @@ export function AutoRolesEditor() {
   const blocked = plan.unresolved.length > 0;
   const blockedId = `${uid}-blocked`;
 
+  /** The fixed sentence for a failed save. A refusal that the lists cannot explain names the roles that were sent instead of telling the person to "check each role". */
+  const failureText = (e: unknown, sentRoles: RoleId[]) => {
+    const key = saveFailureKey(e);
+    return key === 'settings.engine.roles.errRejected' && sentRoles.length
+      ? t('settings.engine.roles.errRejectedRoles', { roles: sentRoles.map((r) => t(roleName(r))).join(', ') })
+      : t(key);
+  };
+
   /** The server refused the save for what was in it: read both lists again, keep the person's picks that still work, and say which role needs a replacement. */
   const afterRefusal = async (e: unknown) => {
     invalidateModelReads();
@@ -78,17 +86,23 @@ export function AutoRolesEditor() {
       const parsed = parseRolesReply(raw);
       const merged = mergeAfterRefresh(saved, draft, parsed, models);
       setReply(parsed); setRows(models); setSaved(parsed.roles); setDraft(merged);
-      // Name the roles the refused body held that no longer work (judged on what the person had, so a pick that vanished is named too).
-      const states = ROLE_ORDER.map((r) => [r, roleState(r, draft[r], parsed, models)] as const);
-      const machine = states.filter(([, s]) => s === 'machine').map(([r]) => r);
-      const gone = states.filter(([, s]) => s === 'gone').map(([r]) => r);
+      // Name the roles of the body that was SENT (never the draft: a role the person only edited did not cause the refusal) that no longer work,
+      // and EVERY kind of cause when several apply. Nothing found: the refusal still names the roles that were sent, never "check each role".
+      const { machine, gone, notChat, sent } = refusalCauses(plan.body, parsed, models);
       const names = (list: RoleId[]) => list.map((r) => t(roleName(r))).join(', ');
-      const focus = [...machine, ...gone].find(isRequiredRole) ?? machine[0] ?? gone[0];
-      if (machine.length) setResult({ ok: false, text: t('settings.engine.roles.errMachine', { roles: names(machine) }) });
+      const focus = [...machine, ...gone, ...notChat].find(isRequiredRole) ?? machine[0] ?? gone[0] ?? notChat[0];
+      const causes = [
+        machine.length ? t('settings.engine.roles.errPartMachine', { roles: names(machine) }) : '',
+        gone.length ? t('settings.engine.roles.errPartGone', { roles: names(gone) }) : '',
+        notChat.length ? t('settings.engine.roles.errPartNotChat', { roles: names(notChat) }) : '',
+      ].filter(Boolean);
+      if (causes.length > 1) setResult({ ok: false, text: t('settings.engine.roles.errMulti', { problems: causes.join(' ') }) });
+      else if (machine.length) setResult({ ok: false, text: t('settings.engine.roles.errMachine', { roles: names(machine) }) });
       else if (gone.length) setResult({ ok: false, text: t('settings.engine.roles.errGone', { roles: names(gone) }) });
-      else setResult({ ok: false, text: t(saveFailureKey(e)) });
+      else if (notChat.length) setResult({ ok: false, text: t('settings.engine.roles.errNotChat', { roles: names(notChat) }) });
+      else setResult({ ok: false, text: failureText(e, sent) });
       if (focus) setFocusRole(focus);
-    } catch { setResult({ ok: false, text: t(saveFailureKey(e)) }); }
+    } catch { setResult({ ok: false, text: failureText(e, ROLE_ORDER.filter((r) => plan.body[r] !== '')) }); }
   };
 
   const save = async () => {
@@ -117,6 +131,7 @@ export function AutoRolesEditor() {
           const state = roleState(role, value, reply, rows);
           const fix = needsReplacing(state);
           const machine = state === 'machine' ? reply.machine[role] : undefined;
+          const notChat = state === 'notChat';
           const options = roleChoices(rows, role);
           const held = rows.find((m) => m.name === value);
           const failedNow = !fix && !!held && isFailedLoad(held);
@@ -139,6 +154,7 @@ export function AutoRolesEditor() {
                   : <option value="">{unsetLabel}</option>}
                 {state === 'gone' && <option value={value} disabled>{t('settings.engine.roles.goneOption', { model: modelDisplayName(value) })}</option>}
                 {machine && <option value={value} disabled>{t('settings.engine.roles.machineOption', { model: modelDisplayName(value), machine: machine.machine || '—' })}</option>}
+                {notChat && <option value={value} disabled>{t('settings.engine.roles.notChatOption', { model: modelDisplayName(value) })}</option>}
                 {value && !fix && !options.some((m) => m.name === value) && <option value={value}>{modelDisplayName(value)}</option>}
                 {options.map((m) => <option key={m.name} value={m.name}>{choiceText(m)}</option>)}
               </select>
@@ -148,10 +164,12 @@ export function AutoRolesEditor() {
                   <p className="flex min-w-0 items-start gap-2">
                     <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" strokeWidth={2} />
                     <span className="min-w-0 break-words">
-                      <span className="font-medium">{machine ? t('settings.engine.roles.machineLabel') : t('settings.engine.roles.goneLabel')} </span>
+                      <span className="font-medium">{machine ? t('settings.engine.roles.machineLabel') : notChat ? t('settings.engine.roles.notChatLabel') : t('settings.engine.roles.goneLabel')} </span>
                       {machine
                         ? t('settings.engine.roles.machine', { role: t(roleName(role)), model: modelDisplayName(value), machine: machine.machine || '—' })
-                        : t('settings.engine.roles.gone', { role: t(roleName(role)), model: modelDisplayName(value) })}{' '}
+                        : notChat
+                          ? t('settings.engine.roles.notChat', { role: t(roleName(role)), model: modelDisplayName(value) })
+                          : t('settings.engine.roles.gone', { role: t(roleName(role)), model: modelDisplayName(value) })}{' '}
                       {isRequiredRole(role) ? t('settings.engine.roles.goneRequired') : t('settings.engine.roles.goneOptional', { choice: unsetLabel })}
                     </span>
                   </p>
