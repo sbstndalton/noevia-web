@@ -1,34 +1,63 @@
 'use strict';
-// #150: the Operator Console showed the one sample run tree for every session (and for live runs).
+// #150 / #157: the Operator Console showed the one sample run tree for every session (and for live runs). Rendered in jsdom through
+// Vite's SSR pipeline (tests/client/v2-dom-harness.cjs). ConsoleView is exported only so this test can mount it without the unfinished-features switch.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const { startServer, withDom } = require('./v2-dom-harness.cjs');
 
-const src = fs.readFileSync(path.join(__dirname, '../../src/v2/surfaces/Agents.tsx'), 'utf8');
-const start = src.indexOf('function ConsoleView');
-const consoleView = src.slice(start, src.indexOf('\nfunction ', start + 1) > 0 ? src.indexOf('\nfunction ', start + 1) : undefined);
+let server;
+test.before(async () => { server = await startServer(); });
+test.after(async () => { await server.close(); });
 
-test('the sample run tree is tied to its own sample session', () => {
-  assert.match(src, /const SAMPLE_RUN_TASK = 't2';/);
-  assert.match(consoleView, /const hasRunDetail = !tasks && sess\?\.id === SAMPLE_RUN_TASK;/);
+const LIVE = [
+  { id: 'live-1', title: 'Live run one', channel: 'ops', state: 'running', elapsed: '1m', bucket: 'active' },
+  { id: 'live-2', title: 'Live run two', channel: 'ops', state: 'queued', elapsed: 'queued', bucket: 'today' },
+];
+
+async function consoleView(d, props) {
+  const { ConsoleView } = await d.ssr('/src/v2/surfaces/Agents.tsx');
+  await d.mount(d.React.createElement(ConsoleView, { focus: null, ...props }));
+  await d.settle(100);
+}
+const session = (d, title) => d.qa('button[aria-pressed]').find((b) => b.textContent.includes(title));
+
+test('sample mode opens on the sample session with its run tree; another sample session shows the no-run-detail note instead', async () => {
+  await withDom(server, { role: 'admin' }, async (d) => {
+    await consoleView(d, {});
+    assert.equal(session(d, 'Summarise this week in HomeLab').getAttribute('aria-pressed'), 'true');
+    assert.match(d.text(), /Overseer/, 'the run tree is there');
+    assert.equal(d.q('[data-testid="console-no-run-detail"]'), null);
+    await d.click(session(d, 'Reply to the hosting renewal email'));
+    const note = d.q('[data-testid="console-no-run-detail"]');
+    assert.ok(note, 'the note shows');
+    assert.match(note.textContent, /No run details for this session yet\./);
+    assert.doesNotMatch(d.text(), /Overseer/, 'no run tree for a session that has none');
+    assert.equal(d.q('ol[aria-label="Tool calls"]'), null);
+  });
 });
 
-test('the run tree, tool log and gate render only when the session has run detail', () => {
-  const gate = consoleView.indexOf('hasRunDetail ?');
-  assert.ok(gate > 0, 'run pane is gated on hasRunDetail');
-  for (const part of ['<TreeNode node={RUN_TREE}', 'TOOL_LOG.map', '<FlowGate />']) {
-    assert.ok(consoleView.indexOf(part) > gate, `${part} sits inside the hasRunDetail branch`);
-  }
-  assert.match(consoleView, /data-testid="console-no-run-detail"/);
-  assert.match(consoleView, /t\('agents\.console\.noRunDetail'\)/);
+test('live mode: no sample run tree, no sample files or Download, and the first live run is selected', async () => {
+  await withDom(server, { role: 'admin' }, async (d) => {
+    await consoleView(d, { tasks: LIVE });
+    assert.equal(session(d, 'Live run one').getAttribute('aria-pressed'), 'true');
+    assert.equal(session(d, 'Live run two').getAttribute('aria-pressed'), 'false');
+    assert.ok(d.q('[data-testid="console-no-run-detail"]'), 'a live run has no sample run detail');
+    assert.doesNotMatch(d.text(), /Overseer/);
+    assert.ok(d.q('[data-testid="console-no-files"]'), 'the Workspace pane says there are no files');
+    assert.doesNotMatch(d.text(), /weekly-2026-48\.md/);
+    assert.equal(d.byText('button', 'Download'), undefined);
+  });
 });
 
-test('sample mode opens on the session that has the sample run; live mode on the first live run', () => {
-  assert.match(consoleView, /useState\(focus \?\? \(tasks \? taskList\[0\]\?\.id : SAMPLE_RUN_TASK\) \?\? SAMPLE_RUN_TASK\)/);
-});
-
-test('live runs that arrive after mount still select the first live run', () => {
-  assert.match(consoleView, /taskList\.find\(\(t\) => t\.id === session\) \?\? \(tasks \? taskList\.find\(\(t\) => !t\.archived\) : undefined\)/);
-  assert.match(consoleView, /aria-pressed=\{sess\?\.id === t\.id\}/);
+test('live runs that arrive after mount still select the first live run', async () => {
+  await withDom(server, { role: 'admin' }, async (d) => {
+    const { ConsoleView } = await d.ssr('/src/v2/surfaces/Agents.tsx');
+    await d.mount(d.React.createElement(ConsoleView, { focus: null, tasks: [] }));
+    await d.settle(60);
+    assert.equal(d.qa('button[aria-pressed]').length, 0);
+    assert.ok(d.q('[data-testid="console-no-files"]'));
+    await d.mount(d.React.createElement(ConsoleView, { focus: null, tasks: LIVE }));
+    await d.settle(60);
+    assert.equal(session(d, 'Live run one').getAttribute('aria-pressed'), 'true');
+  });
 });

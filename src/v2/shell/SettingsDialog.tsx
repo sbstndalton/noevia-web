@@ -549,7 +549,6 @@ function SettingsDialogBody({ open, category, onOpenChange, themeState, layoutSt
                 {!matches.some((m) => m.id === cat) && <option value={cat}>{settingsPageLabel(t, cat)}</option>}
               </select>
             </label>
-            {query.trim() && matches.length === 0 && <p role="status" className="text-xs text-fg-subtle">{t('settings.noMatch')}</p>}
           </div>
           <nav aria-label={t('settings.pagesNav')} className="hidden shrink-0 flex-col gap-0.5 overflow-y-auto bg-surface p-2 md:flex md:w-48">
             <div className="pb-1.5">{search}</div>
@@ -566,19 +565,13 @@ function SettingsDialogBody({ open, category, onOpenChange, themeState, layoutSt
                 {m.via && <span id={`settings-match-${m.id}`} aria-hidden className="text-xs font-normal text-fg-subtle">{t('rail.matchesWord', { word: m.via })}</span>}
               </button>
             ))}
-            {query.trim() && matches.length === 0 && (
-              <div role="status" className="flex flex-col gap-2 p-2 text-xs text-fg-subtle">
-                <span>{t('settings.noMatch')}</span>
-                <Button size="sm" variant="outline" className="self-start" onClick={() => setQuery('')}>{t('settings.clearSearch')}</Button>
-              </div>
-            )}
           </nav>
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
             <DialogTitle className={noMatch ? 'sr-only' : undefined}>{settingsPageLabel(t, cat)}</DialogTitle>
             <DialogDescription className="sr-only">{t('settings.pageDescription', { page: settingsPageLabel(t, cat) })}</DialogDescription>
             {/* A search that finds nothing hides the page behind it, so what is on screen always matches the list. */}
             {noMatch ? (
-              <div data-testid="settings-no-match" className="flex flex-col items-start gap-3 text-sm text-fg-muted">
+              <div role="status" data-testid="settings-no-match" className="flex flex-col items-start gap-3 text-sm text-fg-muted">
                 <p>{t('settings.noMatch')}</p>
                 <Button size="sm" variant="outline" onClick={() => setQuery('')}>{t('settings.clearSearch')}</Button>
               </div>
