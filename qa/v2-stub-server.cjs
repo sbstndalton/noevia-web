@@ -32,6 +32,15 @@ function zipStored(name, content) {
   return Buffer.concat([local, nm, data, cen, nm, end]);
 }
 
+// #231: QA_MANY_SESSIONS=1 answers 307 synthetic sessions, one flagged `current: true` and placed mid-list; QA_MANY_SESSIONS=noflag
+// answers the same 307 with no `current` flag (an older server). Unset: the two-session default.
+function qaSessions(now) {
+  const mode = process.env.QA_MANY_SESSIONS || '';
+  if (mode !== '1' && mode !== 'noflag') return [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }];
+  return Array.from({ length: 307 }, (_, i) => ({ id: `qa-s${i + 1}`, createdAt: now - (i + 1) * 90000, lastSeenAt: now - (i + 1) * 60000, expiresAt: now + 1e9, userAgent: `QA automated browser ${i + 1}`,
+    ...(mode === '1' && i === 149 ? { current: true } : {}) }));
+}
+
 const PORT = Number(process.argv[2] || process.env.QA_PORT || 31520);
 const DIST = path.resolve(process.env.QA_DIST || path.join(__dirname, '..', 'dist'));
 // Two synthetic accounts, both with the password qa-v2-password: qa-v2 (administrator) and qa-member (a member, who must see no admin pages).
@@ -380,7 +389,7 @@ http.createServer(async (req, res) => {
     return json({ user: USER });
   }
   if (!state.signedIn) return json({ error: 'not signed in' }, 401);
-  if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: [{ id: 's1', createdAt: now, lastSeenAt: now, expiresAt: now + 1e9, current: true }, { id: 's2', createdAt: now, lastSeenAt: now - 3600000, expiresAt: now + 1e9, userAgent: 'QA other browser' }] });
+  if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: qaSessions(now) });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
   if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW } });
