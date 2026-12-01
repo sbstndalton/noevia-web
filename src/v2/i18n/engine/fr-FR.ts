@@ -439,4 +439,6 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.system": "System one",
   "engine.live.srUp": "Le moteur est en marche.",
   "engine.live.srDown": "Le moteur est à l’arrêt.",
+  "engine.row.roleMachineFirst": "Une autre machine fournit un rôle que cet enregistrement viderait : {roles}. Seuls les modèles installés ici peuvent être enregistrés ; choisissez d’abord un modèle pour ce rôle dans Réglages > Moteur > Rôles automatiques, puis réessayez.",
+  "engine.row.roleWillResetGone": "Définir ce rôle réinitialise aussi {roles} sur Automatique, car son modèle a disparu.",
 };

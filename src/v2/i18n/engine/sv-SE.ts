@@ -439,4 +439,6 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.system": "System one",
   "engine.live.srUp": "Motorn är igång.",
   "engine.live.srDown": "Motorn är inte igång.",
+  "engine.row.roleMachineFirst": "En annan maskin tillhandahåller en roll som den här sparningen skulle tömma: {roles}. Bara modeller som är installerade här kan sparas, så välj först en modell för den i Inställningar > Motor > Automatiska roller och försök igen.",
+  "engine.row.roleWillResetGone": "Att ställa in den här rollen återställer också {roles} till Automatiskt, eftersom modellen inte finns kvar.",
 };

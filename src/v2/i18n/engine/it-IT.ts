@@ -439,4 +439,6 @@ export const IT_IT_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.system": "System one",
   "engine.live.srUp": "Il motore è in esecuzione.",
   "engine.live.srDown": "Il motore non è in esecuzione.",
+  "engine.row.roleMachineFirst": "Un’altra macchina serve un ruolo che questo salvataggio svuoterebbe: {roles}. Si possono salvare solo modelli installati qui, quindi scegli prima un modello per esso in Impostazioni > Motore > Ruoli automatici, poi riprova.",
+  "engine.row.roleWillResetGone": "Impostare questo ruolo reimposta anche {roles} su Automatico, perché il suo modello non c’è più.",
 };

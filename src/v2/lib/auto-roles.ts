@@ -114,6 +114,8 @@ export interface RolesPlan {
   unresolved: RoleId[];
   /** Optional roles that were gone, or served by another machine, and are sent as '' (Automatic), so the server does not reject the whole save. */
   cleared: RoleId[];
+  /** Why each unresolved or cleared role cannot be sent as it is, so a message can say it plainly and tell the cases apart (gone, or served by another machine). */
+  reasons: Partial<Record<RoleId, RoleState>>;
 }
 
 /** One save that replaces or clears every unusable role at once. The server needs Fast and Smart to hold a model it lists and takes an
@@ -123,14 +125,15 @@ export function buildRolesBody(draft: RolesDraft, reply: RolesReply, rows: reado
   const out = emptyDraft();
   const unresolved: RoleId[] = [];
   const cleared: RoleId[] = [];
+  const reasons: RolesPlan['reasons'] = {};
   for (const role of ROLE_ORDER) {
     const value = draft[role];
     const state = roleState(role, value, reply, rows);
     if (state === 'ok') out[role] = value;
-    else if (isRequiredRole(role)) unresolved.push(role);
-    else if (needsReplacing(state)) cleared.push(role);
+    else if (isRequiredRole(role)) { unresolved.push(role); reasons[role] = state; }
+    else if (needsReplacing(state)) { cleared.push(role); reasons[role] = state; }
   }
-  return { body: out, unresolved, cleared };
+  return { body: out, unresolved, cleared, reasons };
 }
 
 /** After a refused save, the editor re-reads the lists. The person's own unsaved picks stay where they are still usable; every other

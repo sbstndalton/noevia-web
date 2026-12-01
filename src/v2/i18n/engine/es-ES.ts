@@ -439,4 +439,6 @@ export const ES_ES_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.system": "System one",
   "engine.live.srUp": "El motor está en marcha.",
   "engine.live.srDown": "El motor está detenido.",
+  "engine.row.roleMachineFirst": "Otra máquina sirve una función que este guardado vaciaría: {roles}. Solo se pueden guardar modelos instalados aquí, así que elige primero un modelo para ella en Ajustes > Motor > Roles automáticos e inténtalo de nuevo.",
+  "engine.row.roleWillResetGone": "Establecer este rol también restablece {roles} a Automático, porque su modelo ya no está.",
 };

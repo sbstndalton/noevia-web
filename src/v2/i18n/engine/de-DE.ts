@@ -439,4 +439,6 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.system": "System one",
   "engine.live.srUp": "Die Engine läuft.",
   "engine.live.srDown": "Die Engine läuft nicht.",
+  "engine.row.roleMachineFirst": "Eine andere Maschine stellt eine Rolle bereit, die dieses Speichern leeren würde: {roles}. Nur hier installierte Modelle können gespeichert werden. Wähle zuerst dafür ein Modell unter Einstellungen > Engine > Automatische Rollen und versuche es dann erneut.",
+  "engine.row.roleWillResetGone": "Diese Rolle zu setzen setzt auch {roles} auf Automatisch zurück, weil das Modell nicht mehr da ist.",
 };

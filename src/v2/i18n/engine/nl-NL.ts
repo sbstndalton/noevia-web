@@ -439,4 +439,6 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.system": "System one",
   "engine.live.srUp": "De engine is actief.",
   "engine.live.srDown": "De engine is niet actief.",
+  "engine.row.roleMachineFirst": "Een andere machine levert een rol die deze keuze zou leegmaken: {roles}. Alleen hier geïnstalleerde modellen kunnen worden opgeslagen, dus kies eerst een model ervoor in Instellingen > Engine > Automatische rollen en probeer het opnieuw.",
+  "engine.row.roleWillResetGone": "Deze rol instellen zet ook {roles} terug op Automatisch, omdat het model is verdwenen.",
 };

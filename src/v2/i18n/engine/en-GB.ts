@@ -438,5 +438,7 @@ export const EN_GB_ENGINE = {
   "engine.live.chip.system": "System one",
   "engine.live.srUp": "The engine is running.",
   "engine.live.srDown": "The engine is not running.",
+  "engine.row.roleMachineFirst": "Another machine serves a role that this save would clear: {roles}. Only models installed here can be saved, so choose a model for it in Settings > Engine > Automatic roles first, then try again.",
+  "engine.row.roleWillResetGone": "Setting this role also resets {roles} to Automatic, because its model is gone.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

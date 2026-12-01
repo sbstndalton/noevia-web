@@ -439,4 +439,6 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.system": "System one",
   "engine.live.srUp": "Motoren kjører.",
   "engine.live.srDown": "Motoren kjører ikke.",
+  "engine.row.roleMachineFirst": "En annen maskin leverer en rolle som denne lagringen ville tømt: {roles}. Bare modeller som er installert her kan lagres, så velg først en modell for den i Innstillinger > Motor > Automatiske roller, og prøv igjen.",
+  "engine.row.roleWillResetGone": "Å sette denne rollen tilbakestiller også {roles} til Automatisk, fordi modellen er borte.",
 };
