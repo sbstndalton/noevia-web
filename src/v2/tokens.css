@@ -503,6 +503,7 @@
   --container-composer: var(--composer-max);
   --container-diary: var(--diary-max);
   --container-page: var(--page-max);
+  --container-menu: calc(100vw - 1rem); /* popup menus never wider than the screen minus an 8px margin each side (#154) */
   --spacing-rail: var(--rail-w);
   --spacing-rail-collapsed: var(--rail-collapsed);
   --spacing-topbar: var(--topbar-h);
