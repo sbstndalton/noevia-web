@@ -30,7 +30,7 @@ export const PT_BR_SHELL: Record<ShellKey, string> = {
   "settingsPage.appearance": "Aparência",
   "settingsPage.layout": "Layout",
   "settingsPage.account": "Conta",
-  "settingsPage.assistant": "Assistente",
+  "settingsPage.assistant": "Estilo de resposta",
   "settingsPage.memory": "Memória",
   "settingsPage.engine": "Motor",
   "settingsPage.features": "Recursos",

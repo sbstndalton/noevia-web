@@ -30,7 +30,7 @@ export const SV_SE_SHELL: Record<ShellKey, string> = {
   "settingsPage.appearance": "Utseende",
   "settingsPage.layout": "Layout",
   "settingsPage.account": "Konto",
-  "settingsPage.assistant": "Assistent",
+  "settingsPage.assistant": "Svarsstil",
   "settingsPage.memory": "Minne",
   "settingsPage.engine": "Motor",
   "settingsPage.features": "Funktioner",
