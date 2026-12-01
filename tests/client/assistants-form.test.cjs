@@ -1,10 +1,10 @@
 'use strict';
-// sbstndalton/noevia#2446: the coworker settings form (src/shared/coworker-form.ts): limits, what changed, grants, tints, and
+// sbstndalton/noevia#2446: the assistant settings form (src/shared/assistant-form.ts): limits, what changed, grants, tints, and
 // what a 409 `stale_revision` does to the person's edits.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./spaces-load.cjs');
-const f = load('coworker-form.ts');
+const f = load('assistant-form.ts');
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
 const rec = (over = {}) => ({ id: 'c1', name: 'QA Researcher', glyph: '🔎', tint: 'info', brief: 'Be brief.', projectId: null, chatId: null, spaces: ['s1', 's2'], defaultSpace: 's1', createdAt: 1, updatedAt: 2, ...over });
@@ -20,7 +20,7 @@ test('limits: name 1 to 60, instructions at most 8000 characters, glyph at most 
   assert.deepEqual(plain(f.formProblems(fields({ brief: 'b'.repeat(8001) }))), ['brief-long']);
   assert.deepEqual(plain(f.formProblems(fields({ brief: '😀'.repeat(8000) }))), [], 'emoji count once');
   assert.deepEqual(plain(f.formProblems(fields({ glyph: 'g'.repeat(17) }))), ['glyph-long']);
-  assert.equal(f.COWORKER_BRIEF_MAX, 8000);
+  assert.equal(f.ASSISTANT_BRIEF_MAX, 8000);
 });
 
 test('tints are design-token names; anything else shows the default; a missing glyph is the first letter', () => {

@@ -1,9 +1,9 @@
-// The coworker settings form (sbstndalton/noevia#2446), pure: limits, validation, what changed, and what happens to the
+// The assistant settings form (sbstndalton/noevia#2446), pure: limits, validation, what changed, and what happens to the
 // person's edits when the record turns out to have changed elsewhere (409 `stale_revision`).
 //
-// The rule that a coworker's default Space is one of the Spaces it is granted (`spaceIds` / `spaceId`) follows
+// The rule that an assistant's default Space is one of the Spaces it is granted (`spaceIds` / `spaceId`) follows
 // CopilotKit/OpenDots@46eaf96c9e3802adc972ceafd8f20f99bda34e70, src/client/WorkspaceDialog.tsx (MIT, Copyright (c) Atai Barkai;
-// adapted from there, see also CoworkerSettings.tsx). The upstream notice follows.
+// adapted from there, see also AssistantSettings.tsx). The upstream notice follows.
 //   The MIT License
 //   Copyright (c) Atai Barkai
 //   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
@@ -19,11 +19,11 @@
 //   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 import type { Specialist, SpecialistFields } from './specialists-api';
 
-export const COWORKER_NAME_MAX = 60;
-export const COWORKER_BRIEF_MAX = 8000;
-export const COWORKER_GLYPH_MAX = 16;
+export const ASSISTANT_NAME_MAX = 60;
+export const ASSISTANT_BRIEF_MAX = 8000;
+export const ASSISTANT_GLYPH_MAX = 16;
 
-/** The tints a coworker may have: design-token names. '' is the default. */
+/** The tints an assistant may have: design-token names. '' is the default. */
 export const TINTS = ['primary', 'secondary', 'tertiary', 'success', 'warning', 'info'] as const;
 export type Tint = (typeof TINTS)[number];
 export const tintOf = (value: string): Tint => (TINTS as readonly string[]).includes(value) ? value as Tint : 'secondary';
@@ -32,7 +32,7 @@ export const tintOf = (value: string): Tint => (TINTS as readonly string[]).incl
 export const GLYPHS = ['✦', '✎', '❖', '◆', '●', '▲', '★', '☾', '☀', '♥', '⚑', '✿'] as const;
 
 export const countChars = (text: string): number => [...text].length;
-/** What a coworker with no glyph shows: the first letter of its name. */
+/** What an assistant with no glyph shows: the first letter of its name. */
 export const glyphOf = (c: { glyph: string; name: string }): string => c.glyph.trim() || ([...c.name.trim()][0] ?? '?').toUpperCase();
 
 export type FormProblem = 'name-empty' | 'name-long' | 'brief-long' | 'glyph-long';
@@ -40,9 +40,9 @@ export type FormProblem = 'name-empty' | 'name-long' | 'brief-long' | 'glyph-lon
 export function formProblems(f: SpecialistFields): FormProblem[] {
   const out: FormProblem[] = [];
   const name = countChars(f.name.trim());
-  if (name === 0) out.push('name-empty'); else if (name > COWORKER_NAME_MAX) out.push('name-long');
-  if (countChars(f.brief) > COWORKER_BRIEF_MAX) out.push('brief-long');
-  if (countChars(f.glyph.trim()) > COWORKER_GLYPH_MAX) out.push('glyph-long');
+  if (name === 0) out.push('name-empty'); else if (name > ASSISTANT_NAME_MAX) out.push('name-long');
+  if (countChars(f.brief) > ASSISTANT_BRIEF_MAX) out.push('brief-long');
+  if (countChars(f.glyph.trim()) > ASSISTANT_GLYPH_MAX) out.push('glyph-long');
   return out;
 }
 

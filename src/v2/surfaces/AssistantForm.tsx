@@ -7,30 +7,30 @@ import { Switch } from '../components/ui/switch';
 import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ConfirmDelete } from './space-parts';
-import { CoworkerMark } from './CoworkerMark';
+import { AssistantMark } from './AssistantMark';
 import { fetchToolboxes } from '../../shared/api';
 import type { Toolbox } from '../../shared/types';
 import { listSpaces, type Space } from '../../shared/spaces-api';
 import { createSpecialist, deleteSpecialist, patchSpecialist, readSpecialist, type Specialist } from '../../shared/specialists-api';
 import {
-  afterStale, blankFields, changesFrom, COWORKER_BRIEF_MAX, COWORKER_GLYPH_MAX, COWORKER_NAME_MAX, countChars, fieldsOf, formProblems, GLYPHS, isDirty, pruneGrants, toggleGrant, type FormState,
-} from '../../shared/coworker-form';
+  afterStale, blankFields, changesFrom, ASSISTANT_BRIEF_MAX, ASSISTANT_GLYPH_MAX, ASSISTANT_NAME_MAX, countChars, fieldsOf, formProblems, GLYPHS, isDirty, pruneGrants, toggleGrant, type FormState,
+} from '../../shared/assistant-form';
 import { codeOf, statusOf } from '../lib/spaces-model';
-import { coworkerDeleteFailed, coworkerSaveFailed, formProblemText, saveFailureText, TINT_CHOICES } from '../lib/coworkers-model';
+import { assistantDeleteFailed, assistantSaveFailed, formProblemText, saveFailureText, TINT_CHOICES } from '../lib/assistants-model';
 import { useT } from '../i18n';
 import '../i18n/spaces';
 import '../i18n/common';
 
-export type CoworkerRecord = { revision: number; specialist: Specialist };
-type Mode = { kind: 'create' } | { kind: 'edit'; record: CoworkerRecord };
+export type AssistantRecord = { revision: number; specialist: Specialist };
+type Mode = { kind: 'create' } | { kind: 'edit'; record: AssistantRecord };
 
 /**
- * Create a coworker or change one: name, symbol, colour, instructions, the tools it may use (when the server keeps them on the record), the Spaces it may write
- * to and its default Space. The form rules (limits, what changed, what a "changed somewhere else" does to typed edits) are classic's pure coworker-form module.
+ * Create an assistant or change one: name, symbol, colour, instructions, the tools it may use (when the server keeps them on the record), the Spaces it may write
+ * to and its default Space. The form rules (limits, what changed, what a "changed somewhere else" does to typed edits) are classic's pure assistant-form module.
  * Leaving with typed edits asks first; a refused save keeps everything typed.
  */
-export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose }: {
-  mode: Mode; spaces: Space[] | null; onSaved: (record: CoworkerRecord) => void; onDeleted?: () => void; onClose: () => void;
+export function AssistantForm({ mode, spaces: known, onSaved, onDeleted, onClose }: {
+  mode: Mode; spaces: Space[] | null; onSaved: (record: AssistantRecord) => void; onDeleted?: () => void; onClose: () => void;
 }) {
   const t = useT();
   const ids = { name: useId(), glyph: useId(), brief: useId() };
@@ -91,7 +91,7 @@ export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose 
       if (mode.kind === 'edit' && codeOf(e) === 'stale_revision') {
         // Changed somewhere else: reload the record as the new base and keep what was typed.
         try { const fresh = await readSpecialist(mode.record.specialist.id); setForm((f) => afterStale({ ...f, draft: fields }, fresh)); setStale(true); }
-        catch { setError(coworkerSaveFailed()); }
+        catch { setError(assistantSaveFailed()); }
       } else setError(saveFailureText(codeOf(e)));
       setBusy(false);
     }
@@ -103,47 +103,47 @@ export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose 
     catch (e) {
       if (gone(e)) { onDeleted?.(); onClose(); return; }
       if (codeOf(e) === 'stale_revision') {
-        try { const fresh = await readSpecialist(mode.record.specialist.id); setForm((f) => afterStale(f, fresh)); setStale(true); setError(t('spaces.cw.staleDelete')); }
-        catch { setError(coworkerDeleteFailed()); }
-      } else setError(coworkerDeleteFailed());
+        try { const fresh = await readSpecialist(mode.record.specialist.id); setForm((f) => afterStale(f, fresh)); setStale(true); setError(t('spaces.asst.staleDelete')); }
+        catch { setError(assistantDeleteFailed()); }
+      } else setError(assistantDeleteFailed());
       setBusy(false);
     }
   };
 
   const briefCount = countChars(draft.brief);
   const nameCount = countChars(draft.name.trim());
-  const title = mode.kind === 'create' ? t('spaces.cw.form.new') : t('spaces.cw.form.settings');
+  const title = mode.kind === 'create' ? t('spaces.asst.form.new') : t('spaces.asst.form.settings');
   const glyph = draft.glyph.trim();
   return (
     <>
       <Dialog open onOpenChange={(o) => { if (!o) requestClose(); }}>
         <DialogContent className="max-h-11/12 overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle className="flex min-w-0 items-center gap-2"><CoworkerMark coworker={{ ...draft, name: draft.name || '?' }} /><span className="min-w-0 break-words">{title}</span></DialogTitle>
-            <DialogDescription>{t('spaces.cw.form.desc')}</DialogDescription>
+            <DialogTitle className="flex min-w-0 items-center gap-2"><AssistantMark assistant={{ ...draft, name: draft.name || '?' }} /><span className="min-w-0 break-words">{title}</span></DialogTitle>
+            <DialogDescription>{t('spaces.asst.form.desc')}</DialogDescription>
           </DialogHeader>
           <form className="flex min-w-0 flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-            {stale && <p role="status" className="text-sm text-fg-muted">{t('spaces.cw.form.stale')}</p>}
+            {stale && <p role="status" className="text-sm text-fg-muted">{t('spaces.asst.form.stale')}</p>}
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor={ids.name} className="text-sm font-medium">{t('spaces.cw.form.name')}</label>
+              <label htmlFor={ids.name} className="text-sm font-medium">{t('spaces.asst.form.name')}</label>
               <Input id={ids.name} value={draft.name} disabled={busy} aria-invalid={problems.includes('name-empty') || problems.includes('name-long')} aria-describedby={`${ids.name}-count`} onChange={(e) => edit({ name: e.target.value })} />
-              <p id={`${ids.name}-count`} className={cn('text-xs', nameCount > COWORKER_NAME_MAX ? 'text-danger' : 'text-fg-subtle')}>{t('spaces.name.count', { length: nameCount, max: COWORKER_NAME_MAX })}</p>
+              <p id={`${ids.name}-count`} className={cn('text-xs', nameCount > ASSISTANT_NAME_MAX ? 'text-danger' : 'text-fg-subtle')}>{t('spaces.name.count', { length: nameCount, max: ASSISTANT_NAME_MAX })}</p>
             </div>
 
             <fieldset className="flex min-w-0 flex-col gap-2">
-              <legend className="mb-1 text-sm font-medium">{t('spaces.cw.form.symbol')}</legend>
+              <legend className="mb-1 text-sm font-medium">{t('spaces.asst.form.symbol')}</legend>
               <div className="flex flex-wrap gap-1.5">
                 {GLYPHS.map((g) => (
-                  <Button key={g} type="button" size="icon-sm" variant={glyph === g ? 'secondary' : 'ghost'} aria-pressed={glyph === g} aria-label={t('spaces.cw.form.useGlyph', { glyph: g })} disabled={busy} onClick={() => edit({ glyph: g })}>{g}</Button>
+                  <Button key={g} type="button" size="icon-sm" variant={glyph === g ? 'secondary' : 'ghost'} aria-pressed={glyph === g} aria-label={t('spaces.asst.form.useGlyph', { glyph: g })} disabled={busy} onClick={() => edit({ glyph: g })}>{g}</Button>
                 ))}
               </div>
-              <label htmlFor={ids.glyph} className="text-xs text-fg-subtle">{t('spaces.cw.form.ownGlyph', { max: COWORKER_GLYPH_MAX })}</label>
+              <label htmlFor={ids.glyph} className="text-xs text-fg-subtle">{t('spaces.asst.form.ownGlyph', { max: ASSISTANT_GLYPH_MAX })}</label>
               <Input id={ids.glyph} value={draft.glyph} disabled={busy} aria-invalid={problems.includes('glyph-long')} className="max-w-48" onChange={(e) => edit({ glyph: e.target.value })} />
             </fieldset>
 
             <fieldset className="flex min-w-0 flex-col gap-2">
-              <legend className="mb-1 text-sm font-medium">{t('spaces.cw.form.colour')}</legend>
+              <legend className="mb-1 text-sm font-medium">{t('spaces.asst.form.colour')}</legend>
               <div className="flex flex-wrap gap-1.5">
                 {TINT_CHOICES.map((c) => {
                   const on = (draft.tint || 'secondary') === c.id;
@@ -153,20 +153,20 @@ export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose 
             </fieldset>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor={ids.brief} className="text-sm font-medium">{t('spaces.cw.form.instructions')}</label>
-              <p id={`${ids.brief}-hint`} className="text-xs text-fg-subtle">{t('spaces.cw.form.instrHint')}</p>
+              <label htmlFor={ids.brief} className="text-sm font-medium">{t('spaces.asst.form.instructions')}</label>
+              <p id={`${ids.brief}-hint`} className="text-xs text-fg-subtle">{t('spaces.asst.form.instrHint')}</p>
               <Textarea id={ids.brief} value={draft.brief} disabled={busy} aria-invalid={problems.includes('brief-long')} aria-describedby={`${ids.brief}-hint ${ids.brief}-count`}
                 className="min-h-32 resize-y rounded-md p-3 focus-visible:ring-2 focus-visible:ring-brand bg-field" onChange={(e) => edit({ brief: e.target.value })} />
-              <p id={`${ids.brief}-count`} className={cn('text-xs', briefCount > COWORKER_BRIEF_MAX ? 'text-danger' : 'text-fg-subtle')}>{t('spaces.name.count', { length: briefCount, max: COWORKER_BRIEF_MAX })}</p>
+              <p id={`${ids.brief}-count`} className={cn('text-xs', briefCount > ASSISTANT_BRIEF_MAX ? 'text-danger' : 'text-fg-subtle')}>{t('spaces.name.count', { length: briefCount, max: ASSISTANT_BRIEF_MAX })}</p>
             </div>
 
             {toolsSupported && (
               <fieldset className="flex min-w-0 flex-col gap-2">
-                <legend className="mb-1 text-sm font-medium">{t('spaces.cw.form.tools')}</legend>
-                {boxesFailed ? <p role="alert" className="text-sm text-danger">{t('spaces.cw.form.toolsFailed')}</p>
-                  : !boxes ? <p role="status" className="text-xs text-fg-subtle">{t('spaces.cw.form.toolsLoading')}</p>
+                <legend className="mb-1 text-sm font-medium">{t('spaces.asst.form.tools')}</legend>
+                {boxesFailed ? <p role="alert" className="text-sm text-danger">{t('spaces.asst.form.toolsFailed')}</p>
+                  : !boxes ? <p role="status" className="text-xs text-fg-subtle">{t('spaces.asst.form.toolsLoading')}</p>
                   : <>
-                      <p className="text-xs text-fg-subtle">{t('spaces.cw.form.toolsHint')}</p>
+                      <p className="text-xs text-fg-subtle">{t('spaces.asst.form.toolsHint')}</p>
                       <ul className="flex flex-col gap-2">
                         {boxes.map((b) => {
                           const on = draft.toolboxes?.includes(b.id) ?? false;
@@ -183,10 +183,10 @@ export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose 
             )}
 
             <fieldset className="flex min-w-0 flex-col gap-2">
-              <legend className="mb-1 text-sm font-medium">{t('spaces.cw.mayWrite')}</legend>
-              <p className="text-xs text-fg-subtle">{t('spaces.cw.form.spacesHint')}</p>
-              {spacesFailed ? <p role="alert" className="text-sm text-danger">{t('spaces.cw.form.spacesFailed')}</p>
-                : spaces && spaces.length === 0 ? <p className="text-sm text-fg-muted">{t('spaces.cw.form.noSpaces')}</p>
+              <legend className="mb-1 text-sm font-medium">{t('spaces.asst.mayWrite')}</legend>
+              <p className="text-xs text-fg-subtle">{t('spaces.asst.form.spacesHint')}</p>
+              {spacesFailed ? <p role="alert" className="text-sm text-danger">{t('spaces.asst.form.spacesFailed')}</p>
+                : spaces && spaces.length === 0 ? <p className="text-sm text-fg-muted">{t('spaces.asst.form.noSpaces')}</p>
                 : <ul className="flex flex-col gap-2">
                     {(spaces ?? []).map((s) => (
                       <li key={s.id} className="flex min-w-0 items-center gap-3">
@@ -197,9 +197,9 @@ export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose 
                   </ul>}
               {draft.spaces.length > 0 && (
                 <div className="flex flex-col gap-1.5 pt-1">
-                  <span id="cw-default-space" className="text-sm font-medium">{t('spaces.cw.form.defaultSpace')}</span>
-                  <RadioGroup aria-labelledby="cw-default-space" value={draft.defaultSpace ?? ''} disabled={busy} onValueChange={(v) => edit({ defaultSpace: v || null })}>
-                    {[{ id: '', name: t('spaces.cw.form.none') }, ...draft.spaces.map((id) => ({ id, name: spaces?.find((s) => s.id === id)?.name ?? t('spaces.cw.spaceGone') }))].map((o) => (
+                  <span id="asst-default-space" className="text-sm font-medium">{t('spaces.asst.form.defaultSpace')}</span>
+                  <RadioGroup aria-labelledby="asst-default-space" value={draft.defaultSpace ?? ''} disabled={busy} onValueChange={(v) => edit({ defaultSpace: v || null })}>
+                    {[{ id: '', name: t('spaces.asst.form.none') }, ...draft.spaces.map((id) => ({ id, name: spaces?.find((s) => s.id === id)?.name ?? t('spaces.asst.spaceGone') }))].map((o) => (
                       <label key={o.id || 'none'} className="flex min-h-8 min-w-0 items-center gap-2 text-sm"><RadioGroupItem value={o.id} /><span className="min-w-0 break-words">{o.name}</span></label>
                     ))}
                   </RadioGroup>
@@ -209,15 +209,15 @@ export function CoworkerForm({ mode, spaces: known, onSaved, onDeleted, onClose 
 
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
             <DialogFooter className="flex-wrap">
-              {mode.kind === 'edit' && <Button type="button" variant="ghost" className="mr-auto" disabled={busy} onClick={() => setConfirmDelete(true)}>{t('spaces.cw.form.delete')}</Button>}
+              {mode.kind === 'edit' && <Button type="button" variant="ghost" className="mr-auto" disabled={busy} onClick={() => setConfirmDelete(true)}>{t('spaces.asst.form.delete')}</Button>}
               <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
-              <Button type="submit" variant="brand" disabled={busy}>{mode.kind === 'create' ? t('spaces.cw.form.create') : t('common.save')}</Button>
+              <Button type="submit" variant="brand" disabled={busy}>{mode.kind === 'create' ? t('spaces.asst.form.create') : t('common.save')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
-      {confirmDiscard && <ConfirmDelete title={t('spaces.cw.form.discardTitle')} body={t('spaces.cw.form.discardBody')} confirmLabel={t('spaces.cw.form.discard')} onCancel={() => setConfirmDiscard(false)} onConfirm={() => { setConfirmDiscard(false); onClose(); }} />}
-      {confirmDelete && mode.kind === 'edit' && <ConfirmDelete title={t('spaces.cw.form.deleteTitle', { name: mode.record.specialist.name })} body={t('spaces.cw.form.deleteBody')} confirmLabel={t('spaces.cw.form.deleteAction')} onCancel={() => setConfirmDelete(false)} onConfirm={() => void remove()} />}
+      {confirmDiscard && <ConfirmDelete title={t('spaces.asst.form.discardTitle')} body={t('spaces.asst.form.discardBody')} confirmLabel={t('spaces.asst.form.discard')} onCancel={() => setConfirmDiscard(false)} onConfirm={() => { setConfirmDiscard(false); onClose(); }} />}
+      {confirmDelete && mode.kind === 'edit' && <ConfirmDelete title={t('spaces.asst.form.deleteTitle', { name: mode.record.specialist.name })} body={t('spaces.asst.form.deleteBody')} confirmLabel={t('spaces.asst.form.deleteAction')} onCancel={() => setConfirmDelete(false)} onConfirm={() => void remove()} />}
     </>
   );
 }

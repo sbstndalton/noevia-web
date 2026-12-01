@@ -18,7 +18,7 @@ import { createPage, createSpace, deleteSpace, listPages, renameSpace, type Page
 import { PAGE_LIST_LIMIT, PAGE_SEARCH_MAX, searchQuery } from '../../shared/spaces-limits';
 import { pageName, relativeTime } from '../../shared/spaces-format';
 
-// Spaces (H1): folders of pages that you and your coworkers can write in. Routes: #/spaces (the library), #/spaces/<space> (its pages), #/spaces/<space>/<page> (the editor).
+// Spaces (H1): folders of pages that you and your assistants can write in. Routes: #/spaces (the library), #/spaces/<space> (its pages), #/spaces/<space>/<page> (the editor).
 // The data modules (spaces-api, spaces-limits, spaces-format) are classic's pure ones; every screen and every sentence is v2's own.
 
 const SEARCH_DELAY_MS = 300;
@@ -221,7 +221,7 @@ const PageItem = memo(function PageItem({ page, onOpen }: { page: PageRow; onOpe
         <span className="flex w-full min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-hidden /><span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{pageName(page.title, untitled())}</span></span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
           <span>{t('spaces.edited', { when: when(page.updatedAt) })}</span><span>{bytesText(page.bytes)}</span>
-          {page.savedBy !== 'you' && <Badge variant="outline">{t('spaces.byCoworker')}</Badge>}
+          {page.savedBy !== 'you' && <Badge variant="outline">{t('spaces.byAssistant')}</Badge>}
         </span>
       </button>
     </li>
