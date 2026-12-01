@@ -1635,17 +1635,22 @@ function Pane({ title, aside, className, children }: { title: string; aside?: Re
   );
 }
 
+/** Sample session that owns RUN_TREE, TOOL_LOG and the flow gate. */
+const SAMPLE_RUN_TASK = 't2';
+
 /** Operator Console: sessions · live subagent run tree · workspace files with previews. */
 function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask[] }) {
   const taskList = tasks ?? TASKS;
   const isMobile = useIsMobile();
-  const [session, setSession] = useState(focus ?? taskList[0]?.id ?? 't2');
+  const [session, setSession] = useState(focus ?? (tasks ? taskList[0]?.id : SAMPLE_RUN_TASK) ?? SAMPLE_RUN_TASK);
   const [node, setNode] = useState(RUN_TREE.id);
   const [file, setFile] = useState(WORKSPACE[0].path);
   const [pane, setPane] = useState<'sessions' | 'run' | 'files'>('run');
   useEffect(() => { if (focus) setSession(focus); }, [focus]);
   const current = WORKSPACE.find((f) => f.path === file) ?? WORKSPACE[0];
   const sess = taskList.find((t) => t.id === session);
+  // The sample run tree, tool log and gate belong to one sample session only; never show them for other or live sessions.
+  const hasRunDetail = !tasks && session === SAMPLE_RUN_TASK;
   const show = (p: typeof pane) => !isMobile || pane === p;
 
   return (
@@ -1676,6 +1681,7 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
         )}
         {show('run') && (
           <Pane title={sess ? sess.title : 'Run'} aside={sess && <span className="flex items-center gap-1.5"><TaskDot state={sess.state} /> {taskLabel(sess.state)}</span>} className="flex-1">
+            {hasRunDetail ? (
             <div className="flex flex-col gap-4 p-1">
               <TreeNode node={RUN_TREE} selected={node} onSelect={setNode} />
               <div className="flex flex-col gap-1">
@@ -1693,6 +1699,11 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
               </div>
               <FlowGate />
             </div>
+            ) : (
+              <p data-testid="console-no-run-detail" className="px-2 py-6 text-sm text-fg-subtle">
+                {sess ? t('agents.console.noRunDetail') : t('agents.console.pickSession')}
+              </p>
+            )}
           </Pane>
         )}
         {show('files') && (

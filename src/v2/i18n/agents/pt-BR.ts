@@ -144,4 +144,6 @@ export const PT_BR_AGENTS: Record<AgentsKey, string> = {
   "agents.harness.planOnly": "usa seu plano · nenhuma chave de API armazenada",
   "agents.harness.start": "Iniciar ↵",
   "agents.tools.stillPreparing": "A lista de ferramentas ainda está sendo preparada. Recarregue a página para tentar de novo.",
+  "agents.console.noRunDetail": "Ainda não há detalhes de execução para esta sessão.",
+  "agents.console.pickSession": "Escolha uma sessão para ver a execução.",
 };

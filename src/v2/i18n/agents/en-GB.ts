@@ -143,5 +143,7 @@ export const EN_GB_AGENTS = {
   "agents.harness.planOnly": "uses your plan · no API key stored",
   "agents.harness.start": "Start ↵",
   "agents.tools.stillPreparing": "The tool list is still being prepared. Reload the page to try again.",
+  "agents.console.noRunDetail": "No run details for this session yet.",
+  "agents.console.pickSession": "Pick a session to see its run.",
 };
 export type AgentsKey = keyof typeof EN_GB_AGENTS;

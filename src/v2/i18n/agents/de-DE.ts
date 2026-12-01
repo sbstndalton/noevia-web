@@ -144,4 +144,6 @@ export const DE_DE_AGENTS: Record<AgentsKey, string> = {
   "agents.harness.planOnly": "nutzt deinen Tarif · kein API-Schlüssel gespeichert",
   "agents.harness.start": "Starten ↵",
   "agents.tools.stillPreparing": "Die Werkzeugliste wird noch vorbereitet. Lade die Seite neu, um es erneut zu versuchen.",
+  "agents.console.noRunDetail": "Für diese Sitzung gibt es noch keine Laufdetails.",
+  "agents.console.pickSession": "Wähle eine Sitzung, um ihren Lauf zu sehen.",
 };
