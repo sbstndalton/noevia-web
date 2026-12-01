@@ -423,14 +423,14 @@ test('W1.1 R-b: words spelled out with dots or spaces are found by their run of 
 
 test('W1.2 R1: a secret word is found ANYWHERE inside a run of one-letter words, not only when the run is exactly the word', () => {
   const label = (x) => one({ ...valid.form, fields: [{ id: 'v', kind: 'text', label: x }] });
-  for (const s of ['Enter a P.I.N.', 'I am a P I N', 'Your P.I.N. (4 d)', 'C.V.V (3)', 'C V V 3 digits', 'S.E.C.R.E.T key', 'O T P code', 'I B A N number', 'Your S.S.N. please', 'M F A code', '2 F A code', 'Your C A R D N U M B E R', 'x p.i.n y', 'A B P I N C D', 'P.I.N. 1 2 3', 'Enter ｐ．ｉ．ｎ．', 'Your T-O-K-E-N']) fails(label(s), 'secret_label', 'spec.root.fields[0].label');
+  for (const s of ['Enter a P.I.N.', 'I am a P I N', 'Your P.I.N. (4 d)', 'C.V.V (3)', 'C V V 3 digits', 'S.E.C.R.E.T key', 'O T P code', 'I B A N number', 'Your S.S.N. please', 'Enter a S.S.N.', 'M F A code', 'Use a M F A code', '2 F A code', 'Send a 2 F A code', 'Your C A R D N U M B E R', 'Type a C A R D N U M B E R', 'Pin: P 1 N', 'x p.i.n y', 'A B P I N C D', 'P.I.N. 1 2 3', 'Enter ｐ．ｉ．ｎ．', 'Your T-O-K-E-N']) fails(label(s), 'secret_label', 'spec.root.fields[0].label');
   // a form title is checked the same way
-  fails(one({ ...valid.form, title: 'Please enter your T O K E N' }), 'secret_label', 'spec.root.title');
+  fails(one({ ...valid.form, title: 'Please enter a T O K E N' }), 'secret_label', 'spec.root.title');
   // ... and these must stay valid: no run holds an entry, or the run is cut by a longer word
   for (const s of ['Send to Ken', 'I B M', 'Size S M L', 'Option A B C', 'Vitamin B I N', 'Rating 1 2 3 4 5', 'X Y Z', 'P in', 'Pi n', 'P I Ne', 'P I then N', 'Point 1 to 5', 'S M L XL']) assert.equal(label(s).ok, true, s);
   // none of the valid runs holds ANY secret entry of the shared list (every language)
   const entries = schemaModule.SECRET_WORDS.tokens.map((e) => e.split(' ').join(''));
-  for (const r of ['ibm', 'sml', 'abc', 'bin', '12345', 'xyz', 'sm', 'pi', 'n']) for (const e of entries) assert.ok(!r.includes(e), `run "${r}" holds "${e}"`);
+  for (const r of ['ibm', 'sml', 'abc', 'bin', 'i2eas', 'xyz', 'sm', 'pi', 'n']) for (const e of entries) assert.ok(!r.includes(e), `run "${r}" holds "${e}"`);
 });
 
 test('W1.1 R-b: a combining mark of any kind inside a word does not hide it', () => {
