@@ -427,6 +427,8 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
               {/* noevia#2964: file name and project are stacked, each truncating on its own line, so a long file name never hides the project. */}
               <span className="flex min-w-0 flex-1 flex-col text-left" data-testid="rail-file-result">
                 <span className="truncate" data-testid="rail-file-name">{f.file}</span>
+                {/* Screen readers would run name and project together; the comma is read, not shown. */}
+                <span className="sr-only">, </span>
                 <span className="truncate text-xs text-fg-subtle" data-testid="rail-file-project">{f.projectName}</span>
               </span>
             </button>
