@@ -37,7 +37,10 @@ test('More groups Projects and Engine under Workspace, and Settings under App', 
 test('the Settings dialog has a search field, and the phone layout leaves room for the close button', () => {
   assert.match(settings, /type="search"\s+aria-label=\{t\('settings\.search'\)\}/);
   assert.match(settings, /className="flex shrink-0 flex-col gap-2 bg-surface p-2 pr-14 md:hidden"/);
-  assert.match(settings, /\{query\.trim\(\) && matches\.length === 0 && <p role="status"[^>]*>\{t\('settings\.noMatch'\)\}<\/p>\}/);
+  // One status region for a no-match search, in the page body (it replaces the page behind it).
+  assert.match(settings, /const noMatch = !!query\.trim\(\) && matches\.length === 0;/);
+  assert.match(settings, /<div role="status" data-testid="settings-no-match"/);
+  assert.equal((settings.match(/t\('settings\.noMatch'\)/g) || []).length, 1, 'the no-match text is rendered once');
 });
 
 test('the Agents tab row scrolls rather than running off a narrow screen', () => {
