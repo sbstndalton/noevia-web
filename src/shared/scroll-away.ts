@@ -14,16 +14,32 @@ export const END_THRESHOLD = 80;
 export const isNearEnd = (box: Pick<ScrollBox, 'scrollHeight' | 'clientHeight' | 'scrollTop'>, threshold = END_THRESHOLD): boolean =>
   box.scrollHeight - box.scrollTop - box.clientHeight < threshold;
 
-/** Does this wheel turn the reader away from the stream? An upward wheel does, at once. Not counted: a wheel the
- *  scroller will not act on (nothing overflows) or one a nested scroller consumes first (a code block that can still
- *  scroll up; `scrollTop > 0` means it is a scroll container). */
-export function wheelLeavesEnd(deltaY: number, scroller: ScrollBox, target: unknown): boolean {
-  if (!(deltaY < 0)) return false;
+/** Is the way up still open to the transcript itself: it overflows, and no nested scroller under `target` (a code block
+ *  that can still scroll up; `scrollTop > 0` means it is a scroll container) takes the movement first. */
+function scrollsTranscriptUp(scroller: ScrollBox, target: unknown): boolean {
   if (scroller.scrollHeight <= scroller.clientHeight) return false;
   for (let node = target as ScrollBox | null | undefined; node && node !== scroller; node = node.parentElement) {
     if (node.scrollTop > 0) return false;
   }
   return true;
+}
+
+/** Does this wheel turn the reader away from the stream? An upward wheel does, at once. Not counted: a wheel the
+ *  scroller will not act on (nothing overflows), one a nested scroller consumes first, or a Ctrl-wheel (pinch-zoom and
+ *  browser zoom arrive as a wheel with `ctrlKey` and scroll nothing). */
+export function wheelLeavesEnd(deltaY: number, scroller: ScrollBox, target: unknown, ctrlKey = false): boolean {
+  if (!(deltaY < 0) || ctrlKey) return false;
+  return scrollsTranscriptUp(scroller, target);
+}
+
+/** How far a finger must travel down the screen before it counts as dragging the content up (px). */
+export const TOUCH_SLOP = 4;
+
+/** A touch has no wheel event, so a slow upward drag (finger moving DOWN the screen, content scrolling UP) is judged from
+ *  where the finger started and where it is now, by the same overflow and nested-scroller rules as the wheel. */
+export function touchLeavesEnd(startY: number, currentY: number, scroller: ScrollBox, target: unknown): boolean {
+  if (!(currentY - startY > TOUCH_SLOP)) return false;
+  return scrollsTranscriptUp(scroller, target);
 }
 
 const UP_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);

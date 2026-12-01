@@ -117,7 +117,7 @@ function LanguageSection({ act }: { act: (fn: () => Promise<unknown>, done: stri
     <Section title={t('settings.language.title')} hint={t('settings.language.hint')}>
       <Row label={t('settings.language.label')}>
         <select aria-label={t('settings.language.label')} value={prefs.locale} onChange={(e) => choose(e.currentTarget.value)}
-          className="min-h-touch max-w-full rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand">
+          className="min-h-touch max-w-full rounded-md bg-field px-2 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-brand">
           {LOCALE_OPTIONS.map(([id, label]) => <option key={id} value={id}>{id === 'system' ? t('settings.language.system') : label}</option>)}
         </select>
       </Row>
@@ -148,7 +148,7 @@ export function PasskeysSection({ passkeys, act }: { passkeys: PasskeyInfo[]; ac
       {support !== 'ok' && <p className="text-xs text-fg-subtle">{support === 'ip-address' ? passkeyIpNote() : t('settings.passkeys.unsupported')}</p>}
       {support === 'ok' && naming === null && <Button variant="secondary" className="self-start" onClick={() => setNaming(defaultPasskeyName(passkeys.length))}>{t('settings.passkeys.add')}</Button>}
       {support === 'ok' && naming !== null && (
-        <form className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+        <form className="flex flex-col gap-3 rounded-lg bg-surface p-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="text-xs text-fg-muted">{t('settings.passkeys.nameLabel')}</span>
             <Input value={naming} maxLength={PASSKEY_NAME_MAX} onChange={(e) => setNaming(e.target.value)} autoFocus />

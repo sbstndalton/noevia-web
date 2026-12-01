@@ -12,7 +12,7 @@ import { ChatLinks } from '../components/ChatLinks';
 import { RouteWhy } from '../components/RouteWhy';
 import { RouteBadge } from '../components/RouteBadge';
 import { toolScopeText } from '../../shared/chat-labels';
-import { keyLeavesEnd, wheelLeavesEnd, reconcileScroll } from '../../shared/scroll-away';
+import { keyLeavesEnd, wheelLeavesEnd, touchLeavesEnd, TOUCH_SLOP, reconcileScroll } from '../../shared/scroll-away';
 import { t as sharedT } from '../../shared/i18n';
 import { statsLine } from '../lib/reply-stats';
 import { Later, lazyNamed } from '../shell/lazy';
@@ -396,14 +396,26 @@ export function ChatSurface() {
   };
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     const el = viewport.current;
-    if (!el) return;
-    if (wheelLeavesEnd(e.deltaY, el, e.target)) leaveEnd();
-    else if (e.deltaY > 0) away.current = false;
+    if (!el || e.defaultPrevented) return;
+    if (wheelLeavesEnd(e.deltaY, el, e.target, e.ctrlKey)) leaveEnd();
+    else if (e.deltaY > 0 && !e.ctrlKey) away.current = false;
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const el = viewport.current;
-    if (el && keyLeavesEnd(e, el)) leaveEnd();
+    if (el && !e.defaultPrevented && keyLeavesEnd(e, el)) leaveEnd();
   };
+  // A finger has no wheel event: a slow drag that pulls the content up leaves the end the same way. Where the finger started.
+  const touchY = useRef<number | null>(null);
+  const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => { touchY.current = e.touches.length === 1 ? e.touches[0].clientY : null; };
+  const onTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const el = viewport.current;
+    const startY = touchY.current;
+    if (!el || startY === null || e.defaultPrevented || e.touches.length !== 1) return;
+    const y = e.touches[0].clientY;
+    if (touchLeavesEnd(startY, y, el, e.target)) { leaveEnd(); touchY.current = y; }
+    else if (y - startY < -TOUCH_SLOP) away.current = false; // dragging the content down, back toward the end
+  };
+  const onTouchEnd = () => { touchY.current = null; };
   const jump = () => { away.current = false; viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: 'smooth' }); stick.current = true; };
   useEffect(() => { pin(); }, [messages]);
   useEffect(() => { stick.current = true; away.current = false; setAtEnd(true); }, [chatId]);
@@ -503,7 +515,7 @@ export function ChatSurface() {
         <>
           <div className="relative flex min-h-0 flex-1 flex-col">
             <h1 className="sr-only">{title}</h1>
-            <ScrollArea className="flex-1" viewportRef={viewport} onViewportScroll={onScroll} onViewportWheel={onWheel} onViewportKeyDown={onKeyDown}>
+            <ScrollArea className="flex-1" viewportRef={viewport} onViewportScroll={onScroll} onViewportWheel={onWheel} onViewportKeyDown={onKeyDown} onViewportTouchStart={onTouchStart} onViewportTouchMove={onTouchMove} onViewportTouchEnd={onTouchEnd}>
               <Column className="flex flex-col gap-6 py-8">
                 {chat.loading && <p className="text-sm text-fg-subtle">{t('chat.loadingChat')}</p>}
                 {messages.map((m, i) => m.role === 'user' ? (
@@ -536,7 +548,7 @@ export function ChatSurface() {
         </>
       )}
       {drop.over && (
-        <div aria-hidden className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border border-dashed border-brand bg-surface/80 text-sm text-fg">
+        <div aria-hidden className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl bg-surface/90 text-sm text-fg ring-2 ring-brand">
           {t('chat.dropFiles')}
         </div>
       )}

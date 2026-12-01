@@ -156,7 +156,7 @@ export function AssistantForm({ mode, spaces: known, onSaved, onDeleted, onClose
               <label htmlFor={ids.brief} className="text-sm font-medium">{t('spaces.asst.form.instructions')}</label>
               <p id={`${ids.brief}-hint`} className="text-xs text-fg-subtle">{t('spaces.asst.form.instrHint')}</p>
               <Textarea id={ids.brief} value={draft.brief} disabled={busy} aria-invalid={problems.includes('brief-long')} aria-describedby={`${ids.brief}-hint ${ids.brief}-count`}
-                className="min-h-32 resize-y rounded-md border border-border p-3 focus-visible:border-brand" onChange={(e) => edit({ brief: e.target.value })} />
+                className="min-h-32 resize-y rounded-md p-3 focus-visible:ring-2 focus-visible:ring-brand bg-field" onChange={(e) => edit({ brief: e.target.value })} />
               <p id={`${ids.brief}-count`} className={cn('text-xs', briefCount > ASSISTANT_BRIEF_MAX ? 'text-danger' : 'text-fg-subtle')}>{t('spaces.name.count', { length: briefCount, max: ASSISTANT_BRIEF_MAX })}</p>
             </div>
 
