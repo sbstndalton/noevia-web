@@ -20,6 +20,8 @@ export const LIMITS = {
   // experimental types (only with `experimental: true`)
   longText: 2000, diagramNodes: 20, diagramEdges: 40, items: 30, blocks: 8,
   idLen: 64,
+  // numbers and combining marks
+  numberAbs: 1e15, maxMarks: 4,
 } as const;
 
 /** The refusal codes. Stable: the fixtures and the server's validator use these exact words. */
@@ -29,6 +31,7 @@ export const REASON_CODES = [
   'string_too_long', 'empty_string', 'html_markup', 'hidden_character', 'mixed_script',
   'bad_id', 'duplicate_id', 'list_too_long', 'list_too_short', 'bad_number', 'bad_enum',
   'secret_label', 'role_word', 'bad_field_options', 'bad_field_range', 'unknown_reference', 'row_width',
+  'duplicate_key', 'bad_json', 'too_many_marks', 'number_out_of_range',
 ] as const;
 export type ReasonCode = typeof REASON_CODES[number];
 
@@ -63,12 +66,13 @@ export const EXPERIMENTAL_TYPES = ['checklist', 'diagram', 'code', 'diff', 'expl
 /** Code points that may not appear in card text: controls (except line feed), format and zero-width characters, bidi controls, line/paragraph separators, invisible fillers, private use, surrogates, non-characters and tag characters. */
 export const HIDDEN_RANGES: readonly (readonly [number, number])[] = [
   [0, 9], [11, 31], [127, 159],
-  [173, 173], [847, 847], [1564, 1564],
+  [173, 173], [847, 847], [1536, 1541], [1564, 1564], [1757, 1757], [1807, 1807], [2274, 2274],
   [4447, 4448], [6068, 6069], [6155, 6159],
   [8203, 8207], [8232, 8238], [8288, 8303],
   [10240, 10240], [12644, 12644],
   [55296, 57343], [57344, 63743],
   [64976, 65007], [65279, 65279], [65440, 65440], [65520, 65535],
+  [69821, 69821], [69837, 69837], [78896, 78911],
   [113824, 113827], [119155, 119162],
   [917504, 921599],
   [983040, 1114111],
@@ -78,6 +82,8 @@ export const FOLD: Readonly<Record<string, string>> = {
   'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'đ': 'd', 'ł': 'l', 'ı': 'i', 'ð': 'd', 'þ': 'th',
   'а': 'a', 'в': 'b', 'е': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x',
   'і': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'һ': 'h', 'ԛ': 'q', 'ԝ': 'w',
+  'ɑ': 'a', 'ɡ': 'g', 'ʋ': 'v', 'ᴀ': 'a', 'ʙ': 'b', 'ᴄ': 'c', 'ᴅ': 'd', 'ᴇ': 'e', 'ꜰ': 'f', 'ɢ': 'g', 'ʜ': 'h', 'ɪ': 'i', 'ᴊ': 'j', 'ᴋ': 'k', 'ʟ': 'l', 'ᴍ': 'm', 'ɴ': 'n', 'ᴏ': 'o', 'ᴘ': 'p', 'ʀ': 'r', 'ꜱ': 's', 'ᴛ': 't', 'ᴜ': 'u', 'ᴠ': 'v', 'ᴡ': 'w', 'ʏ': 'y', 'ᴢ': 'z',
+  'օ': 'o', 'ս': 'u', 'ո': 'n',
   'α': 'a', 'γ': 'y', 'ε': 'e', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x', 'ω': 'w',
   '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's',
 };
@@ -94,6 +100,15 @@ export const SECRET_WORDS = {
     'wachtwoord', 'toegangscode', 'apisleutel', 'pincode', 'kaartnummer', 'creditcard', 'beveiligingscode', 'burgerservicenummer',
     'palavrapasse', 'chaveapi', 'chavedeapi', 'chavesecreta', 'chaveprivada', 'numerodocartao', 'numerodecartao', 'cartaodecredito', 'codigodeseguranca', 'segurancasocial',
     'losenord', 'hemlig', 'apinyckel', 'pinkod', 'kreditkort', 'sakerhetskod', 'personnummer',
+    'passwd', 'onetimecode', 'recoveryphrase', 'seedphrase',
+    'einmalcode', 'wiederherstellungsphrase', 'wiederherstellungscode',
+    'codigodeunsolouso', 'frasederecuperacion',
+    'codeausageunique', 'phrasederecuperation',
+    'codicemonouso', 'frasedirecupero',
+    'engangskode', 'gjenopprettingsfrase',
+    'eenmaligecode', 'herstelzin', 'herstelcode',
+    'codigodeusounico', 'frasederecuperacao',
+    'engangskod', 'aterstallningsfras',
   ],
   tokens: [
     'pin', 'iban', 'cvv', 'cvc', 'ssn', 'token', 'secret', 'secrets', 'card number', 'credit card', 'debit card', 'social security', 'security code',
@@ -102,6 +117,7 @@ export const SECRET_WORDS = {
     'segreto', 'segreta', 'segreti',
     'bsn',
     'senha', 'senhas', 'segredo', 'segredos', 'cpf',
+    'pwd', 'otp', 'mfa', '2fa',
   ],
 } as const;
 /** A title, prompt or question may not START with one of these (after folding and ignoring spaces and marks): it would read like system, admin or permission chrome. */
@@ -115,6 +131,16 @@ export const ROLE_START = [
   'systeem', 'beheerder', 'beveiliging', 'toestemming', 'machtiging', 'goedkeuring', 'autorisatie',
   'seguranca', 'permissao', 'aprovacao',
   'sakerhet', 'behorighet', 'godkannande', 'auktorisering',
+  'assistant', 'assistent', 'asistente',
+] as const;
+/** A title, prompt or question may not hold one of these ANYWHERE (squashed form): "approval" and its translations. */
+export const ROLE_ANYWHERE = [
+  'approval', 'freigabe', 'genehmigung', 'aprobacion', 'approbation', 'approvazione', 'godkjenning', 'goedkeuring', 'aprovacao', 'godkannande',
+] as const;
+/** Ids that name something every object already has. They would collide with the maps the renderer keeps by id. */
+export const RESERVED_IDS = [
+  '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__', '__proto__', 'constructor', 'hasOwnProperty', 'isPrototypeOf',
+  'prototype', 'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf',
 ] as const;
 /** A button label (yes, no, submit) may not hold a word that STARTS with one of these: it would look like a tool approval. */
 export const APPROVAL_LABEL = [
@@ -127,6 +153,7 @@ export const APPROVAL_LABEL = [
   'goedkeur', 'weiger', 'toesta', 'toestem', 'machtig', 'autoriseer', 'verlenen', 'verleen',
   'aprov', 'recus',
   'godkan', 'neka', 'bevilj', 'medge', 'behor',
+  'accept', 'akzept', 'acept', 'accett', 'aksept', 'aceit',
 ] as const;
 
 // ---- Checking ------------------------------------------------------------------------------------------------------------
@@ -161,6 +188,13 @@ const isLatin = (c: number) => (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x
 const isCyrillic = (c: number) => (c >= 0x400 && c <= 0x52f) || (c >= 0x1c80 && c <= 0x1c8f) || (c >= 0x2de0 && c <= 0x2dff) || (c >= 0xa640 && c <= 0xa69f);
 
 /** One word that mixes Latin and Cyrillic letters (the classic look-alike trick). Digits keep a word going; anything else ends it. */
+/** More than 4 combining marks (category Mn) in a row, the "zalgo" trick. */
+function tooManyMarks(s: string): boolean {
+  let run = 0;
+  for (const ch of s) { if (MARK.test(ch)) { if (++run > LIMITS.maxMarks) return true; } else run = 0; }
+  return false;
+}
+
 function mixedScript(s: string): boolean {
   let latin = false; let cyr = false;
   for (const ch of s) {
@@ -176,11 +210,14 @@ function mixedScript(s: string): boolean {
 
 /** Lower case, split accents off, drop the accents, swap look-alikes and leet digits for letters, then cut into words of letters and digits. */
 function fold(s: string): { tokens: string[]; squashed: string } {
+  // NFKD first (mathematical and full-width letters become plain ones, some of them upper case), THEN lower case,
+  // then drop the marks, swap the look-alikes, and lower-case once more (the table is lower case already).
   let out = '';
-  for (const ch of s.toLowerCase().normalize('NFKD')) {
+  for (const ch of s.normalize('NFKD').toLowerCase()) {
     if (MARK.test(ch)) continue;
     out += FOLD[ch] ?? ch;
   }
+  out = out.toLowerCase();
   const tokens = out.split(NOT_ALNUM).filter(Boolean);
   return { tokens, squashed: tokens.join('') };
 }
@@ -193,7 +230,7 @@ function secretHit(s: string): boolean {
     return false;
   });
 }
-const roleStartHit = (s: string): boolean => { const f = fold(s); return ROLE_START.some((w) => f.squashed.startsWith(w)); };
+const roleStartHit = (s: string): boolean => { const f = fold(s); return ROLE_START.some((w) => f.squashed.startsWith(w)) || ROLE_ANYWHERE.some((w) => f.squashed.includes(w)); };
 const approvalLabelHit = (s: string): boolean => { const f = fold(s); return APPROVAL_LABEL.some((w) => f.squashed.startsWith(w) || f.tokens.some((t) => t.startsWith(w))); };
 
 type R = Record<string, unknown>;
@@ -225,6 +262,7 @@ function str(v: unknown, path: string, o: StrOpts = {}): string {
   const cap = o.cap ?? LIMITS.string;
   if (cpLen(v) > cap) bad('string_too_long', path, `longer than ${cap} characters`);
   if (hidden(v, !!o.raw)) bad('hidden_character', path, 'holds a hidden or direction-control character');
+  if (tooManyMarks(v)) bad('too_many_marks', path, `more than ${LIMITS.maxMarks} combining marks in a row`);
   if (!o.empty && !v.trim()) bad('empty_string', path, 'must not be empty');
   if (!o.raw) {
     if (MARKUP.test(v) || ENTITY.test(v) || SCRIPT_SCHEME.test(v)) bad('html_markup', path, 'HTML is not allowed');
@@ -236,7 +274,7 @@ function str(v: unknown, path: string, o: StrOpts = {}): string {
   return v;
 }
 function id(v: unknown, path: string): string {
-  if (typeof v !== 'string' || !ID.test(v)) return bad('bad_id', path, 'must be an id of letters, digits, _ . : -');
+  if (typeof v !== 'string' || !ID.test(v) || (RESERVED_IDS as readonly string[]).includes(v)) return bad('bad_id', path, 'must be an id of letters, digits, _ . : - that is not a reserved name');
   return v;
 }
 function arr(v: unknown, path: string, max: number, min = 1, tooMany: ReasonCode = 'list_too_long'): unknown[] {
@@ -247,6 +285,7 @@ function arr(v: unknown, path: string, max: number, min = 1, tooMany: ReasonCode
 }
 function num(v: unknown, path: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) return bad('bad_number', path, 'must be a finite number');
+  if (Math.abs(v) > LIMITS.numberAbs) bad('number_out_of_range', path, `larger than ${LIMITS.numberAbs} in size`);
   return v;
 }
 function oneOf<T extends string>(v: unknown, path: string, allowed: readonly T[]): T {
@@ -306,8 +345,8 @@ function field(x: unknown, p: string): Field {
     ...(f.placeholder !== undefined ? { placeholder: str(f.placeholder, `${p}.placeholder`, { cap: LIMITS.placeholder, secret: true }) } : {}) };
 }
 
-function title(o: R, path: string): { title?: string } {
-  return o.title !== undefined ? { title: str(o.title, `${path}.title`, { title: true }) } : {};
+function title(o: R, path: string, secret = false): { title?: string } {
+  return o.title !== undefined ? { title: str(o.title, `${path}.title`, { title: true, secret }) } : {};
 }
 
 function node(v: unknown, path: string, counter: { n: number }, ids: string[], experimental: boolean): UiNode {
@@ -329,7 +368,7 @@ function node(v: unknown, path: string, counter: { n: number }, ids: string[], e
       const o = rec(v, path, ['type', 'id', 'fields'], ['title', 'submitLabel']);
       const fields = arr(o.fields, `${path}.fields`, LIMITS.fields).map((x, i) => field(x, `${path}.fields[${i}]`));
       unique(fields.map((f) => f.id), `${path}.fields`);
-      const n: FormNode = { type: 'form', id: id(o.id, `${path}.id`), fields, ...title(o, path),
+      const n: FormNode = { type: 'form', id: id(o.id, `${path}.id`), fields, ...title(o, path, true),
         ...(o.submitLabel !== undefined ? { submitLabel: str(o.submitLabel, `${path}.submitLabel`, { cap: LIMITS.buttonLabel, button: true }) } : {}) };
       ids.push(n.id); return n;
     }
@@ -427,6 +466,59 @@ export function validateSpec(input: unknown, opts: ValidateOptions = {}): Valida
   } catch (e) {
     return e instanceof Bad ? { ok: false, reason: e.message, code: e.code, path: e.path } : { ok: false, reason: 'invalid spec', code: 'bad_type', path: 'spec' };
   }
+}
+
+/** The first key given twice in one JSON object, as a path ("spec.root"), or null. `text` must already be valid JSON. */
+function findDuplicateKey(text: string): string | null {
+  let i = 0;
+  let found: string | null = null;
+  const ws = () => { while (i < text.length && ' \t\n\r'.includes(text[i])) i++; };
+  const key = (): string => { const start = i; i++; while (i < text.length && text[i] !== '"') { if (text[i] === '\\') i++; i++; } i++; return JSON.parse(text.slice(start, i)) as string; };
+  const value = (path: string): void => {
+    ws();
+    const c = text[i];
+    if (c === '{') {
+      i++; ws();
+      if (text[i] === '}') { i++; return; }
+      const seen = new Set<string>();
+      for (;;) {
+        ws(); const k = key();
+        if (seen.has(k) && found === null) found = path;
+        seen.add(k);
+        ws(); i++; // the colon
+        value(`${path}.${k}`);
+        ws();
+        if (text[i] === ',') { i++; continue; }
+        i++; return;
+      }
+    } else if (c === '[') {
+      i++; ws();
+      if (text[i] === ']') { i++; return; }
+      for (let n = 0; ; n++) {
+        value(`${path}[${n}]`);
+        ws();
+        if (text[i] === ',') { i++; continue; }
+        i++; return;
+      }
+    } else if (c === '"') key();
+    else while (i < text.length && !',}] \t\n\r'.includes(text[i])) i++;
+  };
+  value('spec');
+  return found;
+}
+
+/**
+ * Validate a card given as JSON TEXT. Same as validateSpec, plus: a key given twice in one object is refused
+ * (`duplicate_key`), because JSON.parse would silently keep the last one. Anyone who already holds a parsed
+ * object cannot see duplicates, so the server must run this check on the raw request text.
+ */
+export function validateSpecText(text: string, opts: ValidateOptions = {}): ValidateResult {
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return { ok: false, reason: 'spec: not valid JSON', code: 'bad_json', path: 'spec' }; }
+  let dup: string | null = null;
+  try { dup = findDuplicateKey(text); } catch { dup = null; }
+  if (dup !== null) return { ok: false, reason: `${dup}: a key is given twice`, code: 'duplicate_key', path: dup };
+  return validateSpec(parsed, opts);
 }
 
 export interface UiEvent { uiId: string; event: 'choice' | 'submit' | 'confirm' | 'toggle'; value: Record<string, unknown> }

@@ -7,7 +7,7 @@ const path = require('node:path');
 const { loadSchema } = require('./genui-schema-loader.cjs');
 
 const schema = loadSchema();
-const { validateSpec, REASON_CODES } = schema;
+const { validateSpec, validateSpecText, REASON_CODES } = schema;
 const DIR = path.join(__dirname, '../fixtures/genui/spec-v1');
 const words = JSON.parse(fs.readFileSync(path.join(DIR, 'words.json'), 'utf8'));
 
@@ -21,7 +21,9 @@ const all = [...valid, ...invalid];
 
 for (const f of all) {
   test(`fixture ${f.kind}/${f.file}`, () => {
-    const r = validateSpec(f.json.spec);
+    // A case with "spec_text" is raw JSON text (it needs the duplicate-key check); the others are parsed values.
+    const text = typeof f.json.spec_text === 'string';
+    const r = text ? validateSpecText(f.json.spec_text) : validateSpec(f.json.spec);
     if (f.kind === 'valid') {
       assert.equal(f.json.expect.valid, true);
       assert.equal(r.ok, true, `${f.json.description} -> ${r.reason}`);
@@ -32,20 +34,25 @@ for (const f of all) {
       assert.equal(r.path, f.json.expect.path, `${f.json.description} -> ${r.code} at ${r.path}`);
     }
     // "preview" says what the web preview (experimental types switched on) answers.
-    if (f.json.preview) assert.equal(validateSpec(f.json.spec, { experimental: true }).ok, f.json.preview.valid);
+    if (f.json.preview) assert.equal((text ? validateSpecText(f.json.spec_text, { experimental: true }) : validateSpec(f.json.spec, { experimental: true })).ok, f.json.preview.valid);
   });
 }
 
 test('the corpus is big enough and well formed: every file has a description, a spec and an expectation, with known reason codes', () => {
   assert.ok(all.length >= 60, `only ${all.length} fixtures`);
   assert.ok(valid.length >= 15 && invalid.length >= 40);
+  // the README states the counts, and they must be right
+  const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`${all.length} cases (${valid.length} valid, ${invalid.length} invalid)`), `README must say "${all.length} cases (${valid.length} valid, ${invalid.length} invalid)"`);
   const names = new Set();
   for (const f of all) {
     assert.match(f.file, /^\d{3}-[a-z0-9-]+\.json$/, f.file);
     assert.ok(!names.has(f.file.slice(4)), `duplicate name ${f.file}`);
     names.add(f.file.slice(4));
     const keys = Object.keys(f.json).sort();
-    assert.deepEqual(keys, f.json.preview ? ['description', 'expect', 'preview', 'spec'] : ['description', 'expect', 'spec'], f.file);
+    const body = typeof f.json.spec_text === 'string' ? 'spec_text' : 'spec';
+    assert.deepEqual(keys, (f.json.preview ? ['description', 'expect', 'preview', body] : ['description', 'expect', body]).sort(), f.file);
+    if (body === 'spec_text') { assert.equal(f.kind, 'invalid'); JSON.parse(f.json.spec_text); }
     assert.equal(typeof f.json.description, 'string');
     assert.ok(f.json.description.length > 10, f.file);
     if (f.kind === 'valid') assert.deepEqual(f.json.expect, { valid: true });
@@ -64,7 +71,7 @@ test('the corpus covers the rules that matter: every secret language, hidden cha
   for (const re of [/hidden-zero-width-space/, /hidden-zero-width-joiner/, /hidden-bidi-override/, /hidden-bidi-isolate/, /hidden-byte-order-mark/, /hidden-tag-character/, /markup-html-tag/, /markup-entity/, /markup-javascript-scheme/, /mixed-latin-and-cyrillic/,
     /confirm-yes-label-approve/, /confirm-no-label-deny-german/, /confirm-question-starts-with-system/, /title-starts-with-system-spanish/, /seven-parts/, /size-16385/, /approval-component-is-gone/, /experimental-checklist/]) has(re);
   const codes = new Set(invalid.map((f) => f.json.expect.code));
-  for (const c of ['secret_label', 'role_word', 'hidden_character', 'html_markup', 'mixed_script', 'too_large', 'too_many_nodes', 'string_too_long', 'list_too_long', 'list_too_short', 'unknown_key', 'missing_key', 'bad_version', 'unknown_component', 'experimental_component', 'duplicate_id', 'bad_id', 'bad_number', 'bad_enum', 'bad_field_range', 'row_width', 'root_or_nodes', 'not_object']) assert.ok(codes.has(c), `no fixture with code ${c}`);
+  for (const c of ['secret_label', 'role_word', 'hidden_character', 'html_markup', 'mixed_script', 'too_large', 'too_many_nodes', 'string_too_long', 'list_too_long', 'list_too_short', 'unknown_key', 'missing_key', 'bad_version', 'unknown_component', 'experimental_component', 'duplicate_id', 'bad_id', 'bad_number', 'bad_enum', 'bad_field_range', 'row_width', 'root_or_nodes', 'not_object', 'bad_type', 'empty_string', 'bad_field_options', 'duplicate_key', 'too_many_marks', 'number_out_of_range']) assert.ok(codes.has(c), `no fixture with code ${c}`);
 });
 
 test('the shared word lists in words.json are the same as the ones in schema.ts', () => {
@@ -74,16 +81,18 @@ test('the shared word lists in words.json are the same as the ones in schema.ts'
   same(words.secret.sub, schema.SECRET_WORDS.sub, 'secret words (inside)');
   same(words.secret.tokens, schema.SECRET_WORDS.tokens, 'secret words (whole)');
   same(words.role_start, schema.ROLE_START, 'role-start words');
+  same(words.role_anywhere, schema.ROLE_ANYWHERE, 'role-anywhere words');
+  same(words.reserved_ids, schema.RESERVED_IDS, 'reserved ids');
   same(words.approval_label, schema.APPROVAL_LABEL, 'approval-label words');
   assert.equal(words.version, 1);
   // needles are written in folded form: lower case, no accents, and not changed by folding again
-  for (const w of [...words.secret.sub, ...words.role_start, ...words.approval_label]) assert.match(w, /^[a-z]+$/, w);
-  for (const w of words.secret.tokens) assert.match(w, /^[a-z]+( [a-z]+)*$/, w);
+  for (const w of [...words.secret.sub, ...words.role_start, ...words.role_anywhere, ...words.approval_label]) assert.match(w, /^[a-z]+$/, w);
+  for (const w of words.secret.tokens) assert.match(w, /^[a-z0-9]+( [a-z0-9]+)*$/, w);
   for (const [k, v] of Object.entries(words.fold)) { assert.equal(Array.from(k).length, 1); assert.match(v, /^[a-z]+$/); }
 });
 
 // Characters a person cannot see in a review. They must be written as \\u escapes in the files.
-const INVISIBLE = [0xa0, 0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x180e, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x2028, 0x2029, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x202f, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x2066, 0x2067, 0x2068, 0x2069, 0x2800, 0x3164, 0xfe0f, 0xfeff, 0xffa0, 0xe0041];
+const INVISIBLE = [0xa0, 0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x180e, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x2028, 0x2029, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x202f, 0x600, 0x70f, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x2066, 0x2067, 0x2068, 0x2069, 0x2800, 0x3164, 0xfe0f, 0xfeff, 0xffa0, 0xe0041];
 
 test('the corpus holds no real model names (synthetic names only) and no unwanted hidden characters in the raw files', () => {
   const MODEL = /\b(gpt|claude|gemini|gemma|llama|qwen|mistral|mixtral|deepseek|phi-?\d|opus|sonnet|haiku|grok|o\d-mini)\b/i;

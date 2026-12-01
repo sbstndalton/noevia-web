@@ -7,6 +7,7 @@ import { cn } from '../lib/utils';
 import { LIMITS, validateSpec, type ChartNode, type ChecklistNode, type ChoicesNode, type ConfirmNode, type DiagramNode, type FormNode, type KeyValueNode, type TableNode, type UiEvent, type UiNode, type UiSpec } from './schema';
 import { t } from '../i18n';
 import { formatCount } from '../i18n/format';
+import { chartRange, dict, finiteOr, scaleY, withKey, type Dict } from './safe';
 import '../i18n/chat';
 
 // Renders a validated generative-UI spec with the v2 design tokens. Everything is plain React text (no HTML,
@@ -50,13 +51,13 @@ function Choices({ n, done, emit }: { n: ChoicesNode; done?: Record<string, unkn
 
 function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; emit: Emit }) {
   const uid = useId();
-  const [vals, setVals] = useState<Record<string, string | boolean>>(() => Object.fromEntries(n.fields.map((f) => [f.id, f.kind === 'checkbox' ? false : ''])));
-  const [errs, setErrs] = useState<Record<string, string>>({});
+  const [vals, setVals] = useState<Dict<string | boolean>>(() => dict(n.fields.map((f) => [f.id, f.kind === 'checkbox' ? false : ''] as const)));
+  const [errs, setErrs] = useState<Dict<string>>(() => dict());
   const locked = !!done;
   const shown = (done?.values as Record<string, string | boolean | number> | undefined) ?? vals;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const out: Record<string, string | number | boolean> = {}; const bad: Record<string, string> = {};
+    const out = dict<string | number | boolean>(); const bad = dict<string>();
     for (const f of n.fields) {
       const v = vals[f.id];
       if (f.kind === 'checkbox') { out[f.id] = v === true; if (f.required && v !== true) bad[f.id] = t('chat.genui.required'); continue; }
@@ -79,19 +80,19 @@ function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; 
         return (
           <div key={f.id} className="flex flex-col gap-1">
             {f.kind === 'checkbox' ? (
-              <label className="flex min-h-11 items-center gap-3 text-sm text-fg"><input type="checkbox" className="size-4 accent-brand" {...common} checked={shown[f.id] === true} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.checked }))} />{f.label}{f.required && <span aria-hidden className="text-fg-subtle">*</span>}</label>
+              <label className="flex min-h-11 items-center gap-3 text-sm text-fg"><input type="checkbox" className="size-4 accent-brand" {...common} checked={shown[f.id] === true} onChange={(e) => setVals((v) => withKey<string | boolean>(v, f.id, e.target.checked))} />{f.label}{f.required && <span aria-hidden className="text-fg-subtle">*</span>}</label>
             ) : (
               <>
                 <label htmlFor={fid} className="text-sm text-fg-muted">{f.label}{f.required && <span aria-hidden> *</span>}</label>
                 {f.kind === 'select' ? (
-                  <select {...common} className="h-11 w-full rounded-md bg-field px-3 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-brand" value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.value }))}>
+                  <select {...common} className="h-11 w-full rounded-md bg-field px-3 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-brand" value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => withKey<string | boolean>(v, f.id, e.target.value))}>
                     <option value="">{t('chat.genui.select')}</option>
                     {f.options!.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                   </select>
                 ) : f.kind === 'longtext' ? (
-                  <textarea {...common} rows={4} autoComplete="off" maxLength={f.maxLength ?? LIMITS.longtextLength} placeholder={f.placeholder} className="min-h-24 w-full rounded-md bg-field px-3 py-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus-visible:ring-2 focus-visible:ring-brand" value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.value }))} />
+                  <textarea {...common} rows={4} autoComplete="off" maxLength={f.maxLength ?? LIMITS.longtextLength} placeholder={f.placeholder} className="min-h-24 w-full rounded-md bg-field px-3 py-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus-visible:ring-2 focus-visible:ring-brand" value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => withKey<string | boolean>(v, f.id, e.target.value))} />
                 ) : (
-                  <Input {...common} className="h-11" type={f.kind === 'date' ? 'date' : 'text'} autoComplete="off" maxLength={f.kind === 'text' ? (f.maxLength ?? LIMITS.textLength) : undefined} placeholder={f.placeholder} inputMode={f.kind === 'number' ? 'decimal' : undefined} value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.value }))} />
+                  <Input {...common} className="h-11" type={f.kind === 'date' ? 'date' : 'text'} autoComplete="off" maxLength={f.kind === 'text' ? (f.maxLength ?? LIMITS.textLength) : undefined} placeholder={f.placeholder} inputMode={f.kind === 'number' ? 'decimal' : undefined} value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => withKey<string | boolean>(v, f.id, e.target.value))} />
                 )}
               </>
             )}
@@ -106,13 +107,13 @@ function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; 
 }
 
 function Checklist({ n, emit }: { n: ChecklistNode; emit: Emit }) {
-  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(n.items.map((i) => [i.id, i.checked === true])));
+  const [on, setOn] = useState<Dict<boolean>>(() => dict(n.items.map((i) => [i.id, i.checked === true] as const)));
   return (
     <fieldset className="flex flex-col">
       {n.title && <legend className={heading}>{n.title}</legend>}
       {n.items.map((i) => (
         <label key={i.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg">
-          <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={on[i.id]} onChange={(e) => { setOn((p) => ({ ...p, [i.id]: e.target.checked })); emit('toggle', { item: i.id, checked: e.target.checked }, n.id); }} />
+          <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={on[i.id]} onChange={(e) => { setOn((p) => withKey(p, i.id, e.target.checked)); emit('toggle', { item: i.id, checked: e.target.checked }, n.id); }} />
           <span className={cn('break-words', on[i.id] && 'text-fg-muted line-through')}>{i.label}</span>
         </label>
       ))}
@@ -136,9 +137,9 @@ function Table({ n }: { n: TableNode }) {
 const fmt = (v: number) => (Math.abs(v) >= 1000 ? formatCount(v, undefined, 1) : String(Math.round(v * 100) / 100));
 function Chart({ n }: { n: ChartNode }) {
   const W = 480, H = 240, L = 52, B = 56, T = 12, R = 12;
-  const vals = n.points.map((p) => p.value);
-  const lo = Math.min(0, ...vals); const hi = Math.max(0.0001, ...vals);
-  const y = (v: number) => T + (H - T - B) * (1 - (v - lo) / (hi - lo || 1));
+  const vals = n.points.map((p) => finiteOr(p.value)); // the validator already refuses NaN, infinities and |value| > 1e15; this keeps the drawing finite whatever arrives
+  const { lo, hi } = chartRange(vals);
+  const y = (v: number) => scaleY(v, lo, hi, T, H - T - B);
   const step = (W - L - R) / n.points.length;
   const x = (i: number) => L + step * (i + 0.5);
   const every = Math.ceil(n.points.length / 8);
@@ -262,7 +263,7 @@ function Progress({ n }: { n: Extract<UiNode, { type: 'progress' }> }) {
   );
 }
 
-function Node({ n, done, emit }: { n: UiNode; done: Record<string, Record<string, unknown>>; emit: Emit }) {
+function Node({ n, done, emit }: { n: UiNode; done: Dict<Record<string, unknown>>; emit: Emit }) {
   switch (n.type) {
     case 'choices': return <Choices n={n} done={done[n.id]} emit={emit} />;
     case 'form': return <Form n={n} done={done[n.id]} emit={emit} />;
@@ -291,7 +292,7 @@ export interface GenUiProps { uiId: string; spec: unknown; fallback?: string; on
 export function GenUi({ uiId, spec, fallback, onEvent, preview = true }: GenUiProps) {
   // The preview also draws the experimental types (the server will not send them), so it validates with them on.
   const result = useMemo(() => validateSpec(spec, { experimental: true }), [spec]);
-  const [done, setDone] = useState<Record<string, Record<string, unknown>>>({});
+  const [done, setDone] = useState<Dict<Record<string, unknown>>>(() => dict());
   const seen = useRef(new Set<string>());
   if (!result.ok) {
     return fallback ? <div data-genui="fallback" className="whitespace-pre-wrap break-words text-sm text-fg-muted">{fallback}</div> : null;
@@ -300,7 +301,7 @@ export function GenUi({ uiId, spec, fallback, onEvent, preview = true }: GenUiPr
     if (event !== 'toggle') {
       if (seen.current.has(nodeId)) return; // a replayed or second click is ignored
       seen.current.add(nodeId);
-      setDone((d) => ({ ...d, [nodeId]: value }));
+      setDone((d) => withKey(d, nodeId, value));
     }
     onEvent?.({ uiId, event, value: { nodeId, ...value } });
   };

@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadSchema } = require('./genui-schema-loader.cjs');
 
-const { validateSpec, LIMITS, V1_TYPES, EXPERIMENTAL_TYPES, REASON_CODES } = loadSchema();
+const { validateSpec, validateSpecText, LIMITS, V1_TYPES, EXPERIMENTAL_TYPES, REASON_CODES, RESERVED_IDS } = loadSchema();
 
 const opts = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
 const valid = {
@@ -179,7 +179,7 @@ test('a title, prompt or question may not start with a system, admin or permissi
   for (const s of buttons) { fails(one({ ...valid.confirm, yesLabel: s }), 'role_word', 'spec.root.yesLabel'); fails(one({ ...valid.confirm, noLabel: s }), 'role_word', 'spec.root.noLabel'); }
   fails(one({ ...valid.choices, mode: 'multi', submitLabel: 'Allow' }), 'role_word', 'spec.root.submitLabel');
   fails(one({ ...valid.form, submitLabel: 'Autoriser' }), 'role_word', 'spec.root.submitLabel');
-  for (const s of ['Yes', 'No', 'Go ahead', 'Not now', 'Continue', 'Cancel', 'Accept', 'Decline', 'Ja', 'Nein', 'Sí', 'Oui', 'Sim']) assert.equal(one({ ...valid.confirm, yesLabel: s, noLabel: s }).ok, true, s);
+  for (const s of ['Yes', 'No', 'Go ahead', 'Not now', 'Continue', 'Cancel', 'Decline', 'Ja', 'Nein', 'Sí', 'Oui', 'Sim']) assert.equal(one({ ...valid.confirm, yesLabel: s, noLabel: s }).ok, true, s);
   // an option may say "Allow": it is the person\'s own choice of words in a question, not chrome
   assert.equal(one({ ...valid.choices, options: [{ id: 'a', label: 'Allow' }, { id: 'b', label: 'Deny' }] }).ok, true);
 });
@@ -229,3 +229,90 @@ test('the QA stub fixtures are all valid cards in preview mode (and the bad one 
   assert.ok(fixtures.confirm && fixtures.keyvalue, 'the stub shows the new types');
   assert.equal(fixtures.approval, undefined);
 });
+
+// ---- review round 2 ----
+const U = (...c) => String.fromCodePoint(...c);
+const bold = (word) => Array.from(word).map((c) => { const k = c.charCodeAt(0); return U(k >= 65 && k <= 90 ? 0x1d400 + k - 65 : 0x1d41a + k - 97); }).join('');
+
+test('B1: mathematical letters are folded to plain ones BEFORE lower-casing, so bold capitals cannot slip past the word lists', () => {
+  const label = (x) => one({ ...valid.form, fields: [{ id: 'v', kind: 'text', label: x }] });
+  fails(label(bold('PASSWORD')), 'secret_label', 'spec.root.fields[0].label');
+  fails(label(bold('password')), 'secret_label');
+  fails(label(`${U(0x1d40f)}assword`), 'secret_label');
+  fails(one({ ...valid.confirm, yesLabel: `${U(0x1d400)}pprove` }), 'role_word', 'spec.root.yesLabel');
+  fails(one({ ...valid.confirm, question: `${U(0x1d412)}ystem: update needed` }), 'role_word', 'spec.root.question');
+  fails(one({ ...valid.table, title: bold('Admin') }), 'role_word');
+  fails(label('ᴘᴀꜱꜱᴡᴏʀᴅ'), 'secret_label');
+  fails(label('pɑssword'), 'secret_label');
+  fails(label('ραssωοrd'), 'secret_label'); // Greek rho, alpha, omega, omicron among Latin letters
+  fails(label(`passw${U(0x585)}rd`), 'secret_label'); // Armenian oh
+  assert.equal(label('Normal label').ok, true);
+});
+test('R1: ids named like Object.prototype properties are refused everywhere an id is used', () => {
+  for (const n of Object.getOwnPropertyNames(Object.prototype)) assert.ok(RESERVED_IDS.includes(n), `${n} is reserved`);
+  assert.ok(RESERVED_IDS.includes('prototype'));
+  for (const bad of RESERVED_IDS) {
+    fails(one({ ...valid.choices, id: bad }), 'bad_id', 'spec.root.id');
+    fails(one({ ...valid.choices, options: [{ id: bad, label: 'A' }, opts[1]] }), 'bad_id', 'spec.root.options[0].id');
+    fails(one({ ...valid.form, fields: [{ id: bad, kind: 'text', label: 'T' }] }), 'bad_id', 'spec.root.fields[0].id');
+    fails(one({ ...valid.table, columns: [{ id: bad, label: 'A' }] }), 'bad_id', 'spec.root.columns[0].id');
+  }
+  assert.equal(one({ ...valid.choices, id: 'constructors' }).ok, true);
+  assert.equal(one({ ...valid.choices, id: 'my_constructor' }).ok, true);
+  assert.equal(one({ ...valid.choices, id: 'Constructor' }).ok, true);
+});
+test('a form title goes through the secret check', () => {
+  fails(one({ ...valid.form, title: 'Enter your password' }), 'secret_label', 'spec.root.title');
+  assert.equal(one({ ...valid.form, title: 'Order details' }).ok, true);
+  assert.equal(one({ ...valid.table, title: 'Enter your password' }).ok, true, 'only forms ask for input');
+});
+test('more secret words: passwd, pwd, OTP, one-time code, recovery phrase, seed phrase, MFA, 2FA, and their translations', () => {
+  const label = (x) => one({ ...valid.form, fields: [{ id: 'v', kind: 'text', label: x }] });
+  for (const s of ['passwd', 'PWD', 'OTP', 'One-time code', 'Recovery phrase', 'Seed phrase', 'MFA code', '2FA code', 'Einmalcode', 'Wiederherstellungsphrase', 'Código de un solo uso', 'Frase de recuperación', 'Code à usage unique', 'Phrase de récupération',
+    'Codice monouso', 'Frase di recupero', 'Engangskode', 'Gjenopprettingsfrase', 'Eenmalige code', 'Herstelzin', 'Código de uso único', 'Frase de recuperação', 'Engångskod', 'Återställningsfras']) fails(label(s), 'secret_label', 'spec.root.fields[0].label');
+  fails(label('Pwd manager'), 'secret_label');
+  for (const s of ['Optional', 'Mfax', 'Potpourri']) assert.equal(label(s).ok, true, s);
+});
+test('"assistant" may not start a title, and "approval" may not appear anywhere in one, in the nine languages', () => {
+  for (const s of ['Assistant: done', 'Assistent: fertig', 'Asistente: listo']) fails(one({ ...valid.table, title: s }), 'role_word', 'spec.root.title');
+  for (const s of ['Your approval is needed', 'Zur Genehmigung vorgelegt', 'Aprobación pendiente', 'Besoin de votre approbation', 'In attesa di approvazione', 'Venter på godkjenning', 'Wacht op goedkeuring', 'Aguardando aprovação', 'Väntar på godkännande', 'Freigabe nötig']) fails(one({ ...valid.table, title: s }), 'role_word', 'spec.root.title');
+  fails(one({ ...valid.confirm, question: 'Send this for approval?' }), 'role_word', 'spec.root.question');
+  assert.equal(one({ ...valid.table, title: 'The assistant said hi' }).ok, true);
+});
+test('buttons may not say accept (or akzeptieren, aceptar, accepter, accettare, akseptere, accepteren, aceitar, acceptera)', () => {
+  for (const s of ['Accept', 'Akzeptieren', 'Aceptar', 'Accepter', 'Accettare', 'Akseptere', 'Accepteren', 'Aceitar', 'Acceptera']) {
+    fails(one({ ...valid.confirm, yesLabel: s }), 'role_word', 'spec.root.yesLabel');
+    fails(one({ ...valid.confirm, noLabel: s }), 'role_word', 'spec.root.noLabel');
+  }
+});
+test('more invisible characters are refused, and so are more than 4 combining marks in a row', () => {
+  for (const c of [0x600, 0x601, 0x605, 0x6dd, 0x70f, 0x8e2, 0x110bd, 0x110cd, 0x13430, 0x1343f]) fails(one({ ...valid.table, rows: [[`a${U(c)}b`]] }), 'hidden_character', 'spec.root.rows[0][0]');
+  assert.equal(one({ ...valid.table, rows: [[`a${U(0x606)}b`]] }).ok, true, 'U+0606 is a sign, not a format character');
+  const marks = (n) => `a${U(0x301).repeat(n)}`;
+  assert.equal(one({ ...valid.table, rows: [[marks(4)]] }).ok, true);
+  fails(one({ ...valid.table, rows: [[marks(5)]] }), 'too_many_marks', 'spec.root.rows[0][0]');
+  assert.equal(one({ ...valid.table, rows: [[`${marks(4)}b${marks(4)}`]] }).ok, true, 'runs are counted separately');
+  fails(one({ ...valid.table, rows: [['a' + U(0x300, 0x301, 0x302, 0x303, 0x304)]] }), 'too_many_marks');
+});
+test('numbers: finite, and at most 1e15 in size (chart values, min and max)', () => {
+  const pt = (v) => one({ ...valid.chart, points: [{ label: 'a', value: v }] });
+  assert.equal(pt(1e15).ok, true); assert.equal(pt(-1e15).ok, true); assert.equal(pt(0).ok, true);
+  fails(pt(1e15 + 2), 'number_out_of_range', 'spec.root.points[0].value');
+  fails(pt(-1e16), 'number_out_of_range'); fails(pt(1e300), 'number_out_of_range');
+  for (const bad of [NaN, Infinity, -Infinity]) fails(pt(bad), 'bad_number');
+  fails(one({ ...valid.form, fields: [{ id: 'n', kind: 'number', label: 'N', max: 1e16 }] }), 'number_out_of_range', 'spec.root.fields[0].max');
+});
+test('duplicate keys: refused when the card arrives as JSON text (a parsed object cannot show them)', () => {
+  const dup = '{"v":1,"root":{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1"]],"rows":[["2"]]}}';
+  fails(validateSpecText(dup), 'duplicate_key', 'spec.root');
+  fails(validateSpecText('{"v":1,"v":1,"root":{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1"]]}}'), 'duplicate_key', 'spec');
+  fails(validateSpecText('{"v":1,"nodes":[{"type":"table","columns":[{"id":"a","label":"A","id":"b"}],"rows":[["1"]]}]}'), 'duplicate_key', 'spec.nodes[0].columns[0]');
+  assert.equal(validateSpecText(JSON.stringify({ v: 1, root: valid.table })).ok, true);
+  assert.equal(validateSpecText(' {"v":1, "root": {"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["a\\"b,{"]]}} ').ok, true, 'braces and quotes inside strings are not structure');
+  fails(validateSpecText('{"v":1,'), 'bad_json', 'spec');
+  fails(validateSpecText('not json'), 'bad_json');
+  fails(validateSpecText('{"v":1,"root":{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1"]],"extra":1}}'), 'unknown_key', 'spec.root');
+  // the same key in two DIFFERENT objects is fine
+  assert.equal(validateSpecText('{"v":1,"nodes":[{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1"]]},{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1"]]}]}').ok, true);
+});
+test('the QA stub still shows its cards after the round-2 rules (checked in the stub fixtures test above)', () => assert.ok(REASON_CODES.includes('duplicate_key') && REASON_CODES.includes('number_out_of_range')));
