@@ -16,7 +16,7 @@ export function RouteWhy({ decision, noteShownBelow = false }: { decision: Routi
   if (!facts) return null;
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="group/why flex min-h-8 items-center gap-1 text-xs text-fg-subtle hover:text-fg-muted">
+      <CollapsibleTrigger className="group/why flex min-h-8 phone:min-h-touch items-center gap-1 text-xs text-fg-subtle hover:text-fg-muted">
         <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/why:rotate-90" />
         {facts.label}
       </CollapsibleTrigger>
