@@ -85,7 +85,7 @@ function Summary({ stats, failed, series, budgetGib, intervals }: { stats: Stats
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Tile label={t('engine.live.health')}>
-        {stats ? <span className="flex items-center gap-2 text-base font-medium"><StatusDot state={stats.up ? 'running' : 'disconnected'} />{stats.up ? t('engine.live.up') : t('engine.live.down')}</span> : missing}
+        {stats ? <span className="flex items-center gap-2 text-base font-medium"><span aria-hidden className="flex"><StatusDot state={stats.up ? 'running' : 'disconnected'} /></span>{stats.up ? t('engine.live.up') : t('engine.live.down')}</span> : missing}
       </Tile>
       <Tile label={t('engine.live.speed')}>
         <span className="text-xl">{!stats ? missing : stats.tokPerSec != null ? tok(stats.tokPerSec) : stats.up ? <span className="text-base font-medium text-fg-muted">{t('engine.tel.idle')}</span> : empty}</span>
@@ -144,17 +144,17 @@ function MachineCard({ card, bar }: { card: LiveCard; bar: MemoryBar | null }) {
       <CardHeader>
         <CardTitle>{name}</CardTitle>
         <span className="flex items-center gap-1.5 text-xs text-fg-muted">
-          <StatusDot state={HEALTH_DOT[card.health]} />
+          <span aria-hidden className="flex"><StatusDot state={HEALTH_DOT[card.health]} /></span>
           {card.health === 'unknown' ? <NotMeasured /> : t(HEALTH_KEY[card.health])}
         </span>
       </CardHeader>
-      <section aria-label={t('engine.live.mem.title')} className="flex flex-col gap-1.5">
+      <section className="flex flex-col gap-1.5">
         <h3 className="text-xs font-medium text-fg-muted">{t('engine.live.mem.title')}</h3>
         {card.builtIn
           ? (bar ? <MemoryBarView bar={bar} machine={name} /> : <p className="text-xs text-fg-muted"><NotMeasured /></p>)
           : <p className="text-xs text-fg-muted">{t('engine.live.mem.none')}</p>}
       </section>
-      <section aria-label={t('engine.models')} className="flex flex-col gap-1.5">
+      <section className="flex flex-col gap-1.5">
         <h3 className="text-xs font-medium text-fg-muted">{t('engine.models')}</h3>
         {card.entries.length === 0 ? <p className="text-xs text-fg-muted">{t('engine.live.noModels')}</p> : (
           <ul className="flex flex-col gap-1.5">
