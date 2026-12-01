@@ -42,6 +42,13 @@
   --field-hover: color-mix(in oklab, var(--text) 11%, transparent);
   --shadow-raised: 0 2px 8px #0000001f;
   --shadow-overlay: 0 4px 12px #00000066, 0 16px 40px #00000080;
+  /* Engine Live bars (stacked memory segments): tones of the accent over the card, never an outline. Each must stay 3:1 against the bar's track
+     and the card it sits on (checked on the Live screen for every theme); the words next to a bar name each segment, colour alone is never the key. They resolve on the root, so a preset's accent and true black's
+     surface carry through without a block of their own. */
+  --seg-model: color-mix(in oklab, var(--accent) 100%, var(--surface));
+  --seg-kv: color-mix(in oklab, var(--accent) 92%, var(--surface));
+  --seg-compute: color-mix(in oklab, var(--accent) 86%, var(--surface));
+  --seg-spill: color-mix(in oklab, var(--accent) 80%, var(--surface));
 }
 
 [data-theme="light"] {
@@ -68,6 +75,10 @@
   --field-hover: color-mix(in oklab, var(--text) 9%, transparent);
   --shadow-raised: 0 1px 4px #0000000f;
   --shadow-overlay: 0 4px 12px #0000001a, 0 16px 40px #0000001f;
+  --seg-model: color-mix(in oklab, var(--accent) 100%, var(--surface));
+  --seg-kv: color-mix(in oklab, var(--accent) 95%, var(--surface));
+  --seg-compute: color-mix(in oklab, var(--accent) 91%, var(--surface));
+  --seg-spill: color-mix(in oklab, var(--accent) 87%, var(--surface));
 }
 
 /* Curated presets. "burgundy" (the default) is the two blocks above. Contrast floors for every block
@@ -447,6 +458,10 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-overlay: var(--overlay);
+  --color-seg-model: var(--seg-model);
+  --color-seg-kv: var(--seg-kv);
+  --color-seg-compute: var(--seg-compute);
+  --color-seg-spill: var(--seg-spill);
 
   /* shadcn aliases, so generated primitives work unchanged */
   --color-background: var(--bg);
