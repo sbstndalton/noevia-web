@@ -145,5 +145,6 @@ export const NL_NL_AGENTS: Record<AgentsKey, string> = {
   "agents.harness.start": "Starten ↵",
   "agents.tools.stillPreparing": "De lijst met tools wordt nog voorbereid. Laad de pagina opnieuw om het nog eens te proberen.",
   "agents.console.noRunDetail": "Nog geen rungegevens voor deze sessie.",
+  "agents.console.noFiles": "Nog geen bestanden voor deze run.",
   "agents.console.pickSession": "Kies een sessie om de run te zien.",
 };

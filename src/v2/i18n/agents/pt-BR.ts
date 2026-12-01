@@ -145,5 +145,6 @@ export const PT_BR_AGENTS: Record<AgentsKey, string> = {
   "agents.harness.start": "Iniciar ↵",
   "agents.tools.stillPreparing": "A lista de ferramentas ainda está sendo preparada. Recarregue a página para tentar de novo.",
   "agents.console.noRunDetail": "Ainda não há detalhes de execução para esta sessão.",
+  "agents.console.noFiles": "Ainda não há arquivos para esta execução.",
   "agents.console.pickSession": "Escolha uma sessão para ver a execução.",
 };

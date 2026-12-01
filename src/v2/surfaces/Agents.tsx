@@ -1651,7 +1651,8 @@ export function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: Ag
   useEffect(() => { if (focus) setSession(focus); }, [focus]);
   const current = WORKSPACE.find((f) => f.path === file) ?? WORKSPACE[0];
   // Live runs can arrive after mount: fall back to the first live run instead of selecting nothing.
-  const sess = taskList.find((t) => t.id === session) ?? (tasks ? taskList.find((t) => !t.archived) : undefined);
+  // In live mode an archived match counts as missing (it has no Sessions row to highlight).
+  const sess = taskList.find((t) => t.id === session && !(tasks && t.archived)) ?? (tasks ? taskList.find((t) => !t.archived) : undefined);
   // The sample run tree, tool log and gate belong to one sample session only; never show them for other or live sessions.
   const hasRunDetail = !tasks && sess?.id === SAMPLE_RUN_TASK;
   const show = (p: typeof pane) => !isMobile || pane === p;
@@ -1713,7 +1714,7 @@ export function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: Ag
           <Pane title="Workspace" className={cn(isMobile ? 'flex-1' : 'w-80 shrink-0 border-l border-border')}>
             {tasks ? (
               // Live runs have no workspace file listing yet: never show the sample files (or their Download) for a real session.
-              <p data-testid="console-no-files" className="px-2 py-6 text-sm text-fg-subtle">{t('agents.console.noRunDetail')}</p>
+              <p data-testid="console-no-files" className="px-2 py-6 text-sm text-fg-subtle">{t('agents.console.noFiles')}</p>
             ) : (<>
             <ul aria-label="Workspace files" className="flex flex-col gap-0.5 pb-2">
               {WORKSPACE.map((f) => {

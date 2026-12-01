@@ -13,6 +13,10 @@ const LIVE = [
   { id: 'live-1', title: 'Live run one', channel: 'ops', state: 'running', elapsed: '1m', bucket: 'active' },
   { id: 'live-2', title: 'Live run two', channel: 'ops', state: 'queued', elapsed: 'queued', bucket: 'today' },
 ];
+const WITH_ARCHIVED = [
+  { id: 'live-old', title: 'Archived run', channel: 'ops', state: 'done', elapsed: '9m', bucket: 'today', archived: true },
+  ...LIVE,
+];
 
 async function consoleView(d, props) {
   const { ConsoleView } = await d.ssr('/src/v2/surfaces/Agents.tsx');
@@ -59,5 +63,23 @@ test('live runs that arrive after mount still select the first live run', async 
     await d.mount(d.React.createElement(ConsoleView, { focus: null, tasks: LIVE }));
     await d.settle(60);
     assert.equal(session(d, 'Live run one').getAttribute('aria-pressed'), 'true');
+  });
+});
+
+test('live mode: a focus id selects that live run and highlights its row', async () => {
+  await withDom(server, { role: 'admin' }, async (d) => {
+    await consoleView(d, { tasks: LIVE, focus: 'live-2' });
+    assert.equal(session(d, 'Live run two').getAttribute('aria-pressed'), 'true');
+    assert.equal(session(d, 'Live run one').getAttribute('aria-pressed'), 'false');
+  });
+});
+
+test('live mode: focusing an archived run falls back to the first non-archived live run, highlighted', async () => {
+  await withDom(server, { role: 'admin' }, async (d) => {
+    await consoleView(d, { tasks: WITH_ARCHIVED, focus: 'live-old' });
+    assert.equal(session(d, 'Archived run'), undefined, 'archived runs have no Sessions row');
+    assert.equal(session(d, 'Live run one').getAttribute('aria-pressed'), 'true');
+    assert.equal(session(d, 'Live run two').getAttribute('aria-pressed'), 'false');
+    assert.doesNotMatch(d.text(), /Archived run/, 'the archived title is not shown anywhere');
   });
 });
