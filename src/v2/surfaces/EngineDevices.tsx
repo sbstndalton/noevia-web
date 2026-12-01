@@ -29,7 +29,7 @@ function NotMeasured() {
 /** A bar that fills to `pct` (0 to 100). It is a meter with its numbers in words, so the drawing is never the only way to read it. */
 function Meter({ label, pct, valueText }: { label: string; pct: number; valueText: string }) {
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-valuetext={valueText} data-meter className="h-2.5 w-full overflow-hidden rounded-full bg-field">
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-valuetext={valueText} data-meter className="h-2.5 w-full overflow-hidden rounded-full bg-seg-track">
       <span className="block h-full rounded-full bg-seg-model" style={{ width: `${pct}%` }} />
     </div>
   );
