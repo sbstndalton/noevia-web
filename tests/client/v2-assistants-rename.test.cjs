@@ -78,6 +78,49 @@ test('an old hash pasted into an open tab moves to #/assistants/<id> in place, s
   });
 });
 
+// Regression: the first AppShell effect re-runs when the surface changes. From a surface other than chat, an old address reads as "chat" there and the
+// unknown-surface check used to send the tab to chat before the rename was applied. (Starting on #/chat hides it: the surface never changes.)
+// Whether the shell's own hashchange listener runs before React's re-render depends on listener order: React re-subscribes on every render, so a page that
+// has re-rendered since it mounted has the shell first (no bug), a freshly mounted one has React first and a browser runs React's queued re-render in between
+// (microtasks run between two listeners). jsdom runs all listeners in one go and does not say which order it is. This test pins the unlucky order: React's
+// listeners first, each followed by the re-render it queued, then the shell's.
+function withReactListenersFirst(w) {
+  const { flushSync } = require('react-dom');
+  const reactL = new Set();
+  const otherL = new Set();
+  const add = w.addEventListener.bind(w);
+  const remove = w.removeEventListener.bind(w);
+  add('hashchange', (e) => {
+    for (const fn of [...reactL]) { fn.call(w, e); flushSync(() => {}); }
+    for (const fn of [...otherL]) fn.call(w, e);
+  });
+  w.addEventListener = (type, fn, opts) => {
+    if (type !== 'hashchange' || typeof fn !== 'function') return add(type, fn, opts);
+    (/checkIfSnapshotChanged/.test(String(fn)) ? reactL : otherL).add(fn);
+  };
+  w.removeEventListener = (type, fn, opts) => { if (type !== 'hashchange') return remove(type, fn, opts); reactL.delete(fn); otherL.delete(fn); };
+}
+for (const [from, pasted, want] of [['#/spaces', `#/${OLD}/cw1`, '#/assistants/cw1'], ['#/spaces', `#/${OLD}`, '#/assistants'], ['#/diary', `#/${OLD}/cw1`, '#/assistants/cw1']]) {
+  test(`an old hash (${pasted}) pasted into a tab that is on ${from}, not chat, lands on ${want} with the history replaced`, async () => {
+    const world = makeWorld();
+    await withDom(server, { role: 'admin', hash: from, handler: world.handler }, async (d) => {
+      withReactListenersFirst(d.w);
+      await mountShell(d);
+      d.w.location.hash = pasted;
+      const afterPaste = d.w.history.length;
+      // Outside React's act() scope, as in a browser: inside it React holds every re-render back until the scope ends.
+      global.IS_REACT_ACT_ENVIRONMENT = false;
+      try { await new Promise((r) => setTimeout(r, 300)); } finally { global.IS_REACT_ACT_ENVIRONMENT = true; }
+      await d.settle(300);
+      assert.equal(d.w.location.hash, want, 'not replaced by #/chat');
+      assert.equal(d.w.history.length, afterPaste, 'the old address was replaced, not followed by a new entry');
+      assert.match(d.text(), /Writer/, 'the Assistants screen is shown');
+      assert.match(d.text(), /All assistants|Assistants/);
+      assert.doesNotMatch(d.text(), /not available on this Noevia/);
+    });
+  });
+}
+
 test('the rail search still finds Assistants by its old name', async () => {
   const { destinationHits } = await load('/src/v2/lib/rail-search.ts');
   assert.deepEqual(destinationHits(OLD, ['assistants'], []).filter((h) => h.kind === 'place').map((h) => h.id), ['assistants']);

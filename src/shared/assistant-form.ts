@@ -3,7 +3,7 @@
 //
 // The rule that an assistant's default Space is one of the Spaces it is granted (`spaceIds` / `spaceId`) follows
 // CopilotKit/OpenDots@46eaf96c9e3802adc972ceafd8f20f99bda34e70, src/client/WorkspaceDialog.tsx (MIT, Copyright (c) Atai Barkai;
-// adapted from there, see also AssistantSettings.tsx). The upstream notice follows.
+// adapted from there; the v2 form that uses it is src/v2/surfaces/AssistantForm.tsx). The upstream notice follows.
 //   The MIT License
 //   Copyright (c) Atai Barkai
 //   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
