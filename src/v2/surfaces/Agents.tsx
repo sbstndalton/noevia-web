@@ -1639,7 +1639,7 @@ function Pane({ title, aside, className, children }: { title: string; aside?: Re
 const SAMPLE_RUN_TASK = 't2';
 
 /** Operator Console: sessions · live subagent run tree · workspace files with previews. */
-function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask[] }) {
+export function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask[] }) {
   const t = useT();
   const taskList = tasks ?? TASKS;
   const isMobile = useIsMobile();
