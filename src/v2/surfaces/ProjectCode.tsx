@@ -148,7 +148,7 @@ export function CodeTab({ project, initial, canAct }: { project: Project; initia
         {noRepositories && <p role="status" className="text-sm text-fg-muted">{t('projects.code.noRepos')} <span className="text-xs text-fg-subtle">{t('projects.code.technical')} <code>CODE_REPOS</code></span></p>}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {!canAct && !noRepositories && <p className="text-sm"><span className="text-fg-muted">{t('projects.code.repository')}</span> {state.repositories.map((r) => r.id).join(', ')}</p>}
-        {!canAct && <p className="text-sm text-fg-muted">{t('projects.code.readOnly')}</p>}
+        {!canAct && <p className="text-sm text-fg-muted">{t('projects.code.onlyAdminActs')}</p>}
         {canAct && <>
         <label className="flex min-w-0 flex-col gap-1 text-sm">{t('projects.code.repository')}
           <select value={repository} disabled={noRepositories || running || !!busy} onChange={(e) => setRepository(e.target.value)} aria-label={t('projects.code.repository')} className={SELECT}>

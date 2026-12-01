@@ -133,8 +133,8 @@ test('the read-only line is translated in all nine locales, in plain words, not 
   const files = fs.readdirSync(dir).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts'); // en-US takes English from en-GB, key by key
   assert.equal(files.length, 9);
   for (const f of files) {
-    const m = /"projects\.code\.readOnly": "([^"]+)"/.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
-    assert.ok(m, `${f} has projects.code.readOnly`);
+    const m = /"projects\.code\.onlyAdminActs": "([^"]+)"/.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
+    assert.ok(m, `${f} has projects.code.onlyAdminActs`);
     if (f !== 'en-GB.ts') assert.notEqual(m[1], LINE, `${f} is translated`);
     else assert.equal(m[1], LINE);
     seen.add(m[1]);
