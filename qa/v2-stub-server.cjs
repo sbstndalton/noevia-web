@@ -13,6 +13,7 @@
 //   Project tabs (D8 to D11, synthetic; state in memory, QA project 'QA HomeLab'): QA_RESEARCH=1|off|fail|unavailable (deepResearch switch on / off / the research routes answer 500 / research cannot start; a started job runs 9 s: three questions, then a saved report file; stopping it offers a partial report; QA_FAIL_RESEARCH=1 makes a start answer 500); QA_BROWSER=1|off|noproxy|down (browserExecutor on / off / no network proxy set up / proxy not answering; a started task asks to submit a form after 3 s, then finishes 3 s after the answer); QA_SKILLS=1 also serves the skills list (a skill to review, one on, one with scripts, one that needs fixing; QA_SKILLS_CONFLICT=1 makes the first switch answer 409 with a changed file); QA_CODE=1 turns the code harness on and QA_PIPELINE=1 also adds a planned, audited task with its accept card (plan, audit, evidence, reviewer findings, merge offered); the harness's own start also works (POST /api/projects/proj-qa1/code).
 //   QA_SYNC=1 gives the QA project one linked folder (its sources/sync route counts calls: /api/qa-sync-count); QA_APPEARANCE=light|dark|system is the account's saved appearance (/api/profile/appearance); a message containing 'review-events' streams the routing, scope, remembered-route and first-word events.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
+//   Settings > Automatic roles: QA_ROLE_GONE=code,vision starts those roles on a model that is gone; QA_ROLE_MACHINE=smart starts them on a model another machine serves (a save naming it is refused 400); QA_FAILED_LOAD=1 adds an installed model whose last load failed (offered, saveable); POST /api/qa-roles {moveToMachine:{model,roles:['smart']}} moves a model to another machine while the page is open.
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
 'use strict';
 const http = require('node:http');
@@ -802,8 +803,16 @@ http.createServer(async (req, res) => {
       state.autoRoles = next; state.autoRolesPuts = (state.autoRolesPuts || 0) + 1;
       return json({ configured: true, roles: next });
     }
-    const missing = ROLE_IDS.filter((r) => state.autoRoles[r] && !served().includes(state.autoRoles[r]) && state.autoRoles[r] !== 'Synthetic-70B-Remote').map((r) => ({ role: r, model: state.autoRoles[r] }));
-    return json({ configured: true, roles: state.autoRoles, missing, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ROLE_IDS.some((r) => state.autoRoles[r] === 'Synthetic-70B-Remote') ? ROLE_IDS.filter((r) => state.autoRoles[r] === 'Synthetic-70B-Remote') : ['smart'] }] });
+    // POST /api/qa-roles {moveToMachine:{model, roles:['smart']}} takes a model off this engine and gives it to the 'Garage box' machine while a page is open (as a
+    // change elsewhere would), so a Save that still names it is refused 400 and the editor's refreshed view shows it as served by another machine.
+    const moved = state.rolesMoved || [];
+    const machineRoles = new Set([...moved.flatMap((m) => m.roles), ...ROLE_IDS.filter((r) => state.autoRoles[r] === 'Synthetic-70B-Remote')]);
+    const missing = ROLE_IDS.filter((r) => state.autoRoles[r] && !machineRoles.has(r) && !served().includes(state.autoRoles[r]) && state.autoRoles[r] !== 'Synthetic-70B-Remote').map((r) => ({ role: r, model: state.autoRoles[r] }));
+    return json({ configured: true, roles: state.autoRoles, missing, machineModels: [{ model: 'Synthetic-70B-Remote', machine: { id: 'qa-m1', name: 'Garage box' }, roles: ROLE_IDS.some((r) => state.autoRoles[r] === 'Synthetic-70B-Remote') ? ROLE_IDS.filter((r) => state.autoRoles[r] === 'Synthetic-70B-Remote') : ['smart'] }, ...moved.map((m) => ({ model: m.model, machine: { id: 'qa-m1', name: 'Garage box' }, roles: m.roles }))] });
+  }
+  if (p === '/api/qa-roles' && req.method === 'POST') {
+    if (b.moveToMachine) { state.models = state.models.filter((x) => x.name !== b.moveToMachine.model); (state.rolesMoved = state.rolesMoved || []).push(b.moveToMachine); }
+    return json({ ok: true });
   }
   if (p === '/api/routing-mode') return json({ enabled: true, mode: 'local', storedMode: 'local', whenSensitive: 'ask', allowed: ['local', 'hybrid', 'cloud'], admin: true });
   if (p === '/api/chat-framing/preferences') return json({ autoAccept: false, keepReasoningTraces: true });
