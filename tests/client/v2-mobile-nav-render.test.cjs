@@ -74,13 +74,19 @@ test('phone: the sidebar (hamburger) has no Chat, Agents, Diary or Engine entrie
   });
 });
 
+// The Settings dialog is its own lazy chunk: wait for it instead of a fixed pause, so a slow build box does not fail the test.
+async function until(d, check, what, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (check()) return; await d.settle(50); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+const searchBox = (d) => d.q('input[type="search"][aria-label="Search settings"]');
 async function openSettingsFromMore(d) {
   await phone(d);
   await d.click(barButton(d, 'More'));
   await d.click(d.byText('[role="dialog"] button', 'Settings'));
-  await d.settle(300);
+  await until(d, () => searchBox(d), 'the Settings search field');
 }
-const searchBox = (d) => d.q('input[type="search"][aria-label="Search settings"]');
 
 test('phone: a Settings search with no match says so and shows no stale page; reopening starts with an empty search', async () => {
   await withDom(server, { role: 'admin', hash: '#/chat', handler }, async (d) => {
@@ -105,7 +111,7 @@ test('phone: a Settings search with no match says so and shows no stale page; re
     await d.settle(200);
     await d.click(barButton(d, 'More'));
     await d.click(d.byText('[role="dialog"] button', 'Settings'));
-    await d.settle(300);
+    await until(d, () => searchBox(d), 'the Settings search field after reopening');
     assert.equal(searchBox(d).value, '', 'the search field is empty after reopening');
   });
 });
