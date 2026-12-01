@@ -98,7 +98,7 @@ function ModelRow({ model, roles, admin, open, onToggle, onChanged, onNotice }: 
   const meta = model.missingFile && model.sizeGB == null ? t('engine.st.notFound') : [gb(model.sizeGB), model.maxContext != null ? t('engine.row.context', { n: ctxLabel(model.maxContext) }) : null].filter(Boolean).join(' · ');
   const canHoldRole = !model.missingFile && !model.servedElsewhere && !model.sidecarProtected && !isSystemModel(model.name);
   return (
-    <li data-model={model.name} className={cn('rounded-lg bg-field', open && 'bg-field-hover')}>
+    <li data-model={model.name} className="rounded-lg bg-field">
       <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle}
         className="flex min-h-touch w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none transition-colors duration-fast hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring">
         <StatusDot state={dotFor(model)} />
