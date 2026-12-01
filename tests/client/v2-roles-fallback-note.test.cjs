@@ -316,7 +316,7 @@ test('a different coded 409 and the same code with another status are not this r
 // ── the strings ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('every new string is in all ten locale files with the same placeholders', () => {
-  const keys = ['chat.route.fallback.label', 'chat.route.fallback.modelGone', 'chat.route.fallback.other', 'chat.route.fallback.choose', 'chat.failure.rolesStale', 'chat.failure.rolesStaleUnnamed'];
+  const keys = ['chat.route.fallback.label', 'chat.route.fallback.modelGone', 'chat.route.fallback.general', 'chat.route.fallback.choose', 'chat.failure.rolesStale', 'chat.failure.rolesStaleUnnamed'];
   const dir = path.join(ROOT, 'src/v2/i18n/chat');
   const en = fs.readFileSync(path.join(dir, 'en-GB.ts'), 'utf8');
   const line = (src, k) => new RegExp(`^\\s*"${k.replace(/\./g, '\\.')}": "(.*)",$`, 'm').exec(src)?.[1];

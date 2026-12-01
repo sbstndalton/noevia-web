@@ -361,7 +361,7 @@ export const NL_NL_CHAT: Record<ChatKey, string> = {
   "chat.routing.decideError": "Je keuze kon niet worden verzonden. Probeer het opnieuw.",
   "chat.route.fallback.label": "Vervangen modellen",
   "chat.route.fallback.modelGone": "De rol {role} gebruikte {now} omdat {was} niet meer is geïnstalleerd.",
-  "chat.route.fallback.other": "De rol {role} gebruikte {now} in plaats van {was}.",
+  "chat.route.fallback.general": "De rol {role} gebruikte {now} in plaats van {was}.",
   "chat.route.fallback.choose": "Kies modellen",
   "chat.failure.rolesStale": "Auto kan niet antwoorden: {roles} gebruiken modellen die niet meer zijn geïnstalleerd.",
   "chat.failure.rolesStaleUnnamed": "Auto kan niet antwoorden: de opgeslagen modellen zijn niet meer geïnstalleerd.",

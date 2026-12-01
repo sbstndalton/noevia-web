@@ -14,7 +14,7 @@ const roleName = (role: RouteFallback['role']): string => t(`settings.engine.rol
 /** One replaced role as a sentence: "The Smart role used B because A is no longer installed." */
 export function fallbackSentence(f: RouteFallback): string {
   const params = { role: roleName(f.role), now: modelDisplayName(f.now), was: modelDisplayName(f.was) };
-  return f.why === 'model_gone' ? t('chat.route.fallback.modelGone', params) : t('chat.route.fallback.other', params);
+  return f.why === 'model_gone' ? t('chat.route.fallback.modelGone', params) : t('chat.route.fallback.general', params);
 }
 
 /** What a reply shows about its replaced roles: nothing for a reply without any, else one sentence per role. Never throws. */

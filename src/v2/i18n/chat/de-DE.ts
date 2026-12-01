@@ -361,7 +361,7 @@ export const DE_DE_CHAT: Record<ChatKey, string> = {
   "chat.routing.decideError": "Deine Wahl konnte nicht gesendet werden. Versuch es noch einmal.",
   "chat.route.fallback.label": "Ersetzte Modelle",
   "chat.route.fallback.modelGone": "Die Rolle „{role}“ hat {now} verwendet, weil {was} nicht mehr installiert ist.",
-  "chat.route.fallback.other": "Die Rolle „{role}“ hat {now} statt {was} verwendet.",
+  "chat.route.fallback.general": "Die Rolle „{role}“ hat {now} statt {was} verwendet.",
   "chat.route.fallback.choose": "Modelle wählen",
   "chat.failure.rolesStale": "Auto kann nicht antworten: {roles} verwenden Modelle, die nicht mehr installiert sind.",
   "chat.failure.rolesStaleUnnamed": "Auto kann nicht antworten: Die gespeicherten Modelle sind nicht mehr installiert.",

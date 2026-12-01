@@ -360,7 +360,7 @@ export const EN_GB_CHAT = {
   "chat.routing.decideError": "Could not send your choice. Try again.",
   "chat.route.fallback.label": "Replaced models",
   "chat.route.fallback.modelGone": "The {role} role used {now} because {was} is no longer installed.",
-  "chat.route.fallback.other": "The {role} role used {now} instead of {was}.",
+  "chat.route.fallback.general": "The {role} role used {now} instead of {was}.",
   "chat.route.fallback.choose": "Choose models",
   "chat.failure.rolesStale": "Auto can’t answer: {roles} use models that are no longer installed.",
   "chat.failure.rolesStaleUnnamed": "Auto can’t answer: its saved models are no longer installed.",
