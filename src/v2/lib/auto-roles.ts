@@ -1,7 +1,6 @@
 import type { AutoRoles } from '../../shared/api';
 import type { InstalledModel } from '../../shared/types';
 import { isChatGenerationModel } from '../../shared/model-kind';
-import { isSystemModel } from '../../shared/model-system';
 
 // The rules behind Settings > Models & routing > Automatic roles. Pure, so the whole-body save (the part that is easy to get
 // wrong) is tested without a screen. The server (noevia-rs auto_roles_routes.rs, `prepared`) rejects the WHOLE save when any role
