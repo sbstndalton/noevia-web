@@ -78,6 +78,25 @@ test('an old hash pasted into an open tab moves to #/assistants/<id> in place, s
   });
 });
 
+// Regression: the first AppShell effect re-runs when the surface changes. From a surface other than chat, an old address reads as "chat" there and the
+// unknown-surface check used to send the tab to chat before the rename was applied. (Starting on #/chat hides it: the surface never changes.)
+for (const [from, pasted, want] of [['#/spaces', `#/${OLD}/cw1`, '#/assistants/cw1'], ['#/spaces', `#/${OLD}`, '#/assistants'], ['#/diary', `#/${OLD}/cw1`, '#/assistants/cw1']]) {
+  test(`an old hash (${pasted}) pasted into a tab that is on ${from}, not chat, lands on ${want} with the history replaced`, async () => {
+    const world = makeWorld();
+    await withDom(server, { role: 'admin', hash: from, handler: world.handler }, async (d) => {
+      await mountShell(d);
+      d.w.location.hash = pasted;
+      const afterPaste = d.w.history.length;
+      await d.settle(300);
+      assert.equal(d.w.location.hash, want, 'not replaced by #/chat');
+      assert.equal(d.w.history.length, afterPaste, 'the old address was replaced, not followed by a new entry');
+      assert.match(d.text(), /Writer/, 'the Assistants screen is shown');
+      assert.match(d.text(), /All assistants|Assistants/);
+      assert.doesNotMatch(d.text(), /not available on this Noevia/);
+    });
+  });
+}
+
 test('the rail search still finds Assistants by its old name', async () => {
   const { destinationHits } = await load('/src/v2/lib/rail-search.ts');
   assert.deepEqual(destinationHits(OLD, ['assistants'], []).filter((h) => h.kind === 'place').map((h) => h.id), ['assistants']);
