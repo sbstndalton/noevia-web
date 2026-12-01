@@ -46,7 +46,8 @@ async function engine(d) {
   await d.mount(d.React.createElement(ShellContext.Provider, { value: shell }, d.React.createElement(EngineSurface)));
   await d.settle(120);
 }
-const pick = async (d, name) => { await d.click(d.qa('tbody tr').find((r) => r.textContent.includes(name))); await d.settle(); };
+// Each model is a row that opens to its controls (2026-12-01 redesign: no side card; the controls sit in the opened row).
+const pick = async (d, name) => { const b = d.q(`[data-model="${name}"] > button`); if (b.getAttribute('aria-expanded') !== 'true') await d.click(b); await d.settle(); };
 const open = async (d, name) => { await pick(d, name); await d.click(d.q(`button[aria-label="Delete ${name}"]`)); await d.settle(120); };
 const deleteCalls = (d) => d.requests.filter((r) => r.url === '/api/models/delete').length;
 const fast = async () => { (await server.ssrLoadModule('/src/v2/data/engine-admin.ts')).RELEASE_RETRY.waitMs = 5; };

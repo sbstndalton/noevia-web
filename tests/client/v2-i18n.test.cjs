@@ -545,8 +545,10 @@ const CONVERTED = [
   // These two files are reached by the always-loaded availability probe, so they do not register the `agents` words themselves (that would put them in the first-paint chunk): the Agents surface does.
   { file: 'data/agents-parse.ts', registeredBy: 'surfaces/Agents.tsx' }, { file: 'data/agents-api.ts', registeredBy: 'surfaces/Agents.tsx' },
   // The Engine sample tabs (downloads, auto-tune, usage with sample numbers) are the same kind of preview.
-  { file: 'surfaces/Engine.tsx', allow: ["The values below are sample numbers and overrides are not saved yet.", "Search Hugging Face or paste a GGUF link", "Search Hugging Face", "Start auto-tune", "Start an auto-tune run?", "Host MS02, both B50 GPUs. About 25 minutes. Chat on local models is paused while it runs.", "Start run", "Revert to last config", "Preview only: no run was started. Phase 2 wires this to the auto-tune script.", "Activity · last 20 weeks", "Usage over the last 20 weeks"] },
+  { file: 'surfaces/Engine.tsx', allow: ["Search Hugging Face or paste a GGUF link", "Search Hugging Face", "Start auto-tune", "Start an auto-tune run?", "Host MS02, both B50 GPUs. About 25 minutes. Chat on local models is paused while it runs.", "Start run", "Revert to last config", "Preview only: no run was started. Phase 2 wires this to the auto-tune script.", "Activity · last 20 weeks", "Usage over the last 20 weeks"] },
   { file: 'surfaces/EngineAdmin.tsx' }, { file: 'data/engine-api.ts' }, { file: 'data/engine-admin.ts' },
+  // Models & connections (2026-12-01): Get a model (the paste field) and Connections (cloud accounts, services, machines).
+  { file: 'surfaces/EngineGet.tsx' }, { file: 'surfaces/EngineConnections.tsx' },
   { file: 'surfaces/Spaces.tsx' }, { file: 'surfaces/SpacePageEditor.tsx' }, { file: 'surfaces/space-parts.tsx' }, { file: 'lib/spaces-model.ts' },
   { file: 'surfaces/Coworkers.tsx' }, { file: 'surfaces/CoworkerForm.tsx' }, { file: 'lib/coworkers-model.ts' },
   { file: 'data/open-approvals.ts' }, { file: 'genui/Renderer.tsx' },

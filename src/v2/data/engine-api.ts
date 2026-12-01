@@ -1,5 +1,7 @@
 import { apiFetch } from '../../shared/api';
 import { parseAutotune, type TuneStatus } from './autotune-parse';
+import { mm } from '../../shared/models/mm';
+import { repoChoices, sectionFor, type RepoChoice } from './hf-paste';
 import { t } from '../i18n';
 import '../i18n/engine';
 
@@ -40,4 +42,54 @@ export type { TuneStep, TuneStatus } from './autotune-parse';
 
 export async function fetchAutotuneStatus(model: string): Promise<TuneStatus> {
   return parseAutotune(await readJson(`/api/models/autotune?model=${encodeURIComponent(model)}`));
+}
+
+// ---------- Get a model: a pasted repository, its files, and starting the download ----------
+// The model service's own routes (the classic Download tab used them): `search/repo?repo=` lists a repository's files with their size,
+// quant and whether they fit this server; POST `downloads` queues one ({ repo, path } or { repo, shardBase } or { url, filename });
+// a finished GGUF becomes a model once `sections/<name>/safe-defaults` writes its settings and the engine re-reads them.
+
+export interface RepoPreview { repo: string; choices: RepoChoice[]; gated: boolean }
+
+/** A refusal from the model service: its HTTP status and stable code, never its words. */
+export class GetModelError extends Error {
+  constructor(readonly status: number, readonly code?: string) { super(`HTTP ${status}`); }
+}
+const mmFailure = (e: unknown) => new GetModelError((e as { status?: number })?.status ?? 0, (e as { code?: string })?.code);
+
+export async function fetchRepoPreview(repo: string): Promise<RepoPreview> {
+  let v: { repo?: unknown; groups?: unknown; gated?: unknown; error?: unknown };
+  try { v = await mm(`search/repo?repo=${encodeURIComponent(repo)}`); } catch (e) { throw mmFailure(e); }
+  // The service answers 200 with `error` when the hub refused (no such repository, private): that is not an empty repository.
+  if (typeof v.error === 'string' && v.error) throw new GetModelError(404, 'repoUnavailable');
+  return { repo: typeof v.repo === 'string' && v.repo ? v.repo : repo, choices: repoChoices(v.groups), gated: typeof v.gated === 'string' ? !!v.gated : v.gated === true };
+}
+
+/** Queue a download. Resolves with what the service queued (a vision projector may come along). */
+export async function startDownload(body: Record<string, unknown>): Promise<string[]> {
+  try {
+    const v = await mm<{ queued?: unknown }>('downloads', { body: { ...body, target: '' } });
+    return Array.isArray(v.queued) ? v.queued.filter((q): q is string => typeof q === 'string') : [];
+  } catch (e) { throw mmFailure(e); }
+}
+
+/** Where downloads go and how much room is left there (null: the service did not say). */
+export async function fetchFreeSpace(): Promise<number | null> {
+  try {
+    const v = await mm<{ modelsDir?: { disk?: { free?: unknown } | null } }>('overview');
+    const free = v.modelsDir?.disk?.free;
+    return typeof free === 'number' && Number.isFinite(free) ? free : null;
+  } catch { return null; }
+}
+
+export type SetUpResult = 'ready' | 'afterUnload' | 'savedNoReload' | 'exists' | 'failed';
+/** Give a finished download safe starting settings once, then have the engine re-read its model list without unloading anything. */
+export async function setUpDownloaded(filename: string): Promise<SetUpResult> {
+  try { await mm(`sections/${encodeURIComponent(sectionFor(filename))}/safe-defaults`, { body: {} }); }
+  catch (e) { return (e as { status?: number })?.status === 409 ? 'exists' : 'failed'; }
+  try {
+    const r = await apiFetch('/api/models/presets/reload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unload: false }) });
+    if (r.status === 409) return 'afterUnload';
+    return r.ok ? 'ready' : 'savedNoReload';
+  } catch { return 'savedNoReload'; }
 }

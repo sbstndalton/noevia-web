@@ -26,6 +26,7 @@ import '../i18n/common';
 // server labels with a stable code reads as a fixed sentence below, everything else goes through plainError's fallback.
 
 export type Notice = { ok: boolean; text: string };
+type DeleteHow = 'cache' | 'file' | 'notFound' | 'unknown' | 'checking' | 'other';
 
 /** A refusal in plain words: the codes classic words, then plainError's fixed fallback. */
 export function modelErrorText(e: unknown, fallback: string, name: string): string {
@@ -87,7 +88,7 @@ export function ModelAdminControls({ model, onChanged, onNotice }: { model: Inst
       {isSleeping(model) && <p className="text-xs text-fg-subtle">{t('engine.ctl.asleep')}</p>}
       {system && <p className="text-xs text-fg-subtle">{t('engine.ctl.system')}</p>}
       {protectedModel && <p className="text-xs text-fg-subtle">{t('engine.ctl.protected')}</p>}
-      {missing && <p className="text-xs text-warning">{t('engine.ctl.missing')}</p>}
+      {missing && <p className="text-xs text-fg-muted">{t('engine.nf.rowNote')}</p>}
       {inUse && (
         <div role="group" aria-label={t('engine.ctl.busyAria', { name: model.name })} className="flex flex-col gap-2 rounded-lg border border-warning p-3">
           <p role="status" className="text-xs text-fg-muted">{inUse.canForce ? t('engine.ctl.busyForce', { name: model.name }) : t('engine.ctl.busyNoForce', { name: model.name })}</p>
@@ -127,6 +128,7 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   useEffect(() => {
     if (kind !== 'normal') return;
     let on = true;
+    setScan({ state: 'loading' });
     fetchModelFiles().then((files) => { if (on) setScan({ state: 'ready', file: fileForModel(files, model.name) }); }).catch(() => { if (on) setScan({ state: 'failed' }); });
     return () => { on = false; };
   }, [kind, model.name]);
@@ -150,11 +152,20 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   const checking = (kind === 'normal' && scan.state === 'loading') || (kind !== 'inuse' && held.state === 'loading');
   const roles = held.state === 'ready' ? held.roles : [];
   // A folder-configured model is deleted file by file, so its saved settings are a separate choice; any other is deleted by name and the server removes both.
-  const folderPath = !!file && (model.canDelete === false || model.source === 'preset');
+  const folderModel = model.canDelete === false || model.source === 'preset';
+  const folderPath = !!file && folderModel;
+  // What Delete really does on the server (noevia-rs delete_model.rs and the engine's DELETE /models): a folder model's file goes through
+  // the model manager's file delete, which needs the folder scan to name the file; a downloaded (cache) model's files go through the
+  // engine; a folder model whose file the scan does not name cannot be deleted from here at all (the engine refuses non-cache models).
+  const how: DeleteHow = kind !== 'normal' ? 'other'
+    : !folderModel ? 'cache'
+    : scan.state === 'loading' ? 'checking'
+    : scan.state === 'failed' ? 'unknown'
+    : folderPath ? 'file' : 'notFound';
 
   const confirm = async () => {
     const asked: DeleteKind = kind;
-    if ((asked === 'inuse' && !releasing) || busy) return;
+    if ((asked === 'inuse' && !releasing) || busy || how === 'notFound' || how === 'unknown') return;
     setBusy(true); setError('');
     // Both the first try and a retry go the way a normal delete does.
     const attempt = () => deleteModel(model, asked === 'inuse' ? 'normal' : asked, file, removeSettings);
@@ -167,7 +178,7 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
         else throw e;
       }
       const cleared = out.rolesCleared?.length ? ` ${t.plural('engine.del.cleared', out.rolesCleared.length, { roles: formatList(out.rolesCleared.map(roleLabel)) })}` : '';
-      onDone({ ok: true, text: `${t('engine.del.done', { name: model.name })}${out.settingsCleanupFailed ? ` ${t('engine.del.settingsFailed')}` : ''}${cleared}` });
+      onDone({ ok: true, text: `${asked === 'missing' ? t('engine.del2.removedListOnly', { name: model.name }) : t('engine.del.done', { name: model.name })}${out.settingsCleanupFailed ? ` ${t('engine.del.settingsFailed')}` : ''}${cleared}` });
     } catch (e) {
       const id = (e as { errorId?: string })?.errorId;
       // A refusal that changes what the confirm should say moves to that confirm, as in classic.
@@ -177,19 +188,24 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
     } finally { if (live.current) { setBusy(false); setWaiting(false); } }
   };
 
-  const title = kind === 'missing' ? t('engine.del.removeTitle', { name: model.name }) : kind === 'inuse' && !releasing ? t('engine.del.inUseTitle', { name: model.name }) : t('engine.del.title', { name: model.name });
-  const what = file ? (file.projector ? t('engine.del.whatFileVision', { file: file.name }) : t('engine.del.whatFile', { file: file.name })) : t('engine.del.whatFiles');
+  const sizeName = freed ? t('engine.del2.titleSized', { name: model.name, size: freed }) : t('engine.del.title', { name: model.name });
+  const title = kind === 'missing' ? t('engine.del.removeTitle', { name: model.name }) : kind === 'inuse' && !releasing ? t('engine.del.inUseTitle', { name: model.name }) : sizeName;
+  const what = file ? (file.projector ? t('engine.del.whatFileVision', { file: file.name }) : t('engine.del.whatFile', { file: file.name })) : t('engine.del2.whatDownloaded');
+  const canConfirm = (kind !== 'inuse' || releasing) && how !== 'notFound' && how !== 'unknown';
   return (
     <AlertDialog open onOpenChange={(o) => { if (!o && (!busy || waiting)) onClose(); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            {kind === 'missing' && t('engine.del.missing')}
+            {kind === 'missing' && t('engine.del2.missing', { name: model.name })}
             {kind === 'system' && t('engine.del.system')}
             {kind === 'inuse' && !releasing && t('engine.del.inUse')}
             {kind === 'inuse' && releasing && t('engine.del.releasing')}
-            {kind === 'normal' && (freed ? t('engine.del.normalFreed', { what, size: freed, name: model.name }) : t('engine.del.normal', { what, name: model.name }))}
+            {kind === 'normal' && (how === 'file' || how === 'cache') && (freed ? t('engine.del2.normalFreed', { what, size: freed, name: model.name }) : t('engine.del2.normal', { what, name: model.name }))}
+            {kind === 'normal' && how === 'checking' && t('engine.del2.checking')}
+            {kind === 'normal' && how === 'notFound' && t('engine.del2.notFound', { name: model.name })}
+            {kind === 'normal' && how === 'unknown' && t('engine.del2.unknown')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {kind === 'normal' && file && folderPath && file.sections.length > 0 && (
@@ -198,7 +214,6 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
             <span className="min-w-0 break-words">{t('engine.del.alsoSettings', { sections: file.sections.join(', ') })}</span>
           </label>
         )}
-        {kind === 'normal' && scan.state === 'failed' && <p className="text-xs text-fg-subtle">{t('engine.del.scanFailed')}</p>}
         {kind !== 'inuse' && roles.length > 0 && (
           <p role="note" className="rounded-md border border-warning px-3 py-2 text-sm text-warning">
             {t.plural('engine.del.roles', roles.length, { name: model.name, roles: formatList(roles) })}
@@ -208,8 +223,8 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
         {waiting && <p role="status" className="text-sm text-fg-muted">{t('engine.del.waiting')}</p>}
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy && !waiting}>{kind === 'inuse' && !releasing ? t('engine.ctl.close') : waiting ? t('engine.del.stopWaiting') : t('engine.del.keepIt')}</AlertDialogCancel>
-          {(kind !== 'inuse' || releasing) && (
+          <AlertDialogCancel disabled={busy && !waiting}>{(kind === 'inuse' && !releasing) || !canConfirm ? t('engine.ctl.close') : waiting ? t('engine.del.stopWaiting') : t('engine.del.keepIt')}</AlertDialogCancel>
+          {canConfirm && (
             <AlertDialogAction
               className={buttonVariants({ variant: 'destructive' })}
               disabled={busy || checking}
@@ -224,9 +239,11 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   );
 }
 
-// ---------- Clean up missing files ----------
+// ---------- Entries whose file the app cannot find ----------
 
-/** The models the list still shows although their file is gone, and the button that removes those entries. */
+/** Removes the list entries (and saved settings) of models whose file the app cannot find. Names every entry it removes and says that no
+ *  file is touched: a file the app cannot see may still be on disk, in a folder it does not scan. The server refuses when the model folder
+ *  looks unavailable. Administrators only (the parent decides). */
 export function CleanUpMissing({ models, onChanged, onNotice }: { models: InstalledModel[]; onChanged: () => void; onNotice: (n: Notice) => void }) {
   const t = useT();
   const leftover = models.filter((x) => x.missingFile === true);
@@ -240,31 +257,30 @@ export function CleanUpMissing({ models, onChanged, onNotice }: { models: Instal
       const r = await pruneMissing();
       setOpen(false);
       if (r.removed.length) {
-        onNotice({ ok: true, text: `${t.plural('engine.clean.removed', r.removed.length)}${r.kept.length ? ` ${t.plural('engine.clean.kept', r.kept.length)}` : ''}` });
+        onNotice({ ok: true, text: `${t.plural('engine.nf.removed', r.removed.length)}${r.kept.length ? ` ${t.plural('engine.clean.kept', r.kept.length)}` : ''}` });
         notifyModelsChanged(); onChanged();
       } else onNotice({ ok: false, text: t('engine.clean.nothing') });
     } catch (e) {
       setError((e as { code?: string })?.code === 'scanUntrusted' ? t('engine.clean.untrusted') : plainError(e, t('engine.clean.failed')));
     } finally { setBusy(false); }
   };
-  const names = leftover.map((x) => x.name).join(', ');
   return (
-    <div role="status" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warning px-3 py-2 text-sm">
-      <span className="min-w-0 flex-1 basis-56 break-words text-fg-muted">{t.plural('engine.clean', leftover.length, { names })}</span>
-      <Button size="sm" variant="secondary" onClick={() => { setError(''); setOpen(true); }}>{t('engine.clean.button')}</Button>
-      {error && !open && <span role="alert" className="basis-full text-xs text-danger">{error}</span>}
+    <div className="flex min-w-0 flex-col gap-2">
+      <Button size="sm" variant="ghost" className="self-start text-fg-muted" onClick={() => { setError(''); setOpen(true); }}>{t.plural('engine.nf.button', leftover.length)}</Button>
+      {error && !open && <span role="alert" className="text-xs text-danger">{error}</span>}
       <AlertDialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t.plural('engine.clean.title', leftover.length)}</AlertDialogTitle>
-            <AlertDialogDescription className="break-words">
-              {t('engine.clean.body', { names })}
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t.plural('engine.nf.title', leftover.length)}</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">{t('engine.nf.body')}</AlertDialogDescription>
           </AlertDialogHeader>
+          <ul aria-label={t('engine.nf.listAria')} className="max-h-48 overflow-y-auto rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs text-fg-muted">
+            {leftover.map((m) => <li key={m.name} className="break-all py-0.5">{m.name}</li>)}
+          </ul>
           {error && <p role="alert" className="text-xs text-danger">{error}</p>}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t('engine.clean.keepThem')}</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} disabled={busy} onClick={(e) => { e.preventDefault(); void run(); }}>{busy ? t('engine.clean.removing') : t('engine.clean.removeEntries')}</AlertDialogAction>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} disabled={busy} onClick={(e) => { e.preventDefault(); void run(); }}>{busy ? t('engine.clean.removing') : t('engine.nf.confirm')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
