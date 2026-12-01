@@ -289,7 +289,7 @@ export function CleanUpMissing({ models, onChanged, onNotice }: { models: Instal
             <AlertDialogTitle>{t.plural('engine.nf.title', leftover.length)}</AlertDialogTitle>
             <AlertDialogDescription className="break-words">{t('engine.nf.body')}</AlertDialogDescription>
           </AlertDialogHeader>
-          <ul aria-label={t('engine.nf.listAria')} className="max-h-48 overflow-y-auto rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs text-fg-muted">
+          <ul aria-label={t('engine.nf.listAria')} className="max-h-48 overflow-y-auto rounded-md bg-surface px-3 py-2 font-mono text-xs text-fg-muted">
             {leftover.map((m) => <li key={m.name} className="break-all py-0.5">{m.name}</li>)}
           </ul>
           {error && <p role="alert" className="text-xs text-danger">{error}</p>}
