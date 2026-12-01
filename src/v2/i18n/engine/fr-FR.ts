@@ -433,6 +433,6 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.reranker": "Reclasseur",
   "engine.live.chip.decision": "Décision",
   "engine.live.chip.system": "System one",
-  "engine.live.srUp": "Le moteur est en marche. Vitesse de réponse : {speed}.",
+  "engine.live.srUp": "Le moteur est en marche.",
   "engine.live.srDown": "Le moteur est à l’arrêt.",
 };

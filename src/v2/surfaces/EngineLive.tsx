@@ -32,8 +32,6 @@ const SPARK_MINUTES = 5;
 const SPARK_WINDOW_MS = SPARK_MINUTES * 60_000;
 /** Two readings further apart than this many polls (a failed read, a hidden tab) are not joined by a line. */
 const SPARK_GAP_POLLS = 2.5;
-/** What a screen reader hears of the live numbers changes at most this often. */
-const ANNOUNCE_MS = 10_000;
 
 const CHIP_KEY = {
   fast: 'engine.role.fast', smart: 'engine.role.smart', code: 'engine.role.code', creative: 'engine.role.creative', vision: 'engine.role.vision',
@@ -48,21 +46,18 @@ function NotMeasured() {
   return <span title={t('engine.live.notMeasuredTip')} className="text-fg-muted">{t('engine.live.notMeasured')}</span>;
 }
 
-/** The most recent `value`, changing at most every `ms` (a live region that spoke on every poll would never stop). The caller throttles what the
- *  announcement says (a small key) and words it at render time, so a language arriving late still reads right. */
-function useThrottled(value: string, ms: number): string {
-  const [shown, setShown] = useState(value);
-  const last = useRef(0);
-  const latest = useRef(value);
-  latest.current = value;
+/** What a screen reader is told about the engine: nothing until its state CHANGES (running to stopped or back), then that change, and the same words stay
+ *  until the next change. A live region that spoke on every poll would never stop; the numbers on screen change often and are read on request. The
+ *  first reading is not a change (the page already shows it). The caller words the announcement at render time, so a language arriving late reads right. */
+function useStateChange(up: boolean | null): 'up' | 'down' | '' {
+  const [said, setSaid] = useState<'up' | 'down' | ''>('');
+  const seen = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!value) return undefined; // nothing to say yet must not use up the first announcement's turn
-    const wait = last.current + ms - Date.now();
-    if (wait <= 0) { last.current = Date.now(); setShown(value); return undefined; }
-    const timer = window.setTimeout(() => { last.current = Date.now(); setShown(latest.current); }, wait);
-    return () => window.clearTimeout(timer);
-  }, [value, ms]);
-  return shown;
+    if (up == null) return;
+    if (seen.current != null && seen.current !== up) setSaid(up ? 'up' : 'down');
+    seen.current = up;
+  }, [up]);
+  return said;
 }
 
 function Tile({ label, children }: { label: string; children: React.ReactNode }) {
@@ -227,10 +222,8 @@ export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTER
 
   const failedStats = stats.error !== '' && !reading;
   const machinesFailed = isAdmin && machines.error !== '' && !view;
-  // What a screen reader hears: the state and the speed rounded to a whole number, changing at most every ANNOUNCE_MS. Worded here, after the throttle.
-  const stateKey = useThrottled(reading ? `${reading.up ? 'up' : 'down'}|${reading.tokPerSec != null ? Math.round(reading.tokPerSec) : ''}` : '', ANNOUNCE_MS);
-  const [stateUp, stateTok] = stateKey.split('|');
-  const announced = !stateKey ? '' : stateUp === 'up' ? t('engine.live.srUp', { speed: stateTok ? t('engine.tune.tokS', { n: formatFixed(Number(stateTok), 0) }) : t('engine.tel.idle') }) : t('engine.live.srDown');
+  const change = useStateChange(reading ? reading.up : null);
+  const announced = change === 'up' ? t('engine.live.srUp') : change === 'down' ? t('engine.live.srDown') : '';
 
   return (
     <div role="region" aria-label={t('engine.live.regionAria')} data-engine-live className="flex flex-col gap-4">

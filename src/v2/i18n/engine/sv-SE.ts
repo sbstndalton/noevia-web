@@ -433,6 +433,6 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.reranker": "Omrankare",
   "engine.live.chip.decision": "Beslut",
   "engine.live.chip.system": "System one",
-  "engine.live.srUp": "Motorn är igång. Svarshastighet: {speed}.",
+  "engine.live.srUp": "Motorn är igång.",
   "engine.live.srDown": "Motorn är inte igång.",
 };

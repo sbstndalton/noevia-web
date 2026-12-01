@@ -433,6 +433,6 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.reranker": "Reranker",
   "engine.live.chip.decision": "Beslissing",
   "engine.live.chip.system": "System one",
-  "engine.live.srUp": "De engine is actief. Antwoordsnelheid: {speed}.",
+  "engine.live.srUp": "De engine is actief.",
   "engine.live.srDown": "De engine is niet actief.",
 };

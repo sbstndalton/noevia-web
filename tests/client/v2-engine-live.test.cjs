@@ -375,10 +375,44 @@ test('a live region announces the engine state politely, bars and lines are imag
     assert.ok(region.getAttribute('aria-label'));
     const status = region.querySelector('[role="status"][aria-live="polite"]');
     assert.ok(status && status.className.includes('sr-only'), 'visually hidden polite region');
-    assert.match(status.textContent, /The engine is running\. Reply speed: 41 tok\/s\./);
+    assert.equal(status.textContent, '', 'the first reading is not a change: nothing is announced for it');
     for (const img of region.querySelectorAll('[role="img"]')) assert.ok(img.getAttribute('aria-label'), 'every image-role element has a text equivalent');
     assert.ok(region.querySelectorAll('h2, h3').length >= 3, 'headings for the screen-reader outline');
     assert.equal(region.querySelectorAll('button, a, input, select').length, 0, 'read only: nothing to press');
+  });
+});
+
+test('a screen reader hears the engine only when it goes up or down, never on an ordinary poll (R4)', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    const { clearRequestCache } = await d.ssr('/src/shared/request-cache.ts');
+    clearRequestCache();
+    const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
+    await d.mount(d.React.createElement(EngineLive, { isAdmin: true, models: st.models, intervals: { stats: 25, machines: 600_000, slow: 600_000 } }));
+    const region = () => d.q('[data-engine-live] [role="status"][aria-live="polite"].sr-only');
+    // Count every change to the region's words or markup.
+    let changes = 0;
+    const watch = new d.w.MutationObserver((list) => { changes += list.length; });
+    watch.observe(region(), { childList: true, characterData: true, subtree: true, attributes: true });
+    // Many polls that find the engine running, with the speed changing every time: nothing is said.
+    for (let i = 0; i < 10; i++) { st.stats = { ...STATS, tokensPerSecond: 30 + i }; await d.settle(30); }
+    assert.ok(d.requests.filter((r) => r.url === '/api/stats').length >= 6, 'polled several times');
+    assert.match(d.text(), /3\d(\.\d)? tok\/s/, 'the speed on screen did change');
+    assert.equal(changes, 0, 'the live region was not touched by ordinary polls');
+    assert.equal(region().textContent, '');
+    // The engine goes down: one announcement; more polls that find it still down add nothing.
+    st.stats = { ...STATS, up: false, tokensPerSecond: null };
+    for (let i = 0; i < 6; i++) await d.settle(30);
+    assert.equal(region().textContent, 'The engine is not running.');
+    const afterDown = changes;
+    assert.ok(afterDown >= 1);
+    for (let i = 0; i < 6; i++) await d.settle(30);
+    assert.equal(changes, afterDown, 'still down: nothing more is said');
+    // And back up.
+    st.stats = STATS;
+    for (let i = 0; i < 6; i++) await d.settle(30);
+    assert.equal(region().textContent, 'The engine is running.');
+    watch.disconnect();
   });
 });
 

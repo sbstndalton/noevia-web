@@ -432,7 +432,7 @@ export const EN_GB_ENGINE = {
   "engine.live.chip.reranker": "Reranker",
   "engine.live.chip.decision": "Decision",
   "engine.live.chip.system": "System one",
-  "engine.live.srUp": "The engine is running. Reply speed: {speed}.",
+  "engine.live.srUp": "The engine is running.",
   "engine.live.srDown": "The engine is not running.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

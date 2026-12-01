@@ -433,6 +433,6 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.reranker": "Omrangerer",
   "engine.live.chip.decision": "Beslutning",
   "engine.live.chip.system": "System one",
-  "engine.live.srUp": "Motoren kjører. Svarhastighet: {speed}.",
+  "engine.live.srUp": "Motoren kjører.",
   "engine.live.srDown": "Motoren kjører ikke.",
 };

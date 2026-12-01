@@ -433,6 +433,6 @@ export const IT_IT_ENGINE: Record<EngineKey, string> = {
   "engine.live.chip.reranker": "Riordinatore",
   "engine.live.chip.decision": "Decisione",
   "engine.live.chip.system": "System one",
-  "engine.live.srUp": "Il motore è in esecuzione. Velocità di risposta: {speed}.",
+  "engine.live.srUp": "Il motore è in esecuzione.",
   "engine.live.srDown": "Il motore non è in esecuzione.",
 };
