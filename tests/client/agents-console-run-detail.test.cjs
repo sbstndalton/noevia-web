@@ -6,11 +6,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const src = fs.readFileSync(path.join(__dirname, '../../src/v2/surfaces/Agents.tsx'), 'utf8');
-const consoleView = src.slice(src.indexOf('function ConsoleView'), src.indexOf('function ConsoleView') + 6000);
+const start = src.indexOf('function ConsoleView');
+const consoleView = src.slice(start, src.indexOf('\nfunction ', start + 1) > 0 ? src.indexOf('\nfunction ', start + 1) : undefined);
 
 test('the sample run tree is tied to its own sample session', () => {
   assert.match(src, /const SAMPLE_RUN_TASK = 't2';/);
-  assert.match(consoleView, /const hasRunDetail = !tasks && session === SAMPLE_RUN_TASK;/);
+  assert.match(consoleView, /const hasRunDetail = !tasks && sess\?\.id === SAMPLE_RUN_TASK;/);
 });
 
 test('the run tree, tool log and gate render only when the session has run detail', () => {
@@ -25,4 +26,9 @@ test('the run tree, tool log and gate render only when the session has run detai
 
 test('sample mode opens on the session that has the sample run; live mode on the first live run', () => {
   assert.match(consoleView, /useState\(focus \?\? \(tasks \? taskList\[0\]\?\.id : SAMPLE_RUN_TASK\) \?\? SAMPLE_RUN_TASK\)/);
+});
+
+test('live runs that arrive after mount still select the first live run', () => {
+  assert.match(consoleView, /taskList\.find\(\(t\) => t\.id === session\) \?\? \(tasks \? taskList\.find\(\(t\) => !t\.archived\) : undefined\)/);
+  assert.match(consoleView, /aria-pressed=\{sess\?\.id === t\.id\}/);
 });

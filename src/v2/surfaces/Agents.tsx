@@ -1616,9 +1616,10 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
   const [pane, setPane] = useState<'sessions' | 'run' | 'files'>('run');
   useEffect(() => { if (focus) setSession(focus); }, [focus]);
   const current = WORKSPACE.find((f) => f.path === file) ?? WORKSPACE[0];
-  const sess = taskList.find((t) => t.id === session);
+  // Live runs can arrive after mount: fall back to the first live run instead of selecting nothing.
+  const sess = taskList.find((t) => t.id === session) ?? (tasks ? taskList.find((t) => !t.archived) : undefined);
   // The sample run tree, tool log and gate belong to one sample session only; never show them for other or live sessions.
-  const hasRunDetail = !tasks && session === SAMPLE_RUN_TASK;
+  const hasRunDetail = !tasks && sess?.id === SAMPLE_RUN_TASK;
   const show = (p: typeof pane) => !isMobile || pane === p;
 
   return (
@@ -1634,7 +1635,7 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
             <ul className="flex flex-col gap-0.5">
               {taskList.filter((t) => !t.archived).map((t) => (
                 <li key={t.id}>
-                  <button type="button" aria-pressed={session === t.id} onClick={() => { setSession(t.id); if (isMobile) setPane('run'); }} className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover', session === t.id && 'bg-selected')}>
+                  <button type="button" aria-pressed={sess?.id === t.id} onClick={() => { setSession(t.id); if (isMobile) setPane('run'); }} className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover', sess?.id === t.id && 'bg-selected')}>
                     <TaskDot state={t.state} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">{t.title}</span>
