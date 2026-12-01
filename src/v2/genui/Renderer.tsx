@@ -4,7 +4,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
-import { validateSpec, type ApprovalNode, type ChartNode, type ChecklistNode, type ChoicesNode, type DiagramNode, type FormNode, type UiEvent, type UiNode, type UiSpec } from './schema';
+import { LIMITS, validateSpec, type ChartNode, type ChecklistNode, type ChoicesNode, type ConfirmNode, type DiagramNode, type FormNode, type KeyValueNode, type TableNode, type UiEvent, type UiNode, type UiSpec } from './schema';
 import { t } from '../i18n';
 import { formatCount } from '../i18n/format';
 import '../i18n/chat';
@@ -88,8 +88,10 @@ function Form({ n, done, emit }: { n: FormNode; done?: Record<string, unknown>; 
                     <option value="">{t('chat.genui.select')}</option>
                     {f.options!.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                   </select>
+                ) : f.kind === 'longtext' ? (
+                  <textarea {...common} rows={4} autoComplete="off" maxLength={f.maxLength ?? LIMITS.longtextLength} placeholder={f.placeholder} className="min-h-24 w-full rounded-md bg-field px-3 py-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus-visible:ring-2 focus-visible:ring-brand" value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.value }))} />
                 ) : (
-                  <Input {...common} className="h-11" type="text" inputMode={f.kind === 'number' ? 'decimal' : undefined} value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.value }))} />
+                  <Input {...common} className="h-11" type={f.kind === 'date' ? 'date' : 'text'} autoComplete="off" maxLength={f.kind === 'text' ? (f.maxLength ?? LIMITS.textLength) : undefined} placeholder={f.placeholder} inputMode={f.kind === 'number' ? 'decimal' : undefined} value={String(shown[f.id] ?? '')} onChange={(e) => setVals((v) => ({ ...v, [f.id]: e.target.value }))} />
                 )}
               </>
             )}
@@ -118,13 +120,14 @@ function Checklist({ n, emit }: { n: ChecklistNode; emit: Emit }) {
   );
 }
 
-function Table({ n }: { n: Extract<UiNode, { type: 'table' }> }) {
+const alignClass = { left: 'text-left', right: 'text-right', center: 'text-center' } as const;
+function Table({ n }: { n: TableNode }) {
   return (
     <div className="max-w-full overflow-x-auto rounded-md bg-field" tabIndex={0} role="region" aria-label={n.title || t('chat.genui.table')}>
       <table className="w-full border-collapse text-left text-sm">
         {n.title && <caption className="px-3 py-2 text-left text-sm font-medium text-fg">{n.title}</caption>}
-        <thead className="bg-elevated text-fg-muted"><tr>{n.columns.map((c) => <th key={c.id} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">{c.label}</th>)}</tr></thead>
-        <tbody>{n.rows.map((r, i) => <tr key={i} className="border-t border-border">{r.map((c, j) => <td key={j} className="px-3 py-2 align-top text-fg">{c}</td>)}</tr>)}</tbody>
+        <thead className="bg-elevated text-fg-muted"><tr>{n.columns.map((c) => <th key={c.id} scope="col" className={cn('whitespace-nowrap px-3 py-2 font-medium', alignClass[c.align ?? 'left'])}>{c.label}</th>)}</tr></thead>
+        <tbody>{n.rows.map((r, i) => <tr key={i} className="border-t border-border">{r.map((c, j) => <td key={j} className={cn('px-3 py-2 align-top text-fg', alignClass[n.columns[j].align ?? 'left'])}>{c}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
@@ -201,21 +204,43 @@ function Code({ title, text, diff }: { title?: string; text: string; diff?: bool
   );
 }
 
-function Approval({ n, done, emit }: { n: ApprovalNode; done?: Record<string, unknown>; emit: Emit }) {
-  const decision = done?.decision as string | undefined;
+// A question in the chat. It is NOT a tool approval: neutral tone, two plain buttons, a fixed header and footer the
+// model cannot change, and no link to /api/tool-approvals. Answering grants nothing (plan §6).
+function Confirm({ n, done, emit }: { n: ConfirmNode; done?: Record<string, unknown>; emit: Emit }) {
+  const qid = useId();
+  const answer = done?.answer as 'yes' | 'no' | undefined;
+  const yes = n.yesLabel || t('chat.genui.yes');
+  const no = n.noLabel || t('chat.genui.no');
   return (
-    <section aria-label={n.title} className="flex flex-col gap-3">
-      <h3 className={cn(heading, 'mb-0')}>{n.title}</h3>
-      <dl className="grid grid-cols-label-value gap-x-4 gap-y-1 text-sm">
-        {n.rows.map((r, i) => <div key={i} className="contents"><dt className="text-fg-muted">{r.key}</dt><dd className="m-0 break-words text-fg">{r.value}</dd></div>)}
-      </dl>
-      {decision ? <p role="status" className={cn('flex items-center gap-1.5 text-sm', decision === 'approve' ? 'text-success' : 'text-danger')}>{decision === 'approve' ? <Check className="size-4" /> : <X className="size-4" />}{decision === 'approve' ? t('chat.genui.approved') : t('chat.genui.rejected')}</p> : (
+    <section data-testid="genui-confirm" aria-labelledby={qid} className="flex flex-col gap-3 rounded-md bg-elevated p-3">
+      <p className="m-0 text-xs font-medium text-fg-muted">{t('chat.genui.confirmHeader')}</p>
+      <p id={qid} className="m-0 break-words text-sm font-medium text-fg">{n.question}</p>
+      {n.rows && <Pairs rows={n.rows} />}
+      {answer ? <p role="status" className="m-0 text-sm text-fg-muted">{t('chat.genui.answered', { answer: answer === 'yes' ? yes : no })}</p> : (
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" onClick={() => emit('approve', { decision: 'approve' }, n.id)}>{n.approveLabel || t('chat.genui.approve')}</Button>
-          <Button size="lg" variant="outline" onClick={() => emit('reject', { decision: 'reject' }, n.id)}>{n.rejectLabel || t('chat.genui.reject')}</Button>
+          <Button size="lg" variant="secondary" onClick={() => emit('confirm', { answer: 'yes' }, n.id)}>{yes}</Button>
+          <Button size="lg" variant="secondary" onClick={() => emit('confirm', { answer: 'no' }, n.id)}>{no}</Button>
         </div>
       )}
+      <p className="m-0 text-xs text-fg-muted">{t('chat.genui.confirmFooter')}</p>
     </section>
+  );
+}
+
+function Pairs({ rows }: { rows: { key: string; value: string }[] }) {
+  return (
+    <dl className="m-0 grid grid-cols-label-value gap-x-4 gap-y-1 text-sm">
+      {rows.map((r, i) => <div key={i} className="contents"><dt className="break-words text-fg-muted">{r.key}</dt><dd className="m-0 break-words text-fg">{r.value}</dd></div>)}
+    </dl>
+  );
+}
+
+function KeyValue({ n }: { n: KeyValueNode }) {
+  return (
+    <div>
+      {n.title && <h3 className={heading}>{n.title}</h3>}
+      <Pairs rows={n.rows} />
+    </div>
   );
 }
 
@@ -247,7 +272,8 @@ function Node({ n, done, emit }: { n: UiNode; done: Record<string, Record<string
     case 'diagram': return <Diagram n={n} />;
     case 'code': return <Code title={n.title} text={n.text} />;
     case 'diff': return <Code title={n.title} text={n.text} diff />;
-    case 'approval': return <Approval n={n} done={done[n.id]} emit={emit} />;
+    case 'confirm': return <Confirm n={n} done={done[n.id]} emit={emit} />;
+    case 'keyvalue': return <KeyValue n={n} />;
     case 'progress': return <Progress n={n} />;
     case 'explainer': return (
       <div className="flex flex-col gap-2">
@@ -263,7 +289,8 @@ export interface GenUiProps { uiId: string; spec: unknown; fallback?: string; on
 
 /** A `ui` message part. An invalid spec renders the plain-text fallback instead (never throws). */
 export function GenUi({ uiId, spec, fallback, onEvent, preview = true }: GenUiProps) {
-  const result = useMemo(() => validateSpec(spec), [spec]);
+  // The preview also draws the experimental types (the server will not send them), so it validates with them on.
+  const result = useMemo(() => validateSpec(spec, { experimental: true }), [spec]);
   const [done, setDone] = useState<Record<string, Record<string, unknown>>>({});
   const seen = useRef(new Set<string>());
   if (!result.ok) {
