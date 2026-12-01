@@ -359,4 +359,10 @@ export const SV_SE_CHAT: Record<ChatKey, string> = {
   "chat.model.effortLoadError": "Ansträngningen kunde inte läsas in. Stäng och öppna igen för att försöka igen.",
   "chat.approval.sendFailed": "Beslutet kunde inte skickas",
   "chat.routing.decideError": "Ditt val kunde inte skickas. Försök igen.",
+  "chat.route.fallback.label": "Ersatta modeller",
+  "chat.route.fallback.modelGone": "Rollen {role} använde {now} eftersom {was} inte längre är installerad.",
+  "chat.route.fallback.general": "Rollen {role} använde {now} i stället för {was}.",
+  "chat.route.fallback.choose": "Välj modeller",
+  "chat.failure.rolesStale": "Auto kan inte svara: {roles} använder modeller som inte längre är installerade.",
+  "chat.failure.rolesStaleUnnamed": "Auto kan inte svara: de sparade modellerna är inte längre installerade.",
 };
