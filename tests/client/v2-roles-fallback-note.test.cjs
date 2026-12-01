@@ -150,16 +150,16 @@ test('the same list inside routingDecision shows the note and the route "why" pa
 });
 
 test('a "Why" panel shown without the note under its reply still says the replaced role; with the note shown below it leaves the sentence out', async () => {
-  await withDom(server, { hash: '#/chat/c1', handler: world({ events: [] }) }, async (d) => {
-    const { RouteWhy } = await d.ssr('/src/v2/components/RouteWhy.tsx');
-    const decision = { ...DECISION, fallbacks: [FB] };
-    await d.mount(d.React.createElement(RouteWhy, { decision }));
-    await d.click(d.qa('button').find((b) => /^Why Smart\?$/.test(b.textContent.trim())));
-    assert.equal(d.qa('li').filter((li) => SENTENCE.test(li.textContent)).length, 1, 'no note below: the panel keeps the sentence');
-    await d.mount(d.React.createElement(RouteWhy, { decision, noteShownBelow: true }));
-    await d.click(d.qa('button').find((b) => /^Why Smart\?$/.test(b.textContent.trim())));
-    assert.equal(d.qa('li').filter((li) => SENTENCE.test(li.textContent)).length, 0, 'note shown below: the panel leaves it out');
-  });
+  const decision = { ...DECISION, fallbacks: [FB] };
+  for (const [props, want, why] of [[{}, 1, 'no note below: the panel keeps the sentence'], [{ noteShownBelow: true }, 0, 'note shown below: the panel leaves it out']]) {
+    await withDom(server, { hash: '#/chat/c1', handler: world({ events: [] }) }, async (d) => {
+      const { RouteWhy } = await d.ssr('/src/v2/components/RouteWhy.tsx');
+      await d.mount(d.React.createElement(RouteWhy, { decision, ...props }));
+      await d.click(d.qa('button').find((b) => /^Why Smart\?$/.test(b.textContent.trim())));
+      assert.ok(d.qa('p').some((p) => /scored|chose|picked|Smart/i.test(p.textContent)), 'the panel is open');
+      assert.equal(d.qa('li').filter((li) => SENTENCE.test(li.textContent)).length, want, why);
+    });
+  }
 });
 
 test('the note is saved with the reply and shows again when the chat is opened later (a turn with no decision keeps it too)', async () => {
