@@ -35,3 +35,7 @@ test('the Settings dialog has a search field and a title row above its tab strip
 test('the Agents tab row scrolls rather than running off a narrow screen', () => {
   assert.match(agents, /<TabsList className="max-w-full overflow-x-auto">/);
 });
+
+test('searching settings jumps the content to the first match', () => {
+  assert.match(settings, /if \(matches\.length && !matches\.includes\(cat\)\) setCat\(matches\[0\]\)/);
+});

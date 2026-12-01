@@ -439,7 +439,13 @@ export function SettingsDialog({
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setQuery(next);
+                // Jump to the first match so the content always matches the list.
+                const matches = CATEGORIES.filter((c) => c.toLowerCase().includes(next.trim().toLowerCase()));
+                if (matches.length && !matches.includes(cat)) setCat(matches[0]);
+              }}
               placeholder="Search settings"
               aria-label="Search settings"
               className="h-row rounded-md border border-border bg-field px-2 text-sm text-fg outline-none placeholder:text-fg-subtle"
