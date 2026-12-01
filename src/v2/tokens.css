@@ -54,6 +54,15 @@
   --seg-model: color-mix(in oklab, var(--accent) 10%, color-mix(in oklab, var(--text) 47.5%, var(--surface)));
   --seg-kv: var(--text);
   --seg-track: var(--field);
+  /* Engine Live layer strip: devices 1 and 2 use the two tones above (the only pair that can be 3:1 apart on a dark or a light card); devices 3 to 6 are
+     a hue each (blue, green, amber, violet), the same in every preset so that no accent can give two devices one hue, light enough on dark cards and dark
+     enough on light ones to be 3:1 from the card and the track. Hue and a mark cut into each cell tell the devices apart: no set of six tones can all be 3:1
+     from each other. These are what src/v2/lib/seg-tones.ts works out for the default palette; tests/client/v2-engine-layer-tones.test.cjs measures them on
+     every preset (dark, light, true black) and Theme Studio sets its own inline. */
+  --seg-dev-3: #7cbdff;
+  --seg-dev-4: #85cc87;
+  --seg-dev-5: #dbb155;
+  --seg-dev-6: #d99ee7;
 }
 
 [data-theme="light"] {
@@ -82,6 +91,10 @@
   --shadow-overlay: 0 4px 12px #0000001a, 0 16px 40px #0000001f;
   --seg-model: color-mix(in oklab, var(--accent) 10%, var(--text));
   --seg-kv: color-mix(in oklab, var(--accent) 10%, color-mix(in oklab, var(--text) 52.5%, var(--surface)));
+  --seg-dev-3: #0e5794;
+  --seg-dev-4: #1e6626;
+  --seg-dev-5: #6d5000;
+  --seg-dev-6: #723c7e;
 }
 
 /* Curated presets. "burgundy" (the default) is the two blocks above. Contrast floors for every block
@@ -464,6 +477,10 @@
   --color-seg-model: var(--seg-model);
   --color-seg-kv: var(--seg-kv);
   --color-seg-track: var(--seg-track);
+  --color-seg-dev-3: var(--seg-dev-3);
+  --color-seg-dev-4: var(--seg-dev-4);
+  --color-seg-dev-5: var(--seg-dev-5);
+  --color-seg-dev-6: var(--seg-dev-6);
 
   /* shadcn aliases, so generated primitives work unchanged */
   --color-background: var(--bg);
