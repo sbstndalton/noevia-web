@@ -819,10 +819,11 @@ http.createServer(async (req, res) => {
     // another machine serves (this engine does not list it: a save naming it is refused 400, like the server). QA_FAILED_LOAD=1 adds an installed model whose last
     // load failed (the server still lists and accepts it: only a missing file drops a model).
     const ROLE_IDS = ['fast', 'smart', 'code', 'creative', 'vision'];
-    // The names this engine lists: only a missing file drops a model. The system, sidecar and embedding models are listed but refused for every role with
+    // The names this engine lists: only a missing file drops a model. The system and embedding models are listed but refused for every role with
     // 400 "needs a chat model" (a second check, after the unknown-model one).
     const served = () => state.models.filter((x) => !x.missingFile).map((x) => x.name);
-    const notChat = (name) => { const x = state.models.find((m) => m.name === name); return !!x && (x.system === true || !!x.sidecarProtected || (x.labels || []).some((l) => /^(embedding|rerank)/i.test(l))); };
+    // The server's rule exactly (noevia-rs model_kind.rs `is_chat_generation_model`): the system model, the embed/rerank name pattern, or an embedding/reranking label; sidecarProtected does not decide it.
+    const notChat = (name) => { const x = state.models.find((m) => m.name === name); return !!x && (x.system === true || /embed|rerank/i.test(x.name) || (x.labels || []).some((l) => /^(embedding|embeddings|rerank|reranking|reranker)$/i.test(l))); };
     if (!state.autoRoles) {
       state.autoRoles = { fast: 'Synthetic-Flash', smart: 'Synthetic-27B' };
       for (const r of String(process.env.QA_ROLE_GONE || '').split(',').map((x) => x.trim()).filter((x) => ROLE_IDS.includes(x))) state.autoRoles[r] = `Synthetic-Retired-${r}`;
