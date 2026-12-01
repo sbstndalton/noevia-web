@@ -110,12 +110,13 @@ test('the specific offenders go through the primitives or carry their own phone 
   assert.match(chips, /const remove = 'phone:tap /);
   assert.equal((chips.match(/data-tap="own"/g) || []).length, 3);
   assert.match(chips, /phone:gap-y-5/);
+  assert.match(chips, /phone:mb-1/);
   assert.match(read('components/AttachmentChips.tsx'), /size="chip"/);
   assert.match(read('components/AttachmentChips.tsx'), /phone:gap-y-5/);
 });
 
 test('phone: is used for nothing but bigger hit areas (and the spacing that keeps them apart)', () => {
-  const ALLOWED = new Set(['phone:min-h-touch', 'phone:min-w-touch', 'phone:tap', 'phone:gap-y-5']);
+  const ALLOWED = new Set(['phone:min-h-touch', 'phone:min-w-touch', 'phone:tap', 'phone:gap-y-5', 'phone:mb-1']);
   const bad = [];
   for (const file of walk(V2)) {
     const src = fs.readFileSync(file, 'utf8');

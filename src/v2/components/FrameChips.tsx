@@ -30,7 +30,7 @@ export function FrameChips({ draft, projects, onAction, onAccept }: {
   return (
     <section aria-label={t('chat.frame.aria')} data-status={draft.status} className="flex flex-col gap-2 rounded-lg bg-surface px-3 py-2 text-sm">
       <p className="text-xs text-fg-subtle">{t('chat.frame.intro')}</p>
-      <ul className="flex min-w-0 flex-wrap items-center gap-1.5 phone:gap-y-5">
+      <ul className="flex min-w-0 flex-wrap items-center gap-1.5 phone:mb-1 phone:gap-y-5">
         {chips.map((c) => (
           <li key={c.id} className={chip}>
             {c.type === 'project' && <>
