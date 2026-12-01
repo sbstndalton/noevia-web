@@ -469,4 +469,5 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (hele chip)",
+  "engine.dev.memDisagree": "De cijfers komen niet overeen: {used} van {total}",
 };

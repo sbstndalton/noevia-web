@@ -468,5 +468,6 @@ export const EN_GB_ENGINE = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (whole chip)",
+  "engine.dev.memDisagree": "Figures disagree: {used} of {total}",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

@@ -469,4 +469,5 @@ export const ES_ES_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (todo el chip)",
+  "engine.dev.memDisagree": "Las cifras no coinciden: {used} de {total}",
 };

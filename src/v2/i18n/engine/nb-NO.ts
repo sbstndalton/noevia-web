@@ -469,4 +469,5 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (hele brikken)",
+  "engine.dev.memDisagree": "Tallene stemmer ikke: {used} av {total}",
 };

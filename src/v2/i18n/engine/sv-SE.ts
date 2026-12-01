@@ -469,4 +469,5 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (hela chippet)",
+  "engine.dev.memDisagree": "Siffrorna stämmer inte: {used} av {total}",
 };

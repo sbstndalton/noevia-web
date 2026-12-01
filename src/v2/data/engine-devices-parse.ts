@@ -101,6 +101,16 @@ export function fillPercent(used: number | null, total: number | null): number |
   return Math.max(0, Math.min(100, (used / total) * 100));
 }
 
+/** What a memory line says. `barPct` is for the drawing only (0 to 100: a bar is never wider than its track). `ratioPct` is the real used/total as measured
+ *  and can pass 100. `disagree` is true when the use is larger than the total: the two figures cannot both be right, so the words say so instead of a capped
+ *  number. Null when either figure was not measured or the total is 0. */
+export interface MemoryFigure { barPct: number; ratioPct: number; disagree: boolean }
+export function memoryFigure(used: number | null, total: number | null): MemoryFigure | null {
+  if (used == null || total == null || !(total > 0)) return null;
+  const ratioPct = (used / total) * 100;
+  return { barPct: Math.max(0, Math.min(100, ratioPct)), ratioPct, disagree: used > total };
+}
+
 /** Whether a device has a memory line to draw: graphics and RAM always do (an unmeasured one says so); a processor or other device only when it sent numbers. */
 export function hasMemoryLine(d: DeviceReading): boolean {
   return d.kind === 'igpu' || d.kind === 'gpu' || d.kind === 'ram' || d.memTotalBytes != null || d.memUsedBytes != null;

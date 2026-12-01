@@ -168,3 +168,15 @@ test('Busy (utilPct) is clamped to 0-100: a figure over 100 reads 100, a negativ
   assert.equal(read('88'), null, 'a string is not a number');
   assert.equal(read(null), null);
 });
+
+// ---------- R2: the 100 % cap is for the bar only; the words keep the real ratio, or say the figures disagree ----------
+
+test('memory figure: the bar is capped at 100, and "used larger than total" is flagged as figures that disagree', () => {
+  assert.deepEqual(plain(P.memoryFigure(8, 16)), { barPct: 50, ratioPct: 50, disagree: false });
+  assert.deepEqual(plain(P.memoryFigure(16, 16)), { barPct: 100, ratioPct: 100, disagree: false }, 'exactly full is not a disagreement');
+  assert.deepEqual(plain(P.memoryFigure(0, 16)), { barPct: 0, ratioPct: 0, disagree: false });
+  assert.deepEqual(plain(P.memoryFigure(20, 16)), { barPct: 100, ratioPct: 125, disagree: true }, 'the bar stops at 100; the real ratio is kept and flagged');
+  assert.equal(P.memoryFigure(null, 16), null);
+  assert.equal(P.memoryFigure(8, null), null);
+  assert.equal(P.memoryFigure(8, 0), null, 'a total of 0 gives no ratio');
+});

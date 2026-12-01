@@ -1,7 +1,7 @@
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { formatBinaryBytes } from '../../shared/number-format';
 import {
-  fillPercent, hasMemoryLine, machineState, READOUT_ORDER,
+  hasMemoryLine, machineState, memoryFigure, READOUT_ORDER,
   type DeviceKind, type DeviceMachine, type DeviceReading, type ReadoutId,
 } from '../data/engine-devices-parse';
 import { activeLocale, useT } from '../i18n';
@@ -39,16 +39,19 @@ function Memory({ d, title }: { d: DeviceReading; title: string }) {
   const t = useT();
   const locale = activeLocale();
   const total = d.memTotalBytes, used = d.memUsedBytes;
-  const pct = fillPercent(used, total);
+  // The bar is capped at full; the words never are: they carry the real ratio, or say plainly that the figures disagree (more used than there is).
+  const fig = memoryFigure(used, total);
   const bytes = (n: number) => formatBinaryBytes(n, locale);
-  const usedText = used != null && total != null && pct != null
-    ? t('engine.dev.memText', { used: bytes(used), total: bytes(total), pct: formatPct(pct, locale, pct > 0 && pct < 10 ? 1 : 0) })
+  const usedText = used != null && total != null && fig
+    ? fig.disagree
+      ? t('engine.dev.memDisagree', { used: bytes(used), total: bytes(total) })
+      : t('engine.dev.memText', { used: bytes(used), total: bytes(total), pct: formatPct(fig.ratioPct, locale, fig.ratioPct > 0 && fig.ratioPct < 10 ? 1 : 0) })
     : null;
   return (
     <div data-row="memory" className="flex w-full flex-col gap-1">
       <dt className="text-xs text-fg-muted">{t('engine.dev.mem')}</dt>
       <dd className="flex flex-col gap-1.5">
-        {pct != null && usedText && <Meter label={t('engine.dev.memAria', { device: title })} pct={pct} valueText={usedText} />}
+        {fig && usedText && <Meter label={t('engine.dev.memAria', { device: title })} pct={fig.barPct} valueText={usedText} />}
         <span className="text-sm tabular-nums text-fg">
           {usedText ?? (total != null ? t('engine.dev.memTotalOnly', { total: bytes(total) }) : used != null ? t('engine.dev.memUsedOnly', { used: bytes(used) }) : <NotMeasured />)}
         </span>

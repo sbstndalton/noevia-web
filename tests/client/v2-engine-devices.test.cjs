@@ -410,3 +410,25 @@ test('the settings list words the second switch in all nine languages', () => {
     assert.match(text, /'features\.item\.enginePlacementApply\.description': "[^"]+"/, loc);
   }
 });
+
+// ---------- R2 of the review of #202: the cap is for the bar only ----------
+
+test('R2: memory used larger than the total says the figures disagree, with the real numbers, and never shows a capped 100%', async () => {
+  const reading = FULL();
+  reading.machines[0].devices[0].memUsedBytes = 20 * GIB; // the total is 16.5 GiB
+  const st = world({ devices: reading });
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    await page(d);
+    const igpu = dev(server_(d), 'igpu0');
+    const text = igpu.querySelector('[data-row="memory"]').textContent;
+    assert.match(text, /Figures disagree: 20\sGiB of 16\.5\sGiB/, 'the real numbers, in words');
+    assert.doesNotMatch(text, /\b100\s?%/, 'not a capped 100 % shown as if true');
+    assert.doesNotMatch(text, /\bused\b.*\(/, 'no "used (n%)" claim either');
+    const meter = igpu.querySelector('[role="meter"]');
+    assert.equal(meter.getAttribute('aria-valuenow'), '100', 'the bar is capped at full');
+    assert.match(meter.getAttribute('aria-valuetext'), /^Figures disagree: 20\sGiB of 16\.5\sGiB$/, 'a screen reader hears the same words');
+    assert.match(meter.firstElementChild.getAttribute('style'), /width:\s*100%/, 'and never wider than the track');
+    // A device whose figures agree still reads as before.
+    assert.match(dev(server_(d), 'ram').querySelector('[data-row="memory"]').textContent, /14\.8\sGiB of 29\sGiB used \(51%\)/);
+  });
+});
