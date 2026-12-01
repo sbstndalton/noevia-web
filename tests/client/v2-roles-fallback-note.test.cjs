@@ -145,7 +145,7 @@ test('the same list inside routingDecision shows the note and the route "why" pa
     assert.ok(why, 'the reply also has its "Why Smart?" line');
     await d.click(why);
     assert.equal(d.qa('li').filter((li) => SENTENCE.test(li.textContent)).length, 1, 'the sentence is on screen once, under the reply, not again in the panel');
-    assert.equal(d.qa('ul[aria-label="Replaced models"]').length, 1, 'only the note under the reply carries that list');
+    assert.equal(d.qa('[aria-label="Replaced models"]').length, 1, 'only the note under the reply carries the Replaced models label');
   });
 });
 
