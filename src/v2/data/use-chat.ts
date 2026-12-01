@@ -18,7 +18,7 @@ import { t } from '../i18n';
 import { planRegenerate, resendOutcome, type ResendOutcome } from '../../shared/regenerate';
 import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../shared/tool-call-state';
 import { mergeTranscripts } from '../../shared/transcript-merge';
-import { declineOnStop, declinedOnStop } from '../../shared/stop-approvals';
+import { answerInFlight, declineOnStop, declinedOnStop } from '../../shared/stop-approvals';
 import { contextMeterFromEvent, utf8Bytes } from '../../shared/context-meter';
 import { isRouteTarget } from '../../shared/route-target';
 import { replyExtrasFromUsage } from '../lib/reply-stats';
@@ -282,7 +282,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     }
   }, [chatId, home, patchChat, patchReply, persist, setMessages, upsertChat]);
 
-  /** Stop declines the approval cards the streaming reply waits on (their posts start first), marks them denied, then aborts the stream. */
+  /** Stop: start a deny post for each approval card the streaming reply waits on (not for one whose answer is already on its way),
+   *  mark those cards declined, then abort the stream. The posts are not waited for, and one that fails is ignored. */
   const stop = useCallback(() => {
     const replyId = streamingReply.current;
     const declined = replyId ? declineOnStop(ref.current.find((m) => m.id === replyId), (id) => decideToolApproval(id, 'deny')) : [];
@@ -363,9 +364,10 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
 
   /** Answer a write tool's approval card in place. */
   const decideTool = useCallback(async (replyId: string, approvalId: string, decision: 'approve' | 'deny' | 'approve_all') => {
-    // A card Stop declined cannot be approved afterwards, not even by a click that was already on its way.
-    if (declinedOnStop.has(approvalId)) return;
-    await decideToolApproval(approvalId, decision);
+    // A card Stop declined is not answered afterwards. While an answer is on its way, Stop leaves its card alone.
+    if (declinedOnStop.has(approvalId) || answerInFlight.has(approvalId)) return;
+    answerInFlight.add(approvalId);
+    try { await decideToolApproval(approvalId, decision); } finally { answerInFlight.delete(approvalId); }
     patchReply(replyId, (m) => ({ ...m, toolCalls: m.toolCalls?.map((c) => (c.approvalId === approvalId ? { ...c, status: decision === 'deny' ? 'denied' : 'running' } : c)) }));
   }, [patchReply]);
 
