@@ -220,7 +220,7 @@ function mixedScript(s: string): boolean {
 }
 
 /** Lower case, split accents off, drop every combining mark, swap look-alikes and leet digits for letters, then cut into words of letters and digits.
- *  `runs`: each stretch of one-character words in a row, joined ("P.I.N." and "P I N" both give the run "pin"). */
+ *  `runs`: each maximal stretch of one-character words in a row, joined ("P.I.N." and "P I N" both give the run "pin"; "Enter a P.I.N." gives "apin"). */
 function fold(s: string): { tokens: string[]; squashed: string; runs: string[] } {
   // NFKD first (mathematical and full-width letters become plain ones, some of them upper case), THEN lower case,
   // then drop the marks, swap the look-alikes, and lower-case once more (the table is lower case already).
@@ -246,9 +246,10 @@ function secretHit(s: string): boolean {
   return SECRET_WORDS.tokens.some((entry) => {
     const words = entry.split(' ');
     for (let i = 0; i + words.length <= f.tokens.length; i++) if (words.every((w, j) => f.tokens[i + j] === w)) return true;
-    // spelled out with dots or spaces: every word of the stretch is one character, so the whole stretch is the entry ("P.I.N.", "I B A N")
+    // spelled out with dots or spaces: the entry (spaces removed) is found ANYWHERE inside a run of one-character words, so
+    // "P.I.N.", "I B A N", "Enter a P.I.N.", "Your P.I.N. (4 d)" and "C V V 3 digits" are all caught. The run is never shorter than the entry.
     const joined = words.join('');
-    return f.runs.some((r) => r === joined);
+    return f.runs.some((r) => r.includes(joined));
   });
 }
 const roleStartHit = (s: string): boolean => { const f = fold(s); return ROLE_START.some((w) => f.squashed.startsWith(w)) || ROLE_ANYWHERE.some((w) => f.squashed.includes(w)); };

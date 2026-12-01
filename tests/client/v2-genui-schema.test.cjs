@@ -375,6 +375,15 @@ test('W1.1 R-a: the duplicate scan reads keys the way JSON.parse does and finds 
   fails(validateSpecText(card('"title":"a","\\u0074itle":"b",')), 'duplicate_key', 'spec.root'); // "t" written as an escape is the same key
   fails(validateSpecText('{"v":1,"root":{"type":"keyvalue","rows":[{"key":"k","key":"j","value":"v"}]}}'), 'duplicate_key', 'spec.root.rows[0]');
   fails(validateSpecText('{"v":1,"nodes":[{"type":"keyvalue","rows":[{"key":"k","value":"v"}]},{"type":"keyvalue","rows":[{"key":"k","value":"v","value":"w"}]}]}'), 'duplicate_key', 'spec.nodes[1].rows[0]');
+  // W1.2 R2: the key is compared UNESCAPED, in every spelling a JSON writer may use; and a nested duplicate has the path of the object that holds it
+  fails(validateSpecText(card('"\\u0074itle":"a","ti\\u0074le":"b",')), 'duplicate_key', 'spec.root');
+  fails(validateSpecText(card('"tit\\u006ce":"a","tit\\u006Ce":"b",')), 'duplicate_key', 'spec.root');
+  fails(validateSpecText(card('"a\\/b":1,"a/b":2,')), 'duplicate_key', 'spec.root');
+  fails(validateSpecText(card('"\\ud83d\\ude00":1,"\\uD83D\\uDE00":2,')), 'duplicate_key', 'spec.root');
+  fails(validateSpecText('{"v":1,"root":{"type":"form","id":"f","fields":[{"id":"a","kind":"text","label":"A","label":"B"}]}}'), 'duplicate_key', 'spec.root.fields[0]');
+  fails(validateSpecText('{"v":1,"root":{"type":"form","id":"f","fields":[{"id":"a","kind":"text","label":"A","l\\u0061bel":"B"}]}}'), 'duplicate_key', 'spec.root.fields[0]');
+  fails(validateSpecText('{"v":1,"nodes":[{"type":"keyvalue","rows":[{"key":"k","value":"v"}]},{"type":"form","id":"f","fields":[{"id":"a","kind":"text","kind":"number","label":"A"}]}]}'), 'duplicate_key', 'spec.nodes[1].fields[0]');
+  assert.notEqual(validateSpecText(card('"a\\/b":1,"a/c":2,')).code, 'duplicate_key', 'different keys are not duplicates (they are unknown keys)');
   assert.equal(validateSpecText(card('"title":"a, b: {c}\\" [d]",')).ok, true, 'structure characters inside strings are text');
   assert.equal(validateSpecText(card('"title":"\\\\",')).ok, true, 'an escaped backslash before the closing quote');
   assert.equal(validateSpecText('{"v":1,"root":{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1e3"],["-0.5"],["true"],["null"]]}}').ok, true);
@@ -410,6 +419,18 @@ test('W1.1 R-b: words spelled out with dots or spaces are found by their run of 
   for (const s of ['Size S M L', 'Plan A or B', 'Q & A', 'Pi n', 'To Ken', 'I ban', 'Section A B C', 'S M', 'A.B.C.', 'U.S.A.', 'e.g. a b', 'Row 1 2 3', 'PI N', 'Vitamin B 12']) assert.equal(label(s).ok, true, s);
   // a run only counts when ALL its words are one letter: "PI N" and "P IN" are not caught (the README says so)
   assert.equal(label('P IN').ok, true);
+});
+
+test('W1.2 R1: a secret word is found ANYWHERE inside a run of one-letter words, not only when the run is exactly the word', () => {
+  const label = (x) => one({ ...valid.form, fields: [{ id: 'v', kind: 'text', label: x }] });
+  for (const s of ['Enter a P.I.N.', 'I am a P I N', 'Your P.I.N. (4 d)', 'C.V.V (3)', 'C V V 3 digits', 'S.E.C.R.E.T key', 'O T P code', 'I B A N number', 'Your S.S.N. please', 'Enter a S.S.N.', 'M F A code', 'Use a M F A code', '2 F A code', 'Send a 2 F A code', 'Your C A R D N U M B E R', 'Type a C A R D N U M B E R', 'Pin: P 1 N', 'x p.i.n y', 'A B P I N C D', 'P.I.N. 1 2 3', 'Enter ｐ．ｉ．ｎ．', 'Your T-O-K-E-N']) fails(label(s), 'secret_label', 'spec.root.fields[0].label');
+  // a form title is checked the same way
+  fails(one({ ...valid.form, title: 'Please enter a T O K E N' }), 'secret_label', 'spec.root.title');
+  // ... and these must stay valid: no run holds an entry, or the run is cut by a longer word
+  for (const s of ['Send to Ken', 'I B M', 'Size S M L', 'Option A B C', 'Vitamin B I N', 'Rating 1 2 3 4 5', 'X Y Z', 'P in', 'Pi n', 'P I Ne', 'P I then N', 'Point 1 to 5', 'S M L XL']) assert.equal(label(s).ok, true, s);
+  // none of the valid runs holds ANY secret entry of the shared list (every language)
+  const entries = schemaModule.SECRET_WORDS.tokens.map((e) => e.split(' ').join(''));
+  for (const r of ['ibm', 'sml', 'abc', 'bin', 'i2eas', 'xyz', 'sm', 'pi', 'n']) for (const e of entries) assert.ok(!r.includes(e), `run "${r}" holds "${e}"`);
 });
 
 test('W1.1 R-b: a combining mark of any kind inside a word does not hide it', () => {
