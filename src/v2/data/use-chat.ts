@@ -17,6 +17,7 @@ import { t } from '../i18n';
 import { planRegenerate, resendOutcome, type ResendOutcome } from '../../shared/regenerate';
 import { finishedToolCall, pendingToolCall, resultSlot, settleReply } from '../../shared/tool-call-state';
 import { mergeTranscripts } from '../../shared/transcript-merge';
+import { declineOnStop, declinedOnStop } from '../../shared/stop-approvals';
 import { contextMeterFromEvent, utf8Bytes } from '../../shared/context-meter';
 import { isRouteTarget } from '../../shared/route-target';
 import { replyExtrasFromUsage } from '../lib/reply-stats';
@@ -61,6 +62,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
   const revision = useRef<string | null>(null);
   const saves = useRef<Promise<void>>(Promise.resolve());
   const abort = useRef<AbortController | null>(null);
+  // The reply this tab is streaming right now: Stop declines the approval cards of this reply only.
+  const streamingReply = useRef<string | null>(null);
   const loadedFor = useRef<string | null>(null);
   const chatRef = useRef(chat);
   chatRef.current = chat;
@@ -146,6 +149,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const prior = ref.current;
     const controller = new AbortController();
     abort.current = controller;
+    streamingReply.current = replyId;
     setStreaming(true);
     await upsertChat(home, chatId, (meta) => meta
       ? { ...meta, title: titleAfterSend(meta.title, prior, base, text), preview: text.slice(0, 200), updatedAt: sentAt }
@@ -161,6 +165,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       settled = true;
       setStreaming(false);
       if (abort.current === controller) abort.current = null;
+      if (streamingReply.current === replyId) streamingReply.current = null;
       setMessages((prev) => prev.map((m) => (m.id === replyId ? settleReply({ ...m, processingStatus: undefined }) : m)));
       persist(chatId, ref.current);
     };
@@ -276,7 +281,13 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     }
   }, [chatId, home, patchChat, patchReply, persist, setMessages, upsertChat]);
 
-  const stop = useCallback(() => abort.current?.abort(), []);
+  /** Stop declines the approval cards the streaming reply waits on (their posts start first), marks them denied, then aborts the stream. */
+  const stop = useCallback(() => {
+    const replyId = streamingReply.current;
+    const declined = replyId ? declineOnStop(ref.current.find((m) => m.id === replyId), (id) => decideToolApproval(id, 'deny')) : [];
+    if (replyId && declined.length) patchReply(replyId, (m) => ({ ...m, toolCalls: m.toolCalls?.map((c) => (c.approvalId && declined.includes(c.approvalId) ? { ...c, status: 'denied' as const } : c)) }));
+    abort.current?.abort();
+  }, [patchReply]);
 
   /** C27: a Task turn. Starts a code task through /api/chat (the server guards administrator, harness switch and project) and shows it as a
    *  task card in the reply. A refusal is a failed reply with Retry; it is never quietly run as a Chat turn. */
@@ -351,6 +362,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
 
   /** Answer a write tool's approval card in place. */
   const decideTool = useCallback(async (replyId: string, approvalId: string, decision: 'approve' | 'deny' | 'approve_all') => {
+    // A card Stop declined cannot be approved afterwards, not even by a click that was already on its way.
+    if (declinedOnStop.has(approvalId)) return;
     await decideToolApproval(approvalId, decision);
     patchReply(replyId, (m) => ({ ...m, toolCalls: m.toolCalls?.map((c) => (c.approvalId === approvalId ? { ...c, status: decision === 'deny' ? 'denied' : 'running' } : c)) }));
   }, [patchReply]);
