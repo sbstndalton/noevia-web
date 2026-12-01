@@ -5,7 +5,7 @@
 //   npm run build && node qa/v2-stub-server.cjs [port]   → http://127.0.0.1:<port>/ui-v2.html
 //   QA_SETUP=1 starts as a brand-new server (the first-run wizard; setup code qa-setup-code); QA_ONBOARD=member|admin|both makes that account's start unfinished so the guided walk-through shows after sign-in.
 //   QA_NATIVE=1 turns native-app sign-ins on (Settings > Devices lists two synthetic apps, revocable); QA_SHARING=off|lan|unavailable sets file sharing (default off: Connect a device turns it on); QA_FAIL_DEVICES=1 makes app-password and native-app writes answer 500.
-//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_ENGINE_VIEW=1 turns the `engineView` switch on (Engine > Live) and adds the synthetic data it reads: a varying reply speed, a flagged system model, a loaded model whose name only looks like a system one, and the service assignments; QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
+//   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_ENGINE_VIEW=1 turns the `engineView` switch on (Engine > Live) and adds the synthetic data it reads: a varying reply speed, a flagged system model, a loaded model whose name only looks like a system one, and the service assignments; QA_ENGINE_VIEW=1 also serves GET /api/engine/devices in the shape the Backend plan gives (admin: full readings; member: the reduced answer), with QA_ENGINE_NODEVICES=1 answering 404 (the route is not there) and QA_ENGINE_DEVICES_FAIL=1 answering 500; QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
 //   QA_CONNECT=drive|nextcloud sets how Settings > Integrations starts (drive: Drive connected with a backup copy switch; default: Drive not connected, Nextcloud sign-in needs repair); QA_CHATGPT=1 turns Sign in with ChatGPT on (device code QA-CHATGPT-1234, approved on the third check); QA_FAIL_CONNECT=1 makes every connection write answer 500.
 //   QA_VERSION=<id> makes /version.json report that build (a page built with another STAMP_VERSION then reloads once, as a phone home-screen app does after a deploy); old addresses such as /c/<chat> answer with the page.
 //   QA_SPACES=off|fail and QA_ASSISTANTS=off|fail: Spaces and Assistants are on by default (two Spaces with pages, one assistant); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
@@ -754,6 +754,28 @@ http.createServer(async (req, res) => {
     return json({ allTime: sum(days), last7: sum(days.slice(-7)), last30: sum(days), days, models: [{ name: 'Synthetic-Chat', ...sum(days) }], timeZone: 'UTC', activeDays: days.length, currentStreak: days.length, longestStreak: days.length, retentionDays: 365,
       costs: { currency: 'USD', configured: false, allTime: cost(1000), last7: cost(500), last30: cost(1000) },
       ...(p === '/api/usage/aggregate' ? { aggregate: { accounts: 1, unreadableAccounts: 0, checkedAt: Date.now() } } : {}) });
+  }
+  // Engine > Live device readings (synthetic; GET /api/engine/devices, the Backend plan's #8). "This server" carries measured readings, its built-in graphics share the RAM,
+  // a second graphics card reports only a temperature, and the machines that run the engine have no reader yet (source "none"). A member gets the reduced device fields.
+  if (p === '/api/engine/devices' && req.method === 'GET' && ENGINE_VIEW) {
+    if (process.env.QA_ENGINE_NODEVICES === '1') return json({ error: 'not_found' }, 404);
+    if (process.env.QA_ENGINE_DEVICES_FAIL === '1') return json({ error: 'boom' }, 500);
+    const wave = Math.sin(Date.now() / 9000);
+    const GIB = 1073741824;
+    const devices = [
+      { id: 'igpu0', kind: 'igpu', name: 'Synthetic iGPU', memTotalBytes: 17719517184, memUsedBytes: Math.round((2.4 + 0.2 * wave) * GIB), shared: { usedBytes: 411041792, totalBytes: 15572033536 }, sharesMemoryWith: 'ram',
+        utilPct: Math.round(14 + 8 * wave), tempC: Math.round((46 + 3 * wave) * 10) / 10, powerW: 37, powerScope: 'package', clockMhz: 600 + Math.round(40 * wave), link: null },
+      { id: 'gpu0', kind: 'gpu', name: 'Synthetic GPU', memTotalBytes: null, memUsedBytes: null, shared: null, sharesMemoryWith: null, utilPct: null, tempC: 44, powerW: null, powerScope: null, clockMhz: null, link: null },
+      { id: 'ram', kind: 'ram', name: 'RAM', memTotalBytes: 31143071744, memUsedBytes: Math.round((14.8 + 0.3 * wave) * GIB) },
+      { id: 'cpu', kind: 'cpu', name: 'CPU', utilPct: Math.round((12.5 + 4 * wave) * 10) / 10 },
+    ];
+    const reduced = (d) => ({ id: d.id, kind: d.kind, name: d.name, memTotalBytes: d.memTotalBytes ?? null, memUsedBytes: d.memUsedBytes ?? null, sharesMemoryWith: d.sharesMemoryWith ?? null });
+    const admin = USER.role === 'admin';
+    return json({ measuredAt: new Date().toISOString(), machines: [
+      { machineId: 'server', name: 'This server', kind: 'server', source: 'local', reason: null, devices: admin ? devices : devices.map(reduced) },
+      { machineId: 'local', name: 'Local engine', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
+      { machineId: 'qa-m1', name: 'Garage box', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
+    ] });
   }
   if (p === '/api/models/assignments' && req.method === 'GET' && ENGINE_VIEW) return json({ admin: USER.role === 'admin', services: [{ id: 'embedding', model: 'Synthetic-Embed', state: 'active', canChange: false }, { id: 'reranker', model: null, state: 'off', canChange: false }, { id: 'decision', model: 'Synthetic-Router', state: 'active', canChange: false }, { id: 'sensitivity', model: null, state: 'active', canChange: false, shared: true }] });
   if (p === '/api/models/assignments' && req.method === 'GET') return process.env.QA_RELEASE === '1' ? json({ admin: true, services: [{ id: 'embedding', model: 'Synthetic-Other', state: 'ready', canChange: true, managed: true }, { id: 'reranker', model: null, state: 'off', canChange: true }] }) : json({ error: 'Not found.' }, 404);
