@@ -414,7 +414,7 @@ test('W1.1 R-b: words spelled out with dots or spaces are found by their run of 
 
 test('W1.1 R-b: a combining mark of any kind inside a word does not hide it', () => {
   const label = (x) => one({ ...valid.form, fields: [{ id: 'v', kind: 'text', label: x }] });
-  for (const mark of [0x20dd, 0x0903, 0x0301, 0x20e3, 0x0488, 0x093e]) {
+  for (const mark of [0x20dd, 0x0903, 0x0301, 0x20e3, 0x1abe, 0x093e]) {
     fails(label(`P${U(mark)}IN`), 'secret_label', 'spec.root.fields[0].label');
     fails(label(`Pas${U(mark)}sword`), 'secret_label');
     fails(label(`I${U(mark)}BAN`), 'secret_label');
@@ -423,7 +423,7 @@ test('W1.1 R-b: a combining mark of any kind inside a word does not hide it', ()
 
 test('W1.1 R-c: every kind of combining mark counts toward the limit of 4 in a row, and text that shows nothing is blank', () => {
   const cell = (x) => one({ ...valid.table, rows: [[x]] });
-  for (const mark of [0x20dd, 0x0903, 0x0301, 0x20e3, 0x0488, 0x093e]) {
+  for (const mark of [0x20dd, 0x0903, 0x0301, 0x20e3, 0x1abe, 0x093e]) {
     assert.equal(cell('a' + U(mark).repeat(4)).ok, true, `4 x U+${mark.toString(16)}`);
     fails(cell('a' + U(mark).repeat(5)), 'too_many_marks', 'spec.root.rows[0][0]');
   }
