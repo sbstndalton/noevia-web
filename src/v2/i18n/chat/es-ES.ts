@@ -201,6 +201,7 @@ export const ES_ES_CHAT: Record<ChatKey, string> = {
   "chat.model.ariaEffort": "Modelo {name}, esfuerzo {effort}",
   "chat.model.autoHint": "Rápido o Inteligente, según el mensaje",
   "chat.model.freeChats": "Los chats libres usan tu enrutamiento predeterminado. Elige un modelo dentro de un proyecto.",
+  "chat.model.thisChat": "Esta elección se aplica solo a este chat.",
   "chat.model.context": "{size}K de contexto",
   "chat.model.effort": "Esfuerzo",
   "chat.model.effortDefault": "Esfuerzo (predeterminado para todos los chats)",

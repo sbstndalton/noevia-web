@@ -201,6 +201,7 @@ export const SV_SE_CHAT: Record<ChatKey, string> = {
   "chat.model.ariaEffort": "Modell {name}, ansträngning {effort}",
   "chat.model.autoHint": "Snabb eller Smart, väljs för varje meddelande",
   "chat.model.freeChats": "Fria chattar använder din standardroutning. Välj en modell inne i ett projekt.",
+  "chat.model.thisChat": "Det här valet gäller bara den här chatten.",
   "chat.model.context": "{size}K kontext",
   "chat.model.effort": "Ansträngning",
   "chat.model.effortDefault": "Ansträngning (standard för alla chattar)",

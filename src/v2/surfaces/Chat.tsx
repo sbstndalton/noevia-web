@@ -46,6 +46,7 @@ import { fetchInstalledModels } from '../../shared/api';
 import { useShowUnfinished } from '../lib/unfinished';
 import { useWorkspace } from '../data/workspace';
 import { uid, useChat } from '../data/use-chat';
+import { useChatModelChoice } from '../data/chat-model-choice';
 import { peekProjectChat, takeProjectChat } from '../data/new-chat';
 import { answerCount, branchCount } from '../../shared/transcript-variants';
 import '../i18n/common';
@@ -325,7 +326,11 @@ export function ChatSurface() {
   // A chat started from a project page is filed in that project from its first message. Looked up for the chat open now
   // (this surface stays mounted when another chat opens, so a value kept from the first render would belong to an earlier chat).
   const started = peekProjectChat(chatId);
-  const chat = useChat(chatId, row, !!sub && !started, row ? row.projectId ?? null : started?.projectId ?? freshHere?.projectId ?? null);
+  const chatHome = row ? row.projectId ?? null : started?.projectId ?? freshHere?.projectId ?? null;
+  // #223: the model chosen for this chat, for a free chat only (not before the lists are read: a project chat opened by address has no row yet).
+  const modelChoice = useChatModelChoice(chatId, row, loaded && chatHome === null);
+  const chat = useChat(chatId, row, !!sub && !started, chatHome, modelChoice.choice);
+  const chatModelProp = modelChoice.enabled ? { choice: modelChoice.choice, onChoose: modelChoice.choose } : undefined;
   // C17: chat organising (suggested project and tags) is the server's switch; off means no request of its own.
   const framing = useFeature('chatFraming').on;
   const frame = useChatFrame(framing);
@@ -491,7 +496,7 @@ export function ChatSurface() {
                     : t('chat.askAdminToAdd')}
                 </p>
               )}
-              <Composer placeholder={t('chat.homePlaceholder')} onSend={send} project={project} attachments={attachments} tools={mode === 'chat' ? { projectId: project?.id ?? null } : undefined} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
+              <Composer placeholder={t('chat.homePlaceholder')} onSend={send} project={project} chatModel={chatModelProp} attachments={attachments} tools={mode === 'chat' ? { projectId: project?.id ?? null } : undefined} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
               {layout.suggestions === 'show' && <ul aria-label={t('chat.suggestions')} className="flex w-full flex-col gap-0.5 px-1 pt-2">
                 {(unfinished ? SUGGESTIONS : STARTERS).map((g) => {
@@ -547,7 +552,7 @@ export function ChatSurface() {
           <Column width="composer" className="pb-4 print:hidden">
             {/* A chat whose history did not load cannot take a message: inert, so nothing typed here is sent and lost. The error above says why. */}
             <div inert={chat.historyFailed} className={chat.historyFailed ? 'opacity-50' : undefined}>
-              <ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} attachments={attachments} tools={mode === 'chat' ? { projectId: project?.id ?? null } : undefined} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
+              <ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} chatModel={chatModelProp} attachments={attachments} tools={mode === 'chat' ? { projectId: project?.id ?? null } : undefined} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
             </div>
           </Column>
         </>
