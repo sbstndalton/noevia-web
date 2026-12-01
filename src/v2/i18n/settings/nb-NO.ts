@@ -226,5 +226,11 @@ export const NB_NO_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errForbidden": "Du kan ikke endre disse rollene.",
   "settings.engine.roles.errStale": "En modell endret seg mens du redigerte. Sjekk hver rolle og lagre på nytt.",
   "settings.engine.roles.noModels": "Ingen chatmodell er installert ennå, så det er ingenting å velge.",
-  "settings.engine.roles.machineNote": "Kjører på {machine}; beholdes som den er.",
+  "settings.engine.roles.machineLabel": "Annen maskin.",
+  "settings.engine.roles.machine": "{role} bruker {model}, som {machine} leverer. Her kan bare modeller som er installert på denne maskinen, lagres.",
+  "settings.engine.roles.machineOption": "{model} (på {machine})",
+  "settings.engine.roles.failedOption": "{model} (kunne ikke lastes sist)",
+  "settings.engine.roles.failedNote": "{model} kunne ikke lastes sist. Den er fortsatt installert, så du kan beholde den.",
+  "settings.engine.roles.errMachine": "Ingenting ble lagret. Denne maskinen kan bare lagre modeller som er installert på den, og en annen maskin leverer: {roles}. Velg en installert modell for hver, og lagre på nytt.",
+  "settings.engine.roles.errGone": "Ingenting ble lagret. En modell ble fjernet i mellomtiden: {roles}. Siden viser nå hva som er installert. Velg en annen modell og lagre på nytt.",
 };

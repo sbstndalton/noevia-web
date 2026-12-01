@@ -226,5 +226,11 @@ export const SV_SE_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errForbidden": "Du kan inte ändra de här rollerna.",
   "settings.engine.roles.errStale": "En modell ändrades medan du redigerade. Kontrollera varje roll och spara igen.",
   "settings.engine.roles.noModels": "Ingen chattmodell är installerad än, så det finns inget att välja.",
-  "settings.engine.roles.machineNote": "Körs på {machine}; lämnas som den är.",
+  "settings.engine.roles.machineLabel": "En annan maskin.",
+  "settings.engine.roles.machine": "{role} använder {model}, som {machine} tillhandahåller. Här kan bara modeller som är installerade på den här maskinen sparas.",
+  "settings.engine.roles.machineOption": "{model} (på {machine})",
+  "settings.engine.roles.failedOption": "{model} (kunde inte laddas senast)",
+  "settings.engine.roles.failedNote": "{model} kunde inte laddas senast. Den är fortfarande installerad, så du kan behålla den.",
+  "settings.engine.roles.errMachine": "Inget sparades. Den här maskinen kan bara spara modeller som är installerade på den, och en annan maskin tillhandahåller: {roles}. Välj en installerad modell för var och en och spara igen.",
+  "settings.engine.roles.errGone": "Inget sparades. En modell togs bort under tiden: {roles}. Sidan visar nu vad som är installerat. Välj en annan modell och spara igen.",
 };
