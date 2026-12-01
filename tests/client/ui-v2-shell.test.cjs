@@ -143,7 +143,8 @@ test('Theme Studio derives roles from four picked colours and the controls map t
   assert.match(settings, /settings\.contrast\.low/);
   const themeTs = fs.readFileSync(path.join(V2, 'shell', 'theme.ts'), 'utf8');
   assert.match(themeTs, /usePref<Appearance>\('appearance'/, 'appearance persists in localStorage');
-  assert.match(themeTs, /root\.style\.setProperty\(`--\$\{k\}`/, 'custom colours apply on :root');
+  assert.match(themeTs, /root\.style\.setProperty\(k, v\)/, 'custom colours apply on :root');
+  for (const k of ['bg', 'surface', 'text', 'accent']) assert.match(themeTs, new RegExp(`'--${k}': ${k === 'bg' || k === 'surface' ? 'oled \\? null : ' : ''}custom\\.${k}`), `--${k} is one of the inline properties`);
 });
 
 // Settings → Layout (2026-11-28). layout-model.ts is plain TypeScript with no imports, so Node's
