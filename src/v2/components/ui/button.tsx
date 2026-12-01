@@ -17,7 +17,7 @@ const buttonVariants = cva(
         link: 'text-brand underline-offset-4 hover:underline',
       },
       size: {
-        // #230: on the phone layout every size has a 44 x 44 px box (phone:min-*); desktop sizes are unchanged.
+        // #230: on the phone layout every size has a 44 x 44 px box (the min-h-touch and min-w-touch utilities under the phone variant); desktop sizes are unchanged.
         default: 'h-control px-4 phone:min-h-touch phone:min-w-touch',
         sm: 'h-8 px-3 phone:min-h-touch phone:min-w-touch',
         lg: 'h-11 px-6 phone:min-w-touch',

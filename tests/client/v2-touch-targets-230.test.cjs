@@ -72,7 +72,7 @@ test('Button: every size carries the phone enlargement and its desktop classes a
 test('Switch, radio item, menu item, select and tab triggers: bigger hit area on the phone, same classes on desktop', () => {
   const cases = [
     ['components/ui/switch.tsx', /className=\{cn\('([^']*)'/, 'inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-selected p-0.5 transition-colors duration-fast data-[state=checked]:bg-brand', 'phone:tap'],
-    ['components/ui/radio-group.tsx', /className=\{cn\('([^']*)'/, 'flex size-4 shrink-0 items-center justify-center rounded-full bg-selected outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:bg-selected', 'phone:tap'],
+    ['components/ui/radio-group.tsx', /data-slot="radio-group-item"\s*className=\{cn\('([^']*)'/, 'flex size-4 shrink-0 items-center justify-center rounded-full bg-selected outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:bg-selected', 'phone:tap'],
     ['components/ui/tabs.tsx', /data-slot="tabs-trigger"\s*className=\{cn\('([^']*)'/, 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm text-fg-muted transition-colors duration-fast hover:text-fg data-[state=active]:bg-selected data-[state=active]:font-medium data-[state=active]:text-fg [&_svg]:size-4', 'phone:min-h-touch'],
   ];
   for (const [file, re, desktop, must] of cases) {
@@ -95,7 +95,7 @@ test('the Switch hit area is a 44 px tap row without a bigger track (the 44 x 24
 
 test('the specific offenders go through the primitives or carry their own phone classes', () => {
   // Login: "Use a password instead" is a link-style Button of size sm.
-  assert.match(read('shell/SignIn.tsx'), /<Button type="button" variant="link" size="sm"[^>]*>\{t\('auth\.usePasswordInstead'\)\}/);
+  assert.match(read('shell/SignIn.tsx'), /<Button type="button" variant="link" size="sm"[^\n]*\{t\('auth\.usePasswordInstead'\)\}/);
   // Composer: attach, add, send and stop are Buttons; the web search toggle is a plain button that grows itself.
   const composer = read('components/Composer.tsx');
   assert.match(composer, /size="icon-sm" aria-label=\{t\('chat\.composer\.attach'\)\}/);
