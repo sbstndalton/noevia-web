@@ -1526,7 +1526,7 @@ function AgentModeMenu() {
         {AGENT_MODES.map((m) => {
           const MIcon = MODE_ICON[m.id];
           return (
-            <DropdownMenuItem key={m.id} onSelect={() => setLayout({ ...layout, agentMode: m.id })} className="items-start">
+            <DropdownMenuItem key={m.id} onSelect={() => setLayout({ ...layout, agentMode: m.id })} className="items-start py-1.5">
               <MIcon className="mt-0.5" />
               <span className="flex-1">
                 <span className="block text-sm">{m.label}</span>
