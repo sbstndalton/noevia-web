@@ -24,17 +24,17 @@ Every fixture file is one JSON object:
 ```
 
 - `spec` is the card exactly as the model would send it. It may be any JSON value (one case uses `null`).
-- A case that needs the **raw JSON text** (a key given twice in one object, which a parsed object cannot show) has `spec_text` (a string holding the JSON) **instead of** `spec`. Give the validator that text and let it parse it with a parser that refuses duplicate keys.
+- A case that needs the **raw JSON text** (a key given twice in one object, which a parsed object cannot show; the size of the raw text; text that is not JSON at all) has `spec_text` (a string holding the text) **instead of** `spec`. Give the validator that text, not a parsed value: it runs the text checks of "Order of the checks" first. A `spec_text` is valid JSON, except in the `bad_json` cases.
 - `expect` is `{ "valid": true }` for `valid/` and `{ "valid": false, "code": …, "path": … }` for `invalid/`. The code is one of the reason codes below. The path names the part that failed: `spec` for the whole card, then `.root` or `.nodes[i]`, then `.key` and `[index]` steps, for example `spec.root.rows[0][0]`.
 - `preview` is optional and is **for the web client only**: it says what the web preview answers when the experimental component types are switched on. The server ignores it.
 - Invisible characters are written as `\uXXXX` escapes, so that they show up in a review. A character outside the basic plane is a surrogate pair of escapes.
 - Each case holds **exactly one fault**. When a card has two faults, which of the two is reported is not part of the contract. The one-fault verdicts are.
 
-This folder holds **100 cases (21 valid, 79 invalid)**. Files are static. To add a case, add a file with the next number. Names are lower-case words with dashes. Use only synthetic model names (for example `Synthetic-Chat-A`), never real ones.
+This folder holds **134 cases (25 valid, 109 invalid)**. Files are static. To add a case, add a file with the next number. Names are lower-case words with dashes. Use only synthetic model names (for example `Synthetic-Chat-A`), never real ones.
 
 ## Unicode version
 
-Everything that depends on Unicode data (NFKD, lower-casing, the category `Mn`, and the letter and digit classes `\p{L}` and `\p{N}`) is pinned to **Unicode 17.0** (Node 22.23 with ICU 78.3, which is what the web tests run on). A Rust implementation must use tables for the same version (for example a recent `unicode-normalization`, `unicode-general-category` or `icu` release) and must re-run these fixtures whenever either side moves to a newer Unicode.
+Everything that depends on Unicode data (NFKD, lower-casing, the mark category `M`, and the classes `\p{L}`, `\p{N}`, `\p{P}` and `\p{S}`) is pinned to **Unicode 17.0** (Node 22.23 with ICU 78.3, which is what the web tests run on). A Rust implementation must use tables for the same version (for example a recent `unicode-normalization`, `unicode-general-category` or `icu` release) and must re-run these fixtures whenever either side moves to a newer Unicode.
 
 ## What a card is
 
@@ -59,7 +59,8 @@ Ids (`id` of a node, option, field or column) match `^[A-Za-z0-9_.:-]{1,64}$` an
 ## Limits for the whole card
 
 - At most **6 parts** in `nodes` (`too_many_nodes`; an empty list is `list_too_short`).
-- At most **16384 bytes**: the UTF-8 length of the compact JSON of the whole `spec` (no spaces, keys in the order given, whole numbers without a fraction). Checked right after "is it an object", before anything else (`too_large`). The fixtures with floating-point numbers avoid it; do not add any to size cases.
+- At most **16384 bytes**, checked twice (`too_large`, path `spec`): first on the **raw text** when the card arrives as text (its UTF-8 length, white space included, before it is parsed or scanned), then on the **compact JSON** of the parsed card (no spaces, keys in the order given, whole numbers without a fraction). The fixtures with floating-point numbers avoid the second check; do not add any to size cases.
+- At most **32 levels of nesting**: `{` and `[` inside each other, the card itself being level 1 (`too_deep`, path `spec`). A real card is under 8 deep. The check never calls itself recursively, so no input can overflow the stack; a validator that cannot finish its scan must **refuse** the card, never accept it.
 - A number (chart value, field `min`, field `max`) is finite and at most **1e15** in size: more is `number_out_of_range` (not finite is `bad_number`). Compare numerically (the fixtures use whole numbers, so 1000000000000000 is valid and 1000000000000001 is not).
 - Every free text is at most **500 characters** unless a type says otherwise (`string_too_long`). The fallback is at most **4000**. **Characters are Unicode code points**, not bytes and not UTF-16 units.
 
@@ -69,9 +70,9 @@ Every free text (labels, titles, prompts, questions, cells, values, hints and th
 
 1. It is a string (`bad_type`).
 2. Its length in code points is within the cap (`string_too_long`).
-3. It holds no hidden character (`hidden_character`): no code point inside the `hidden_ranges` of `words.json`. The ranges cover control characters (except the line feed, which is allowed), the soft hyphen, the Arabic and Syriac format characters (U+0600–0605, U+06DD, U+070F, U+08E2), zero-width characters and joiners, bidi marks, embeddings, overrides and isolates (U+200E/F, U+202A–202E, U+2066–2069), the line and paragraph separators, invisible fillers (braille blank, Hangul filler), the byte-order mark, Kaithi and Egyptian-hieroglyph format characters (U+110BD, U+110CD, U+13430–1343F), private use, surrogates, non-characters, the specials block and tag characters. A no-break space (U+00A0, U+202F) and the emoji variation selector (U+FE0F) are **allowed**.
-4. It has no more than 4 combining marks (category `Mn`) in a row (`too_many_marks`, the stacked "zalgo" trick). Counted on the text as given, before any folding.
-5. It is not blank (`empty_string`), unless the place allows an empty text (table cells, row values). Blank means every code point is Unicode `White_Space`.
+3. It holds no hidden character (`hidden_character`): no code point inside the `hidden_ranges` of `words.json`. The ranges cover control characters (except the line feed, which is allowed), the soft hyphen, the Arabic and Syriac format characters (U+0600–0605, U+06DD, U+070F, U+0890–0891, U+08E2), zero-width characters and joiners, bidi marks, embeddings, overrides and isolates (U+200E/F, U+202A–202E, U+2066–2069), the line and paragraph separators, invisible fillers (braille blank, Hangul filler), the byte-order mark, Kaithi and Egyptian-hieroglyph format characters (U+110BD, U+110CD, U+13430–1343F), the invisible musical symbols (U+1D159 null notehead, U+1D173–1D17A beam and tie controls), private use, surrogates, non-characters, the specials block and tag characters. A no-break space (U+00A0, U+202F) and the emoji variation selector (U+FE0F) are **allowed**.
+4. It has no more than 4 combining marks in a row (`too_many_marks`, the stacked "zalgo" trick). A combining mark is any code point of Unicode category **M**: `Mn` (accents), `Mc` (spacing marks) and `Me` (enclosing marks such as U+20DD). Counted on the text as given, before any folding.
+5. It is not blank (`empty_string`), unless the place allows an empty text (table cells, row values). Blank means **no code point shows anything**: not one code point of category `L`, `N`, `P` or `S` (letter, digit, punctuation or symbol). Spaces, marks, format characters and the like alone are blank.
 6. It holds no markup (`html_markup`): a `<` followed by optional ASCII white space, an optional `/`, optional white space and then an ASCII letter, `!` or `?`; or an entity (`&`, an optional `#`, one or more ASCII letters, digits or `_`, then `;`); or the word `javascript` or `vbscript` (any case), optional ASCII white space and a `:`. Web addresses are fine: they stay plain text and are never linked.
 7. It has no word that mixes Latin and Cyrillic letters (`mixed_script`). Letters of the Latin ranges (U+0041–005A, 0061–007A, 00C0–024F except 00D7 and 00F7, 1E00–1EFF) and the Cyrillic ranges (U+0400–052F, 1C80–1C8F, 2DE0–2DFF, A640–A69F) in one word; ASCII digits keep a word going, any other code point ends it.
 8. The word rules below, where the place asks for them.
@@ -86,19 +87,19 @@ The order matters. Mathematical and full-width letters have no lower-case form o
 
 1. Decompose it: **NFKD** (compatibility decomposition). Mathematical bold/italic/script letters, full-width letters and ligatures become plain letters, some of them capitals.
 2. **Lower-case** it (the full Unicode mapping).
-3. Drop every code point of category `Mn` (accents and combining marks).
+3. Drop every code point of category `M` (`Mn`, `Mc` and `Me`: accents and all other combining marks).
 4. Replace each code point that is a key of `fold` in `words.json` by its value (for example `ß`→`ss`, `ø`→`o`, Cyrillic `а`→`a`, Greek `ρ`→`p`, Latin `ɑ`→`a`, small capitals `ᴘ`→`p`, Armenian `օ`→`o`, and the digits `0 1 3 4 5 7` and the signs `@ $` for the letters they imitate).
 5. **Lower-case again** (the table is lower case already; this keeps the result lower case whatever the table says).
-6. Cut the result into **words**: maximal runs of Unicode letters and digits. The **squashed** form is the words joined with nothing between them.
+6. Cut the result into **words**: maximal runs of Unicode letters and digits. The **squashed** form is the words joined with nothing between them. A **spelled-out run** is a stretch of words in a row that each hold exactly one code point ("P.I.N.", "P I N", "I B A N"), joined with nothing between them ("pin", "iban").
 
 Then:
 
-- **`secret_label`** (a form field's `id`, `label` and `placeholder`): refused if the squashed text contains any `secret.sub` entry, or if the words contain any `secret.tokens` entry (a single word, or several words in a row when the entry has spaces). The lists cover password, passcode, PIN, token, API key, secret, IBAN, card number, CVV and social-security number in en, de, es, fr, it, nb, nl, pt and sv. Whole-word entries are used where a loose match would catch ordinary words ("Pinned items", "Secretary", "Passenger"). The plural "tokens" is deliberately **not** listed: it is a count, as in "Max tokens".
+- **`secret_label`** (a form field's `id`, `label` and `placeholder`): refused if the squashed text contains any `secret.sub` entry, or if the words contain any `secret.tokens` entry (a single word, or several words in a row when the entry has spaces), or if a spelled-out run is **equal to** a `secret.tokens` entry with its spaces removed ("P.I.N." and "I B A N" are refused; "Size S M L" is not, and neither is "Pi n", because only runs of one-character words count). The lists cover password, passcode, PIN, token, API key, secret, IBAN, card number, CVV and social-security number in en, de, es, fr, it, nb, nl, pt and sv. Whole-word entries are used where a loose match would catch ordinary words ("Pinned items", "Secretary", "Passenger"). The plural "tokens" is deliberately **not** listed: it is a count, as in "Max tokens".
 - **`secret_label` also covers a form's own `title`**, since a title can ask for the secret in a sentence ("Enter your password").
 - **`role_word`, title kind** (every `title`, a `choices` `prompt`, a `confirm` `question`, an `explainer` `heading`): refused if the squashed text **starts with** any `role_start` entry (system, admin, noevia, security, permission, approval, authorization, **assistant** and their translations), or **contains anywhere** any `role_anywhere` entry (**approval** and its translations).
 - **`role_word`, button kind** (`yesLabel`, `noLabel` and the `submitLabel` of `choices` and `form`): refused if any word, or the squashed text, **starts with** any `approval_label` entry (approve, allow, deny, grant, authorize, permit, consent, **accept** and their translations: akzept, acept, accett, aksept, aceit …). A confirm card must never look like a tool approval. Option labels are not checked: they are the person's own choice of words.
 
-**What these lists are and are not.** They are defence in depth. A model can always spell a secret in a way no list knows. The real protections are elsewhere: the fixed note "Don't enter passwords or keys here" on every form (plan W2), the fact that an answer is an ordinary chat turn that goes through the server's sensitive-content routing, and that there is no password field kind. Do not widen the lists to chase every trick; add a word when a real case shows up, with a fixture.
+**What these lists are and are not.** They are defence in depth. A model can always spell a secret in a way no list knows. The real protections are elsewhere: the fixed note "Don't enter passwords or keys here" on every form (plan W2), the fact that an answer is an ordinary chat turn that goes through the server's sensitive-content routing, and that there is no password field kind. Spelled-out runs catch dots and spaces between single letters only; "PI N" or "P IN" are not caught, because matching windows of ordinary words would refuse text such as "Send to Ken". Do not widen the lists to chase every trick; add a word when a real case shows up, with a fixture.
 
 ## Reason codes
 
@@ -113,7 +114,7 @@ Then:
 | `unknown_component` | The `type` is not one of the twelve names (this includes the old `approval`). |
 | `experimental_component` | The `type` is one of the five experimental ones, and the validator is in v1 mode. |
 | `too_many_nodes` | More than 6 parts. |
-| `too_large` | More than 16384 bytes of compact JSON. |
+| `too_large` | More than 16384 bytes: of raw text (when the card arrives as text), or of compact JSON. |
 | `string_too_long` | A text is over its cap, counted in code points. |
 | `empty_string` | A text that must not be blank is blank. |
 | `html_markup` | HTML, an entity or a script address. |
@@ -132,21 +133,30 @@ Then:
 | `unknown_reference` | An experimental diagram edge names a node that is not there. |
 | `row_width` | A table row does not have one cell per column. |
 | `duplicate_key` | A key is given twice in one JSON object (only when the card is given as JSON text). |
-| `bad_json` | The text is not valid JSON (only when the card is given as JSON text; not in the shared corpus). |
-| `too_many_marks` | More than 4 combining marks in a row. |
+| `bad_json` | The text is not valid JSON (only when the card is given as JSON text). |
+| `too_many_marks` | More than 4 combining marks (category `M`) in a row. |
+| `too_deep` | Objects and lists nested more than 32 levels deep. |
 | `number_out_of_range` | A number is more than 1e15 in size. |
 
 ## Order of the checks
 
 When a card has one fault, this order does not matter. It is written down so that two validators agree on cards with several faults too, and so a reader knows what the web code does.
 
-1. The card must be an object (`not_object`).
-2. Its compact JSON must not be over 16384 bytes (`too_large`).
-3. `unknown_key`, then `missing_key`, on the top level (`v`, `root`, `nodes`, `fallback`).
-4. `v` must be 1 (`bad_version`). Then exactly one of `root` and `nodes` (`root_or_nodes`).
-5. The nodes, in document order, each one fully before the next (`nodes` itself first: it must be a list, at most 6 long = `too_many_nodes`, not empty = `list_too_short`). For every node: `type` (`unknown_component` or `experimental_component`), then the part count, then the node's own order below.
-6. Node ids must be unique across the card (`duplicate_id`, path `spec`).
-7. The `fallback`, if there is one.
+The server receives the card as **text**, so its checks start with the text. A validator that is handed an already parsed value starts at step 3 (the nesting check) and has no steps 1, 2 and 4.
+
+1. *(text only)* The raw text must not be over 16384 bytes (`too_large`, path `spec`). This runs before the text is parsed or scanned, so nothing deeply nested or huge is ever walked.
+2. *(text only)* The text must be valid JSON (`bad_json`). A parser that gives up (for example on deep nesting) refuses; it never lets the card through.
+3. The value must not nest deeper than 32 levels (`too_deep`). In text, measured by counting open `{` and `[` outside strings.
+4. *(text only)* No object may give a key twice (`duplicate_key`; the path is the object that holds it, and when there are several, the first one in document order).
+5. The card must be an object (`not_object`).
+6. Its compact JSON must not be over 16384 bytes (`too_large`).
+7. `unknown_key`, then `missing_key`, on the top level (`v`, `root`, `nodes`, `fallback`).
+8. `v` must be 1 (`bad_version`). Then exactly one of `root` and `nodes` (`root_or_nodes`).
+9. The nodes, in document order, each one fully before the next (`nodes` itself first: it must be a list, at most 6 long = `too_many_nodes`, not empty = `list_too_short`). For every node: `type` (`unknown_component` or `experimental_component`), then the part count, then the node's own order below.
+10. Node ids must be unique across the card (`duplicate_id`, path `spec`).
+11. The `fallback`, if there is one.
+
+So `bad_json`, `too_deep` and `duplicate_key` all come **before** `not_object` and the compact `too_large`, and the raw-text `too_large` comes before everything.
 
 Inside a node, after `unknown_key` and `missing_key`:
 
@@ -164,7 +174,7 @@ Inside one text, the order is the list under "Text rules". Message wording is no
 
 ## Duplicate keys
 
-A JSON object that gives the same key twice (`{"rows": […], "rows": […]}`) is **refused** (`duplicate_key`, path = the object that holds it). Most JSON readers silently keep the last one, which would let a card show one thing to a checker and another to a renderer. A validator that is handed an already parsed value cannot see duplicates, so the check belongs on the raw request text: the web client has `validateSpecText(text)` and the server must run the equivalent on the bytes it receives, before it parses them into a value. A fixture with a duplicate is given as `spec_text`.
+A JSON object that gives the same key twice (`{"rows": […], "rows": […]}`) is **refused** (`duplicate_key`, path = the object that holds it). Most JSON readers silently keep the last one, which would let a card show one thing to a checker and another to a renderer. A validator that is handed an already parsed value cannot see duplicates, so the check belongs on the raw request text: the web client has `validateSpecText(text)` and the server must run the equivalent on the bytes it receives, before it parses them into a value. A fixture with a duplicate is given as `spec_text`. The scan that finds duplicates must not recurse, must stop at 32 levels of nesting, and must refuse (never accept) when it cannot finish: the 18 KB `spec_text` fixture that hides a 9000-level value behind a repeated key is the case that was once accepted when the scan crashed.
 
 ## What is deliberately not in here
 

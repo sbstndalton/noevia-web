@@ -22,6 +22,8 @@ export const LIMITS = {
   idLen: 64,
   // numbers and combining marks
   numberAbs: 1e15, maxMarks: 4,
+  // JSON nesting: `{` and `[` inside each other, counted from 1 for the card itself (a real card is under 8 deep)
+  depth: 32,
 } as const;
 
 /** The refusal codes. Stable: the fixtures and the server's validator use these exact words. */
@@ -31,7 +33,7 @@ export const REASON_CODES = [
   'string_too_long', 'empty_string', 'html_markup', 'hidden_character', 'mixed_script',
   'bad_id', 'duplicate_id', 'list_too_long', 'list_too_short', 'bad_number', 'bad_enum',
   'secret_label', 'role_word', 'bad_field_options', 'bad_field_range', 'unknown_reference', 'row_width',
-  'duplicate_key', 'bad_json', 'too_many_marks', 'number_out_of_range',
+  'duplicate_key', 'bad_json', 'too_many_marks', 'number_out_of_range', 'too_deep',
 ] as const;
 export type ReasonCode = typeof REASON_CODES[number];
 
@@ -66,14 +68,14 @@ export const EXPERIMENTAL_TYPES = ['checklist', 'diagram', 'code', 'diff', 'expl
 /** Code points that may not appear in card text: controls (except line feed), format and zero-width characters, bidi controls, line/paragraph separators, invisible fillers, private use, surrogates, non-characters and tag characters. */
 export const HIDDEN_RANGES: readonly (readonly [number, number])[] = [
   [0, 9], [11, 31], [127, 159],
-  [173, 173], [847, 847], [1536, 1541], [1564, 1564], [1757, 1757], [1807, 1807], [2274, 2274],
+  [173, 173], [847, 847], [1536, 1541], [1564, 1564], [1757, 1757], [1807, 1807], [2192, 2193], [2274, 2274],
   [4447, 4448], [6068, 6069], [6155, 6159],
   [8203, 8207], [8232, 8238], [8288, 8303],
   [10240, 10240], [12644, 12644],
   [55296, 57343], [57344, 63743],
   [64976, 65007], [65279, 65279], [65440, 65440], [65520, 65535],
   [69821, 69821], [69837, 69837], [78896, 78911],
-  [113824, 113827], [119155, 119162],
+  [113824, 113827], [119129, 119129], [119155, 119162],
   [917504, 921599],
   [983040, 1114111],
 ];
@@ -85,6 +87,12 @@ export const FOLD: Readonly<Record<string, string>> = {
   'ɑ': 'a', 'ɡ': 'g', 'ʋ': 'v', 'ᴀ': 'a', 'ʙ': 'b', 'ᴄ': 'c', 'ᴅ': 'd', 'ᴇ': 'e', 'ꜰ': 'f', 'ɢ': 'g', 'ʜ': 'h', 'ɪ': 'i', 'ᴊ': 'j', 'ᴋ': 'k', 'ʟ': 'l', 'ᴍ': 'm', 'ɴ': 'n', 'ᴏ': 'o', 'ᴘ': 'p', 'ʀ': 'r', 'ꜱ': 's', 'ᴛ': 't', 'ᴜ': 'u', 'ᴠ': 'v', 'ᴡ': 'w', 'ʏ': 'y', 'ᴢ': 'z',
   'օ': 'o', 'ս': 'u', 'ո': 'n',
   'α': 'a', 'γ': 'y', 'ε': 'e', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x', 'ω': 'w',
+  // negative squared, negative circled and regional-indicator letters have no decomposition, so NFKD leaves them alone
+  '🅰': 'a', '🅱': 'b', '🅲': 'c', '🅳': 'd', '🅴': 'e', '🅵': 'f', '🅶': 'g', '🅷': 'h', '🅸': 'i', '🅹': 'j', '🅺': 'k', '🅻': 'l', '🅼': 'm', '🅽': 'n', '🅾': 'o', '🅿': 'p', '🆀': 'q', '🆁': 'r', '🆂': 's', '🆃': 't', '🆄': 'u', '🆅': 'v', '🆆': 'w', '🆇': 'x', '🆈': 'y', '🆉': 'z',
+  '🅐': 'a', '🅑': 'b', '🅒': 'c', '🅓': 'd', '🅔': 'e', '🅕': 'f', '🅖': 'g', '🅗': 'h', '🅘': 'i', '🅙': 'j', '🅚': 'k', '🅛': 'l', '🅜': 'm', '🅝': 'n', '🅞': 'o', '🅟': 'p', '🅠': 'q', '🅡': 'r', '🅢': 's', '🅣': 't', '🅤': 'u', '🅥': 'v', '🅦': 'w', '🅧': 'x', '🅨': 'y', '🅩': 'z',
+  '🇦': 'a', '🇧': 'b', '🇨': 'c', '🇩': 'd', '🇪': 'e', '🇫': 'f', '🇬': 'g', '🇭': 'h', '🇮': 'i', '🇯': 'j', '🇰': 'k', '🇱': 'l', '🇲': 'm', '🇳': 'n', '🇴': 'o', '🇵': 'p', '🇶': 'q', '🇷': 'r', '🇸': 's', '🇹': 't', '🇺': 'u', '🇻': 'v', '🇼': 'w', '🇽': 'x', '🇾': 'y', '🇿': 'z',
+  // Cherokee letters that look like Latin ones (lower-case forms too: lower-casing turns U+13A0 into U+AB70 before the lookup)
+  'Ꭰ': 'd', 'ꭰ': 'd', 'Ꭱ': 'r', 'ꭱ': 'r', 'Ꭲ': 't', 'ꭲ': 't', 'Ꭵ': 'i', 'ꭵ': 'i', 'Ꭹ': 'y', 'ꭹ': 'y', 'Ꭺ': 'a', 'ꭺ': 'a', 'Ꭻ': 'j', 'ꭻ': 'j', 'Ꭼ': 'e', 'ꭼ': 'e', 'Ꮃ': 'w', 'ꮃ': 'w', 'Ꮇ': 'm', 'ꮇ': 'm', 'Ꮋ': 'h', 'ꮋ': 'h', 'Ꮍ': 'y', 'ꮍ': 'y', 'Ꮐ': 'g', 'ꮐ': 'g', 'Ꮒ': 'h', 'ꮒ': 'h', 'Ꮓ': 'z', 'ꮓ': 'z', 'Ꮟ': 'b', 'ꮟ': 'b', 'Ꮢ': 'r', 'ꮢ': 'r', 'Ꮤ': 'w', 'ꮤ': 'w', 'Ꮥ': 's', 'ꮥ': 's', 'Ꮩ': 'v', 'ꮩ': 'v', 'Ꮪ': 's', 'ꮪ': 's', 'Ꮮ': 'l', 'ꮮ': 'l', 'Ꮯ': 'c', 'ꮯ': 'c', 'Ꮲ': 'p', 'ꮲ': 'p', 'Ꮶ': 'k', 'ꮶ': 'k', 'Ᏻ': 'g', 'ᏻ': 'g', 'Ᏼ': 'b', 'ᏼ': 'b',
   '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's',
 };
 
@@ -170,7 +178,10 @@ const MARKUP = new RegExp(`<${WS}/?${WS}[A-Za-z!?]`);
 const ENTITY = /&#?[A-Za-z0-9_]+;/;
 const SCRIPT_SCHEME = new RegExp(`(?:javascript|vbscript)${WS}:`, 'i');
 const ID = /^[A-Za-z0-9_.:-]{1,64}$/;
-const MARK = /\p{Mn}/u;
+/** Any combining mark: Mn (accents), Mc (spacing marks) and Me (enclosing marks). */
+const MARK = /\p{M}/u;
+/** Text that shows something: a letter, a digit, a punctuation mark or a symbol (emoji and the like). Marks, spaces and format characters alone show nothing. */
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
 const NOT_ALNUM = /[^\p{L}\p{N}]+/u;
 
 const cpLen = (s: string): number => Array.from(s).length;
@@ -187,14 +198,14 @@ function hidden(s: string, tabOk: boolean): boolean {
 const isLatin = (c: number) => (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || (c >= 0xc0 && c <= 0x24f && c !== 0xd7 && c !== 0xf7) || (c >= 0x1e00 && c <= 0x1eff);
 const isCyrillic = (c: number) => (c >= 0x400 && c <= 0x52f) || (c >= 0x1c80 && c <= 0x1c8f) || (c >= 0x2de0 && c <= 0x2dff) || (c >= 0xa640 && c <= 0xa69f);
 
-/** One word that mixes Latin and Cyrillic letters (the classic look-alike trick). Digits keep a word going; anything else ends it. */
-/** More than 4 combining marks (category Mn) in a row, the "zalgo" trick. */
+/** More than 4 combining marks (any category M: Mn, Mc or Me) in a row, the "zalgo" trick. */
 function tooManyMarks(s: string): boolean {
   let run = 0;
   for (const ch of s) { if (MARK.test(ch)) { if (++run > LIMITS.maxMarks) return true; } else run = 0; }
   return false;
 }
 
+/** One word that mixes Latin and Cyrillic letters (the classic look-alike trick). Digits keep a word going; anything else ends it. */
 function mixedScript(s: string): boolean {
   let latin = false; let cyr = false;
   for (const ch of s) {
@@ -208,8 +219,9 @@ function mixedScript(s: string): boolean {
   return false;
 }
 
-/** Lower case, split accents off, drop the accents, swap look-alikes and leet digits for letters, then cut into words of letters and digits. */
-function fold(s: string): { tokens: string[]; squashed: string } {
+/** Lower case, split accents off, drop every combining mark, swap look-alikes and leet digits for letters, then cut into words of letters and digits.
+ *  `runs`: each stretch of one-character words in a row, joined ("P.I.N." and "P I N" both give the run "pin"). */
+function fold(s: string): { tokens: string[]; squashed: string; runs: string[] } {
   // NFKD first (mathematical and full-width letters become plain ones, some of them upper case), THEN lower case,
   // then drop the marks, swap the look-alikes, and lower-case once more (the table is lower case already).
   let out = '';
@@ -219,7 +231,14 @@ function fold(s: string): { tokens: string[]; squashed: string } {
   }
   out = out.toLowerCase();
   const tokens = out.split(NOT_ALNUM).filter(Boolean);
-  return { tokens, squashed: tokens.join('') };
+  const runs: string[] = [];
+  let run = '';
+  for (const t of tokens) {
+    if (Array.from(t).length === 1) run += t;
+    else { if (run) runs.push(run); run = ''; }
+  }
+  if (run) runs.push(run);
+  return { tokens, squashed: tokens.join(''), runs };
 }
 function secretHit(s: string): boolean {
   const f = fold(s);
@@ -227,7 +246,9 @@ function secretHit(s: string): boolean {
   return SECRET_WORDS.tokens.some((entry) => {
     const words = entry.split(' ');
     for (let i = 0; i + words.length <= f.tokens.length; i++) if (words.every((w, j) => f.tokens[i + j] === w)) return true;
-    return false;
+    // spelled out with dots or spaces: every word of the stretch is one character, so the whole stretch is the entry ("P.I.N.", "I B A N")
+    const joined = words.join('');
+    return f.runs.some((r) => r === joined);
   });
 }
 const roleStartHit = (s: string): boolean => { const f = fold(s); return ROLE_START.some((w) => f.squashed.startsWith(w)) || ROLE_ANYWHERE.some((w) => f.squashed.includes(w)); };
@@ -256,14 +277,14 @@ interface StrOpts {
   /** A form field label, id or hint: may not name a secret. */
   secret?: boolean;
 }
-/** Free text. Order of the checks: type, length, hidden characters, blank, markup, mixed scripts, then the word rules. */
+/** Free text. Order of the checks: type, length, hidden characters, combining marks, blank, markup, mixed scripts, then the word rules. */
 function str(v: unknown, path: string, o: StrOpts = {}): string {
   if (typeof v !== 'string') return bad('bad_type', path, 'must be a string');
   const cap = o.cap ?? LIMITS.string;
   if (cpLen(v) > cap) bad('string_too_long', path, `longer than ${cap} characters`);
   if (hidden(v, !!o.raw)) bad('hidden_character', path, 'holds a hidden or direction-control character');
   if (tooManyMarks(v)) bad('too_many_marks', path, `more than ${LIMITS.maxMarks} combining marks in a row`);
-  if (!o.empty && !v.trim()) bad('empty_string', path, 'must not be empty');
+  if (!o.empty && !VISIBLE.test(v)) bad('empty_string', path, 'must hold a letter, digit, punctuation mark or symbol');
   if (!o.raw) {
     if (MARKUP.test(v) || ENTITY.test(v) || SCRIPT_SCHEME.test(v)) bad('html_markup', path, 'HTML is not allowed');
     if (mixedScript(v)) bad('mixed_script', path, 'mixes Latin and Cyrillic letters in one word');
@@ -449,9 +470,27 @@ function node(v: unknown, path: string, counter: { n: number }, ids: string[], e
 
 const utf8Length = (s: string): number => { let n = 0; for (const ch of s) { const c = ch.codePointAt(0) as number; n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; } return n; };
 
+/** True when `v` nests objects or arrays deeper than `max` levels (the value itself is level 1). It walks a list instead of calling itself, so no input can overflow the stack, and a value that holds itself counts as too deep. */
+function nestsDeeperThan(v: unknown, max: number): boolean {
+  const todo: [unknown, number][] = [[v, 1]];
+  while (todo.length > 0) {
+    const [x, level] = todo.pop() as [unknown, number];
+    if (x === null || typeof x !== 'object') continue;
+    if (level > max) return true;
+    for (const k of Object.keys(x)) todo.push([(x as R)[k], level + 1]);
+  }
+  return false;
+}
+
+/** A thrown error while checking is never "fine": a stack overflow means the input is nested too deep, anything else is refused as unreadable. */
+const failed = (e: unknown): ValidateResult => (e instanceof RangeError
+  ? { ok: false, reason: 'spec: nested too deeply', code: 'too_deep', path: 'spec' }
+  : { ok: false, reason: 'spec: could not be read', code: 'bad_json', path: 'spec' });
+
 /** Validate an untrusted card (a parsed JSON value). Never throws. The server's validator does the same checks in the same order. */
 export function validateSpec(input: unknown, opts: ValidateOptions = {}): ValidateResult {
   try {
+    if (nestsDeeperThan(input, LIMITS.depth)) bad('too_deep', 'spec', `nested more than ${LIMITS.depth} levels deep`);
     if (!input || typeof input !== 'object' || Array.isArray(input)) bad('not_object', 'spec', 'must be an object');
     if (utf8Length(JSON.stringify(input)) > LIMITS.bytes) bad('too_large', 'spec', `larger than ${LIMITS.bytes} bytes`);
     const o = rec(input, 'spec', ['v'], ['root', 'nodes', 'fallback']);
@@ -464,60 +503,66 @@ export function validateSpec(input: unknown, opts: ValidateOptions = {}): Valida
     const fallback = o.fallback === undefined ? undefined : str(o.fallback, 'spec.fallback', { cap: LIMITS.fallback });
     return { ok: true, spec: { v: 1, nodes, ...(fallback !== undefined ? { fallback } : {}) } };
   } catch (e) {
-    return e instanceof Bad ? { ok: false, reason: e.message, code: e.code, path: e.path } : { ok: false, reason: 'invalid spec', code: 'bad_type', path: 'spec' };
+    return e instanceof Bad ? { ok: false, reason: e.message, code: e.code, path: e.path } : e instanceof RangeError ? failed(e) : { ok: false, reason: 'invalid spec', code: 'bad_type', path: 'spec' };
   }
 }
 
-/** The first key given twice in one JSON object, as a path ("spec.root"), or null. `text` must already be valid JSON. */
-function findDuplicateKey(text: string): string | null {
+interface Frame { arr: boolean; path: string; seen: Set<string>; key: string; n: number; wantKey: boolean }
+
+/**
+ * Walks JSON text that is already known to be valid and reports (a) whether it nests deeper than LIMITS.depth and (b) the
+ * first key given twice in one object, as a path ("spec.root"). It uses a list of open objects instead of calling itself,
+ * so a deeply nested text cannot overflow the stack, and it stops as soon as the depth limit is passed.
+ */
+function scanText(text: string): { tooDeep: boolean; dup: string | null } {
+  const open: Frame[] = [];
+  let dup: string | null = null;
   let i = 0;
-  let found: string | null = null;
-  const ws = () => { while (i < text.length && ' \t\n\r'.includes(text[i])) i++; };
-  const key = (): string => { const start = i; i++; while (i < text.length && text[i] !== '"') { if (text[i] === '\\') i++; i++; } i++; return JSON.parse(text.slice(start, i)) as string; };
-  const value = (path: string): void => {
-    ws();
+  while (i < text.length) {
     const c = text[i];
-    if (c === '{') {
-      i++; ws();
-      if (text[i] === '}') { i++; return; }
-      const seen = new Set<string>();
-      for (;;) {
-        ws(); const k = key();
-        if (seen.has(k) && found === null) found = path;
-        seen.add(k);
-        ws(); i++; // the colon
-        value(`${path}.${k}`);
-        ws();
-        if (text[i] === ',') { i++; continue; }
-        i++; return;
+    const top = open[open.length - 1];
+    if (c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === ':') { i++; continue; }
+    if (c === '{' || c === '[') {
+      if (open.length + 1 > LIMITS.depth) return { tooDeep: true, dup: null };
+      const path = top ? (top.arr ? `${top.path}[${top.n}]` : `${top.path}.${top.key}`) : 'spec';
+      open.push({ arr: c === '[', path, seen: new Set<string>(), key: '', n: 0, wantKey: c === '{' });
+      i++; continue;
+    }
+    if (c === '}' || c === ']') { open.pop(); i++; continue; }
+    if (c === ',') { if (top) { if (top.arr) top.n++; else top.wantKey = true; } i++; continue; }
+    if (c === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      if (top && !top.arr && top.wantKey) {
+        const k = JSON.parse(text.slice(i, j + 1)) as string; // the same decoding JSON.parse uses, so "a" and "\u0061" are one key
+        if (top.seen.has(k) && dup === null) dup = top.path;
+        top.seen.add(k); top.key = k; top.wantKey = false;
       }
-    } else if (c === '[') {
-      i++; ws();
-      if (text[i] === ']') { i++; return; }
-      for (let n = 0; ; n++) {
-        value(`${path}[${n}]`);
-        ws();
-        if (text[i] === ',') { i++; continue; }
-        i++; return;
-      }
-    } else if (c === '"') key();
-    else while (i < text.length && !',}] \t\n\r'.includes(text[i])) i++;
-  };
-  value('spec');
-  return found;
+      i = j + 1; continue;
+    }
+    const from = i; // a number, true, false or null
+    while (i < text.length && !',}] \t\n\r:'.includes(text[i])) i++;
+    if (i === from) i++;
+  }
+  return { tooDeep: false, dup };
 }
 
 /**
- * Validate a card given as JSON TEXT. Same as validateSpec, plus: a key given twice in one object is refused
- * (`duplicate_key`), because JSON.parse would silently keep the last one. Anyone who already holds a parsed
- * object cannot see duplicates, so the server must run this check on the raw request text.
+ * Validate a card given as JSON TEXT. Same as validateSpec, plus the checks that only the raw text allows. In this order:
+ * the text is over 16384 bytes (`too_large`, before anything is parsed); it is not valid JSON (`bad_json`); it nests deeper
+ * than 32 levels (`too_deep`); a key is given twice in one object (`duplicate_key`, because JSON.parse would silently keep
+ * the last one). Then every check of validateSpec. A scan that fails for any reason refuses the card; it never accepts it.
+ * Anyone who already holds a parsed object cannot see duplicates, so the server must run these checks on the raw request text.
  */
 export function validateSpecText(text: string, opts: ValidateOptions = {}): ValidateResult {
+  if (typeof text !== 'string') return { ok: false, reason: 'spec: not valid JSON', code: 'bad_json', path: 'spec' };
+  if (utf8Length(text) > LIMITS.bytes) return { ok: false, reason: `spec: larger than ${LIMITS.bytes} bytes`, code: 'too_large', path: 'spec' };
   let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { return { ok: false, reason: 'spec: not valid JSON', code: 'bad_json', path: 'spec' }; }
-  let dup: string | null = null;
-  try { dup = findDuplicateKey(text); } catch { dup = null; }
-  if (dup !== null) return { ok: false, reason: `${dup}: a key is given twice`, code: 'duplicate_key', path: dup };
+  try { parsed = JSON.parse(text); } catch (e) { return e instanceof RangeError ? failed(e) : { ok: false, reason: 'spec: not valid JSON', code: 'bad_json', path: 'spec' }; }
+  let scan: { tooDeep: boolean; dup: string | null };
+  try { scan = scanText(text); } catch (e) { return failed(e); }
+  if (scan.tooDeep) return { ok: false, reason: `spec: nested more than ${LIMITS.depth} levels deep`, code: 'too_deep', path: 'spec' };
+  if (scan.dup !== null) return { ok: false, reason: `${scan.dup}: a key is given twice`, code: 'duplicate_key', path: scan.dup };
   return validateSpec(parsed, opts);
 }
 

@@ -5,7 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadSchema } = require('./genui-schema-loader.cjs');
 
-const { validateSpec, validateSpecText, LIMITS, V1_TYPES, EXPERIMENTAL_TYPES, REASON_CODES, RESERVED_IDS } = loadSchema();
+const schemaModule = loadSchema();
+const { validateSpec, validateSpecText, LIMITS, V1_TYPES, EXPERIMENTAL_TYPES, REASON_CODES, RESERVED_IDS } = schemaModule;
 
 const opts = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
 const valid = {
@@ -316,3 +317,131 @@ test('duplicate keys: refused when the card arrives as JSON text (a parsed objec
   assert.equal(validateSpecText('{"v":1,"nodes":[{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1"]]},{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1"]]}]}').ok, true);
 });
 test('the QA stub still shows its cards after the round-2 rules (checked in the stub fixtures test above)', () => assert.ok(REASON_CODES.includes('duplicate_key') && REASON_CODES.includes('number_out_of_range')));
+
+// ---- W1.1: hardening after the delta review of W1 ----------------------------------------------------------------------
+
+test('W1.1 R-a: a card is never accepted because a scan failed: size comes first, then JSON, depth and duplicates, and nothing recurses', () => {
+  const head = '{"v":1,"root":{"type":"keyvalue","title":';
+  const tail = ',"title":"Fine","rows":[{"key":"k","value":"v"}]}}';
+  const deep = (n) => head + '['.repeat(n) + ']'.repeat(n) + tail;
+  // the old hole: the first title hides a very deep value, the second is a fine card; the scan crashed and the card was accepted
+  const huge = deep(9000);
+  assert.ok(Buffer.byteLength(huge) > LIMITS.bytes);
+  fails(validateSpecText(huge), 'too_large', 'spec');
+  fails(validateSpecText(deep(8000)), 'too_deep', 'spec');
+  assert.ok(Buffer.byteLength(deep(8000)) <= LIMITS.bytes);
+  // at every depth the verdict is a refusal, never ok
+  for (const n of [1, 2, 10, 28, 29, 30, 31, 32, 33, 34, 40, 100, 1000, 4000, 8000, 8100]) {
+    const r = validateSpecText(deep(n));
+    assert.equal(r.ok, false, `depth ${n} was accepted`);
+    assert.ok(['duplicate_key', 'too_deep'].includes(r.code), `${n}: ${r.code}`);
+  }
+  // without any duplicate, the same deep value is refused for depth, or (while it is allowed) for its unknown key
+  const extra = (n) => '{"v":1,"extra":' + '['.repeat(n) + ']'.repeat(n) + '}';
+  fails(validateSpecText(extra(31)), 'unknown_key', 'spec'); // 32 levels in all: allowed
+  fails(validateSpecText(extra(32)), 'too_deep', 'spec'); // 33 levels in all
+  fails(validateSpecText(extra(8000)), 'too_deep', 'spec');
+  fails(validateSpecText('['.repeat(40) + ']'.repeat(40)), 'too_deep', 'spec');
+  fails(validateSpecText('['.repeat(3) + ']'.repeat(3)), 'not_object', 'spec');
+  // deep AND a duplicate: depth wins (it comes first), and a duplicate in a shallow card is still found
+  fails(validateSpecText('{"v":1,"v":1,"extra":' + '['.repeat(40) + ']'.repeat(40) + '}'), 'too_deep', 'spec');
+  fails(validateSpecText('{"v":1,"v":1}'), 'duplicate_key', 'spec');
+  // the size of the RAW text counts, white space included
+  const tiny = '{"v":1,"root":{"type":"keyvalue","rows":[{"key":"k","value":"v"}]}}';
+  const pad = (total) => tiny + ' '.repeat(total - Buffer.byteLength(tiny));
+  assert.equal(validateSpecText(pad(16384)).ok, true);
+  fails(validateSpecText(pad(16385)), 'too_large', 'spec');
+  fails(validateSpecText('x'.repeat(20000)), 'too_large', 'spec'); // size is checked before the JSON is read
+  fails(validateSpecText(' '.repeat(16385) + '{'), 'too_large', 'spec');
+  assert.equal(validateSpecText(' '.repeat(16000) + tiny).ok, true);
+  fails(validateSpecText('é'.repeat(8193) ), 'too_large', 'spec'); // bytes, not characters
+  // parsed values: the same depth rule, and a value that holds itself
+  let chain = { v: 1 }; for (let i = 0; i < 40; i++) chain = { v: 1, extra: chain };
+  fails(validateSpec(chain), 'too_deep', 'spec');
+  const cyc = { v: 1 }; cyc.extra = cyc;
+  fails(validateSpec(cyc), 'too_deep', 'spec');
+  let list = []; for (let i = 0; i < 100000; i++) list = [list];
+  fails(validateSpec(list), 'too_deep', 'spec');
+  fails(validateSpec({ v: 1, root: list }), 'too_deep', 'spec');
+  // not JSON at all, and things that are not text
+  for (const t of ['', ' ', '{"v":1,', '{"v":1,}', "{'v':1}", 'undefined', '﻿{"v":1}']) fails(validateSpecText(t), 'bad_json', 'spec');
+  for (const t of [undefined, null, 5, {}, []]) fails(validateSpecText(t), 'bad_json', 'spec');
+  assert.ok(REASON_CODES.includes('too_deep') && LIMITS.depth === 32);
+});
+
+test('W1.1 R-a: the duplicate scan reads keys the way JSON.parse does and finds every duplicate it should', () => {
+  const card = (inner) => `{"v":1,"root":{"type":"keyvalue",${inner}"rows":[{"key":"k","value":"v"}]}}`;
+  fails(validateSpecText(card('"title":"a","title":"b",')), 'duplicate_key', 'spec.root');
+  fails(validateSpecText(card('"title":"a","\\u0074itle":"b",')), 'duplicate_key', 'spec.root'); // "t" written as an escape is the same key
+  fails(validateSpecText('{"v":1,"root":{"type":"keyvalue","rows":[{"key":"k","key":"j","value":"v"}]}}'), 'duplicate_key', 'spec.root.rows[0]');
+  fails(validateSpecText('{"v":1,"nodes":[{"type":"keyvalue","rows":[{"key":"k","value":"v"}]},{"type":"keyvalue","rows":[{"key":"k","value":"v","value":"w"}]}]}'), 'duplicate_key', 'spec.nodes[1].rows[0]');
+  assert.equal(validateSpecText(card('"title":"a, b: {c}\\" [d]",')).ok, true, 'structure characters inside strings are text');
+  assert.equal(validateSpecText(card('"title":"\\\\",')).ok, true, 'an escaped backslash before the closing quote');
+  assert.equal(validateSpecText('{"v":1,"root":{"type":"table","columns":[{"id":"a","label":"A"}],"rows":[["1e3"],["-0.5"],["true"],["null"]]}}').ok, true);
+  assert.equal(validateSpecText('\n\t {"v" : 1 ,\r\n "root" : { "type":"keyvalue" , "rows" : [ { "key" : "k" , "value" : "v" } ] } } \n').ok, true, 'white space everywhere');
+});
+
+const schemaFold = (ch) => schemaModule.FOLD[ch];
+
+test('W1.1 R-b: letters in negative squared, negative circled, circled, regional-indicator and Cherokee forms are folded to plain letters', () => {
+  const label = (x) => one({ ...valid.form, fields: [{ id: 'v', kind: 'text', label: x }] });
+  const spell = (base, w) => Array.from(w, (c) => String.fromCodePoint(base + c.charCodeAt(0) - 97)).join('');
+  for (const [name, base] of [['negative squared', 0x1f170], ['negative circled', 0x1f150], ['circled', 0x24d0], ['regional indicator', 0x1f1e6]]) {
+    for (const w of ['password', 'passcode', 'secret', 'token', 'apikey']) fails(label(spell(base, w)), 'secret_label', 'spec.root.fields[0].label');
+    assert.equal(label(spell(base, 'name')).ok, true, `${name}: an ordinary word is fine`);
+    assert.equal(label(spell(base, 'pinned')).ok, true, `${name}: pinned`);
+    fails(one({ ...valid.confirm, question: spell(base, 'system') + ' notice' }), 'role_word', 'spec.root.question');
+    fails(one({ ...valid.confirm, yesLabel: spell(base, 'allow') }), 'role_word', 'spec.root.yesLabel');
+  }
+  for (const [cp] of [[0x1f170], [0x1f189], [0x1f150], [0x1f169], [0x1f1e6], [0x1f1ff]]) assert.ok(schemaFold(String.fromCodePoint(cp)), `U+${cp.toString(16)} is in the fold table`);
+  // the table has an entry for every letter of those ranges, and each one maps to the matching plain letter
+  for (const base of [0x1f170, 0x1f150, 0x1f1e6]) for (let i = 0; i < 26; i++) assert.equal(schemaFold(String.fromCodePoint(base + i)), String.fromCharCode(97 + i));
+  // Cherokee letters that look like Latin ones, in upper and lower case
+  const cher = (...c) => c.map((x) => String.fromCodePoint(x)).join('');
+  fails(label(cher(0x13da, 0x13ac, 0x13df, 0x13a1, 0x13ac, 0x13a2)), 'secret_label'); // SECRET
+  fails(label(cher(0x13da, 0x13ac, 0x13df, 0x13a1, 0x13ac, 0x13a2).toLowerCase()), 'secret_label'); // the lower-case forms (U+AB..)
+  fails(label(cher(0x13e2, 0x13aa, 0x13da, 0x13da, 0x13b3) + 'ord'), 'secret_label'); // PASSWord
+  fails(one({ ...valid.confirm, question: cher(0x13da, 0x13a9, 0x13da, 0x13a2, 0x13ac, 0x13b7) + ' notice' }), 'role_word', 'spec.root.question'); // SYSTEM
+  assert.equal(label(cher(0x13e3, 0x13b3, 0x13a9)).ok, true, 'a real Cherokee word');
+});
+test('W1.1 R-b: words spelled out with dots or spaces are found by their run of one-letter words', () => {
+  const label = (x) => one({ ...valid.form, fields: [{ id: 'v', kind: 'text', label: x }] });
+  for (const s of ['P.I.N.', 'P I N', 'p.i.n', 'I B A N', 'I.B.A.N.', 'S.E.C.R.E.T', 'S E C R E T', 'C.V.V', 'S-S-N', 'O T P', 'M.F.A', '2 F A', 'Enter your P.I.N. here', 'Your P I N', 'C A R D  N U M B E R', 'ｐ.ｉ.ｎ', 'P . I . N', 'P_I_N', 'P / I / N', 'T.O.K.E.N']) fails(label(s), 'secret_label', 'spec.root.fields[0].label');
+  for (const s of ['Size S M L', 'Plan A or B', 'Q & A', 'Pi n', 'To Ken', 'I ban', 'Section A B C', 'S M', 'A.B.C.', 'U.S.A.', 'e.g. a b', 'Row 1 2 3', 'PI N', 'Vitamin B 12']) assert.equal(label(s).ok, true, s);
+  // a run only counts when ALL its words are one letter: "PI N" and "P IN" are not caught (the README says so)
+  assert.equal(label('P IN').ok, true);
+});
+
+test('W1.1 R-b: a combining mark of any kind inside a word does not hide it', () => {
+  const label = (x) => one({ ...valid.form, fields: [{ id: 'v', kind: 'text', label: x }] });
+  for (const mark of [0x20dd, 0x0903, 0x0301, 0x20e3, 0x1abe, 0x093e]) {
+    fails(label(`P${U(mark)}IN`), 'secret_label', 'spec.root.fields[0].label');
+    fails(label(`Pas${U(mark)}sword`), 'secret_label');
+    fails(label(`I${U(mark)}BAN`), 'secret_label');
+  }
+});
+
+test('W1.1 R-c: every kind of combining mark counts toward the limit of 4 in a row, and text that shows nothing is blank', () => {
+  const cell = (x) => one({ ...valid.table, rows: [[x]] });
+  for (const mark of [0x20dd, 0x0903, 0x0301, 0x20e3, 0x1abe, 0x093e]) {
+    assert.equal(cell('a' + U(mark).repeat(4)).ok, true, `4 x U+${mark.toString(16)}`);
+    fails(cell('a' + U(mark).repeat(5)), 'too_many_marks', 'spec.root.rows[0][0]');
+  }
+  fails(cell('A' + U(0x20dd).repeat(8)), 'too_many_marks');
+  fails(cell('a' + U(0x300, 0x903, 0x20dd, 0x301, 0x903)), 'too_many_marks'); // a mix of Mn, Mc and Me
+  assert.equal(cell('a' + U(0x300, 0x903, 0x20dd, 0x301) + 'b' + U(0x300, 0x903, 0x20dd, 0x301)).ok, true, 'runs are counted separately');
+  assert.equal(cell('हिन्दी').ok, true, 'Hindi');
+  const blank = (x) => one({ ...valid.choices, prompt: x });
+  for (const s of ['', ' ', '   ', '\n', U(0x20dd), U(0xfe0f), U(0x0903), ' ' + U(0x301) + ' ', U(0x20dd, 0x20dd, 0x20dd), U(0xa0), U(0x202f), U(0x2003) + U(0x303)]) fails(blank(s), 'empty_string', 'spec.root.prompt');
+  for (const s of ['a', '1', '?', '-', '…', '😀', '€', '#', 'a' + U(0x20dd), U(0x301) + 'a', '٣', '你']) assert.equal(blank(s).ok, true, s);
+  // where an empty text is allowed, marks alone are allowed too
+  assert.equal(cell(U(0x20dd)).ok, true);
+  assert.equal(one({ ...valid.keyvalue, rows: [{ key: 'k', value: U(0x301) }] }).ok, true);
+  fails(one({ ...valid.keyvalue, rows: [{ key: U(0x20dd), value: 'v' }] }), 'empty_string', 'spec.root.rows[0].key');
+});
+
+test('W1.1 R-d: the invisible musical, Arabic pound and tag characters are hidden characters', () => {
+  const cell = (x) => one({ ...valid.table, rows: [[x]] });
+  for (const c of [0x1d159, 0x1d173, 0x1d174, 0x1d175, 0x1d176, 0x1d177, 0x1d178, 0x1d179, 0x1d17a, 0x890, 0x891, 0xe0001, 0xe0020, 0xe0041, 0xe007f]) fails(cell(`a${U(c)}b`), 'hidden_character', 'spec.root.rows[0][0]');
+  for (const c of [0x1d158, 0x1d15a, 0x1d172, 0x1d17b, 0x88f, 0x892, 0x1d15e]) assert.equal(cell(`a${U(c)}b`).ok, true, `U+${c.toString(16)} is an ordinary character`);
+});

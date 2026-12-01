@@ -416,7 +416,7 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.live.sparkRange": "Laagste {min} · hoogste {max}",
   "engine.live.stale": "Laatste meting getoond. De nieuwste kon niet worden gelezen.",
   "engine.live.machines": "Machines",
-  "engine.live.machinesFailed": "De machines konden nu niet worden gelezen.",
+  "engine.live.machinesFailed": "Lijst met machines niet beschikbaar",
   "engine.live.machinesNone": "Er zijn geen machines ingesteld.",
   "engine.live.mach.up": "Online",
   "engine.live.mach.down": "Uit",
@@ -474,4 +474,9 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (hele chip)",
+  "engine.dev.memDisagree": "De cijfers komen niet overeen: {used} van {total}",
+  "engine.dev.age.s": "{n} s geleden bijgewerkt",
+  "engine.dev.age.min": "{n} min geleden bijgewerkt",
+  "engine.dev.age.h": "{n} u geleden bijgewerkt",
+  "engine.dev.staleReading": "Verouderde meting. De server heeft de laatste tijd geen nieuwe cijfers gestuurd.",
 };

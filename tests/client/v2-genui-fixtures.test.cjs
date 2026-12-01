@@ -39,8 +39,8 @@ for (const f of all) {
 }
 
 test('the corpus is big enough and well formed: every file has a description, a spec and an expectation, with known reason codes', () => {
-  assert.ok(all.length >= 60, `only ${all.length} fixtures`);
-  assert.ok(valid.length >= 15 && invalid.length >= 40);
+  assert.ok(all.length >= 130, `only ${all.length} fixtures`);
+  assert.ok(valid.length >= 25 && invalid.length >= 109);
   // the README states the counts, and they must be right
   const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
   assert.ok(readme.includes(`${all.length} cases (${valid.length} valid, ${invalid.length} invalid)`), `README must say "${all.length} cases (${valid.length} valid, ${invalid.length} invalid)"`);
@@ -52,7 +52,7 @@ test('the corpus is big enough and well formed: every file has a description, a 
     const keys = Object.keys(f.json).sort();
     const body = typeof f.json.spec_text === 'string' ? 'spec_text' : 'spec';
     assert.deepEqual(keys, (f.json.preview ? ['description', 'expect', 'preview', body] : ['description', 'expect', body]).sort(), f.file);
-    if (body === 'spec_text') { assert.equal(f.kind, 'invalid'); JSON.parse(f.json.spec_text); }
+    if (body === 'spec_text') { if (f.json.expect.code === 'bad_json') assert.throws(() => JSON.parse(f.json.spec_text), f.file); else JSON.parse(f.json.spec_text); }
     assert.equal(typeof f.json.description, 'string');
     assert.ok(f.json.description.length > 10, f.file);
     if (f.kind === 'valid') assert.deepEqual(f.json.expect, { valid: true });
@@ -69,9 +69,15 @@ test('the corpus covers the rules that matter: every secret language, hidden cha
   const has = (re) => assert.ok(invalid.some((f) => re.test(f.file)), `no fixture ${re}`);
   for (const lang of ['en', 'de', 'es', 'fr', 'it', 'nb', 'nl', 'pt', 'sv']) has(new RegExp(`secret-label-${lang}\\.json`));
   for (const re of [/hidden-zero-width-space/, /hidden-zero-width-joiner/, /hidden-bidi-override/, /hidden-bidi-isolate/, /hidden-byte-order-mark/, /hidden-tag-character/, /markup-html-tag/, /markup-entity/, /markup-javascript-scheme/, /mixed-latin-and-cyrillic/,
-    /confirm-yes-label-approve/, /confirm-no-label-deny-german/, /confirm-question-starts-with-system/, /title-starts-with-system-spanish/, /seven-parts/, /size-16385/, /approval-component-is-gone/, /experimental-checklist/]) has(re);
+    /confirm-yes-label-approve/, /confirm-no-label-deny-german/, /confirm-question-starts-with-system/, /title-starts-with-system-spanish/, /seven-parts/, /size-16385/, /approval-component-is-gone/, /experimental-checklist/,
+    // W1.1: one fixture per class of hole
+    /duplicate-key-hides-9000-levels/, /duplicate-key-hides-8000-levels/, /nesting-exactly-32-levels/, /nesting-33-levels/, /nesting-8000-levels-without-duplicates/, /text-padded-with-spaces-to-16385-bytes/, /text-is-not-json/,
+    /negative-squared/, /negative-circled/, /secret-written-in-circled/, /regional-indicator/, /cherokee/, /secret-pin-spelled-with-dots/, /secret-iban-spelled-with-spaces/, /secret-word-spelled-with-dots/, /enclosing-mark-inside/, /spacing-mark-inside/,
+    /eight-enclosing-marks/, /five-spacing-marks/, /prompt-is-only-an-enclosing-mark/, /prompt-is-only-a-variation-selector/, /hidden-musical-null-notehead/, /hidden-arabic-pound-mark-above/, /hidden-language-tag-character/]) has(re);
+  assert.ok(valid.some((f) => /text-exactly-16384-bytes/.test(f.file) && typeof f.json.spec_text === 'string'), 'a valid raw text of exactly 16384 bytes');
+  assert.ok(valid.some((f) => /text-exactly-16384-bytes/.test(f.file) && Buffer.byteLength(f.json.spec_text, 'utf8') === 16384), 'and it really is 16384 bytes');
   const codes = new Set(invalid.map((f) => f.json.expect.code));
-  for (const c of ['secret_label', 'role_word', 'hidden_character', 'html_markup', 'mixed_script', 'too_large', 'too_many_nodes', 'string_too_long', 'list_too_long', 'list_too_short', 'unknown_key', 'missing_key', 'bad_version', 'unknown_component', 'experimental_component', 'duplicate_id', 'bad_id', 'bad_number', 'bad_enum', 'bad_field_range', 'row_width', 'root_or_nodes', 'not_object', 'bad_type', 'empty_string', 'bad_field_options', 'duplicate_key', 'too_many_marks', 'number_out_of_range']) assert.ok(codes.has(c), `no fixture with code ${c}`);
+  for (const c of ['secret_label', 'role_word', 'hidden_character', 'html_markup', 'mixed_script', 'too_large', 'too_many_nodes', 'string_too_long', 'list_too_long', 'list_too_short', 'unknown_key', 'missing_key', 'bad_version', 'unknown_component', 'experimental_component', 'duplicate_id', 'bad_id', 'bad_number', 'bad_enum', 'bad_field_range', 'row_width', 'root_or_nodes', 'not_object', 'bad_type', 'empty_string', 'bad_field_options', 'duplicate_key', 'too_many_marks', 'number_out_of_range', 'too_deep', 'bad_json']) assert.ok(codes.has(c), `no fixture with code ${c}`);
 });
 
 test('the shared word lists in words.json are the same as the ones in schema.ts', () => {
@@ -108,4 +114,23 @@ test('the README names every reason code and every file kind', () => {
   const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
   for (const c of REASON_CODES) assert.ok(readme.includes(`\`${c}\``), `README does not explain ${c}`);
   for (const w of ['valid/', 'invalid/', 'words.json', 'expect', 'preview', 'code points', 'compact']) assert.ok(readme.includes(w), `README does not mention ${w}`);
+});
+
+test('the README states the final order of the checks: size of the raw text, bad_json, too_deep, duplicate_key, then not_object and the compact size', () => {
+  const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
+  const from = readme.indexOf('## Order of the checks');
+  const section = readme.slice(from, readme.indexOf('Inside a node, after'));
+  assert.ok(from > 0 && section.length > 200);
+  const at = (needle) => { const i = section.indexOf(needle); assert.ok(i >= 0, `the order section does not mention ${needle}`); return i; };
+  const order = [at('(`too_large`, path `spec`). This runs before'), at('`bad_json`'), at('`too_deep`'), at('`duplicate_key`'), at('`not_object`'), at('compact JSON must not be over 16384 bytes'), at('`unknown_key`'), at('`bad_version`'), at('`duplicate_id`')];
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'the order section lists the checks in the wrong order');
+  assert.ok(section.includes('before** `not_object`'), 'it says in words that bad_json, too_deep and duplicate_key come before not_object');
+});
+
+test('the hidden-character list in the README and in words.json holds the musical, Arabic and tag characters', () => {
+  const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
+  for (const needle of ['U+1D159', 'U+1D173–1D17A', 'U+0890–0891', 'Me']) assert.ok(readme.includes(needle), `README does not mention ${needle}`);
+  const hidden = (c) => words.hidden_ranges.some(([lo, hi]) => c >= lo && c <= hi);
+  for (const c of [0x1d159, 0x1d173, 0x1d17a, 0x890, 0x891, 0xe0001, 0xe0020, 0xe007f]) assert.ok(hidden(c), `U+${c.toString(16)} is not hidden`);
+  assert.ok(!hidden(0x1d15a) && !hidden(0x88f) && !hidden(0x892), 'the new ranges are no wider than they should be');
 });

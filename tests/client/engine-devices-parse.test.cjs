@@ -149,3 +149,55 @@ test('the parser looks at no name: a device called like a product is just a devi
   assert.doesNotMatch(code, /\.name\s*(===|!==|\.(includes|startsWith|match|test))/);
   assert.doesNotMatch(code, /nvidia|\bamd\b|intel|radeon|geforce/i);
 });
+
+// ---------- R1 of the review of #202: "Busy" is a percentage, so it is 0 to 100 and never negative or not-a-number ----------
+
+test('Busy (utilPct) is clamped to 0-100: a figure over 100 reads 100, a negative or not-a-number one is not measured', () => {
+  const read = (v) => {
+    const r = P.parseDevices({ machines: [{ machineId: 'a', devices: [{ id: 'x', kind: 'gpu', utilPct: v }] }] });
+    return r.machines[0].devices[0].readouts.util;
+  };
+  assert.equal(read(135), 100, 'over 100 is capped at 100, never shown as 135');
+  assert.equal(read(100.0001), 100);
+  assert.equal(read(100), 100);
+  assert.equal(read(0), 0, 'a measured 0 stays 0');
+  assert.equal(read(12.5), 12.5);
+  assert.equal(read(-4), null, 'negative: not measured');
+  assert.equal(read(Number.NaN), null, 'not-a-number: not measured');
+  assert.equal(read(Infinity), null, 'infinite: not measured');
+  assert.equal(read('88'), null, 'a string is not a number');
+  assert.equal(read(null), null);
+});
+
+// ---------- R2: the 100 % cap is for the bar only; the words keep the real ratio, or say the figures disagree ----------
+
+test('memory figure: the bar is capped at 100, and "used larger than total" is flagged as figures that disagree', () => {
+  assert.deepEqual(plain(P.memoryFigure(8, 16)), { barPct: 50, ratioPct: 50, disagree: false });
+  assert.deepEqual(plain(P.memoryFigure(16, 16)), { barPct: 100, ratioPct: 100, disagree: false }, 'exactly full is not a disagreement');
+  assert.deepEqual(plain(P.memoryFigure(0, 16)), { barPct: 0, ratioPct: 0, disagree: false });
+  assert.deepEqual(plain(P.memoryFigure(20, 16)), { barPct: 100, ratioPct: 125, disagree: true }, 'the bar stops at 100; the real ratio is kept and flagged');
+  assert.equal(P.memoryFigure(null, 16), null);
+  assert.equal(P.memoryFigure(8, null), null);
+  assert.equal(P.memoryFigure(8, 0), null, 'a total of 0 gives no ratio');
+});
+
+// ---------- R3: the reading's age, and when it counts as stale ----------
+
+test('reading age: seconds since measuredAt, stale past 30 s, nothing when it cannot be told', () => {
+  const now = Date.parse('2026-12-01T12:00:45Z');
+  assert.deepEqual(plain(P.readingAge('2026-12-01T12:00:33Z', now)), { seconds: 12, stale: false });
+  assert.deepEqual(plain(P.readingAge('2026-12-01T12:00:15Z', now)), { seconds: 30, stale: false }, 'exactly 30 s is still live');
+  assert.deepEqual(plain(P.readingAge('2026-12-01T12:00:14Z', now)), { seconds: 31, stale: true });
+  assert.deepEqual(plain(P.readingAge('2026-12-01T12:00:50Z', now)), { seconds: 0, stale: false }, 'a time ahead of this clock reads as just now');
+  assert.equal(P.STALE_AFTER_SECONDS, 30);
+  for (const bad of [null, '', 'soon', '2026-99-99T00:00:00Z']) assert.equal(P.readingAge(bad, now), null, String(bad));
+});
+
+test('age unit: seconds under a minute, minutes under an hour, then hours (always whole numbers, rounded down)', () => {
+  assert.deepEqual(plain(P.ageUnit(0)), { unit: 's', n: 0 });
+  assert.deepEqual(plain(P.ageUnit(59)), { unit: 's', n: 59 });
+  assert.deepEqual(plain(P.ageUnit(60)), { unit: 'min', n: 1 });
+  assert.deepEqual(plain(P.ageUnit(3599)), { unit: 'min', n: 59 });
+  assert.deepEqual(plain(P.ageUnit(3600)), { unit: 'h', n: 1 });
+  assert.deepEqual(plain(P.ageUnit(7300)), { unit: 'h', n: 2 });
+});

@@ -415,7 +415,7 @@ export const EN_GB_ENGINE = {
   "engine.live.sparkRange": "Lowest {min} · highest {max}",
   "engine.live.stale": "Showing the last reading. The newest one could not be read.",
   "engine.live.machines": "Machines",
-  "engine.live.machinesFailed": "Could not read the machines right now.",
+  "engine.live.machinesFailed": "Machines list unavailable",
   "engine.live.machinesNone": "No machines are set up.",
   "engine.live.mach.up": "Up",
   "engine.live.mach.down": "Down",
@@ -473,5 +473,10 @@ export const EN_GB_ENGINE = {
   "engine.dev.unit.w": "{n} W",
   "engine.dev.unit.mhz": "{n} MHz",
   "engine.dev.powerPackage": "{value} (whole chip)",
+  "engine.dev.memDisagree": "Figures disagree: {used} of {total}",
+  "engine.dev.age.s": "Updated {n} s ago",
+  "engine.dev.age.min": "Updated {n} min ago",
+  "engine.dev.age.h": "Updated {n} h ago",
+  "engine.dev.staleReading": "Stale reading. The server has not sent new figures lately.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;
