@@ -428,22 +428,36 @@ export function SettingsDialog({
   layoutState: ReturnType<typeof useLayout>; onResetUi: () => void;
 }) {
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('Appearance');
+  const [query, setQuery] = useState('');
+  const shown = CATEGORIES.filter((c) => c.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-sheet max-w-3xl gap-0 overflow-hidden p-0 h-dialog">
         <div className="flex min-h-0 flex-1 flex-col md:min-h-96 md:flex-row">
-          <div className="flex shrink-0 flex-row gap-0.5 overflow-x-auto bg-surface p-2 pr-12 md:w-48 md:flex-col md:pr-2">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCat(c)}
-                aria-current={cat === c ? 'page' : undefined}
-                className={cn('flex h-row items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg', cat === c && 'bg-selected font-medium text-fg')}
-              >
-                {c}
-              </button>
-            ))}
+          <div className="flex shrink-0 flex-col gap-2 bg-surface p-2 md:w-48">
+            <div aria-hidden className="pr-12 text-base font-medium md:hidden">Settings</div>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search settings"
+              aria-label="Search settings"
+              className="h-row rounded-md border border-border bg-field px-2 text-sm text-fg outline-none placeholder:text-fg-subtle"
+            />
+            <div className="flex flex-row gap-0.5 overflow-x-auto md:flex-col">
+              {shown.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCat(c)}
+                  aria-current={cat === c ? 'page' : undefined}
+                  className={cn('flex h-row shrink-0 items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg', cat === c && 'bg-selected font-medium text-fg')}
+                >
+                  {c}
+                </button>
+              ))}
+              {shown.length === 0 && <span className="px-2 text-sm text-fg-subtle">No matching settings</span>}
+            </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
             <DialogTitle>{cat}</DialogTitle>

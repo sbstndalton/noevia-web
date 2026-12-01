@@ -161,21 +161,24 @@ export function AppShell() {
                 <SheetTitle>Noevia</SheetTitle>
                 <SheetDescription>History and projects</SheetDescription>
                 <ScrollArea className="flex-1 px-2">
-                  <RailSections surface={surface} collapsed={false} rail={layout.rail} onNavigate={() => setHistoryOpen(false)} />
+                  {/* Chat, Agents, Diary and More live in the bottom bar, so the sidebar keeps only chats and projects. */}
+                  <RailSections surface={surface} collapsed={false} rail={layout.rail.filter((e) => e.id !== 'surfaces')} onNavigate={() => setHistoryOpen(false)} />
                 </ScrollArea>
               </SheetContent>
             </Sheet>
             <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
               <DrawerContent>
                 <DrawerTitle>More</DrawerTitle>
-                <DrawerDescription>Engine, settings and account</DrawerDescription>
+                <DrawerDescription>Projects, engine, settings and account</DrawerDescription>
                 <div className="flex flex-col gap-1 p-2">
+                  <div className="px-3 pb-1 pt-2 text-xs font-medium text-fg-subtle">Workspace</div>
                   <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('projects'); setMoreOpen(false); }}>
                     <FolderKanban className="size-5 text-fg-muted" strokeWidth={1.75} /> Projects
                   </button>
                   <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('engine'); setMoreOpen(false); }}>
                     <Cpu className="size-5 text-fg-muted" strokeWidth={1.75} /> Engine
                   </button>
+                  <div className="px-3 pb-1 pt-3 text-xs font-medium text-fg-subtle">App</div>
                   <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { setMoreOpen(false); setSettingsOpen(true); }}>
                     <Settings className="size-5 text-fg-muted" strokeWidth={1.75} /> Settings
                   </button>

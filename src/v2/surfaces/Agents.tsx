@@ -1840,7 +1840,7 @@ export function AgentsSurface() {
       <Column width="composer" className="flex flex-col gap-6 py-8">
         {header}
         <Tabs value={tab} onValueChange={(v) => go('agents', v)}>
-          <TabsList>
+          <TabsList className="max-w-full overflow-x-auto">
             <TabsTrigger value="feed">Feed {needsYou > 0 && <Badge>{needsYou}</Badge>}</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
             <TabsTrigger value="outputs">Outputs</TabsTrigger>
