@@ -71,6 +71,13 @@ test('sparkline: a missing number or a stretch with no readings breaks the line;
   assert.ok(xs[0] > 80, `a young buffer grows in from the right (first x ${xs[0]})`);
   const flat = P.sparkRuns([pt(0, 5), pt(1000, 5), pt(2000, 5), pt(3000, 5)], WINDOW, 5000, 100, 20);
   assert.equal(flat[0].split(' ')[0].split(',')[1], '10.0', 'a flat line sits mid-height');
+  // Four readings a few seconds apart are a blip at the edge of the chart: a minimum span keeps the "collecting" words up until there is a line worth drawing.
+  const four = [pt(0, 1), pt(2000, 2), pt(4000, 3), pt(6000, 4)];
+  assert.equal(P.sparkReady(four), true);
+  assert.equal(P.sparkReady(four, 4, 20_000), false, 'only 6 s of readings');
+  assert.equal(P.sparkReady([...four, pt(24_000, 5)], 4, 20_000), true, '24 s of readings');
+  assert.deepEqual(plain(P.sparkRuns(four, WINDOW, 5000, 100, 20, 2, 4, 20_000)), []);
+  assert.equal(P.sparkRuns([...four, pt(8000, 5), pt(10_000, 6), pt(12_000, 7), pt(24_000, 8)], WINDOW, 20_000, 100, 20, 2, 4, 20_000).length, 1);
   // A reading on its own between two gaps is a dot (one point run), still counted once there are enough measured readings.
   const dot = P.sparkRuns([pt(0, 1), pt(1000, 2), pt(2000, 3), pt(30_000, 9), pt(60_000, 4), pt(61_000, 5)], WINDOW, 5000, 100, 20);
   assert.ok(dot.some((r) => !r.includes(' ')), 'a single reading between gaps is a point');

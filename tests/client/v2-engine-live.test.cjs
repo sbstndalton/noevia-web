@@ -173,7 +173,7 @@ test('the speed line is drawn once enough readings exist, and says its numbers i
     assert.equal(d.q('svg[role="img"]'), null, 'only a few readings so far: still collecting');
     assert.ok(d.q('[data-spark-collecting]'));
     // Each pause ends React's act scope, which is what draws the readings that arrived in it: a run of short pauses is a run of separate readings.
-    for (let i = 0; i < 12; i++) await d.settle(30);
+    for (let i = 0; i < 20; i++) await d.settle(30);
     const spark = d.q('svg[role="img"]');
     assert.ok(spark, 'enough readings: the line is drawn');
     assert.equal(d.q('[data-spark-collecting]'), null);

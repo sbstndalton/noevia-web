@@ -105,7 +105,7 @@ test('the legend swatches differ in shape as well as tone, and each bar segment 
     const files = d.q('[data-swatch="files"]');
     const other = d.q('[data-swatch="other"]');
     assert.ok(files && other, 'both swatches are in the legend');
-    assert.notEqual(files.className.includes('rounded-full'), other.className.includes('rounded-full'), 'one swatch is round and the other square');
+    assert.ok(files.className.includes('rounded-none') && other.className.includes('rounded-full'), 'one swatch is square and the other round');
     assert.ok(files.className.includes('bg-seg-model') && other.className.includes('bg-seg-kv'), 'each swatch carries its own segment tone');
     assert.equal(files.getAttribute('aria-hidden'), 'true');
     assert.ok(d.q('[data-seg="files"]').className.includes('bg-seg-model'));

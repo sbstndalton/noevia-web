@@ -50,6 +50,13 @@ export function pushReading(buffer: readonly SparkPoint[], at: number, value: nu
 /** How many of the points carry a measured number. */
 export const measuredCount = (points: readonly SparkPoint[]): number => points.filter((p) => finite(p.value)).length;
 
+/** Is there enough to draw a line: at least `minPoints` measured readings that together span at least `minSpanMs` (four readings a few seconds apart
+ *  would be a blip hugging the right edge of a five-minute chart). */
+export function sparkReady(points: readonly SparkPoint[], minPoints = SPARK_MIN_POINTS, minSpanMs = 0): boolean {
+  const real = points.filter((p) => finite(p.value));
+  return real.length >= minPoints && real[real.length - 1].at - real[0].at >= minSpanMs;
+}
+
 export interface SparkSummary { latest: number | null; min: number; max: number }
 /** The latest, lowest and highest of the readings that were measured; null when there are none. */
 export function summariseReadings(points: readonly SparkPoint[]): SparkSummary | null {
@@ -62,9 +69,9 @@ export function summariseReadings(points: readonly SparkPoint[]): SparkSummary |
 /** Polyline point lists for an svg: one list per unbroken run of measured readings. A reading with no number, or a stretch longer than `gapMs`
  *  between two readings (a failed or hidden-tab tick), ends the run, so the line leaves a gap instead of a made-up stretch. x is the time: the newest
  *  reading sits at the right edge and `windowMs` fills the width, so a young buffer grows in from the right. Fewer than `minPoints` measured
- *  readings give no line (nothing worth drawing yet). y is flipped so a bigger number is higher. */
-export function sparkRuns(points: readonly SparkPoint[], windowMs: number, gapMs: number, width: number, height: number, pad = 2, minPoints = SPARK_MIN_POINTS): string[] {
-  if (measuredCount(points) < minPoints || !(windowMs > 0)) return [];
+ *  readings, or readings spanning less than `minSpanMs`, give no line (nothing worth drawing yet). y is flipped so a bigger number is higher. */
+export function sparkRuns(points: readonly SparkPoint[], windowMs: number, gapMs: number, width: number, height: number, pad = 2, minPoints = SPARK_MIN_POINTS, minSpanMs = 0): string[] {
+  if (!sparkReady(points, minPoints, minSpanMs) || !(windowMs > 0)) return [];
   const real = points.map((p) => p.value).filter(finite);
   const lo = Math.min(...real), hi = Math.max(...real);
   const span = hi - lo || 1;

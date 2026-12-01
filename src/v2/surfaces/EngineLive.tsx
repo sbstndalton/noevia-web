@@ -13,7 +13,7 @@ import type { InstalledModel } from '../../shared/types';
 import { fetchBudget } from '../data/engine-admin';
 import { usePolled } from '../data/poll';
 import {
-  buildCards, measuredCount, memoryBar, parseStats, pushReading, segmentWidths, SPARK_MIN_POINTS, summariseReadings,
+  buildCards, memoryBar, parseStats, pushReading, segmentWidths, sparkReady, summariseReadings,
   type ChipId, type LiveAssigned, type LiveCard, type LiveHealth, type LiveModel, type LiveRoles, type MemoryBar, type SparkPoint, type StatsReading,
 } from '../data/engine-live-parse';
 import { activeLocale, useT } from '../i18n';
@@ -32,6 +32,8 @@ const SPARK_MINUTES = 5;
 const SPARK_WINDOW_MS = SPARK_MINUTES * 60_000;
 /** Two readings further apart than this many polls (a failed read, a hidden tab) are not joined by a line. */
 const SPARK_GAP_POLLS = 2.5;
+/** The line waits until the readings span this many polls (20 s at the usual pace): a few readings hugging the edge of a five-minute chart are a blip. */
+const SPARK_MIN_POLLS = 10;
 
 const CHIP_KEY = {
   fast: 'engine.role.fast', smart: 'engine.role.smart', code: 'engine.role.code', creative: 'engine.role.creative', vision: 'engine.role.vision',
@@ -75,7 +77,8 @@ function Summary({ stats, failed, series, budgetGib, intervals }: { stats: Stats
   const tok = (n: number) => t('engine.tune.tokS', { n: formatFixed(n, 1) });
   const minutes = String(SPARK_MINUTES);
   // A few readings are no line: until there are enough the tile says it is collecting them (no blip, no lowest/highest from one or two numbers).
-  const drawn = measuredCount(series) >= SPARK_MIN_POINTS;
+  const minSpanMs = intervals.stats * SPARK_MIN_POLLS;
+  const drawn = sparkReady(series, undefined, minSpanMs);
   const sparkLabel = spark && spark.latest != null
     ? t('engine.live.spark', { minutes, now: tok(spark.latest), min: tok(spark.min), max: tok(spark.max) })
     : t('engine.live.sparkCollecting');
@@ -89,7 +92,7 @@ function Summary({ stats, failed, series, budgetGib, intervals }: { stats: Stats
       </Tile>
       <Tile label={t('engine.live.speed')}>
         <span className="text-xl">{!stats ? missing : stats.tokPerSec != null ? tok(stats.tokPerSec) : stats.up ? <span className="text-base font-medium text-fg-muted">{t('engine.tel.idle')}</span> : empty}</span>
-        <Sparkline points={series} windowMs={SPARK_WINDOW_MS} gapMs={intervals.stats * SPARK_GAP_POLLS} label={sparkLabel} collecting={t('engine.live.sparkCollecting')} />
+        <Sparkline points={series} windowMs={SPARK_WINDOW_MS} gapMs={intervals.stats * SPARK_GAP_POLLS} minSpanMs={minSpanMs} label={sparkLabel} collecting={t('engine.live.sparkCollecting')} />
         {spark && drawn && <span className="text-xs font-normal text-fg-muted">{t('engine.live.sparkRange', { min: tok(spark.min), max: tok(spark.max) })}</span>}
       </Tile>
       <Tile label={t('engine.live.requests')}>
@@ -110,7 +113,7 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
   const widths = segmentWidths(bar);
   const estimate = t('engine.live.estimate');
   const items: { id: string; label: string; value: string; kind?: string; swatch?: string }[] = [
-    { id: 'files', label: t('engine.live.mem.files'), value: gib(bar.filesGib), kind: estimate, swatch: 'rounded-sm bg-seg-model' },
+    { id: 'files', label: t('engine.live.mem.files'), value: gib(bar.filesGib), kind: estimate, swatch: 'rounded-none bg-seg-model' },
     { id: 'other', label: t('engine.live.mem.rest'), value: bar.otherGib != null ? gib(bar.otherGib) : t('engine.live.notMeasured'), kind: bar.otherGib != null ? estimate : undefined, swatch: 'rounded-full bg-seg-kv' },
     ...(bar.budgetGib != null ? [
       { id: 'free', label: t('engine.live.mem.free'), value: gib(Math.max(0, bar.totalGib - bar.filesGib - (bar.otherGib ?? 0))), kind: estimate },
