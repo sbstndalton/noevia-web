@@ -390,4 +390,5 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.who.cloudAccount": "Cloudaccount",
   "engine.who.routingNote": "Chatrollen die naar een cloudaccount gaan, volgen uw cloudroutering (Instellingen → Privacy).",
   "engine.who.missing": "Niet op deze server",
+  "engine.del3.systemFolder": "{name} staat in de modellenmap, en het systeemmodel kan alleen op naam worden verwijderd, wat alleen gedownloade modellen verwijdert. Er wordt niets verwijderd. Verwijder het bestand met de hand om het te verwijderen.",
 };

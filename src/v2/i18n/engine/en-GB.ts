@@ -389,5 +389,6 @@ export const EN_GB_ENGINE = {
   "engine.who.cloudAccount": "Cloud account",
   "engine.who.routingNote": "Chat roles sent to a cloud account follow your cloud routing (Settings → Privacy).",
   "engine.who.missing": "Not on this server",
+  "engine.del3.systemFolder": "{name} is kept in the models folder, and the system model can only be deleted by name, which removes downloaded models only. Nothing will be removed. To remove it, delete its file by hand.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

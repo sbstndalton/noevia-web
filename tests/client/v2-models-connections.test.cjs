@@ -62,7 +62,7 @@ const REPO = {
 function world(over = {}) {
   const st = {
     models: MODELS(), roles: { fast: 'flash-9b', smart: 'qwen-27b' }, free: 200e9, jobs: [], providers: [], nextId: 1, routing: { enabled: true, mode: 'hybrid', cloud: { providerId: '', fast: '', smart: '', code: '' } },
-    testRefuses: false, delays: {}, hub: {}, setUps: [], ...over,
+    testRefuses: false, delays: {}, hub: {}, setUps: [], unregistered: [], sectionsFail: false, ...over,
   };
   const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
   st.handler = (rel, method, body) => {
@@ -85,6 +85,7 @@ function world(over = {}) {
     if ((c = /^\/api\/model-manager\/downloads\/(\w+)\/cancel$/.exec(rel)) && method === 'POST') { st.jobs = st.jobs.map((j) => (j.id === c[1] ? { ...j, status: 'canceled' } : j)); return { ok: true }; }
     if ((c = /^\/api\/model-manager\/sections\/([^/]+)\/safe-defaults$/.exec(rel)) && method === 'POST') { st.setUps.push(decodeURIComponent(c[1])); return { ok: true }; }
     if (rel === '/api/models/presets/reload' && method === 'POST') return { unloaded: [] };
+    if (rel === '/api/model-manager/sections' && method === 'GET') return st.sectionsFail ? json({ error: 'x' }, 500) : { revision: 'r0', unregistered: st.unregistered };
     if (rel.startsWith('/api/models/autotune?model=')) return { job: null, history: [] };
     if (rel === '/api/providers' && method === 'GET') return { providers: st.providers };
     if (rel === '/api/providers/test' && method === 'POST') return st.testRefuses ? json({ error: 'Error: 401 at /srv/x', code: 'providerAuth' }, 400) : { ok: true, models: ['m1'] };
@@ -341,10 +342,12 @@ test('paste reader: a direct link with a sign-in, or whose decoded file name is 
   assert.equal(reason('https://user:pass@example.org/x.gguf'), 'credentials');
   assert.equal(reason('https://token@example.org/x.gguf'), 'credentials');
   assert.equal(reason('https://user:pass@huggingface.co/a/b'), 'credentials');
-  for (const bad of ['a%2Fb.gguf', 'a%5Cb.gguf', '.hidden.gguf', '%2E%2E.gguf', 'x..y.gguf', 'a%00b.gguf', 'a%0Ab.gguf', 'a%7Fb.gguf']) {
+  // The decoded name must match an allowlist; a name a second decode would change (double-encoded) is refused too.
+  for (const bad of ['a%2Fb.gguf', 'a%252Fb.gguf', 'a%5Cb.gguf', 'a\uFF0Fb.gguf', 'a\u2215b.gguf', 'C:x.gguf', '.hidden.gguf', '%2E%2E.gguf', 'x..y.gguf', 'a%00b.gguf', 'a%0Ab.gguf', 'a%7Fb.gguf', 'tiny%20Q4.gguf', '-x.gguf', 'a%2525.gguf']) {
     assert.equal(reason(`https://example.org/m/${bad}`), 'badFile', bad);
   }
-  assert.deepEqual(parseModelPaste('https://cdn.example.org:8443/m/tiny%20Q4.gguf'), { kind: 'url', url: 'https://cdn.example.org:8443/m/tiny%20Q4.gguf', filename: 'tiny Q4.gguf', host: 'cdn.example.org' });
+  assert.notEqual(parseModelPaste('https://example.org/m/x.gguf.').kind, 'url', 'a trailing dot is refused');
+  assert.deepEqual(parseModelPaste('https://cdn.example.org:8443/m/Tiny-3B.Q4_K_M+v2.gguf'), { kind: 'url', url: 'https://cdn.example.org:8443/m/Tiny-3B.Q4_K_M+v2.gguf', filename: 'Tiny-3B.Q4_K_M+v2.gguf', host: 'cdn.example.org' });
 });
 
 test('Get a model: the confirm for a direct link names the host it downloads from; refused links say why in plain words', async () => {
@@ -430,20 +433,38 @@ test('Get a model: the "not in this repository" warning follows what was pasted,
   });
 });
 
-test('Downloads: a download that finished while nobody watched is set up once on the first read; one whose model is listed is left alone', async () => {
-  const st = world({ jobs: [
+test('Downloads: a download that finished while nobody watched is set up once, only when the folder still has its file without settings', async () => {
+  const jobs = () => [
     { id: 'j1', repo: 'a/b', filename: 'Fresh-Q4_K_M.gguf', status: 'done', pct: 100 },
     { id: 'j2', repo: 'a/c', filename: 'flash-9b.gguf', status: 'done', pct: 100 },
     { id: 'j3', repo: 'a/d', filename: 'mmproj-F16.gguf', status: 'done', pct: 100 },
-  ] });
+    // Downloaded, set up, then deleted later: no longer listed and not in the folder scan. It must not be set up again on every visit.
+    { id: 'j4', repo: 'a/e', filename: 'Deleted-Q4_K_M.gguf', status: 'done', pct: 100 },
+  ];
+  const st = world({ jobs: jobs(), unregistered: ['Fresh-Q4_K_M', 'mmproj-F16'] });
   await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
     await page(d);
     await d.settle(150);
-    assert.deepEqual(st.setUps, ['Fresh-Q4_K_M'], 'only the model that is not on the list, and no vision projector');
+    assert.deepEqual(st.setUps, ['Fresh-Q4_K_M'], 'only the file the scan lists without settings, and no vision projector');
     assert.ok(d.requests.some((r) => r.url === '/api/models/presets/reload' && r.method === 'POST'));
     assert.match(d.text(), /Fresh-Q4_K_M\.gguf finished downloading and is ready to use/);
     await d.settle(150);
     assert.deepEqual(st.setUps, ['Fresh-Q4_K_M'], 'once');
+  });
+  // A later visit: nothing is unregistered any more (Fresh was set up, Deleted is gone), so nothing is posted.
+  const again = world({ jobs: jobs(), unregistered: [] });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: again.handler }, async (d) => {
+    await page(d);
+    await d.settle(150);
+    assert.deepEqual(again.setUps, []);
+    assert.equal(d.requests.some((r) => r.url.endsWith('/safe-defaults')), false);
+  });
+  // A scan that cannot be read sets nothing up.
+  const blind = world({ jobs: jobs(), unregistered: ['Fresh-Q4_K_M'], sectionsFail: true });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: blind.handler }, async (d) => {
+    await page(d);
+    await d.settle(150);
+    assert.deepEqual(blind.setUps, []);
   });
 });
 

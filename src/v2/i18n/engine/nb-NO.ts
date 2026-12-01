@@ -390,4 +390,5 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.who.cloudAccount": "Skykonto",
   "engine.who.routingNote": "Chatroller som sendes til en skykonto, følger skyrutingen din (Innstillinger → Personvern).",
   "engine.who.missing": "Ikke på denne serveren",
+  "engine.del3.systemFolder": "{name} ligger i modellmappen, og systemmodellen kan bare slettes etter navn, noe som bare fjerner nedlastede modeller. Ingenting blir fjernet. For å fjerne den, slett filen for hånd.",
 };

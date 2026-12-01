@@ -390,4 +390,5 @@ export const ES_ES_ENGINE: Record<EngineKey, string> = {
   "engine.who.cloudAccount": "Cuenta en la nube",
   "engine.who.routingNote": "Las funciones de chat que van a una cuenta en la nube siguen tu enrutamiento en la nube (Ajustes → Privacidad).",
   "engine.who.missing": "No está en este servidor",
+  "engine.del3.systemFolder": "{name} está en la carpeta de modelos, y el modelo del sistema solo se puede eliminar por su nombre, lo que solo quita modelos descargados. No se quitará nada. Para quitarlo, elimina su archivo a mano.",
 };

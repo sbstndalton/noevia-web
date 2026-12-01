@@ -8,7 +8,7 @@
 //   https://<any host>/<…>.gguf                                  a direct link to one file (no size preview: the model service
 //                                                                downloads it as it is)
 // Refused: links with a user name or password in them (user:pass@host), and a direct link whose file name, once decoded, is not one
-// plain file name (a slash or backslash, a leading dot, `..` or a control character): the model service would save under that name.
+// plain file name by allowlist (the model service would save under that name).
 
 export type PasteResult =
   | { kind: 'hf'; repo: string; file: string | null; quant: string | null }
@@ -20,10 +20,14 @@ const HF_HOSTS = new Set(['huggingface.co', 'www.huggingface.co', 'hf.co']);
 const isGguf = (p: string) => /\.gguf$/i.test(p);
 const validPart = (p: string) => PART.test(p) && !p.includes('..') && !/[.-]$/.test(p);
 const cleanPath = (parts: string[]) => parts.filter(Boolean).join('/');
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
-/** One plain file name the model service can save under: no path, no hidden or parent name, no control characters. */
-const safeFileName = (name: string) => !!name && !/[/\\]/.test(name) && !name.startsWith('.') && !name.includes('..') && !CONTROL.test(name);
+/** One plain file name the model service can save under, by allowlist: letters, digits, `.`, `_`, `+` and `-`, starting with a letter or digit
+ *  and ending in .gguf. Checked after one decode; a name that a second decode would change (double-encoded) is refused too. */
+const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._+-]*\.gguf$/;
+const safeFileName = (name: string) => {
+  let again: string;
+  try { again = decodeURIComponent(name); } catch { return false; }
+  return again === name && SAFE_FILE.test(name) && !name.includes('..');
+};
 
 function repoFrom(owner: string, name: string): string | null {
   return validPart(owner) && validPart(name) ? `${owner}/${name}` : null;
@@ -63,9 +67,8 @@ export function parseModelPaste(raw: string): PasteResult {
     const last = url.pathname.split('/').filter(Boolean).pop() ?? '';
     let name = '';
     try { name = decodeURIComponent(last); } catch { name = ''; }
-    if (!name) return { kind: 'error', reason: 'notGguf' };
-    if (!safeFileName(name)) return { kind: 'error', reason: 'badFile' };
     if (!isGguf(name)) return { kind: 'error', reason: 'notGguf' };
+    if (!safeFileName(name)) return { kind: 'error', reason: 'badFile' };
     return { kind: 'url', url: url.toString(), filename: name, host };
   }
   // A repository id, with an optional `:tag` or `/path/file.gguf`.

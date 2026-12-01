@@ -26,7 +26,7 @@ import '../i18n/common';
 // server labels with a stable code reads as a fixed sentence below, everything else goes through plainError's fallback.
 
 export type Notice = { ok: boolean; text: string };
-type DeleteHow = 'cache' | 'file' | 'notFound' | 'unknown' | 'checking' | 'other';
+type DeleteHow = 'cache' | 'file' | 'notFound' | 'unknown' | 'checking' | 'byNameOnly' | 'other';
 
 /** A refusal in plain words: the codes classic words, then plainError's fixed fallback. */
 export function modelErrorText(e: unknown, fallback: string, name: string): string {
@@ -166,16 +166,18 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   // What Delete really does on the server (noevia-rs delete_model.rs and the engine's DELETE /models): a folder model's file goes through
   // the model manager's file delete, which needs the folder scan to name the file; a downloaded (cache) model's files go through the
   // engine; a folder model whose file the scan does not name cannot be deleted from here at all (the engine refuses non-cache models).
-  // The same holds for the system model and for one a service is letting go of: only a list entry whose file is missing is different.
+  // A service letting go of a model is deleted the normal way, so the same holds. The system model is deleted by name only (with its own
+  // confirmation), so a folder system model's file would not be removed: the confirm says so and offers no Delete.
   const how: DeleteHow = kind === 'missing' ? 'other'
     : !folderModel ? 'cache'
+    : kind === 'system' ? 'byNameOnly'
     : scan.state === 'loading' ? 'checking'
     : scan.state === 'failed' ? 'unknown'
     : folderPath ? 'file' : 'notFound';
 
   const confirm = async () => {
     const asked: DeleteKind = kind;
-    if ((asked === 'inuse' && !releasing) || busy || how === 'notFound' || how === 'unknown') return;
+    if ((asked === 'inuse' && !releasing) || busy || how === 'notFound' || how === 'unknown' || how === 'byNameOnly') return;
     setBusy(true); setError('');
     // Both the first try and a retry go the way a normal delete does.
     const attempt = () => deleteModel(model, asked === 'inuse' ? 'normal' : asked, file, removeSettings);
@@ -202,10 +204,10 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   const sizeName = freed ? t('engine.del2.titleSized', { name: model.name, size: freed }) : t('engine.del.title', { name: model.name });
   const title = kind === 'missing' ? t('engine.del.removeTitle', { name: model.name }) : kind === 'inuse' && !releasing ? t('engine.del.inUseTitle', { name: model.name }) : sizeName;
   const what = file ? (file.projector ? t('engine.del.whatFileVision', { file: file.name }) : t('engine.del.whatFile', { file: file.name })) : t('engine.del2.whatDownloaded');
-  const canConfirm = (kind !== 'inuse' || releasing) && how !== 'notFound' && how !== 'unknown';
+  const canConfirm = (kind !== 'inuse' || releasing) && how !== 'notFound' && how !== 'unknown' && how !== 'byNameOnly';
   // What happens to the file, in the same words for every confirm that deletes one.
   const fileSentence = how === 'file' || how === 'cache' ? (freed ? t('engine.del2.normalFreed', { what, size: freed, name: model.name }) : t('engine.del2.normal', { what, name: model.name }))
-    : how === 'checking' ? t('engine.del2.checking') : how === 'notFound' ? t('engine.del2.notFound', { name: model.name }) : how === 'unknown' ? t('engine.del2.unknown') : '';
+    : how === 'checking' ? t('engine.del2.checking') : how === 'notFound' ? t('engine.del2.notFound', { name: model.name }) : how === 'unknown' ? t('engine.del2.unknown') : how === 'byNameOnly' ? t('engine.del3.systemFolder', { name: model.name }) : '';
   return (
     <AlertDialog open onOpenChange={(o) => { if (!o && (!busy || waiting)) onClose(); }}>
       <AlertDialogContent onCloseAutoFocus={(e) => { if (finished.current) { e.preventDefault(); focusResult(); } }}>
@@ -219,7 +221,7 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
             {kind === 'normal' && fileSentence}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {kind !== 'missing' && (kind !== 'inuse' || releasing) && file && folderPath && file.sections.length > 0 && (
+        {(kind === 'normal' || (kind === 'inuse' && releasing)) && file && folderPath && file.sections.length > 0 && (
           <label className="flex min-w-0 items-start gap-2 text-xs text-fg-muted">
             <input type="checkbox" className="mt-0.5 shrink-0" checked={removeSettings} disabled={busy} onChange={(e) => setRemoveSettings(e.target.checked)} />
             <span className="min-w-0 break-words">{t('engine.del.alsoSettings', { sections: file.sections.join(', ') })}</span>

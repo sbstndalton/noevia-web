@@ -390,4 +390,5 @@ export const IT_IT_ENGINE: Record<EngineKey, string> = {
   "engine.who.cloudAccount": "Account cloud",
   "engine.who.routingNote": "I ruoli di chat inviati a un account cloud seguono il tuo instradamento cloud (Impostazioni → Privacy).",
   "engine.who.missing": "Non su questo server",
+  "engine.del3.systemFolder": "{name} si trova nella cartella dei modelli, e il modello di sistema si può eliminare solo per nome, il che rimuove solo i modelli scaricati. Non verrà rimosso nulla. Per rimuoverlo, elimina il file a mano.",
 };

@@ -32,7 +32,7 @@ import { CleanUpMissing, MemoryAndIdle, ModelAdminControls, type Notice } from '
 import { GetModel } from './EngineGet';
 import { Connections } from './EngineConnections';
 import { SessionContext } from '../data/session';
-import { EngineAccessError, cancelDownloadJob, fetchAutotuneStatus, fetchDownloadJobs, setUpDownloaded, type DownloadJob, type TuneStatus } from '../data/engine-api';
+import { EngineAccessError, cancelDownloadJob, fetchAutotuneStatus, fetchDownloadJobs, fetchUnregistered, setUpDownloaded, type DownloadJob, type TuneStatus } from '../data/engine-api';
 import { isModelFile, sectionFor } from '../data/hf-paste';
 import { compactCount, usageGrid } from '../data/usage-grid';
 import { useEngineStatsState } from '../data/engine-status';
@@ -384,7 +384,7 @@ function usePolled<T>(load: () => Promise<T>, pollMs: number, keepPolling: (v: T
 
 const jobStatus = (status: string): string => (status === 'queued' ? t('engine.job.queued') : status === 'done' ? t('engine.job.done') : status === 'canceled' || status === 'cancelled' ? t('engine.job.cancelled') : status);
 
-function RealDownloads({ onFinished, models, refreshKey = 0 }: { onFinished?: () => void; models?: InstalledModel[] | null; refreshKey?: number }) {
+function RealDownloads({ onFinished, refreshKey = 0 }: { onFinished?: () => void; refreshKey?: number }) {
   const t = useT();
   const { data: jobs, error, reload } = usePolled(fetchDownloadJobs, 3000, (v) => v.some((j) => j.status === 'queued' || j.status === 'downloading'));
   const [failure, setFailure] = useState('');
@@ -396,23 +396,13 @@ function RealDownloads({ onFinished, models, refreshKey = 0 }: { onFinished?: ()
   useEffect(() => { if (refreshKey !== firstKey.current) reload(); }, [refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // A finished download becomes a model: safe starting settings once, then the engine re-reads its list (classic's DownloadTab did the
   // same). That covers a download this page watched finish, and one that finished while nobody watched (already done on the first read)
-  // whose model is not on the list yet. Setting up one that already has settings answers 409, which reads as "ready", so it is harmless.
+  // whose file the models folder still has without settings (the scan's `unregistered` list). A model deleted later is in neither the list
+  // nor that scan, so it is never set up again; a scan that cannot be read sets nothing up.
   const watching = useRef(new Set<string>());
   const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!jobs) return;
-    for (const j of jobs) {
-      if (j.status === 'queued' || j.status === 'downloading') { watching.current.add(j.id); seen.current.add(j.id); continue; }
-      const watched = watching.current.has(j.id);
-      if (watched) {
-        watching.current.delete(j.id);
-      } else {
-        // Not watched: decided once, and only against a model list that has been read (null: not read yet, so ask again then).
-        if (seen.current.has(j.id) || models === null) continue;
-        seen.current.add(j.id);
-        if (!models || models.some((m) => m.name === sectionFor(j.filename))) continue;
-      }
-      if (j.status !== 'done' || !isModelFile(j.filename)) continue;
+    const setUpJob = (j: DownloadJob, watched: boolean) => {
       const name = j.filename.split('/').pop() ?? j.filename;
       void setUpDownloaded(j.filename).then((r) => {
         // One nobody watched that turns out to be set up already (409) needs no message: nothing changed.
@@ -420,8 +410,22 @@ function RealDownloads({ onFinished, models, refreshKey = 0 }: { onFinished?: ()
         setSetUp({ ok: r !== 'failed', text: r === 'ready' || r === 'exists' ? t('engine.get.setUpReady', { name }) : r === 'afterUnload' ? t('engine.get.setUpLater', { name }) : r === 'savedNoReload' ? t('engine.get.setUpNoReload', { name }) : t('engine.get.setUpFailed', { name }) });
         notifyModelsChanged(); onFinished?.();
       });
+    };
+    const unwatched: DownloadJob[] = [];
+    for (const j of jobs) {
+      if (j.status === 'queued' || j.status === 'downloading') { watching.current.add(j.id); seen.current.add(j.id); continue; }
+      const finishedModel = j.status === 'done' && isModelFile(j.filename);
+      if (watching.current.has(j.id)) { watching.current.delete(j.id); seen.current.add(j.id); if (finishedModel) setUpJob(j, true); continue; }
+      if (seen.current.has(j.id)) continue;
+      seen.current.add(j.id);
+      if (finishedModel) unwatched.push(j);
     }
-  }, [jobs, models]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (unwatched.length) {
+      void fetchUnregistered().then((names) => {
+        for (const j of unwatched) if (names.includes(sectionFor(j.filename))) setUpJob(j, false);
+      }).catch(() => undefined);
+    }
+  }, [jobs]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error && !jobs) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
   if (!jobs) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.dl.reading')}</p>;
   const running = (j: DownloadJob) => j.status === 'queued' || j.status === 'downloading';
@@ -592,7 +596,7 @@ function RealUsage() {
   );
 }
 
-export function Downloads({ onFinished, models, refreshKey }: { onFinished?: () => void; models?: InstalledModel[] | null; refreshKey?: number } = {}) { return useShowUnfinished() ? <SampleDownloads /> : <RealDownloads onFinished={onFinished} models={models} refreshKey={refreshKey} />; }
+export function Downloads({ onFinished, refreshKey }: { onFinished?: () => void; refreshKey?: number } = {}) { return useShowUnfinished() ? <SampleDownloads /> : <RealDownloads onFinished={onFinished} refreshKey={refreshKey} />; }
 export function AutoTune({ model }: { model: string }) { return useShowUnfinished() ? <SampleAutoTune /> : <RealAutoTune key={model} model={model} />; }
 
 /** The models an auto-tune can be for: chat models with a file here that the engine runs itself (not embedding, reranking or system ones). */
@@ -740,7 +744,7 @@ export function EngineSurface() {
         {tab === 'get' && isAdmin && (
           <div className="flex flex-col gap-8">
             <GetModel onQueued={() => setQueuedCount((n) => n + 1)} />
-            <Downloads refreshKey={queuedCount} models={models} onFinished={refresh} />
+            <Downloads refreshKey={queuedCount} onFinished={refresh} />
           </div>
         )}
         {tab === 'connections' && <Connections isAdmin={isAdmin} models={models} roles={roles} />}

@@ -352,30 +352,19 @@ test('Delete of the system model: a downloaded one says its files are deleted an
   });
 });
 
-test('Delete of the system model kept in the models folder: the file the scan names is what goes; with no file named, nothing is promised or offered', async () => {
+test('Delete of the system model kept in the models folder: it goes by name only, so the confirm says the file would not be removed and offers no Delete', async () => {
   const w = world({ models: MODELS().map((m) => (m.name === 'flash-9b' ? { ...m, system: true } : m)) });
   await withDom(server, { role: 'admin', hash: '#/engine', handler: w.handler }, async (d) => {
     await engine(d);
     await pick(d, 'flash-9b');
     await d.click(d.q('button[aria-label="Delete flash-9b"]'));
     await d.settle(120);
-    assert.match(d.q('[role="alertdialog"]').textContent, /auto routing[\s\S]*permanently deletes the file flash-9b\.gguf/);
-    await d.click(dialogButton(d, 'Delete for good'));
-    await d.settle(150);
-    assert.deepEqual(d.requests.find((r) => r.url === '/api/model-manager/models/delete').body, { models: ['models/flash-9b.gguf'] });
-    assert.equal(d.requests.some((r) => r.url === '/api/models/delete'), false, 'not by name: the engine deletes only downloaded models that way');
-  });
-  const blind = world({ models: MODELS().map((m) => (m.name === 'flash-9b' ? { ...m, system: true } : m)) });
-  const handler = (rel, method, body) => (rel === '/api/model-manager/models' && method === 'GET' ? { models: [], unregistered: [] } : blind.handler(rel, method, body));
-  await withDom(server, { role: 'admin', hash: '#/engine', handler }, async (d) => {
-    await engine(d);
-    await pick(d, 'flash-9b');
-    await d.click(d.q('button[aria-label="Delete flash-9b"]'));
-    await d.settle(120);
     const dialog = d.q('[role="alertdialog"]').textContent;
-    assert.match(dialog, /cannot find the file for flash-9b in its models folder, so it cannot delete it from here/);
-    assert.doesNotMatch(dialog, /deleted from the disk|permanently deletes/);
+    assert.match(dialog, /auto routing/);
+    assert.match(dialog, /flash-9b is kept in the models folder, and the system model can only be deleted by name[\s\S]*Nothing will be removed/);
+    assert.doesNotMatch(dialog, /permanently deletes|Also remove its saved settings/);
     assert.equal(dialogButton(d, 'Delete for good'), undefined);
+    assert.equal(d.requests.some((r) => r.url === '/api/models/delete' || r.url === '/api/model-manager/models/delete'), false);
   });
 });
 

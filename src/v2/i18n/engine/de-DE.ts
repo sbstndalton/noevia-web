@@ -390,4 +390,5 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.who.cloudAccount": "Cloud-Konto",
   "engine.who.routingNote": "Chatrollen, die an ein Cloud-Konto gehen, folgen deinem Cloud-Routing (Einstellungen → Datenschutz).",
   "engine.who.missing": "Nicht auf diesem Server",
+  "engine.del3.systemFolder": "{name} liegt im Modellordner, und das Systemmodell lässt sich nur über seinen Namen löschen, was nur heruntergeladene Modelle entfernt. Es wird nichts entfernt. Um es zu entfernen, lösche die Datei von Hand.",
 };

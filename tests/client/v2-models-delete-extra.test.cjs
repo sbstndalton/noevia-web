@@ -26,6 +26,7 @@ function world(over = {}) {
     if (rel === '/api/models/assignments') return st.assignmentsStatus === 200 ? { admin: true, services: [{ id: 'embedding', model: st.embedModel, state: 'ready', canChange: true, managed: st.managed }, { id: 'reranker', model: null, state: 'off', canChange: true }] } : json({ error: 'x' }, st.assignmentsStatus);
     if (rel === '/api/models/delete' && method === 'POST') {
       st.deletes++;
+      if (st.refuseWith && st.deletes === 1) return json({ error: 'refused', errorId: st.refuseWith }, 409);
       if (st.refuseAlways || st.deletes <= st.refuseFirst) return json({ error: 'refused', errorId: 'modelInUse' }, 409);
       st.models = st.models.filter((m) => m.name !== body.name);
       const cleared = Object.entries(st.roles).filter(([, v]) => v === body.name).map(([k]) => k);
@@ -161,6 +162,43 @@ test('a folder model a service is letting go of: the confirm runs the same file 
     assert.doesNotMatch(d.q('[role="alertdialog"]').textContent, /permanently deletes/);
     assert.equal(dialogButton(d, 'Delete for good'), undefined);
     assert.equal(deleteCalls(d), 0);
+  });
+});
+
+// The system model is deleted by name with its confirmation; a refusal keeps its own meaning (#164 re-check).
+const LAYA = { name: 'laya-router', sizeGB: 1.2, loaded: false, labels: [], maxContext: 8192, suggested: false, source: 'cache', system: true };
+
+test('system model: Delete goes by name with confirmSystem, and a modelInUse refusal is waited out and retried the same way', async () => {
+  await fast();
+  const st = world({ models: [...MODELS(), LAYA], refuseFirst: 2 });
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await engine(d);
+    await open(d, 'laya-router');
+    assert.match(d.q('[role="alertdialog"]').textContent, /auto routing[\s\S]*permanently deletes its downloaded files/);
+    await d.click(dialogButton(d, 'Delete for good'));
+    for (let end = Date.now() + 10000; Date.now() < end && !/laya-router was deleted/.test(d.text()); ) await d.settle(25);
+    const bodies = d.requests.filter((r) => r.url === '/api/models/delete').map((r) => r.body);
+    assert.deepEqual(bodies, [1, 2, 3].map(() => ({ name: 'laya-router', confirmSystem: true })), 'two refusals, then the delete, all by name');
+    assert.equal(d.requests.some((r) => r.url === '/api/model-manager/models/delete'), false);
+    assert.match(d.text(), /laya-router was deleted/);
+  });
+});
+
+test('a systemModel refusal switches to the plain system explanation instead of a generic failure', async () => {
+  const st = world({ refuseWith: 'systemModel' });
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await engine(d);
+    await open(d, 'plain-7b');
+    await d.click(dialogButton(d, 'Delete for good'));
+    await d.settle(150);
+    const dialog = d.q('[role="alertdialog"]').textContent;
+    assert.match(dialog, /Noevia uses this model itself to check messages before they are sent \(auto routing\)/);
+    assert.doesNotMatch(dialog, /could not be deleted/);
+    assert.ok(st.models.some((m) => m.name === 'plain-7b'), 'nothing deleted yet');
+    await d.click(dialogButton(d, 'Delete for good'));
+    await d.settle(150);
+    assert.deepEqual(d.requests.filter((r) => r.url === '/api/models/delete').at(-1).body, { name: 'plain-7b', confirmSystem: true });
+    assert.match(d.text(), /plain-7b was deleted/);
   });
 });
 

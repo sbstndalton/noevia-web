@@ -390,4 +390,5 @@ export const PT_BR_ENGINE: Record<EngineKey, string> = {
   "engine.who.cloudAccount": "Conta na nuvem",
   "engine.who.routingNote": "As funções de chat enviadas a uma conta na nuvem seguem seu roteamento na nuvem (Configurações → Privacidade).",
   "engine.who.missing": "Não está neste servidor",
+  "engine.del3.systemFolder": "{name} fica na pasta de modelos, e o modelo do sistema só pode ser excluído pelo nome, o que remove apenas modelos baixados. Nada será removido. Para removê-lo, exclua o arquivo manualmente.",
 };

@@ -390,4 +390,5 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.who.cloudAccount": "Molnkonto",
   "engine.who.routingNote": "Chattroller som skickas till ett molnkonto följer din molnroutning (Inställningar → Integritet).",
   "engine.who.missing": "Inte på den här servern",
+  "engine.del3.systemFolder": "{name} ligger i modellmappen, och systemmodellen kan bara raderas via sitt namn, vilket bara tar bort nedladdade modeller. Inget tas bort. Radera filen för hand för att ta bort den.",
 };

@@ -94,6 +94,12 @@ export async function fetchFreeSpace(): Promise<number | null> {
   } catch { return null; }
 }
 
+/** The model files in the models folder that have no settings yet (the model service's `sections` read, as classic's Configure tab uses it). */
+export async function fetchUnregistered(): Promise<string[]> {
+  const v = await mm<{ unregistered?: unknown }>('sections');
+  return Array.isArray(v.unregistered) ? v.unregistered.filter((n): n is string => typeof n === 'string') : [];
+}
+
 export type SetUpResult = 'ready' | 'afterUnload' | 'savedNoReload' | 'exists' | 'failed';
 /** Give a finished download safe starting settings once, then have the engine re-read its model list without unloading anything. */
 export async function setUpDownloaded(filename: string): Promise<SetUpResult> {

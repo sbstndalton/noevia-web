@@ -74,13 +74,10 @@ export interface DeleteOutcome { rolesCleared?: string[]; settingsCleanupFailed:
 
 /** Delete a model the way classic's DeleteModel does for the three confirms v2 offers (normal, missing, system). */
 export async function deleteModel(m: InstalledModel, kind: Exclude<DeleteKind, 'inuse'>, file: ModelFile | undefined, removeSettings: boolean): Promise<DeleteOutcome> {
-  const folderFile = !!file && (m.canDelete === false || m.source === 'preset');
-  // The system model goes by name with its own confirmation, unless it is a folder model whose file the scan names: the engine deletes
-  // only downloaded (cache) models by name, so that file goes the folder way below, as the confirm says.
-  if (kind === 'missing' || (kind === 'system' && !folderFile)) return { rolesCleared: await deleteByName(m.name, kind === 'system' ? { confirmSystem: true } : {}), settingsCleanupFailed: false };
+  if (kind === 'missing' || kind === 'system') return { rolesCleared: await deleteByName(m.name, kind === 'system' ? { confirmSystem: true } : {}), settingsCleanupFailed: false };
   // Folder-configured models take the model manager's own delete: it also unloads the engine model(s) the file backed and clears
   // any auto-role that named them. Everything else (cache models, a preset the scan has no file for) goes through /api/models/delete.
-  if (file && folderFile) {
+  if (file && (m.canDelete === false || m.source === 'preset')) {
     const outcome = await runDeleteModelFiles(
       async () => {
         const v = await mm<{ results: { ok: boolean; message: string; code?: string }[]; rolesCleared?: string[] }>('models/delete', { body: { models: [file.key] } });

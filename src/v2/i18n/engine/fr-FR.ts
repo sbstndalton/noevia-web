@@ -390,4 +390,5 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "engine.who.cloudAccount": "Compte cloud",
   "engine.who.routingNote": "Les rôles de discussion envoyés à un compte cloud suivent votre routage cloud (Réglages → Confidentialité).",
   "engine.who.missing": "Absent de ce serveur",
+  "engine.del3.systemFolder": "{name} se trouve dans le dossier des modèles, et le modèle système ne peut être supprimé que par son nom, ce qui ne retire que les modèles téléchargés. Rien ne sera supprimé. Pour le retirer, supprimez son fichier à la main.",
 };
