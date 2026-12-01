@@ -149,3 +149,22 @@ test('the parser looks at no name: a device called like a product is just a devi
   assert.doesNotMatch(code, /\.name\s*(===|!==|\.(includes|startsWith|match|test))/);
   assert.doesNotMatch(code, /nvidia|\bamd\b|intel|radeon|geforce/i);
 });
+
+// ---------- R1 of the review of #202: "Busy" is a percentage, so it is 0 to 100 and never negative or not-a-number ----------
+
+test('Busy (utilPct) is clamped to 0-100: a figure over 100 reads 100, a negative or not-a-number one is not measured', () => {
+  const read = (v) => {
+    const r = P.parseDevices({ machines: [{ machineId: 'a', devices: [{ id: 'x', kind: 'gpu', utilPct: v }] }] });
+    return r.machines[0].devices[0].readouts.util;
+  };
+  assert.equal(read(135), 100, 'over 100 is capped at 100, never shown as 135');
+  assert.equal(read(100.0001), 100);
+  assert.equal(read(100), 100);
+  assert.equal(read(0), 0, 'a measured 0 stays 0');
+  assert.equal(read(12.5), 12.5);
+  assert.equal(read(-4), null, 'negative: not measured');
+  assert.equal(read(Number.NaN), null, 'not-a-number: not measured');
+  assert.equal(read(Infinity), null, 'infinite: not measured');
+  assert.equal(read('88'), null, 'a string is not a number');
+  assert.equal(read(null), null);
+});

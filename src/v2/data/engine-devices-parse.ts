@@ -40,6 +40,8 @@ export interface DevicesReading { measuredAt: string | null; machines: DeviceMac
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const nonNegative = (v: unknown): number | null => (finite(v) && v >= 0 ? v : null);
 const anyNumber = (v: unknown): number | null => (finite(v) ? v : null);
+/** A percentage of 0 to 100: a figure above 100 reads 100 (it can only be a rounding or a reader slip), a negative or non-finite one is not measured. */
+const percent = (v: unknown): number | null => (finite(v) && v >= 0 ? Math.min(100, v) : null);
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
 const has = (o: Record<string, unknown>, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -48,7 +50,7 @@ function parseDevice(raw: unknown, index: number): DeviceReading | null {
   const d = raw as Record<string, unknown>;
   const kind = (KINDS as readonly unknown[]).includes(d.kind) ? (d.kind as DeviceKind) : 'other';
   const readouts: DeviceReadouts = {};
-  if (has(d, 'utilPct')) readouts.util = nonNegative(d.utilPct);
+  if (has(d, 'utilPct')) readouts.util = percent(d.utilPct);
   if (has(d, 'tempC')) readouts.temp = anyNumber(d.tempC);
   if (has(d, 'powerW')) readouts.power = nonNegative(d.powerW);
   if (has(d, 'clockMhz')) readouts.clock = nonNegative(d.clockMhz);
