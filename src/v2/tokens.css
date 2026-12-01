@@ -14,6 +14,13 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* #230 phone: the layout the shell calls mobile (src/v2/lib/use-mobile.ts): a window under 768 px wide, or the phone layout chosen or detected
+   (public/layout-mode.js sets data-layout="mobile"). Everything that makes a hit area bigger for a thumb is written `phone:` and nothing else,
+   so the desktop layout does not move by a pixel. */
+@custom-variant phone {
+  @media (max-width: 767px) { @slot; }
+  &:where(:root[data-layout="mobile"] *) { @slot; }
+}
 
 :root,
 [data-theme="dark"] {
@@ -589,6 +596,13 @@
 }
 /* Lint-sweep utilities (2026-11-29): same values the components used as arbitrary classes. */
 @utility min-h-touch { min-height: 44px; }
+@utility min-w-touch { min-width: 44px; }
+/* #230 tap: the hit area grows to at least 44 x 44 around the control's centre without moving or painting anything (an ::after, centred, as big
+   as the control or 44 px, whichever is more). Always written `phone:tap`. Not for elements that are positioned absolute/fixed themselves. */
+@utility tap {
+  position: relative;
+  &::after { content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+}
 @utility h-dialog { height: min(40rem, 85dvh); }
 @utility min-w-chart { min-width: 30rem; }
 @utility min-w-diagram { min-width: 31.25rem; }
@@ -600,3 +614,16 @@
    the same honest preview classic draws, while the shell's own phone chrome (src/v2/lib/use-mobile.ts) takes over. */
 :root[data-layout="mobile"][data-device="desktop"] body { display: flex; justify-content: center; background: var(--surface); }
 :root[data-layout="mobile"][data-device="desktop"] #root { width: min(100%, 430px); border-inline: 1px solid var(--border); overflow: hidden; }
+
+/* #230 Phone baseline: every control a thumb can hit is at least 44 x 44 px (WCAG 2.5.5, Apple 44 pt), whatever class it was written with.
+   Low specificity and inside the base layer, so a utility on the control (`phone:min-h-0`, `phone:size-11`) still wins. Opt out with
+   data-tap="own" where the control makes its own bigger hit area (a `phone:tap` ::after) because a bigger box would look wrong, e.g. the small
+   remove buttons inside a chip. Desktop: nothing here applies. */
+@layer base {
+  :where(button, [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], summary, select, a[href]):not([data-tap="own"], [data-slot="radio-group-item"], [data-slot="switch"]) {
+    @variant phone { min-height: 44px; min-width: 44px; }
+  }
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"]), textarea):not([data-tap="own"]) {
+    @variant phone { min-height: 44px; }
+  }
+}
