@@ -1,6 +1,6 @@
 'use strict';
-// Parity group "Coworkers" (docs/qa/v2-parity-matrix-2026-11-29.md H2): the rail entry follows the server's routes, the list, create, edit (name, instructions, tools,
-// Spaces, default Space), a change made somewhere else (kept edits), delete with the consequence said, a message to a coworker that starts a chat in its project, and the
+// Parity group "Assistants" (docs/qa/v2-parity-matrix-2026-11-29.md H2): the rail entry follows the server's routes, the list, create, edit (name, instructions, tools,
+// Spaces, default Space), a change made somewhere else (kept edits), delete with the consequence said, a message to an assistant that starts a chat in its project, and the
 // failure wording. Rendered in jsdom against the in-memory server in tests/client/v2-spaces-world.cjs. jsdom is not a real browser; real Chrome shots are in scratch-v2-qa/sonnet-g11.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,29 +11,29 @@ let server;
 test.before(async () => { server = await startServer(); });
 test.after(async () => { await server.close(); });
 
-const opts = (world, over = {}) => ({ role: 'admin', hash: '#/coworkers', handler: world.handler, ...over });
+const opts = (world, over = {}) => ({ role: 'admin', hash: '#/assistants', handler: world.handler, ...over });
 const railNames = (d) => d.qa('section[aria-label="Surfaces"] button').map((b) => b.textContent.trim());
 const cwCalls = (world) => world.calls.filter((c) => c.url.startsWith('/api/specialists'));
 const dialogButton = (d, text) => d.byText('[role=dialog] button', text);
 const toggle = (d, label) => d.q(`[role=dialog] [role=switch][aria-label="${label}"]`);
 
-test('Coworkers has its own gate: with only Spaces on, the Spaces entry shows and Coworkers does not, and Coworkers is never read', async () => {
-  const world = makeWorld({ coworkers: false });
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+test('Assistants has its own gate: with only Spaces on, the Spaces entry shows and Assistants does not, and Assistants is never read', async () => {
+  const world = makeWorld({ assistants: false });
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     assert.ok(railNames(d).includes('Spaces'));
-    assert.ok(!railNames(d).includes('Coworkers'));
+    assert.ok(!railNames(d).includes('Assistants'));
     assert.equal(d.w.location.hash, '#/chat');
-    assert.match(d.text(), /Coworkers are not available on this Noevia/);
+    assert.match(d.text(), /Assistants are not available on this Noevia/);
     assert.deepEqual(cwCalls(world).map((c) => c.url), ['/api/specialists'], 'only the probe');
   });
 });
 
-test('the list shows each coworker with what it may do; an empty list and a failed read are said in plain words', async () => {
+test('the list shows each assistant with what it may do; an empty list and a failed read are said in plain words', async () => {
   const world = makeWorld();
   await withDom(server, opts(world), async (d) => {
     await mountShell(d);
-    assert.match(d.q('h1').textContent, /Coworkers/);
+    assert.match(d.q('h1').textContent, /Assistants/);
     assert.match(d.text(), /Writer/);
     assert.match(d.text(), /Can write to 1 Space · Default: Notes/);
   });
@@ -41,16 +41,16 @@ test('the list shows each coworker with what it may do; an empty list and a fail
   empty.specialists = [];
   await withDom(server, opts(empty), async (d) => {
     await mountShell(d);
-    assert.match(d.text(), /No coworkers yet/);
-    assert.ok(d.byText('main button', 'New coworker'));
+    assert.match(d.text(), /No assistants yet/);
+    assert.ok(d.byText('main button', 'New assistant'));
   });
   const failing = makeWorld();
   await withDom(server, opts(failing, { hash: '#/chat' }), async (d) => {
     await mountShell(d);
     failing.failList = 'specialists';
-    await d.click(d.byText('section[aria-label="Surfaces"] button', 'Coworkers'));
+    await d.click(d.byText('section[aria-label="Surfaces"] button', 'Assistants'));
     await d.settle(150);
-    assert.match(d.q('main [role=alert]').textContent, /Your coworkers could not be loaded/);
+    assert.match(d.q('main [role=alert]').textContent, /Your assistants could not be loaded/);
     assert.doesNotMatch(d.text(), /boom|\/api\/|500/);
     failing.failList = null;
     await d.click(d.byText('main button', 'Try again'));
@@ -59,14 +59,14 @@ test('the list shows each coworker with what it may do; an empty list and a fail
   });
 });
 
-test('create: a name is needed, Spaces and a default can be chosen, and the new coworker opens', async () => {
+test('create: a name is needed, Spaces and a default can be chosen, and the new assistant opens', async () => {
   const world = makeWorld();
   await withDom(server, opts(world), async (d) => {
     await mountShell(d);
-    await d.click(d.byText('main button', 'New coworker'));
+    await d.click(d.byText('main button', 'New assistant'));
     await d.settle(150);
-    await d.click(dialogButton(d, 'Create coworker'));
-    assert.match(d.q('[role=dialog]').textContent, /Give the coworker a name\./);
+    await d.click(dialogButton(d, 'Create assistant'));
+    assert.match(d.q('[role=dialog]').textContent, /Give the assistant a name\./);
     assert.equal(cwCalls(world).filter((c) => c.method === 'POST').length, 0);
     await d.setValue(d.q('[role=dialog] input'), '  Planner ');
     await d.click(d.q('[role=dialog] button[aria-label="Use ◆"]'));
@@ -77,11 +77,11 @@ test('create: a name is needed, Spaces and a default can be chosen, and the new 
     await d.click(toggle(d, 'Recipes'));
     assert.match(d.q('[role=dialog]').textContent, /Default Space/, 'a default appears once a Space is allowed');
     await d.click(d.byText('[role=dialog] label', 'Recipes').querySelector('button'));
-    await d.click(dialogButton(d, 'Create coworker'));
+    await d.click(dialogButton(d, 'Create assistant'));
     await d.settle(250);
     const post = cwCalls(world).find((c) => c.method === 'POST');
     assert.deepEqual(post.body, { name: 'Planner', glyph: '◆', tint: 'success', brief: 'Plan my week.', spaces: ['sp1', 'sp2'], defaultSpace: 'sp2' }, 'trimmed, and no tools on create');
-    assert.match(d.w.location.hash, /^#\/coworkers\/cw10\d$/);
+    assert.match(d.w.location.hash, /^#\/assistants\/cw10\d$/);
     assert.match(d.q('h1').textContent, /Planner/);
     assert.match(d.text(), /Can write to 2 Spaces · Default: Recipes/);
   });
@@ -91,11 +91,11 @@ test('a failed create keeps everything typed and says it in a fixed sentence', a
   const world = makeWorld();
   await withDom(server, opts(world), async (d) => {
     await mountShell(d);
-    await d.click(d.byText('main button', 'New coworker'));
+    await d.click(d.byText('main button', 'New assistant'));
     await d.settle(100);
     await d.setValue(d.q('[role=dialog] input'), 'Planner');
-    world.failNext = 'cw-create';
-    await d.click(dialogButton(d, 'Create coworker'));
+    world.failNext = 'asst-create';
+    await d.click(dialogButton(d, 'Create assistant'));
     await d.settle(150);
     assert.match(d.q('[role=dialog] [role=alert]').textContent, /That did not save\. Your edits are still here; try again\./);
     assert.doesNotMatch(d.text(), /Request failed|boom|\/api\//);
@@ -104,14 +104,14 @@ test('a failed create keeps everything typed and says it in a fixed sentence', a
   });
 });
 
-test('edit sends only what changed, with the revision it is based on; tools can be chosen on an existing coworker', async () => {
+test('edit sends only what changed, with the revision it is based on; tools can be chosen on an existing assistant', async () => {
   const world = makeWorld();
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     assert.match(d.q('h1').textContent, /Writer/);
     await d.click(d.q('button[aria-label="Settings for Writer"]'));
     await d.settle(200);
-    assert.match(d.q('[role=dialog]').textContent, /Coworker settings/);
+    assert.match(d.q('[role=dialog]').textContent, /Assistant settings/);
     assert.equal(toggle(d, 'Web search').getAttribute('aria-checked'), 'true');
     assert.equal(toggle(d, 'Files').getAttribute('aria-checked'), 'false');
     await d.setValue(d.q('[role=dialog] textarea'), 'Keep notes tidy and short.');
@@ -134,7 +134,7 @@ test('edit sends only what changed, with the revision it is based on; tools can 
 
 test('leaving the form with typed edits asks first; Cancel is a choice and does not', async () => {
   const world = makeWorld();
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     await d.click(d.q('button[aria-label="Settings for Writer"]'));
     await d.settle(100);
@@ -149,9 +149,9 @@ test('leaving the form with typed edits asks first; Cancel is a choice and does 
   });
 });
 
-test('a coworker changed somewhere else: it is reloaded, the typed edits are kept on top, and Save applies them', async () => {
+test('an assistant changed somewhere else: it is reloaded, the typed edits are kept on top, and Save applies them', async () => {
   const world = makeWorld();
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     await d.click(d.q('button[aria-label="Settings for Writer"]'));
     await d.settle(100);
@@ -170,35 +170,35 @@ test('a coworker changed somewhere else: it is reloaded, the typed edits are kep
   });
 });
 
-test('delete says what goes: the coworker and its conversation, not the pages it saved; and it asks before sending', async () => {
+test('delete says what goes: the assistant and its conversation, not the pages it saved; and it asks before sending', async () => {
   const world = makeWorld();
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     await d.click(d.q('button[aria-label="Settings for Writer"]'));
     await d.settle(100);
-    await d.click(dialogButton(d, 'Delete coworker'));
+    await d.click(dialogButton(d, 'Delete assistant'));
     const ask = d.q('[role=alertdialog]');
     assert.match(ask.textContent, /Delete “Writer”\?/);
-    assert.match(ask.textContent, /The coworker and its conversation are deleted for good\. Pages it saved to Spaces stay\./);
+    assert.match(ask.textContent, /The assistant and its conversation are deleted for good\. Pages it saved to Spaces stay\./);
     assert.equal(cwCalls(world).filter((c) => c.method === 'DELETE').length, 0);
-    world.failNext = 'cw-delete';
-    await d.click(d.byText('[role=alertdialog] button', 'Delete coworker'));
+    world.failNext = 'asst-delete';
+    await d.click(d.byText('[role=alertdialog] button', 'Delete assistant'));
     await d.settle(150);
-    assert.match(d.q('[role=dialog] [role=alert]').textContent, /The coworker could not be deleted\. Try again\./);
+    assert.match(d.q('[role=dialog] [role=alert]').textContent, /The assistant could not be deleted\. Try again\./);
     assert.equal(world.specialists.length, 1);
-    await d.click(dialogButton(d, 'Delete coworker'));
-    await d.click(d.byText('[role=alertdialog] button', 'Delete coworker'));
+    await d.click(dialogButton(d, 'Delete assistant'));
+    await d.click(d.byText('[role=alertdialog] button', 'Delete assistant'));
     await d.settle(250);
     assert.deepEqual(cwCalls(world).filter((c) => c.method === 'DELETE').pop().body, { revision: 1 });
     assert.equal(world.specialists.length, 0);
-    assert.equal(d.w.location.hash, '#/coworkers');
-    assert.match(d.text(), /No coworkers yet/);
+    assert.equal(d.w.location.hash, '#/assistants');
+    assert.match(d.text(), /No assistants yet/);
   });
 });
 
-test('a coworker deleted somewhere else: saving returns to the list instead of failing; an address with no coworker says so', async () => {
+test('an assistant deleted somewhere else: saving returns to the list instead of failing; an address with no assistant says so', async () => {
   const world = makeWorld();
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     await d.click(d.q('button[aria-label="Settings for Writer"]'));
     await d.settle(100);
@@ -206,17 +206,17 @@ test('a coworker deleted somewhere else: saving returns to the list instead of f
     world.specialists = [];
     await d.click(dialogButton(d, 'Save'));
     await d.settle(250);
-    assert.equal(d.w.location.hash, '#/coworkers');
+    assert.equal(d.w.location.hash, '#/assistants');
   });
-  await withDom(server, opts(world, { hash: '#/coworkers/nobody' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/nobody' }), async (d) => {
     await mountShell(d);
-    assert.match(d.text(), /This coworker is not available/);
+    assert.match(d.text(), /This assistant is not available/);
   });
 });
 
-test('a message to a coworker starts a chat in its project; its chats and its Spaces are listed and open', async () => {
+test('a message to an assistant starts a chat in its project; its chats and its Spaces are listed and open', async () => {
   const world = makeWorld();
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     assert.match(d.text(), /Chats with Writer/);
     assert.match(d.text(), /Tidy the notes/);
@@ -227,27 +227,27 @@ test('a message to a coworker starts a chat in its project; its chats and its Sp
     await d.click(d.q('button[aria-label="Send"]'));
     await d.settle(300);
     assert.match(d.w.location.hash, /^#\/chat\/.+/, 'the chat opens');
-    // The chat screen takes the queued start and sends it: the first message goes out filed in the coworker's project.
+    // The chat screen takes the queued start and sends it: the first message goes out filed in the assistant's project.
     const sent = d.requests.find((r) => r.url === '/api/chat' && r.method === 'POST');
     assert.ok(sent, 'the first message was sent');
-    assert.deepEqual([sent.body.projectId, sent.body.message], ['pj1', 'Please tidy my notes.'], 'filed in the coworker\'s project from the first message');
+    assert.deepEqual([sent.body.projectId, sent.body.message], ['pj1', 'Please tidy my notes.'], 'filed in the assistant\'s project from the first message');
   });
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     await d.click(d.byText('main button', 'Plan the week'));
     assert.equal(d.w.location.hash, '#/chat/ch2');
   });
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     await d.click(d.byText('main button', 'Notes'));
     assert.equal(d.w.location.hash, '#/spaces/sp1');
   });
 });
 
-test('a coworker the server has not made a conversation for yet says so and offers no message box', async () => {
+test('an assistant the server has not made a conversation for yet says so and offers no message box', async () => {
   const world = makeWorld();
   world.specialists[0].projectId = null; world.specialists[0].chatId = null;
-  await withDom(server, opts(world, { hash: '#/coworkers/cw1' }), async (d) => {
+  await withDom(server, opts(world, { hash: '#/assistants/cw1' }), async (d) => {
     await mountShell(d);
     assert.match(d.text(), /The conversation is not ready yet/);
     assert.equal(d.q('textarea[aria-label="Message"]'), null);

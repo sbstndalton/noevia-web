@@ -1,5 +1,5 @@
 'use strict';
-// sbstndalton/noevia#2446: the client reads the exact JSON of the native coworker routes (sbstndalton/noevia-rs#445):
+// sbstndalton/noevia#2446: the client reads the exact JSON of the native assistant routes (sbstndalton/noevia-rs#445):
 // lists `{revision, specialists}`, one record `{revision, specialist}`; PATCH and DELETE carry the list revision.
 const test = require('node:test');
 const assert = require('node:assert/strict');

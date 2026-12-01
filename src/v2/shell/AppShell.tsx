@@ -30,7 +30,7 @@ const ProjectsSurface = lazyNamed(() => import('../surfaces/Projects'), 'Project
 const DiarySurface = lazyNamed(() => import('../surfaces/Diary'), 'DiarySurface');
 const EngineSurface = lazyNamed(() => import('../surfaces/Engine'), 'EngineSurface');
 const SpacesSurface = lazyNamed(() => import('../surfaces/Spaces'), 'SpacesSurface');
-const CoworkersSurface = lazyNamed(() => import('../surfaces/Coworkers'), 'CoworkersSurface');
+const AssistantsSurface = lazyNamed(() => import('../surfaces/Assistants'), 'AssistantsSurface');
 const SettingsDialog = lazyNamed(() => import('./SettingsDialog'), 'SettingsDialog');
 import { useRadioGroupKeys } from '../lib/radio-keys';
 const ActiveTasksBanner = lazyNamed(() => import('../components/ActiveTasksBanner'), 'ActiveTasksBanner');
@@ -43,7 +43,7 @@ import { surfaceLabel } from '../i18n/labels';
 // Mobile bottom bar (owner, 2026-11-30): Chat, Agents, Diary and More. Projects lives under More.
 const TABS: Surface[] = ['chat', 'agents', 'diary'];
 /** Surfaces the phone's More button holds (the tab bar has no room for them). */
-const MORE_SURFACES: Surface[] = ['projects', 'engine', 'spaces', 'coworkers'];
+const MORE_SURFACES: Surface[] = ['projects', 'engine', 'spaces', 'assistants'];
 
 function SurfaceView({ surface }: { surface: Surface }) {
   switch (surface) {
@@ -52,7 +52,7 @@ function SurfaceView({ surface }: { surface: Surface }) {
     case 'diary': return <DiarySurface />;
     case 'engine': return <EngineSurface />;
     case 'spaces': return <SpacesSurface />;
-    case 'coworkers': return <CoworkersSurface />;
+    case 'assistants': return <AssistantsSurface />;
     default: return <ChatSurface />;
   }
 }
@@ -66,12 +66,12 @@ export function AppShell() {
   const surface = resolveSurface(urlSurface, facts);
   const agentsProbed = useAgentsProbeSettled();
   const areasSettled = useAreas().settled;
-  // A deep link to a surface the server may not have (Agents, Spaces, Coworkers) waits for that surface's probe instead of flashing Chat.
-  const probed = urlSurface === 'agents' ? agentsProbed : urlSurface === 'spaces' || urlSurface === 'coworkers' ? areasSettled : true;
+  // A deep link to a surface the server may not have (Agents, Spaces, Assistants) waits for that surface's probe instead of flashing Chat.
+  const probed = urlSurface === 'agents' ? agentsProbed : urlSurface === 'spaces' || urlSurface === 'assistants' ? areasSettled : true;
   // Keep the address honest too: `#/agents/tasks` would otherwise open Chat with a chat id of "tasks".
   useEffect(() => {
     if ((urlSurface !== surface && probed) || hashIsUnknownSurface()) {
-      if (urlSurface !== surface && probed && (urlSurface === 'spaces' || urlSurface === 'coworkers')) setEntryNotice(urlSurface === 'spaces' ? t('shell.notice.spaces') : t('shell.notice.coworkers'));
+      if (urlSurface !== surface && probed && (urlSurface === 'spaces' || urlSurface === 'assistants')) setEntryNotice(urlSurface === 'spaces' ? t('shell.notice.spaces') : t('shell.notice.assistants'));
       window.location.replace('#/chat');
     }
   }, [urlSurface, surface, probed, t]);
@@ -258,9 +258,9 @@ export function AppShell() {
                       <Library className="size-5 text-fg-muted" strokeWidth={1.75} /> {surfaceLabel(t, 'spaces')}
                     </button>
                   )}
-                  {surfaceVisible('coworkers', facts) && (
-                    <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('coworkers'); setMoreOpen(false); }}>
-                      <Users className="size-5 text-fg-muted" strokeWidth={1.75} /> {surfaceLabel(t, 'coworkers')}
+                  {surfaceVisible('assistants', facts) && (
+                    <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('assistants'); setMoreOpen(false); }}>
+                      <Users className="size-5 text-fg-muted" strokeWidth={1.75} /> {surfaceLabel(t, 'assistants')}
                     </button>
                   )}
                   <button type="button" className="flex h-11 items-center gap-3 rounded-md px-3 text-base hover:bg-hover" onClick={() => { go('engine'); setMoreOpen(false); }}>

@@ -19,7 +19,7 @@ import { codeFromSearch, isDevicePath } from './device-route';
 //   /settings/<section>                           #/settings/<page>      (opens that Settings page; see SETTINGS below; usage, models, machines and status go to Engine)
 //   /customise/<tab>  /customize  /plugins        #/settings/integrations
 //   /spaces  /spaces/<space>  /spaces/<space>/<page>   #/spaces  #/spaces/<space>  #/spaces/<space>/<page>   (a server without Spaces lands on chat home with a notice)
-//   /coworkers  /coworkers/<id>                   #/coworkers  #/coworkers/<id>   (same)
+//   /assistants  /assistants/<id>                   #/assistants  #/assistants/<id>   (same)
 //   /device?code=...                              the approval page itself (shell/DeviceApprovalPage.tsx), never rewritten
 //   /ui-v2.html[#...]                             kept as it is now; rewritten to /[#...] once the server serves this page at / (`servedAtRoot`)
 //   anything else under a path                    /  (classic reads any junk path as a new chat)
@@ -125,7 +125,7 @@ export function entryAction(loc: EntryLocation, opts: { servedAtRoot?: boolean }
     }
     case 'customise': case 'customize': case 'plugins': return s.length === 1 || (s.length === 2 && ['skills', 'connectors', 'plugins', 'mcp', 'connected'].includes(a)) ? withHash('#/settings/integrations') : to('');
     case 'spaces': return s.length <= 3 && (a === undefined || ID.test(a)) && (b === undefined || ID.test(b)) ? withHash(`#/spaces${a ? `/${encodeURIComponent(a)}` : ''}${b ? `/${encodeURIComponent(b)}` : ''}`) : to('');
-    case 'coworkers': return s.length <= 2 && (a === undefined || ID.test(a)) ? withHash(`#/coworkers${a ? `/${encodeURIComponent(a)}` : ''}`) : to('');
+    case 'assistants': return s.length <= 2 && (a === undefined || ID.test(a)) ? withHash(`#/assistants${a ? `/${encodeURIComponent(a)}` : ''}`) : to('');
     default: return to('');
   }
 }

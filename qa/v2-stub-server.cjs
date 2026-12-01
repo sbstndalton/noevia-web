@@ -8,7 +8,7 @@
 //   QA_FRAMING=1 turns chat organising on (tags on two chats, a link between them, a suggested project and tags after a new chat's first message); QA_CONTEXT=<percent> sets how full the chat memory reads (default 38; Compact lowers it to 30); QA_SKILLS=1 gives the QA HomeLab project one reviewed skill to pin; QA_CODE=1 turns the code harness on (Task mode in the QA HomeLab project, a task that waits for permission); QA_RELEASE=1 makes deleting Synthetic-Embed refuse 'in use' six times before it goes through (the wait-for-release state).
 //   QA_CONNECT=drive|nextcloud sets how Settings > Integrations starts (drive: Drive connected with a backup copy switch; default: Drive not connected, Nextcloud sign-in needs repair); QA_CHATGPT=1 turns Sign in with ChatGPT on (device code QA-CHATGPT-1234, approved on the third check); QA_FAIL_CONNECT=1 makes every connection write answer 500.
 //   QA_VERSION=<id> makes /version.json report that build (a page built with another STAMP_VERSION then reloads once, as a phone home-screen app does after a deploy); old addresses such as /c/<chat> answer with the page.
-//   QA_SPACES=off|fail and QA_COWORKERS=off|fail: Spaces and Coworkers are on by default (two Spaces with pages, one coworker); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
+//   QA_SPACES=off|fail and QA_ASSISTANTS=off|fail: Spaces and Assistants are on by default (two Spaces with pages, one assistant); off makes /api/spaces or /api/specialists answer 404 like an older server (the rail entry is absent), fail makes them answer 500. POST /api/qa-spaces {externalEdit:{space,page,title?,content?}} edits a page as another tab would (its version moves on), {failNext:'save'|'save-409'} refuses the next page write, {deletePage:{space,page}} removes one.
 //   QA_STORAGE=down|slow|legacy|backup-failed sets the Diary's storage health (down: the status read and every Diary write answer 503; slow: the status read takes 3.5 s; legacy: the old Diary on the server's own disk, with the copy offer, 3 synthetic files; backup-failed: the backup line fails); POST /api/qa-diary {storage:'ok'|'down'|'slow'|'legacy'|'backup-failed'} changes it while the page is open.
 //   Project tabs (D8 to D11, synthetic; state in memory, QA project 'QA HomeLab'): QA_RESEARCH=1|off|fail|unavailable (deepResearch switch on / off / the research routes answer 500 / research cannot start; a started job runs 9 s: three questions, then a saved report file; stopping it offers a partial report; QA_FAIL_RESEARCH=1 makes a start answer 500); QA_BROWSER=1|off|noproxy|down (browserExecutor on / off / no network proxy set up / proxy not answering; a started task asks to submit a form after 3 s, then finishes 3 s after the answer); QA_SKILLS=1 also serves the skills list (a skill to review, one on, one with scripts, one that needs fixing; QA_SKILLS_CONFLICT=1 makes the first switch answer 409 with a changed file); QA_CODE=1 turns the code harness on and QA_PIPELINE=1 also adds a planned, audited task with its accept card (plan, audit, evidence, reviewer findings, merge offered); the harness's own start also works (POST /api/projects/proj-qa1/code).
 //   QA_SYNC=1 gives the QA project one linked folder (its sources/sync route counts calls: /api/qa-sync-count); QA_APPEARANCE=light|dark|system is the account's saved appearance (/api/profile/appearance); a message containing 'review-events' streams the routing, scope, remembered-route and first-word events.
@@ -176,7 +176,7 @@ const state = {
   // Diary (synthetic days only). Each file is { content, version }; a save must carry the version it read (409 otherwise).
   // POST /api/qa-diary {failNext:'unavailable'|'unavailable-unsure'|'storage-login', externalEdit:{path,content}} sets a one-shot failure
   // or changes a day behind the editor's back (so the 409 path can be clicked).
-  // H1/H2: Spaces (folders of pages; a page write carries the version it is based on and a stale one is a 409) and Coworkers. Synthetic text only.
+  // H1/H2: Spaces (folders of pages; a page write carries the version it is based on and a stale one is a 409) and Assistants. Synthetic text only.
   spaces: {
     revision: 1, counter: 10, failNext: null,
     list: [
@@ -187,7 +187,7 @@ const state = {
     pages: {
       'sp-notes': [
         { id: 'pg-sync', title: 'Weekly sync', content: '# Weekly sync\n\nSynthetic notes.\n\n- Check the backups\n- Plan the garden\n', version: 'v1', savedBy: 'you', createdAt: now - 5 * 86400000, updatedAt: now - 3600000 },
-        { id: 'pg-ideas', title: 'Ideas from the writer', content: 'A page a coworker wrote.', version: 'v1', savedBy: 'coworker', createdAt: now - 86400000, updatedAt: now - 7200000 },
+        { id: 'pg-ideas', title: 'Ideas from the writer', content: 'A page an assistant wrote.', version: 'v1', savedBy: 'assistant', createdAt: now - 86400000, updatedAt: now - 7200000 },
       ],
       'sp-recipes': [{ id: 'pg-soup', title: 'Tomato soup', content: 'Tomatoes, salt, patience.', version: 'v1', savedBy: 'you', createdAt: now - 9 * 86400000, updatedAt: now - 2 * 86400000 }],
       'sp-empty': [],
@@ -195,7 +195,7 @@ const state = {
   },
   specialists: {
     revision: 1,
-    list: [{ id: 'cw-writer', name: 'Writer', glyph: '✎', tint: 'primary', brief: 'You help me draft and tidy notes. Keep a calm, plain tone.', projectId: 'proj-cw-writer', chatId: 'qa-cw-chat', spaces: ['sp-notes'], defaultSpace: 'sp-notes', toolboxes: ['web-search'], createdAt: now - 3 * 86400000, updatedAt: now - 3 * 86400000 }],
+    list: [{ id: 'asst-writer', name: 'Writer', glyph: '✎', tint: 'primary', brief: 'You help me draft and tidy notes. Keep a calm, plain tone.', projectId: 'proj-asst-writer', chatId: 'qa-asst-chat', spaces: ['sp-notes'], defaultSpace: 'sp-notes', toolboxes: ['web-search'], createdAt: now - 3 * 86400000, updatedAt: now - 3 * 86400000 }],
   },
   diaryConnectors: [{ id: 'dc-phone', name: 'Diary on my phone', createdAt: now - 12 * 86400000 }], diaryConnectorSeq: 1,
   diaryExtras: null,
@@ -209,9 +209,9 @@ const state = {
     ...Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`Archive/note-${String(i + 1).padStart(3, '0')}.md`, { content: `# Archive note ${i + 1}\n\nSynthetic.\n`, version: 'v1' }])),
     'Entries/2026-11-20.md': { content: '# 2026-11-20\n\nSynthetic entry about a walk by the river.\n', version: 'v1' }, 'Entries/2026-10-31.md': { content: '# 2026-10-31\n\nSynthetic entry from the end of October.\n', version: 'v1' } }, counter: 1, failNext: null },
 };
-// The coworker's backing project (the server makes one per coworker); added last so the projects the other QA scripts count come first.
-state.projects.push({ id: 'proj-cw-writer', name: 'Writer (coworker)', goal: '', instructions: 'You help me draft and tidy notes.', memories: [], files: [], routing: 'auto', chats: [{ id: 'qa-cw-chat', title: 'Notes tidy-up', preview: 'notes', updatedAt: now - 7200000 }] });
-state.history['qa-cw-chat'] = [{ role: 'user', content: 'QA: please tidy my notes.' }, { role: 'assistant', content: 'Synthetic answer: done, the notes are tidier now.', model: 'Synthetic-27B' }];
+// The assistant's backing project (the server makes one per assistant); added last so the projects the other QA scripts count come first.
+state.projects.push({ id: 'proj-asst-writer', name: 'Writer (assistant)', goal: '', instructions: 'You help me draft and tidy notes.', memories: [], files: [], routing: 'auto', chats: [{ id: 'qa-asst-chat', title: 'Notes tidy-up', preview: 'notes', updatedAt: now - 7200000 }] });
+state.history['qa-asst-chat'] = [{ role: 'user', content: 'QA: please tidy my notes.' }, { role: 'assistant', content: 'Synthetic answer: done, the notes are tidier now.', model: 'Synthetic-27B' }];
 
 // QA_FRAMING=1: two chats carry tags and one links to the other, so the Tags tree, the #tag filter and the Links panel have something to show.
 if (process.env.QA_FRAMING === '1') {
@@ -814,7 +814,7 @@ http.createServer(async (req, res) => {
   if ((m = /^\/api\/providers\/([^/]+)$/.exec(p)) && req.method === 'PUT') { state.providers = state.providers.map((x) => (x.id === m[1] ? { ...x, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel } : x)); return json(state.providers.find((x) => x.id === m[1])); }
   if (p === '/api/providers' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 500); const row = { id: `qa-prov-${state.providers.length + 1}`, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel || '', shared: !!b.shared, apiKeyMasked: b.apiKey ? 'sk-…new1' : null }; state.providers = [...state.providers, row]; return json(row); }
   if (p === '/api/providers') return json({ providers: process.env.QA_CHATGPT === '1' ? [...state.providers, { id: 'qa-gpt', label: 'ChatGPT', baseUrl: 'https://chatgpt.invalid', kind: 'chatgpt-oauth' }] : state.providers });
-  // ── H1 Spaces and H2 Coworkers (QA_SPACES / QA_COWORKERS: off = 404 like an older server, fail = 500) ──────────────────────────────────────────────
+  // ── H1 Spaces and H2 Assistants (QA_SPACES / QA_ASSISTANTS: off = 404 like an older server, fail = 500) ──────────────────────────────────────────────
   const SP = state.spaces, CW = state.specialists;
   const pageRow = (pg) => ({ id: pg.id, title: pg.title, version: pg.version, bytes: Buffer.byteLength(pg.content), createdAt: pg.createdAt, updatedAt: pg.updatedAt, savedBy: pg.savedBy });
   const stale = (version) => json({ error: 'This page changed somewhere else.', code: 'stale_revision', version }, 409);
@@ -878,15 +878,15 @@ http.createServer(async (req, res) => {
     return json({ error: 'not found' }, 404);
   }
   if (p === '/api/specialists' || p.startsWith('/api/specialists/')) {
-    if (process.env.QA_COWORKERS === 'off') return json({ error: 'not found' }, 404);
-    if (process.env.QA_COWORKERS === 'fail') return json({ error: 'boom' }, 500);
+    if (process.env.QA_ASSISTANTS === 'off') return json({ error: 'not found' }, 404);
+    if (process.env.QA_ASSISTANTS === 'fail') return json({ error: 'boom' }, 500);
     if (p === '/api/specialists' && req.method === 'GET') return json({ revision: CW.revision, specialists: CW.list });
     if (p === '/api/specialists' && req.method === 'POST') {
       const name = String(b.name || '').trim();
       if (!name) return json({ error: 'bad name', code: 'bad_name' }, 400);
       CW.revision += 1; SP.counter += 1;
-      const id = `cw-${SP.counter}`, projectId = `proj-${id}`;
-      state.projects.push({ id: projectId, name: `${name} (coworker)`, goal: '', instructions: String(b.brief || ''), memories: [], files: [], routing: 'auto', chats: [] });
+      const id = `asst-${SP.counter}`, projectId = `proj-${id}`;
+      state.projects.push({ id: projectId, name: `${name} (assistant)`, goal: '', instructions: String(b.brief || ''), memories: [], files: [], routing: 'auto', chats: [] });
       const specialist = { id, name, glyph: String(b.glyph || ''), tint: String(b.tint || ''), brief: String(b.brief || ''), projectId, chatId: null, spaces: b.spaces || [], defaultSpace: b.defaultSpace || null, toolboxes: [], createdAt: Date.now(), updatedAt: Date.now() };
       CW.list.push(specialist); return json({ revision: CW.revision, specialist }, 201);
     }
