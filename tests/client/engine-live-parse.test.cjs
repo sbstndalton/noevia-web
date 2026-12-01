@@ -31,25 +31,56 @@ test('stats: missing numbers stay null (never 0), a garbled answer is no reading
   assert.ok(Math.abs(full.vramGib - 10 * GIB) < 1e-9);
 });
 
-test('ring buffer keeps the newest readings; the summary counts measured ones only', () => {
+const WINDOW = 60_000;
+const pt = (at, value) => ({ at, value });
+
+test('readings are stamped with their time: the buffer keeps the last window, and the summary counts measured ones only', () => {
   let b = [];
-  for (let i = 1; i <= 6; i++) b = P.pushReading(b, i === 3 ? null : i * 10, 4);
-  assert.deepEqual(plain(b), [null, 40, 50, 60]);
+  for (let i = 1; i <= 6; i++) b = P.pushReading(b, i * 20_000, i === 3 ? null : i * 10, WINDOW);
+  // At 120 s the window reaches back to 60 s: the readings taken before that are dropped, the newest always stays.
+  assert.deepEqual(plain(b.map((p) => p.at)), [60_000, 80_000, 100_000, 120_000]);
+  assert.deepEqual(plain(b.map((p) => p.value)), [null, 40, 50, 60]);
   assert.deepEqual(plain(P.summariseReadings(b)), { latest: 60, min: 40, max: 60 });
-  assert.equal(P.summariseReadings([null, null]), null);
-  assert.equal(P.summariseReadings([5, null]).latest, null, 'the newest reading was not measured');
+  assert.equal(P.summariseReadings([pt(0, null), pt(1, null)]), null);
+  assert.equal(P.summariseReadings([pt(0, 5), pt(1, null)]).latest, null, 'the newest reading was not measured');
+  assert.equal(P.measuredCount(b), 3);
+  assert.equal(P.pushReading([], 5, 1, WINDOW).length, 1, 'the first reading is kept');
+  assert.equal(P.pushReading([pt(0, 1)], 10 * WINDOW, 2, WINDOW).length, 1, 'a long silence drops everything older than the window');
 });
 
-test('sparkline: a missing reading breaks the line instead of inventing a point; a young buffer grows in from the right', () => {
-  assert.deepEqual(plain(P.sparkRuns([], 10, 100, 20)), []);
-  const runs = P.sparkRuns([1, 2, null, 3], 10, 100, 20);
-  assert.equal(runs.length, 2, 'two unbroken runs');
-  assert.equal(runs[0].split(' ').length, 2);
-  assert.equal(runs[1].split(' ').length, 1);
-  const first = Number(runs[0].split(' ')[0].split(',')[0]);
-  assert.ok(first > 40, 'four readings of ten start well right of the left edge');
-  const flat = P.sparkRuns([5, 5, 5], 3, 100, 20);
+test('sparkline: a missing number or a stretch with no readings breaks the line; a young buffer grows in from the right (R2)', () => {
+  assert.deepEqual(plain(P.sparkRuns([], WINDOW, 5000, 100, 20)), []);
+  // Fewer than four measured readings draw nothing: a lone sliver says nothing.
+  assert.equal(P.SPARK_MIN_POINTS, 4);
+  assert.deepEqual(plain(P.sparkRuns([pt(0, 1), pt(2000, 2), pt(4000, 3)], WINDOW, 5000, 100, 20)), [], 'three readings: still collecting');
+  assert.deepEqual(plain(P.sparkRuns([pt(0, 1), pt(2000, null), pt(4000, 3), pt(6000, 4)], WINDOW, 5000, 100, 20)), [], 'null is not a reading');
+  // A null breaks the line.
+  const withNull = P.sparkRuns([pt(0, 1), pt(2000, 2), pt(4000, 3), pt(6000, null), pt(8000, 5), pt(10000, 6), pt(12000, 7), pt(14000, 8)], WINDOW, 5000, 100, 20);
+  assert.equal(withNull.length, 2, 'two unbroken runs');
+  assert.equal(withNull[0].split(' ').length, 3);
+  assert.equal(withNull[1].split(' ').length, 4);
+  // A failed read or a hidden tab adds no point: the time between two readings is the gap (more than gapMs apart = not joined).
+  const timed = P.sparkRuns([pt(0, 1), pt(2000, 2), pt(4000, 3), pt(6000, 4), pt(40_000, 5), pt(42_000, 6)], WINDOW, 5000, 100, 20);
+  assert.equal(timed.length, 2, 'the 34 s without readings is a gap, not a line');
+  assert.equal(timed[0].split(' ').length, 4);
+  assert.equal(timed[1].split(' ').length, 2);
+  // The newest reading sits at the right edge and the time scale is the window: 4 readings over 6 s of a 60 s window start well right of the left edge.
+  const young = P.sparkRuns([pt(0, 1), pt(2000, 2), pt(4000, 3), pt(6000, 4)], WINDOW, 5000, 100, 20);
+  const xs = young[0].split(' ').map((p) => Number(p.split(',')[0]));
+  assert.ok(Math.abs(xs[xs.length - 1] - 98) < 0.01, 'newest at the right edge');
+  assert.ok(xs[0] > 80, `a young buffer grows in from the right (first x ${xs[0]})`);
+  const flat = P.sparkRuns([pt(0, 5), pt(1000, 5), pt(2000, 5), pt(3000, 5)], WINDOW, 5000, 100, 20);
   assert.equal(flat[0].split(' ')[0].split(',')[1], '10.0', 'a flat line sits mid-height');
+  // Four readings a few seconds apart are a blip at the edge of the chart: a minimum span keeps the "collecting" words up until there is a line worth drawing.
+  const four = [pt(0, 1), pt(2000, 2), pt(4000, 3), pt(6000, 4)];
+  assert.equal(P.sparkReady(four), true);
+  assert.equal(P.sparkReady(four, 4, 20_000), false, 'only 6 s of readings');
+  assert.equal(P.sparkReady([...four, pt(24_000, 5)], 4, 20_000), true, '24 s of readings');
+  assert.deepEqual(plain(P.sparkRuns(four, WINDOW, 5000, 100, 20, 2, 4, 20_000)), []);
+  assert.equal(P.sparkRuns([...four, pt(8000, 5), pt(10_000, 6), pt(12_000, 7), pt(24_000, 8)], WINDOW, 20_000, 100, 20, 2, 4, 20_000).length, 1);
+  // A reading on its own between two gaps is a dot (one point run), still counted once there are enough measured readings.
+  const dot = P.sparkRuns([pt(0, 1), pt(1000, 2), pt(2000, 3), pt(30_000, 9), pt(60_000, 4), pt(61_000, 5)], WINDOW, 5000, 100, 20);
+  assert.ok(dot.some((r) => !r.includes(' ')), 'a single reading between gaps is a point');
 });
 
 const models = (...rows) => rows.map((r) => ({ sizeGB: 1, resident: true, system: false, ...r }));

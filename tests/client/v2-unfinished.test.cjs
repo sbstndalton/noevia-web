@@ -409,7 +409,7 @@ test('a failed poll keeps the last good data and retries; an access error does n
   const poll = read('data', 'poll.ts');
   assert.match(src, /if \(error && !jobs\) return/);
   assert.match(src, /if \(error && !data\) return/);
-  assert.match(poll, /failures <= 5\) later\(Math\.min\(30_000, 4000 \* failures\)\)/);
+  assert.match(poll, /failures <= ONE_SHOT_RETRIES\) later\(retryDelay\(pollMs, failures, keepRetrying\)\)/, 'a one-shot read retries a few times, a dashboard poll keeps going (back-off in retryDelay)');
   assert.match(poll, /code === 401 \|\| code === 403\) return/, 'an access error does not retry');
 });
 

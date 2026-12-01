@@ -400,6 +400,7 @@ export const EN_GB_ENGINE = {
   "engine.live.speed": "Reply speed",
   "engine.live.requests": "Requests",
   "engine.live.waiting": "Waiting now",
+  "engine.live.waitingTip": "The server does not report this yet.",
   "engine.live.memory": "Memory in use",
   "engine.live.of": "{used} of {budget}",
   "engine.live.notMeasured": "Not measured",
@@ -407,7 +408,7 @@ export const EN_GB_ENGINE = {
   "engine.live.estimate": "Estimate",
   "engine.live.measured": "Measured",
   "engine.live.spark": "Reply speed over the last {minutes} minutes: now {now}, lowest {min}, highest {max}",
-  "engine.live.sparkNone": "Reply speed: no readings yet",
+  "engine.live.sparkCollecting": "Collecting readings…",
   "engine.live.sparkRange": "Lowest {min} · highest {max}",
   "engine.live.stale": "Showing the last reading. The newest one could not be read.",
   "engine.live.machines": "Machines",
@@ -432,7 +433,7 @@ export const EN_GB_ENGINE = {
   "engine.live.chip.reranker": "Reranker",
   "engine.live.chip.decision": "Decision",
   "engine.live.chip.system": "System one",
-  "engine.live.srUp": "The engine is running. Reply speed: {speed}.",
+  "engine.live.srUp": "The engine is running.",
   "engine.live.srDown": "The engine is not running.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

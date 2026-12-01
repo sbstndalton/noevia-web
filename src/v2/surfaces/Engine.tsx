@@ -38,10 +38,13 @@ import { compactCount, usageGrid } from '../data/usage-grid';
 import { useEngineStatsState } from '../data/engine-status';
 import { usePolled } from '../data/poll';
 import { useFeature } from '../data/features';
-import { EngineLive } from './EngineLive';
+import { Later, lazyNamed } from '../shell/lazy';
 import {
   AUTOTUNE_STEPS, DOWNLOADS, ENGINE_MODELS, MACHINES, SEARCH_RESULTS, USAGE_GRID, USAGE_STATS,
 } from '../data/mock';
+
+/** The Live section is its own chunk (fetched the first time it is opened, and never while the `engineView` switch is off). */
+const EngineLive = lazyNamed(() => import('./EngineLive'), 'EngineLive');
 
 type EngineModel = InstalledModel;
 const gb = (v: number | null) => (v == null ? '—' : formatSizeGB(v));
@@ -713,7 +716,7 @@ export function EngineSurface() {
             <Downloads refreshKey={queuedCount} onFinished={refresh} />
           </div>
         )}
-        {tab === 'live' && <EngineLive isAdmin={isAdmin} models={models} />}
+        {tab === 'live' && <Later><EngineLive isAdmin={isAdmin} models={models} /></Later>}
         {tab === 'connections' && <Connections isAdmin={isAdmin} models={models} roles={roles} />}
         {tab === 'autotune' && isAdmin && <AutoTunePicker models={models} roles={roles} />}
         {tab === 'memory' && isAdmin && <MemoryAndIdle onChanged={refresh} />}
