@@ -8,7 +8,7 @@
 // What it guarantees (WCAG 1.4.11, 3:1): the two tones are 3:1 from each other, and each is 3:1 from the bar track (the --field wash over the card)
 // and from the card itself (the legend swatch). It starts from the same tones tokens.css derives, keeps them when they already pass, and otherwise
 // moves each one the shortest distance in oklab lightness (its hue is kept). Two solid tones cannot both be 3:1 from a track whose relative luminance
-// sits in roughly 0.067-0.10 or 0.283-0.40 (there is no room on either side), so there the track itself is nudged the smallest step that makes room;
+// sits in roughly 0.067-0.10 or 0.30-0.40 (there is no room on either side), so there the track itself is nudged the smallest step that makes room;
 // and when the card is in one of those bands the legend swatch cannot reach 3:1 from it whatever its colour, so only the bar is guaranteed.
 // The card and the track are re-derived here from the same rules as tokens.css; the test compares them with the stylesheet's own values.
 

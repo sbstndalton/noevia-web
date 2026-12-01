@@ -74,9 +74,10 @@ test('the evaluator agrees with the old tokens: the two old segments really were
   assert.ok(measure('dark', false, 'burgundy').filesVsOther >= 3, 'and the new ones are at least 3:1 apart');
 });
 
-test('tokens.css keeps exactly the two segment tokens, tone only (no outline, no blur), and Tailwind exposes both', () => {
+test('tokens.css keeps exactly the two segment tones (tone only: no outline, no blur) and the bar track, and Tailwind exposes all three', () => {
   const css = fs.readFileSync(path.join(V2, 'tokens.css'), 'utf8');
-  assert.equal([...css.matchAll(/^\s*--seg-[a-z]+:/gm)].length, 4, 'two tokens in the dark block, two in the light block');
+  assert.equal([...css.matchAll(/^\s*--seg-[a-z]+:/gm)].length, 5, 'two tones in the dark block, two in the light block, and the track (the --field wash) once');
+  assert.match(css, /--color-seg-track: var\(--seg-track\);/);
   assert.match(css, /--color-seg-model: var\(--seg-model\);/);
   assert.match(css, /--color-seg-kv: var\(--seg-kv\);/);
   assert.doesNotMatch(css, /--seg-(compute|spill)/, 'no unused segment tokens');
@@ -142,8 +143,8 @@ const palettes = () => {
 };
 
 // The reach of a card: two solid tones can be 3:1 from it and from each other only when its relative luminance is at most 0.067, between 0.1 and 0.3, or
-// at least 0.4. In between, no colour pair exists, so only the bar (not the legend swatch) is promised. The margin keeps the edges of those bands out.
-const cardReachable = (lum) => lum <= 0.062 || (lum >= 0.106 && lum <= 0.29) || lum >= 0.41;
+// at least 0.4 (the bands are narrower at the 3.05:1 the code aims for, hence the wider margin below). In between, no colour pair exists, so only the bar (not the legend swatch) is promised. The margin keeps the edges of those bands out.
+const cardReachable = (lum) => lum <= 0.055 || (lum >= 0.11 && lum <= 0.28) || lum >= 0.43;
 
 function applyPalette(theme, { custom, trueBlack }) {
   const state = theme.customRootState(custom, trueBlack);
@@ -204,6 +205,30 @@ test('the preset results are unchanged: a preset sets none of the inline bar pro
   assert.match(src, /for \(const k of SEG_KEYS\) root\.style\.removeProperty\(k\);/, 'leaving Theme Studio clears the inline bar properties');
   const css = fs.readFileSync(path.join(V2, 'tokens.css'), 'utf8');
   assert.match(css, /--seg-track: var\(--field\);/, 'a preset bar track is the --field wash, as before');
+});
+
+test('seg-tones.ts: a palette that already works keeps the tones tokens.css would derive, a bad one is moved, a colour that is not #rrggbb is ignored', async () => {
+  const { segTones } = await server.ssrLoadModule('/src/v2/lib/seg-tones.ts');
+  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  // The default dark palette: the tones are what the stylesheet derives for it, and the natural track stays.
+  const dark = segTones({ surface: '#1b1b1a', text: '#f0efec', accent: '#d97a8b', dark: true });
+  const vars = rootVars({ mode: 'dark', custom: true });
+  vars['--text'] = '#f0efec'; vars['--accent'] = '#d97a8b'; vars['--surface'] = '#1b1b1a';
+  for (const [got, token] of [[dark.model, '--seg-model'], [dark.kv, '--seg-kv']]) {
+    const want = resolve(`var(${token})`, vars).rgb;
+    hexRgb(got).forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= 1, `${token}: ${got} vs ${want.map(Math.round)}`));
+  }
+  assert.equal(dark.track, null);
+  // Text equal to the card: the text tone cannot be used, the pair is still 3:1 apart.
+  const same = segTones({ surface: '#1b1b1a', text: '#1b1b1a', accent: '#d97a8b', dark: true });
+  assert.ok(contrastOf({ rgb: hexRgb(same.model) }, { rgb: hexRgb(same.kv) }) >= 3);
+  // A mid-grey card (relative luminance about 0.34): no pair of tones fits on the natural track, so the track moves.
+  const mid = segTones({ surface: '#a0a0a0', text: '#000000', accent: '#ff0066', dark: false });
+  assert.ok(mid.track && /^#[0-9a-f]{6}$/.test(mid.track), `track ${mid.track}`);
+  assert.equal(segTones({ surface: 'red', text: '#000000', accent: '#ff0066', dark: false }), null);
+  assert.equal(segTones({ surface: '#101010', text: '#fff', accent: '#ff0066', dark: true }), null);
+  // The same palette twice gives the same answer.
+  assert.deepEqual(segTones({ surface: '#555555', text: '#666666', accent: '#777777', dark: true }), segTones({ surface: '#555555', text: '#666666', accent: '#777777', dark: true }));
 });
 
 test('seg-tones.ts: the card and the track it derives are the ones the stylesheet paints', async () => {

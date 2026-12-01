@@ -8,7 +8,9 @@ const path = require('node:path');
 const TOKENS = path.join(__dirname, '..', '..', 'src', 'v2', 'tokens.css');
 
 function rulesOf(css) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  // Comments and statement at-rules (@import, @custom-variant) go first: left in, they would be glued to the front of the first selector, which would then
+  // never be found as ':root' (and the base block, the one every theme starts from, would only apply to dark).
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@[\w-]+[^;{}]*;/g, '');
   const rules = [];
   const re = /([^{}]+)\{([^{}]*)\}/g;
   let m;
