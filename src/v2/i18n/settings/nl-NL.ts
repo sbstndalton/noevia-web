@@ -226,5 +226,11 @@ export const NL_NL_SETTINGS: Record<SettingsKey, string> = {
   "settings.engine.roles.errForbidden": "Je mag deze rollen niet wijzigen.",
   "settings.engine.roles.errStale": "Een model is gewijzigd terwijl je bewerkte. Controleer elke rol en sla opnieuw op.",
   "settings.engine.roles.noModels": "Er is nog geen chatmodel geïnstalleerd, dus er valt niets te kiezen.",
-  "settings.engine.roles.machineNote": "Draait op {machine}; blijft zoals het is.",
+  "settings.engine.roles.machineLabel": "Andere machine.",
+  "settings.engine.roles.machine": "{role} gebruikt {model}, dat {machine} levert. Hier kunnen alleen modellen worden opgeslagen die op deze machine zijn geïnstalleerd.",
+  "settings.engine.roles.machineOption": "{model} (op {machine})",
+  "settings.engine.roles.failedOption": "{model} (laden mislukte de vorige keer)",
+  "settings.engine.roles.failedNote": "{model} kon de vorige keer niet laden. Het is nog geïnstalleerd, dus je kunt het houden.",
+  "settings.engine.roles.errMachine": "Er is niets opgeslagen. Deze machine kan alleen modellen opslaan die erop zijn geïnstalleerd, en een andere machine levert: {roles}. Kies voor elk een geïnstalleerd model en sla opnieuw op.",
+  "settings.engine.roles.errGone": "Er is niets opgeslagen. Er is intussen een model verwijderd: {roles}. De pagina toont nu wat is geïnstalleerd. Kies een ander model en sla opnieuw op.",
 };

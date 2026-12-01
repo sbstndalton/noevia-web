@@ -16,6 +16,9 @@ import {
 import { StatusDot } from '../components/StatusDot';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { fetchAutoRoles, fetchInstalledModels, fetchUsage, setAutoRoles } from '../../shared/api';
+import { invalidateModelReads } from '../../shared/model-reads';
+import { ShellContext } from '../shell/shell-context';
+import { buildRolesBody, parseRolesReply } from '../lib/auto-roles';
 import { fetchMachines, type MachineServiceId, type MachinesView } from '../../shared/machines-api';
 import type { InstalledModel, UsageSummary } from '../../shared/types';
 import type { AutoRoles } from '../../shared/api';
@@ -38,10 +41,13 @@ import { compactCount, usageGrid } from '../data/usage-grid';
 import { useEngineStatsState } from '../data/engine-status';
 import { usePolled } from '../data/poll';
 import { useFeature } from '../data/features';
-import { EngineLive } from './EngineLive';
+import { Later, lazyNamed } from '../shell/lazy';
 import {
   AUTOTUNE_STEPS, DOWNLOADS, ENGINE_MODELS, MACHINES, SEARCH_RESULTS, USAGE_GRID, USAGE_STATS,
 } from '../data/mock';
+
+/** The Live section is its own chunk (fetched the first time it is opened, and never while the `engineView` switch is off). */
+const EngineLive = lazyNamed(() => import('./EngineLive'), 'EngineLive');
 
 type EngineModel = InstalledModel;
 const gb = (v: number | null) => (v == null ? '—' : formatSizeGB(v));
@@ -58,20 +64,30 @@ const ROLE_KEY = { fast: 'engine.role.fast', smart: 'engine.role.smart', vision:
 const rolesOf = (roles: AutoRoles | null, name: string): ChatRole[] => (roles ? CHAT_ROLES.filter((r) => roles[r] === name) : []);
 const dotFor = (m: EngineModel) => (m.missingFile ? 'disconnected' as const : m.failed ? 'busy' as const : isResident(m) ? 'running' as const : 'idle' as const);
 
-/** "Use it for": point one chat role at this model (PUT /api/auto-roles with the whole set, as Settings does). Administrators only. */
+/** "Use it for": point one chat role at this model. The save goes through the same whole-body builder as Settings > Models & routing (lib/auto-roles.ts):
+ *  the server refuses the WHOLE save when any other role names a model it does not list, so a gone optional role is sent empty and a gone Fast or Smart
+ *  (which cannot be empty) is explained in plain words with a way to the page that fixes it. Administrators only. */
 function RolePicker({ model, roles, onSaved }: { model: EngineModel; roles: AutoRoles | null; onSaved: () => void }) {
   const t = useT();
+  const openSettings = useContext(ShellContext)?.openSettings;
   const [role, setRole] = useState<ChatRole>('smart');
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Notice | null>(null);
+  const [note, setNote] = useState<(Notice & { fix?: boolean }) | null>(null);
   if (!roles) return null;
   const held = rolesOf(roles, model.name);
   const save = async () => {
     if (busy) return;
     setBusy(true); setNote(null);
     try {
-      await setAutoRoles({ ...roles, [role]: model.name });
-      setNote({ ok: true, text: t('engine.row.roleSaved', { name: model.name, role: t(ROLE_KEY[role]) }) });
+      // Read both lists fresh: what this page showed may be older than the server's view (a model removed, a role moved to another machine).
+      invalidateModelReads();
+      const [raw, rows] = await Promise.all([fetchAutoRoles(), fetchInstalledModels()]);
+      const reply = parseRolesReply(raw);
+      const plan = buildRolesBody({ ...reply.roles, [role]: model.name }, reply, rows);
+      if (plan.unresolved.length) { setNote({ ok: false, fix: true, text: t('engine.row.roleFixFirst', { roles: plan.unresolved.map((r) => t(ROLE_KEY[r])).join(', ') }) }); return; }
+      await setAutoRoles(plan.body);
+      const reset = plan.cleared.length ? ` ${t('engine.row.roleReset', { roles: plan.cleared.map((r) => t(ROLE_KEY[r])).join(', ') })}` : '';
+      setNote({ ok: true, text: `${t('engine.row.roleSaved', { name: model.name, role: t(ROLE_KEY[role]) })}${reset}` });
       onSaved();
     } catch (e) { setNote({ ok: false, text: plainError(e, t('engine.row.roleFailed')) }); } finally { setBusy(false); }
   };
@@ -88,6 +104,7 @@ function RolePicker({ model, roles, onSaved }: { model: EngineModel; roles: Auto
         <Button variant="outline" disabled={busy || held.includes(role)} onClick={() => void save()}>{busy ? t('common.saving') : t('engine.row.setRole')}</Button>
       </div>
       {note && <p role={note.ok ? 'status' : 'alert'} className={cn('text-xs', note.ok ? 'text-fg-muted' : 'text-danger')}>{note.text}</p>}
+      {note?.fix && openSettings && <Button variant="outline" size="sm" className="min-h-touch self-start" onClick={() => openSettings('Engine')}>{t('engine.row.openRoles')}</Button>}
     </div>
   );
 }
@@ -713,7 +730,7 @@ export function EngineSurface() {
             <Downloads refreshKey={queuedCount} onFinished={refresh} />
           </div>
         )}
-        {tab === 'live' && <EngineLive isAdmin={isAdmin} models={models} />}
+        {tab === 'live' && <Later><EngineLive isAdmin={isAdmin} models={models} /></Later>}
         {tab === 'connections' && <Connections isAdmin={isAdmin} models={models} roles={roles} />}
         {tab === 'autotune' && isAdmin && <AutoTunePicker models={models} roles={roles} />}
         {tab === 'memory' && isAdmin && <MemoryAndIdle onChanged={refresh} />}

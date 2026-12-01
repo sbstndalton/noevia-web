@@ -30,41 +30,64 @@ export function parseStats(raw: unknown): StatsReading | null {
   return { up: r.up, tokPerSec: num(r.tokensPerSecond), firstTokenSec: num(r.timeToFirstToken), requests: num(r.requestCount), vramGib: vram == null ? null : vram * GIB_PER_GB };
 }
 
-// ---------- The ring buffer behind the sparkline ----------
+// ---------- The readings behind the sparkline ----------
 
-/** Appends a reading (null = nothing measured this time) and keeps the newest `max`. Returns a new array. */
-export function pushReading(buffer: readonly (number | null)[], value: number | null, max: number): (number | null)[] {
-  const next = [...buffer, value];
-  return next.length > max ? next.slice(next.length - max) : next;
+/** One speed reading and the time it was taken (ms). `value` is null when the server was up but measured nothing. A tick that failed, or was skipped
+ *  because the tab was hidden, adds no point at all: the time between two points is what shows as a gap. */
+export interface SparkPoint { at: number; value: number | null }
+/** Fewer measured points than this draw no line at all (a blip says nothing); the screen says it is collecting readings instead. */
+export const SPARK_MIN_POINTS = 4;
+
+/** Appends a reading taken at `at` and drops the ones older than `windowMs` before it. Returns a new array. */
+export function pushReading(buffer: readonly SparkPoint[], at: number, value: number | null, windowMs: number): SparkPoint[] {
+  const next = [...buffer, { at, value }];
+  const from = at - windowMs;
+  let i = 0;
+  while (i < next.length - 1 && next[i].at < from) i += 1;
+  return i > 0 ? next.slice(i) : next;
+}
+
+/** How many of the points carry a measured number. */
+export const measuredCount = (points: readonly SparkPoint[]): number => points.filter((p) => finite(p.value)).length;
+
+/** Is there enough to draw a line: at least `minPoints` measured readings that together span at least `minSpanMs` (four readings a few seconds apart
+ *  would be a blip hugging the right edge of a five-minute chart). */
+export function sparkReady(points: readonly SparkPoint[], minPoints = SPARK_MIN_POINTS, minSpanMs = 0): boolean {
+  const real = points.filter((p) => finite(p.value));
+  return real.length >= minPoints && real[real.length - 1].at - real[0].at >= minSpanMs;
 }
 
 export interface SparkSummary { latest: number | null; min: number; max: number }
 /** The latest, lowest and highest of the readings that were measured; null when there are none. */
-export function summariseReadings(values: readonly (number | null)[]): SparkSummary | null {
-  const real = values.filter(finite);
+export function summariseReadings(points: readonly SparkPoint[]): SparkSummary | null {
+  const real = points.map((p) => p.value).filter(finite);
   if (real.length === 0) return null;
-  const latest = values.length ? values[values.length - 1] : null;
-  return { latest: finite(latest) ? latest : null, min: Math.min(...real), max: Math.max(...real) };
+  const last = points.length ? points[points.length - 1].value : null;
+  return { latest: finite(last) ? last : null, min: Math.min(...real), max: Math.max(...real) };
 }
 
-/** Polyline point lists for an svg: one list per unbroken run of measured readings (a gap, null, breaks the line). x spreads the whole buffer
- *  capacity so a young buffer grows from the right edge; y is flipped so a bigger number is higher. */
-export function sparkRuns(values: readonly (number | null)[], capacity: number, width: number, height: number, pad = 2): string[] {
-  const real = values.filter(finite);
-  if (real.length === 0) return [];
+/** Polyline point lists for an svg: one list per unbroken run of measured readings. A reading with no number, or a stretch longer than `gapMs`
+ *  between two readings (a failed or hidden-tab tick), ends the run, so the line leaves a gap instead of a made-up stretch. x is the time: the newest
+ *  reading sits at the right edge and `windowMs` fills the width, so a young buffer grows in from the right. Fewer than `minPoints` measured
+ *  readings, or readings spanning less than `minSpanMs`, give no line (nothing worth drawing yet). y is flipped so a bigger number is higher. */
+export function sparkRuns(points: readonly SparkPoint[], windowMs: number, gapMs: number, width: number, height: number, pad = 2, minPoints = SPARK_MIN_POINTS, minSpanMs = 0): string[] {
+  if (!sparkReady(points, minPoints, minSpanMs) || !(windowMs > 0)) return [];
+  const real = points.map((p) => p.value).filter(finite);
   const lo = Math.min(...real), hi = Math.max(...real);
   const span = hi - lo || 1;
-  const step = capacity > 1 ? (width - pad * 2) / (capacity - 1) : 0;
-  const offset = capacity - values.length;
+  const newest = points[points.length - 1].at;
   const runs: string[] = [];
   let current: string[] = [];
+  let previous: SparkPoint | null = null;
   const flush = () => { if (current.length) { runs.push(current.join(' ')); current = []; } };
-  values.forEach((v, i) => {
-    if (!finite(v)) { flush(); return; }
-    const x = pad + (offset + i) * step;
-    const y = hi === lo ? height / 2 : pad + (1 - (v - lo) / span) * (height - pad * 2);
+  for (const p of points) {
+    if (!finite(p.value)) { flush(); previous = null; continue; }
+    if (previous && p.at - previous.at > gapMs) flush();
+    const x = pad + (1 - (newest - p.at) / windowMs) * (width - pad * 2);
+    const y = hi === lo ? height / 2 : pad + (1 - (p.value - lo) / span) * (height - pad * 2);
     current.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-  });
+    previous = p;
+  }
   flush();
   return runs;
 }

@@ -4,7 +4,7 @@ import { Badge } from '../components/ui/badge';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { StatusDot, type DotState } from '../components/StatusDot';
 import { Sparkline } from '../components/Sparkline';
-import { fetchAutoRoles, fetchStats } from '../../shared/api';
+import { fetchAutoRoles, fetchInstalledModels, fetchStats } from '../../shared/api';
 import { fetchMachines } from '../../shared/machines-api';
 import { fetchAssignments } from '../../shared/models/assignments';
 import { formatBinaryUnit } from '../../shared/number-format';
@@ -16,8 +16,8 @@ import { fetchDevices } from '../data/engine-devices';
 import { machinesById, serverMachine, type DeviceMachine } from '../data/engine-devices-parse';
 import { DeviceSection, ServerCard } from './EngineDevices';
 import {
-  buildCards, memoryBar, parseStats, pushReading, segmentWidths, summariseReadings,
-  type ChipId, type LiveAssigned, type LiveCard, type LiveHealth, type LiveModel, type LiveRoles, type MemoryBar, type StatsReading,
+  buildCards, memoryBar, parseStats, pushReading, segmentWidths, sparkReady, summariseReadings,
+  type ChipId, type LiveAssigned, type LiveCard, type LiveHealth, type LiveModel, type LiveRoles, type MemoryBar, type SparkPoint, type StatsReading,
 } from '../data/engine-live-parse';
 import { activeLocale, useT } from '../i18n';
 import { formatFixed, formatSizeGB } from '../i18n/format';
@@ -32,8 +32,11 @@ export interface LiveIntervals { stats: number; machines: number; slow: number; 
 export const LIVE_INTERVALS: LiveIntervals = { stats: 2000, machines: 15_000, slow: 60_000, devices: 10_000 };
 /** The speed line keeps the last five minutes of readings. */
 const SPARK_MINUTES = 5;
-/** What a screen reader hears of the live numbers changes at most this often. */
-const ANNOUNCE_MS = 10_000;
+const SPARK_WINDOW_MS = SPARK_MINUTES * 60_000;
+/** Two readings further apart than this many polls (a failed read, a hidden tab) are not joined by a line. */
+const SPARK_GAP_POLLS = 2.5;
+/** The line waits until the readings span this many polls (20 s at the usual pace): a few readings hugging the edge of a five-minute chart are a blip. */
+const SPARK_MIN_POLLS = 10;
 
 const CHIP_KEY = {
   fast: 'engine.role.fast', smart: 'engine.role.smart', code: 'engine.role.code', creative: 'engine.role.creative', vision: 'engine.role.vision',
@@ -42,27 +45,24 @@ const CHIP_KEY = {
 const HEALTH_KEY = { up: 'engine.live.mach.up', down: 'engine.live.mach.down', unreachable: 'engine.live.mach.unreachable', idle: 'engine.live.mach.idle' } as const;
 const HEALTH_DOT: Record<LiveHealth, DotState> = { up: 'running', idle: 'idle', down: 'disconnected', unreachable: 'busy', unknown: 'idle' };
 
-/** A status the server did not give is "not measured", said in words (the tooltip says why) and never a zero. */
-function NotMeasured() {
+/** A status the server did not give is "not measured", said in words (the tooltip says why) and never a zero. `tip` words a different reason. */
+function NotMeasured({ tip }: { tip?: string }) {
   const t = useT();
-  return <span title={t('engine.live.notMeasuredTip')} className="text-fg-muted">{t('engine.live.notMeasured')}</span>;
+  return <span title={tip ?? t('engine.live.notMeasuredTip')} className="text-fg-muted">{t('engine.live.notMeasured')}</span>;
 }
 
-/** The most recent `value`, changing at most every `ms` (a live region that spoke on every poll would never stop). The caller throttles what the
- *  announcement says (a small key) and words it at render time, so a language arriving late still reads right. */
-function useThrottled(value: string, ms: number): string {
-  const [shown, setShown] = useState(value);
-  const last = useRef(0);
-  const latest = useRef(value);
-  latest.current = value;
+/** What a screen reader is told about the engine: nothing until its state CHANGES (running to stopped or back), then that change, and the same words stay
+ *  until the next change. A live region that spoke on every poll would never stop; the numbers on screen change often and are read on request. The
+ *  first reading is not a change (the page already shows it). The caller words the announcement at render time, so a language arriving late reads right. */
+function useStateChange(up: boolean | null): 'up' | 'down' | '' {
+  const [said, setSaid] = useState<'up' | 'down' | ''>('');
+  const seen = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!value) return undefined; // nothing to say yet must not use up the first announcement's turn
-    const wait = last.current + ms - Date.now();
-    if (wait <= 0) { last.current = Date.now(); setShown(value); return undefined; }
-    const timer = window.setTimeout(() => { last.current = Date.now(); setShown(latest.current); }, wait);
-    return () => window.clearTimeout(timer);
-  }, [value, ms]);
-  return shown;
+    if (up == null) return;
+    if (seen.current != null && seen.current !== up) setSaid(up ? 'up' : 'down');
+    seen.current = up;
+  }, [up]);
+  return said;
 }
 
 function Tile({ label, children }: { label: string; children: React.ReactNode }) {
@@ -74,14 +74,17 @@ function Tile({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Summary({ stats, failed, series, budgetGib, intervals }: { stats: StatsReading | null; failed: boolean; series: (number | null)[]; budgetGib: number | null; intervals: LiveIntervals }) {
+function Summary({ stats, failed, series, budgetGib, intervals }: { stats: StatsReading | null; failed: boolean; series: SparkPoint[]; budgetGib: number | null; intervals: LiveIntervals }) {
   const t = useT();
   const spark = summariseReadings(series);
   const tok = (n: number) => t('engine.tune.tokS', { n: formatFixed(n, 1) });
   const minutes = String(SPARK_MINUTES);
+  // A few readings are no line: until there are enough the tile says it is collecting them (no blip, no lowest/highest from one or two numbers).
+  const minSpanMs = intervals.stats * SPARK_MIN_POLLS;
+  const drawn = sparkReady(series, undefined, minSpanMs);
   const sparkLabel = spark && spark.latest != null
     ? t('engine.live.spark', { minutes, now: tok(spark.latest), min: tok(spark.min), max: tok(spark.max) })
-    : t('engine.live.sparkNone');
+    : t('engine.live.sparkCollecting');
   // Until the first answer a tile says it is reading; after a failed first answer it says "not measured". A field the server left empty is "not measured" too.
   const missing = failed ? <span className="text-base font-medium"><NotMeasured /></span> : <span className="text-sm font-normal text-fg-muted">{t('engine.tel.reading')}</span>;
   const empty = <span className="text-base font-medium"><NotMeasured /></span>;
@@ -92,12 +95,12 @@ function Summary({ stats, failed, series, budgetGib, intervals }: { stats: Stats
       </Tile>
       <Tile label={t('engine.live.speed')}>
         <span className="text-xl">{!stats ? missing : stats.tokPerSec != null ? tok(stats.tokPerSec) : stats.up ? <span className="text-base font-medium text-fg-muted">{t('engine.tel.idle')}</span> : empty}</span>
-        <Sparkline values={series} capacity={Math.round((SPARK_MINUTES * 60_000) / intervals.stats)} label={sparkLabel} />
-        {spark && <span className="text-xs font-normal text-fg-muted">{t('engine.live.sparkRange', { min: tok(spark.min), max: tok(spark.max) })}</span>}
+        <Sparkline points={series} windowMs={SPARK_WINDOW_MS} gapMs={intervals.stats * SPARK_GAP_POLLS} minSpanMs={minSpanMs} label={sparkLabel} collecting={t('engine.live.sparkCollecting')} />
+        {spark && drawn && <span className="text-xs font-normal text-fg-muted">{t('engine.live.sparkRange', { min: tok(spark.min), max: tok(spark.max) })}</span>}
       </Tile>
       <Tile label={t('engine.live.requests')}>
         <span className="text-xl">{!stats ? missing : stats.requests != null ? t.plural('engine.tel.requests', stats.requests) : empty}</span>
-        <span className="flex flex-wrap gap-x-1 text-xs font-normal text-fg-muted"><span>{t('engine.live.waiting')}:</span><NotMeasured /></span>
+        <span className="flex flex-wrap gap-x-1 text-xs font-normal text-fg-muted"><span>{t('engine.live.waiting')}:</span><NotMeasured tip={t('engine.live.waitingTip')} /></span>
       </Tile>
       <Tile label={t('engine.live.memory')}>
         <span className="text-xl">{!stats ? missing : stats.vramGib != null ? (budgetGib != null ? t('engine.live.of', { used: gib(stats.vramGib), budget: gib(budgetGib) }) : gib(stats.vramGib)) : empty}</span>
@@ -113,8 +116,8 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
   const widths = segmentWidths(bar);
   const estimate = t('engine.live.estimate');
   const items: { id: string; label: string; value: string; kind?: string; swatch?: string }[] = [
-    { id: 'files', label: t('engine.live.mem.files'), value: gib(bar.filesGib), kind: estimate, swatch: 'bg-seg-model' },
-    { id: 'other', label: t('engine.live.mem.rest'), value: bar.otherGib != null ? gib(bar.otherGib) : t('engine.live.notMeasured'), kind: bar.otherGib != null ? estimate : undefined, swatch: 'bg-seg-kv' },
+    { id: 'files', label: t('engine.live.mem.files'), value: gib(bar.filesGib), kind: estimate, swatch: 'rounded-none bg-seg-model' },
+    { id: 'other', label: t('engine.live.mem.rest'), value: bar.otherGib != null ? gib(bar.otherGib) : t('engine.live.notMeasured'), kind: bar.otherGib != null ? estimate : undefined, swatch: 'rounded-full bg-seg-kv' },
     ...(bar.budgetGib != null ? [
       { id: 'free', label: t('engine.live.mem.free'), value: gib(Math.max(0, bar.totalGib - bar.filesGib - (bar.otherGib ?? 0))), kind: estimate },
       { id: 'budget', label: t('engine.live.mem.budget'), value: gib(bar.budgetGib) },
@@ -130,7 +133,7 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
       <ul className="flex flex-col gap-1 text-xs text-fg-muted sm:flex-row sm:flex-wrap sm:gap-x-4">
         {items.map((i) => (
           <li key={i.id} data-legend={i.id} className="flex items-center gap-1.5">
-            {i.swatch && <span aria-hidden className={cn('size-2.5 shrink-0 rounded-sm', i.swatch)} />}
+            {i.swatch && <span aria-hidden data-swatch={i.id} className={cn('size-2.5 shrink-0', i.swatch)} />}
             <span>{say(i)}</span>
           </li>
         ))}
@@ -139,16 +142,20 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
   );
 }
 
-function MachineCard({ card, bar, devices }: { card: LiveCard; bar: MemoryBar | null; devices: DeviceMachine | null }) {
+function MachineCard({ card, bar, statsUp, devices }: { card: LiveCard; bar: MemoryBar | null; /** What the engine's own reading says (null: not read). */ statsUp: boolean | null; /** What the server listed under this machine's id (null: nothing to show). */ devices: DeviceMachine | null }) {
   const t = useT();
   const name = card.name ?? t('engine.mach.thisMachine');
+  // The machine this server runs on has no health from the machines route when the reader is not an administrator (the server refuses it): its state
+  // is the engine's own reading, the same one the Engine tile above shows, so a card never says "Not measured" beside a "Running" tile.
+  const own = card.builtIn && card.health === 'unknown' && statsUp != null;
+  const dot: DotState = own ? (statsUp ? 'running' : 'disconnected') : HEALTH_DOT[card.health];
   return (
     <Card data-machine={card.id}>
       <CardHeader>
         <CardTitle>{name}</CardTitle>
         <span className="flex items-center gap-1.5 text-xs text-fg-muted">
-          <span aria-hidden className="flex"><StatusDot state={HEALTH_DOT[card.health]} /></span>
-          {card.health === 'unknown' ? <NotMeasured /> : t(HEALTH_KEY[card.health])}
+          <span aria-hidden className="flex"><StatusDot state={dot} /></span>
+          {own ? (statsUp ? t('engine.live.up') : t('engine.live.down')) : card.health === 'unknown' ? <NotMeasured /> : t(HEALTH_KEY[card.health])}
         </span>
       </CardHeader>
       <section className="flex flex-col gap-1.5">
@@ -185,25 +192,35 @@ function MachineCard({ card, bar, devices }: { card: LiveCard; bar: MemoryBar | 
 
 /** A machine card shows the devices the server listed under that machine's id. The computer this app runs on has its own card, so it is never repeated on another. */
 const deviceFor = (m: DeviceMachine | undefined): DeviceMachine | null => (m && m.kind !== 'server' ? m : null);
+/** The reads, one function each for the life of the page (usePolled reads them through a ref, so an inline arrow would also work; these are stable on purpose). */
+const loadMachines = () => fetchMachines({ health: true });
+const loadRoles = () => fetchAutoRoles().then((r) => r.roles);
+const keepTrying = { keepRetrying: true } as const;
+const notAsked = { enabled: false } as const;
+
 const asLiveModels = (models: readonly InstalledModel[] | null): LiveModel[] => (models ?? []).filter((m) => !m.missingFile).map((m) => ({ name: m.name, sizeGB: m.sizeGB, resident: isResident(m), system: m.system === true }));
 /** The Live section of the Engine page (behind the `engineView` switch): how the engine and each machine are doing right now, from routes the
  *  server already has. It only reads. Each card has its own reading, so one route failing leaves the others as they are. */
-export function EngineLive({ isAdmin, models, intervals = LIVE_INTERVALS }: { isAdmin: boolean; models: InstalledModel[] | null; intervals?: LiveIntervals }) {
+export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTERVALS }: { isAdmin: boolean; /** The page's own list: what shows until this section's first reading arrives. */ models: InstalledModel[] | null; intervals?: LiveIntervals }) {
   const t = useT();
-  const keep = { keepRetrying: true };
-  const stats = usePolled(fetchStats, intervals.stats, () => true, keep);
+  // The model list is read again at the machines' pace (it follows an idle unload or a load made elsewhere): what is loaded decides the Free and
+  // Other-in-use figures, so a list read once would go stale. A hidden tab asks nothing and closing the section stops it (usePolled).
+  const list = usePolled(fetchInstalledModels, intervals.machines, () => true, keepTrying);
+  const models = list.data ?? pageModels;
+  const stats = usePolled(fetchStats, intervals.stats, () => true, keepTrying);
   // Only an administrator reads the machines (the server refuses anyone else); a member's page asks nothing here and shows this server's own card.
-  const machines = usePolled(isAdmin ? () => fetchMachines({ health: true }) : () => Promise.resolve(null), intervals.machines, () => isAdmin, keep);
+  const machines = usePolled(loadMachines, intervals.machines, () => true, isAdmin ? keepTrying : notAsked);
   const budget = usePolled(fetchBudget, intervals.slow, () => false);
-  const roles = usePolled(() => fetchAutoRoles().then((r) => r.roles), intervals.slow, () => true, keep);
-  const assignments = usePolled(fetchAssignments, intervals.slow, () => true, keep);
+  const roles = usePolled(loadRoles, intervals.slow, () => true, keepTrying);
+  const assignments = usePolled(fetchAssignments, intervals.slow, () => true, keepTrying);
   // Device readings: a 404 (the server's switch is off, or the route is not there yet) is "not available": one request, nothing new on screen, no error and no retry.
-  const devices = usePolled(fetchDevices, intervals.devices ?? LIVE_INTERVALS.devices ?? 10_000, (a) => a.available, keep);
+  const devices = usePolled(fetchDevices, intervals.devices ?? LIVE_INTERVALS.devices ?? 10_000, (a) => a.available, keepTrying);
 
   const reading = useMemo(() => parseStats(stats.data), [stats.data]);
-  const [series, setSeries] = useState<(number | null)[]>([]);
-  const points = Math.round((SPARK_MINUTES * 60_000) / intervals.stats);
-  useEffect(() => { if (reading) setSeries((s) => pushReading(s, reading.tokPerSec, points)); }, [reading, points]);
+  // Each answer adds a reading with the time it was taken. A failed read or a tick skipped while the tab was hidden adds nothing, so the time between
+  // two readings is the gap in the line (see sparkRuns).
+  const [series, setSeries] = useState<SparkPoint[]>([]);
+  useEffect(() => { if (reading) setSeries((s) => pushReading(s, Date.now(), reading.tokPerSec, SPARK_WINDOW_MS)); }, [reading]);
 
   const installed = useMemo(() => asLiveModels(models), [models]);
   const assigned = useMemo<LiveAssigned>(() => {
@@ -229,10 +246,8 @@ export function EngineLive({ isAdmin, models, intervals = LIVE_INTERVALS }: { is
   const deviceNote = devices.error !== '' && devices.data?.available !== false ? (deviceReading ? t('engine.dev.stale') : t('engine.dev.failed')) : '';
   const failedStats = stats.error !== '' && !reading;
   const machinesFailed = isAdmin && machines.error !== '' && !view;
-  // What a screen reader hears: the state and the speed rounded to a whole number, changing at most every ANNOUNCE_MS. Worded here, after the throttle.
-  const stateKey = useThrottled(reading ? `${reading.up ? 'up' : 'down'}|${reading.tokPerSec != null ? Math.round(reading.tokPerSec) : ''}` : '', ANNOUNCE_MS);
-  const [stateUp, stateTok] = stateKey.split('|');
-  const announced = !stateKey ? '' : stateUp === 'up' ? t('engine.live.srUp', { speed: stateTok ? t('engine.tune.tokS', { n: formatFixed(Number(stateTok), 0) }) : t('engine.tel.idle') }) : t('engine.live.srDown');
+  const change = useStateChange(reading ? reading.up : null);
+  const announced = change === 'up' ? t('engine.live.srUp') : change === 'down' ? t('engine.live.srDown') : '';
 
   return (
     <div role="region" aria-label={t('engine.live.regionAria')} data-engine-live className="flex flex-col gap-4">
@@ -251,7 +266,7 @@ export function EngineLive({ isAdmin, models, intervals = LIVE_INTERVALS }: { is
           : (
             <div className="grid gap-3 md:grid-cols-2">
               {server && <ServerCard machine={server} />}
-              {cards.map((c) => <MachineCard key={c.id} card={c} bar={c.builtIn ? bar : null} devices={deviceFor(byMachine.get(c.id))} />)}
+              {cards.map((c) => <MachineCard key={c.id} card={c} bar={c.builtIn ? bar : null} statsUp={reading ? reading.up : null} devices={deviceFor(byMachine.get(c.id))} />)}
             </div>
           )}
       </section>

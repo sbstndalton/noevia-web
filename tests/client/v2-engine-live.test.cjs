@@ -105,9 +105,9 @@ test('admin: tiles, machine cards, memory bar with text values, and role chips',
     assert.match(text, /7 requests/);
     assert.match(text, /Waiting now:\s*Not measured/, 'the queue is not something an existing route says');
     assert.match(text, /20\.1\sGiB of 24\sGiB/, 'memory in use against the budget the server reports');
-    // The speed line is drawn and says its numbers in words.
-    const spark = d.q('svg[role="img"]');
-    assert.match(spark.getAttribute('aria-label'), /Reply speed over the last 5 minutes: now 41\.2 tok\/s, lowest 41\.2 tok\/s, highest 41\.2 tok\/s/);
+    // One reading is no line: the tile says it is collecting readings instead of drawing a blip (the full line is in the next test).
+    assert.equal(d.q('svg[role="img"]'), null, 'no sparkline from a single reading');
+    assert.match(d.q('[data-spark-collecting]').textContent, /Collecting readings/);
 
     const local = card(d, 'local');
     assert.match(local.textContent, /This machine/);
@@ -153,11 +153,32 @@ test('values the server cannot measure say "Not measured", never zero', async ()
     assert.match(tiles[2], /Not measured/);
     assert.match(tiles[3], /Not measured/);
     assert.doesNotMatch(tiles.join(' '), /\b0\s(requests|tok\/s|GiB)/);
-    assert.match(d.q('svg[role="img"]').getAttribute('aria-label'), /no readings yet/);
+    assert.equal(d.q('svg[role="img"]'), null, 'nothing measured: no line');
+    assert.match(d.q('[data-spark-collecting]').textContent, /Collecting readings/);
     const tip = [...d.qa('[data-engine-live] [title]')].find((n) => n.getAttribute('title') === 'Not measured on this machine');
     assert.ok(tip, 'the tooltip says why');
     // With nothing measured, the machine's memory shows the model files alone (an estimate) and no "other" number.
     assert.match(card(d, 'local').querySelector('[role="img"][aria-label^="Memory on"]').getAttribute('aria-label'), /Other in use: Not measured/);
+  });
+});
+
+test('the speed line is drawn once enough readings exist, and says its numbers in words (R2; gaps are tested in engine-live-parse)', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    const { clearRequestCache } = await d.ssr('/src/shared/request-cache.ts');
+    clearRequestCache();
+    const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
+    await d.mount(d.React.createElement(EngineLive, { isAdmin: true, models: st.models, intervals: { stats: 25, machines: 600_000, slow: 600_000 } }));
+    await d.settle(60);
+    assert.equal(d.q('svg[role="img"]'), null, 'only a few readings so far: still collecting');
+    assert.ok(d.q('[data-spark-collecting]'));
+    // Each pause ends React's act scope, which is what draws the readings that arrived in it: a run of short pauses is a run of separate readings.
+    for (let i = 0; i < 20; i++) await d.settle(30);
+    const spark = d.q('svg[role="img"]');
+    assert.ok(spark, 'enough readings: the line is drawn');
+    assert.equal(d.q('[data-spark-collecting]'), null);
+    assert.match(spark.getAttribute('aria-label'), /Reply speed over the last 5 minutes: now 41\.2 tok\/s, lowest 41\.2 tok\/s, highest 41\.2 tok\/s/);
+    assert.match(d.q('[data-engine-live]').textContent, /Lowest 41\.2 tok\/s · highest 41\.2 tok\/s/);
   });
 });
 
@@ -189,8 +210,37 @@ test('member: the same section without the machines (the server refuses them), t
     assert.deepEqual(chipsOf(local, 'synth-chat-big'), ['smart']);
     assert.equal(d.qa('[data-machine]').length, 1);
     assert.match(d.q('[data-engine-live]').textContent, /Running/);
+    // R5: the card's own state comes from the engine reading, so it agrees with the Running tile instead of saying "Not measured" beside it.
+    const head = local.querySelector('[data-slot="card-header"]').textContent;
+    assert.match(head, /Running/);
+    assert.doesNotMatch(head, /Not measured/);
     // The budget is an administrator's number: without it the tile shows what is in use and no "of".
     assert.doesNotMatch(d.q('[data-engine-live]').textContent, /GiB of /);
+  });
+});
+
+test("a member's single server card takes its state from the engine reading, so it never says 'Not measured' beside a Running tile (R5)", async () => {
+  for (const [up, word] of [[true, /Running/], [false, /Not running/]]) {
+    const st = world({ role: 'member', stats: { ...STATS, up, tokensPerSecond: up ? 41.2 : null } });
+    await withDom(server, { role: 'member', hash: '#/engine/live', handler: st.handler }, async (d) => {
+      await page(d);
+      const head = card(d, 'local').querySelector('[data-slot="card-header"]').textContent;
+      assert.match(head, word);
+      assert.doesNotMatch(head, /Not measured/);
+      assert.ok(card(d, 'local').querySelector('[data-slot="card-header"] [aria-hidden]'), 'the dot is decoration: the words carry the state');
+    });
+  }
+  // Nothing read yet or the stats route failing: the card still says "Not measured" (nothing to derive it from).
+  const failed = world({ role: 'member', off: ['/api/stats'] });
+  await withDom(server, { role: 'member', hash: '#/engine/live', handler: failed.handler }, async (d) => {
+    await page(d);
+    assert.match(card(d, 'local').querySelector('[data-slot="card-header"]').textContent, /Not measured/);
+  });
+  // An administrator's card still uses the machines route's own word.
+  const admin = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: admin.handler }, async (d) => {
+    await page(d);
+    assert.match(card(d, 'local').querySelector('[data-slot="card-header"]').textContent, /Up$/);
   });
 });
 
@@ -281,6 +331,55 @@ test('polling asks again while the tab is visible and stops while it is hidden',
   });
 });
 
+const setVisibility = (d, state) => {
+  Object.defineProperty(d.w.document, 'visibilityState', { configurable: true, get: () => state });
+  d.w.document.dispatchEvent(new d.w.Event('visibilitychange'));
+};
+const installedReads = (d) => d.requests.filter((r) => r.url.split('?')[0] === '/api/models/installed').length;
+
+test('the model list is read again while Live is open, so Free and Other-in-use follow an idle unload; it pauses when hidden and stops on unmount (R1)', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    const { clearRequestCache } = await d.ssr('/src/shared/request-cache.ts');
+    const { invalidateModelReads } = await d.ssr('/src/shared/model-reads.ts');
+    clearRequestCache();
+    const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
+    // The page hands over its own (soon stale) copy of the list; the section keeps its own fresh one.
+    const stale = JSON.parse(JSON.stringify(st.models));
+    await d.mount(d.React.createElement(EngineLive, { isAdmin: true, models: stale, intervals: { stats: 600_000, machines: 40, slow: 600_000 } }));
+    await d.settle(150);
+    const barLabel = () => card(d, 'local').querySelector('[role="img"][aria-label^="Memory on"]').getAttribute('aria-label');
+    assert.match(barLabel(), /Model files: 19\.1\sGiB/);
+    assert.ok(installedReads(d) >= 1, 'the section reads the list itself');
+
+    // The big model goes idle and unloads on the server: the next reading shows it.
+    st.models = st.models.map((m) => (m.name === 'synth-chat-big' ? { ...m, loaded: false } : m));
+    invalidateModelReads();
+    await d.settle(150);
+    assert.match(barLabel(), /Model files: 3\.2\sGiB/, 'the unloaded model no longer counts as a model file in memory');
+    assert.match(card(d, 'local').querySelector('[data-model="synth-chat-big"]').textContent, /Not loaded/);
+
+    // Hidden: nothing is asked. Back in view: it reads straight away.
+    setVisibility(d, 'hidden');
+    await d.settle(60);
+    invalidateModelReads();
+    const atHide = installedReads(d);
+    await d.settle(200);
+    assert.equal(installedReads(d), atHide, 'a hidden tab does not read the model list');
+    setVisibility(d, 'visible');
+    await d.settle(100);
+    assert.ok(installedReads(d) > atHide, 'coming back reads it again');
+
+    // Closing the section stops it.
+    await d.mount(d.React.createElement('p', null, 'closed'));
+    await d.settle(60);
+    invalidateModelReads();
+    const atClose = installedReads(d);
+    await d.settle(250);
+    assert.equal(installedReads(d), atClose, 'nothing is read after the section is closed');
+  });
+});
+
 test('a refusal (403) stops that read for good instead of asking every minute', async () => {
   const st = world({ role: 'member' });
   await withDom(server, { role: 'member', hash: '#/engine/live', handler: st.handler }, async (d) => {
@@ -305,10 +404,44 @@ test('a live region announces the engine state politely, bars and lines are imag
     assert.ok(region.getAttribute('aria-label'));
     const status = region.querySelector('[role="status"][aria-live="polite"]');
     assert.ok(status && status.className.includes('sr-only'), 'visually hidden polite region');
-    assert.match(status.textContent, /The engine is running\. Reply speed: 41 tok\/s\./);
+    assert.equal(status.textContent, '', 'the first reading is not a change: nothing is announced for it');
     for (const img of region.querySelectorAll('[role="img"]')) assert.ok(img.getAttribute('aria-label'), 'every image-role element has a text equivalent');
     assert.ok(region.querySelectorAll('h2, h3').length >= 3, 'headings for the screen-reader outline');
     assert.equal(region.querySelectorAll('button, a, input, select').length, 0, 'read only: nothing to press');
+  });
+});
+
+test('a screen reader hears the engine only when it goes up or down, never on an ordinary poll (R4)', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: st.handler }, async (d) => {
+    const { clearRequestCache } = await d.ssr('/src/shared/request-cache.ts');
+    clearRequestCache();
+    const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
+    await d.mount(d.React.createElement(EngineLive, { isAdmin: true, models: st.models, intervals: { stats: 25, machines: 600_000, slow: 600_000 } }));
+    const region = () => d.q('[data-engine-live] [role="status"][aria-live="polite"].sr-only');
+    // Count every change to the region's words or markup.
+    let changes = 0;
+    const watch = new d.w.MutationObserver((list) => { changes += list.length; });
+    watch.observe(region(), { childList: true, characterData: true, subtree: true, attributes: true });
+    // Many polls that find the engine running, with the speed changing every time: nothing is said.
+    for (let i = 0; i < 10; i++) { st.stats = { ...STATS, tokensPerSecond: 30 + i }; await d.settle(30); }
+    assert.ok(d.requests.filter((r) => r.url === '/api/stats').length >= 6, 'polled several times');
+    assert.match(d.text(), /3\d(\.\d)? tok\/s/, 'the speed on screen did change');
+    assert.equal(changes, 0, 'the live region was not touched by ordinary polls');
+    assert.equal(region().textContent, '');
+    // The engine goes down: one announcement; more polls that find it still down add nothing.
+    st.stats = { ...STATS, up: false, tokensPerSecond: null };
+    for (let i = 0; i < 6; i++) await d.settle(30);
+    assert.equal(region().textContent, 'The engine is not running.');
+    const afterDown = changes;
+    assert.ok(afterDown >= 1);
+    for (let i = 0; i < 6; i++) await d.settle(30);
+    assert.equal(changes, afterDown, 'still down: nothing more is said');
+    // And back up.
+    st.stats = STATS;
+    for (let i = 0; i < 6; i++) await d.settle(30);
+    assert.equal(region().textContent, 'The engine is running.');
+    watch.disconnect();
   });
 });
 
