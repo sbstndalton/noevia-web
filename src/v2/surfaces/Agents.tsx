@@ -1639,17 +1639,20 @@ function Pane({ title, aside, className, children }: { title: string; aside?: Re
 const SAMPLE_RUN_TASK = 't2';
 
 /** Operator Console: sessions · live subagent run tree · workspace files with previews. */
-function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask[] }) {
+export function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask[] }) {
+  const t = useT();
   const taskList = tasks ?? TASKS;
   const isMobile = useIsMobile();
-  const [session, setSession] = useState(focus ?? (tasks ? taskList[0]?.id : SAMPLE_RUN_TASK) ?? SAMPLE_RUN_TASK);
+  // Live mode opens on the first live run (or nothing yet); only sample mode opens on the sample session.
+  const [session, setSession] = useState(focus ?? (tasks ? taskList.find((x) => !x.archived)?.id ?? '' : SAMPLE_RUN_TASK));
   const [node, setNode] = useState(RUN_TREE.id);
   const [file, setFile] = useState(WORKSPACE[0].path);
   const [pane, setPane] = useState<'sessions' | 'run' | 'files'>('run');
   useEffect(() => { if (focus) setSession(focus); }, [focus]);
   const current = WORKSPACE.find((f) => f.path === file) ?? WORKSPACE[0];
   // Live runs can arrive after mount: fall back to the first live run instead of selecting nothing.
-  const sess = taskList.find((t) => t.id === session) ?? (tasks ? taskList.find((t) => !t.archived) : undefined);
+  // In live mode an archived match counts as missing (it has no Sessions row to highlight).
+  const sess = taskList.find((t) => t.id === session && !(tasks && t.archived)) ?? (tasks ? taskList.find((t) => !t.archived) : undefined);
   // The sample run tree, tool log and gate belong to one sample session only; never show them for other or live sessions.
   const hasRunDetail = !tasks && sess?.id === SAMPLE_RUN_TASK;
   const show = (p: typeof pane) => !isMobile || pane === p;
@@ -1709,6 +1712,10 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
         )}
         {show('files') && (
           <Pane title="Workspace" className={cn(isMobile ? 'flex-1' : 'w-80 shrink-0 border-l border-border')}>
+            {tasks ? (
+              // Live runs have no workspace file listing yet: never show the sample files (or their Download) for a real session.
+              <p data-testid="console-no-files" className="px-2 py-6 text-sm text-fg-subtle">{t('agents.console.noFiles')}</p>
+            ) : (<>
             <ul aria-label="Workspace files" className="flex flex-col gap-0.5 pb-2">
               {WORKSPACE.map((f) => {
                 const Icon = FILE_ICON[f.kind];
@@ -1732,6 +1739,7 @@ function ConsoleView({ focus, tasks }: { focus: string | null; tasks?: AgentTask
               <pre aria-label="File preview" className="overflow-x-auto rounded-md bg-bg p-3 font-mono text-xs whitespace-pre-wrap text-fg-muted">{current.preview}</pre>
               <Button size="sm" variant="outline" onClick={() => downloadText(current.path.split('/').pop()!, current.preview)}><Download /> Download</Button>
             </div>
+            </>)}
           </Pane>
         )}
       </div>
