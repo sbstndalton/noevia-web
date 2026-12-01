@@ -82,7 +82,7 @@ test('a member is offered no administrator page in the phone list either', async
     await d.settle();
     const pages = [...d.q('select[aria-label="Settings page"]').options].map((o) => o.value);
     for (const p of ['Members', 'Features', 'Advanced']) assert.ok(!pages.includes(p), p);
-    assert.ok(pages.includes('Assistant') && pages.includes('Memory') && pages.includes('Your data'));
+    assert.ok(pages.includes('Response style') && pages.includes('Memory') && pages.includes('Your data'));
   });
 });
 
