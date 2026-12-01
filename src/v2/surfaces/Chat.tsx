@@ -255,7 +255,7 @@ function AssistantMessage({ m, prev, last, chat, project }: { m: Message; prev?:
         </div>
       )}
       {!live && !m.error && <RouteFallbackNote reply={m} />}
-      {m.routingDecision && !live && !m.error && <RouteWhy decision={m.routingDecision} />}
+      {m.routingDecision && !live && !m.error && <RouteWhy decision={m.routingDecision} noteShownBelow />}
       {m.routeTarget && !m.error && <RouteBadge target={m.routeTarget} />}
       {(m.toolScope || m.skillScope) && !m.error && (
         <small data-testid="tool-scope" title={t('chat.scope.title')} className="text-xs text-fg-subtle">
