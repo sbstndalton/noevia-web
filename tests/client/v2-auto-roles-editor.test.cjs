@@ -171,6 +171,41 @@ test('MIXED: two optional roles gone with Fast and Smart fine: one Save clears b
   });
 });
 
+test('END TO END: every case in ONE Save: a gone Fast replaced, a machine-served Code cleared, a failed-load Smart kept, a not-chat Creative cleared, a fine Vision kept', async () => {
+  const { st, handler } = stub({
+    roles: { fast: 'Synthetic-Retired-Fast', smart: FLAKY, code: REMOTE, creative: SYSTEM_ROW.name, vision: V },
+    machineModels: [{ model: REMOTE, machine: { id: 'm1', name: 'Garage box' }, roles: ['code'] }],
+    models: [...MODELS, FLAKY_ROW, SYSTEM_ROW],
+  });
+  await withDom(server, { handler }, async (h) => {
+    await open(h);
+    // What the person sees before pressing anything: one row per case, in words.
+    assert.match(h.q('[data-role="fast"]').textContent, /Model gone\./);
+    assert.match(h.q('[data-role="code"]').textContent, /Another machine\..*Garage box/);
+    assert.match(h.q('[data-role="creative"]').textContent, /Not a chat model\./);
+    assert.match(h.q('[data-role="smart"]').textContent, /failed to load last time\. It is still installed, so you can keep it\./);
+    assert.equal(h.qa('[data-role="smart"] svg[aria-hidden="true"]').length, 0, 'the failed-load model is not called a problem');
+    assert.equal(h.qa('[data-role="vision"] svg[aria-hidden="true"]').length, 0, 'a fine role has no warning');
+    assert.ok(button(h, 'Save roles').disabled, 'Fast is gone and required: blocked');
+    assert.match(h.text(), /Choose a model for these roles before saving: Fast\./);
+    const use = h.q('button[aria-label$=" for Fast"]');
+    assert.ok(use, 'a replacement is offered for Fast');
+    const replacement = use.getAttribute('aria-label').replace(/^Use /, '').replace(/ for Fast$/, '');
+    assert.ok([A, B, V].includes(replacement), 'an installed chat model, never the failed-load, system or machine-served model');
+    await h.click(use);
+    assert.ok(!button(h, 'Save roles').disabled);
+    await h.click(button(h, 'Save roles'));
+    await h.settle();
+    // ONE PUT, with all five keys: the replacement for Fast, the failed-load Smart as it was, '' for Code and Creative, Vision as it was.
+    assert.equal(st.puts.length, 1, 'one save, not a refusal and a retry');
+    assert.deepEqual(st.puts[0], { fast: replacement, smart: FLAKY, code: '', creative: '', vision: V });
+    assert.deepEqual(st.roles, { fast: replacement, smart: FLAKY, vision: V }, 'the server accepted it');
+    assert.match(h.text(), /Roles saved\./);
+    assert.equal(h.qa('[data-role] svg[aria-hidden="true"]').length, 0, 'nothing is flagged after the save');
+    assert.deepEqual(values(h), { fast: replacement, smart: FLAKY, code: '', creative: '', vision: V });
+  });
+});
+
 test('Fast and Smart that are gone cannot be cleared: no empty choice, Save is blocked with a plain message, and nothing is sent', async () => {
   const { st, handler } = stub({ roles: { fast: 'Synthetic-Retired-Fast', smart: 'Synthetic-Retired-Smart' } });
   await withDom(server, { handler }, async (h) => {
