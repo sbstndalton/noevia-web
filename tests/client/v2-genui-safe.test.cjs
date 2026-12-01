@@ -2,12 +2,11 @@
 // prototype (it would make a card look answered, or lose a form value). And a chart must never be drawn with NaN.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { loadModule } = require('./genui-schema-loader.cjs');
 
 const { dict, withKey, finiteOr, chartRange, scaleY, MAX_ABS } = loadModule('safe.ts');
-const renderer = fs.readFileSync(path.join(__dirname, '../../src/v2/genui/Renderer.tsx'), 'utf8');
+const ROOT = path.resolve(__dirname, '../..');
 
 test('a dict has no prototype: looking up a property every object has finds nothing', () => {
   const d = dict();
@@ -42,10 +41,95 @@ test('finiteOr and the chart axis: nothing but finite numbers comes out, whateve
   }
   assert.ok(Number.isFinite(scaleY(1, 5, 5, 0, 100)), 'a flat axis');
 });
-test('the renderer keeps all its by-id state in prototype-free dicts and draws charts through the safe helpers', () => {
-  assert.doesNotMatch(renderer, /Object\.fromEntries/);
-  assert.doesNotMatch(renderer, /\(\{ \.\.\.(d|v|p), \[/, 'no spreading into a plain object keyed by an id');
-  assert.doesNotMatch(renderer, /useState<Record<string, [^>]*>>\((\{\}|\(\) => \(\{\}\))/);
-  for (const needle of ['withKey(d, nodeId, value)', 'dict<string | number | boolean>()', 'const [done, setDone] = useState<Dict<', 'chartRange(vals)', 'scaleY(v, lo, hi', 'finiteOr(p.value)']) assert.ok(renderer.includes(needle), needle);
-  assert.doesNotMatch(renderer, /hi - lo \|\| 1/, 'the old unguarded scale is gone');
+
+// The renderer is tested by RENDERING cards (server-side render, plain Node), not by searching its source text.
+async function withSsr(run) {
+  const { createServer } = require('./vite-ssr-server.cjs');
+  const server = await createServer({
+    configFile: false,
+    root: ROOT,
+    server: { middlewareMode: true },
+    appType: 'custom',
+    plugins: [(await import('@vitejs/plugin-react')).default()],
+  });
+  global.window = { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} };
+  global.document = { documentElement: { dataset: {} } };
+  global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  global.navigator = { language: 'en-GB', languages: ['en-GB'], clipboard: { writeText: () => Promise.resolve() } };
+  try {
+    await run(server);
+  } finally {
+    delete global.window; delete global.document; delete global.localStorage; delete global.navigator;
+    await server.close();
+  }
+}
+
+test('a card whose ids are named like Object.prototype properties is refused and shows the plain-text fallback; the renderer never crashes', async () => {
+  await withSsr(async (server) => {
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    const { GenUi } = await server.ssrLoadModule('/src/v2/genui/Renderer.tsx');
+    const { RESERVED_IDS, validateSpec } = await server.ssrLoadModule('/src/v2/genui/schema.ts');
+    assert.ok(RESERVED_IDS.includes('constructor') && RESERVED_IDS.includes('__proto__'));
+    const html = (spec) => renderToStaticMarkup(React.createElement(GenUi, { uiId: 'ui1', spec, fallback: 'PLAIN FALLBACK TEXT' }));
+    const options = (a, b) => [{ id: a, label: 'Red SENTINEL' }, { id: b, label: 'Blue SENTINEL' }];
+    const cards = (id) => [
+      { v: 1, root: { type: 'choices', id, mode: 'single', prompt: 'Pick SENTINEL', options: options('a', 'b') } },
+      { v: 1, root: { type: 'choices', id: 'ok', mode: 'multi', prompt: 'Pick SENTINEL', options: options(id, 'b') } },
+      { v: 1, root: { type: 'confirm', id, question: 'Go on SENTINEL?' } },
+      { v: 1, root: { type: 'form', id: 'f', title: 'Details SENTINEL', fields: [{ id, kind: 'text', label: 'Name SENTINEL' }] } },
+      { v: 1, root: { type: 'form', id, title: 'Details SENTINEL', fields: [{ id: 'n', kind: 'text', label: 'Name SENTINEL' }] } },
+      { v: 1, nodes: [{ type: 'confirm', id: 'one', question: 'First SENTINEL?' }, { type: 'confirm', id, question: 'Second SENTINEL?' }] },
+    ];
+    for (const id of RESERVED_IDS) {
+      for (const spec of cards(id)) {
+        assert.equal(validateSpec(spec).ok, false, `${id} was accepted by the validator`);
+        const out = html(spec); // must not throw
+        assert.match(out, /PLAIN FALLBACK TEXT/, id);
+        assert.doesNotMatch(out, /SENTINEL/, `${id}: the card must not be drawn`);
+        assert.doesNotMatch(out, /data-genui="ui1"/, id);
+      }
+    }
+    // no fallback and a refused card draws nothing, and does not throw either
+    assert.equal(renderToStaticMarkup(React.createElement(GenUi, { uiId: 'ui1', spec: cards('constructor')[0] })), '');
+    assert.equal(renderToStaticMarkup(React.createElement(GenUi, { uiId: 'ui1', spec: { v: 1, root: { type: 'confirm', id: '__proto__', question: 'x' } }, fallback: undefined })), '');
+  });
+});
+
+test('a card whose ids only LOOK like prototype names renders normally: open, nothing locked, nothing answered', async () => {
+  await withSsr(async (server) => {
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    const { GenUi } = await server.ssrLoadModule('/src/v2/genui/Renderer.tsx');
+    const html = (spec) => renderToStaticMarkup(React.createElement(GenUi, { uiId: 'ui1', spec, fallback: 'PLAIN FALLBACK TEXT' }));
+    for (const id of ['constructors', 'Constructor', 'my_constructor', '_proto_', '__proto', 'proto__', 'toString2', 'toStrings', 'valueOf1', 'hasOwn', 'hasOwnProperties', 'prototypes', 'isPrototype', 'constructor.x', 'constructor:1', 'proto']) {
+      const single = html({ v: 1, root: { type: 'choices', id, mode: 'single', prompt: 'Pick SENTINEL', options: [{ id: 'a', label: 'Red SENTINEL' }, { id: 'b', label: 'Blue SENTINEL' }] } });
+      assert.match(single, /data-genui="ui1"/, id);
+      assert.match(single, /Pick SENTINEL/, id);
+      assert.match(single, /Red SENTINEL/, id);
+      assert.doesNotMatch(single, /PLAIN FALLBACK TEXT/, id);
+      assert.doesNotMatch(single, / disabled=""/, `${id}: a card nobody has answered must not be locked`);
+      assert.doesNotMatch(single, /role="status"/, `${id}: and must not say that it was answered`);
+      const multi = html({ v: 1, root: { type: 'choices', id: 'c', mode: 'multi', options: [{ id, label: 'Red SENTINEL' }, { id: 'b', label: 'Blue SENTINEL' }] } });
+      assert.match(multi, /Red SENTINEL/, id);
+      assert.doesNotMatch(multi, /checked=""/, `${id}: no option may start out ticked`);
+      const confirm = html({ v: 1, root: { type: 'confirm', id, question: 'Go on SENTINEL?' } });
+      assert.match(confirm, /data-testid="genui-confirm"/, id);
+      assert.match(confirm, /Go on SENTINEL\?/, id);
+      assert.match(confirm, /<button/, id);
+      assert.doesNotMatch(confirm, /role="status"/, `${id}: a question nobody answered must not read as answered`);
+      const form = html({ v: 1, root: { type: 'form', id: 'f', fields: [{ id, kind: 'text', label: 'Name SENTINEL' }, { id: 'ok', kind: 'checkbox', label: 'Tick SENTINEL' }] } });
+      assert.match(form, /Name SENTINEL/, id);
+      assert.doesNotMatch(form, / disabled=""/, `${id}: an unanswered form is open`);
+      assert.doesNotMatch(form, /role="status"/, id);
+    }
+    // two cards in one message, the second with a name that looks like a prototype name: both open
+    const two = html({ v: 1, nodes: [{ type: 'confirm', id: 'one', question: 'First SENTINEL?' }, { type: 'confirm', id: 'constructors', question: 'Second SENTINEL?' }] });
+    assert.match(two, /First SENTINEL/); assert.match(two, /Second SENTINEL/);
+    assert.equal((two.match(/<button/g) || []).length, 4);
+    assert.doesNotMatch(two, /role="status"/);
+    // labels and values may say anything, even "constructor": text is not an id
+    const words = html({ v: 1, root: { type: 'keyvalue', rows: [{ key: 'constructor', value: '__proto__' }, { key: 'toString', value: 'valueOf' }] } });
+    assert.match(words, /constructor/); assert.match(words, /__proto__/);
+  });
 });
