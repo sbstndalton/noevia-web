@@ -80,10 +80,27 @@ test('an old hash pasted into an open tab moves to #/assistants/<id> in place, s
 
 // Regression: the first AppShell effect re-runs when the surface changes. From a surface other than chat, an old address reads as "chat" there and the
 // unknown-surface check used to send the tab to chat before the rename was applied. (Starting on #/chat hides it: the surface never changes.)
+// A real browser runs the page's microtasks between two listeners of one event, so React's re-render for the address change (queued by its own hashchange
+// listener) happens before the shell's next listener. jsdom calls all listeners in one go, which hides the order; this gives the hashchange listeners the
+// browser's gaps, so the test sees what a browser sees.
+function withBrowserListenerGaps(w) {
+  const wrapped = new Map();
+  let chain = Promise.resolve();
+  const add = w.addEventListener.bind(w);
+  const remove = w.removeEventListener.bind(w);
+  w.addEventListener = (type, fn, opts) => {
+    if (type !== 'hashchange' || typeof fn !== 'function') return add(type, fn, opts);
+    const gap = (e) => { chain = chain.then(() => fn.call(w, e)); };
+    wrapped.set(fn, gap);
+    return add(type, gap, opts);
+  };
+  w.removeEventListener = (type, fn, opts) => remove(type, wrapped.get(fn) || fn, opts);
+}
 for (const [from, pasted, want] of [['#/spaces', `#/${OLD}/cw1`, '#/assistants/cw1'], ['#/spaces', `#/${OLD}`, '#/assistants'], ['#/diary', `#/${OLD}/cw1`, '#/assistants/cw1']]) {
   test(`an old hash (${pasted}) pasted into a tab that is on ${from}, not chat, lands on ${want} with the history replaced`, async () => {
     const world = makeWorld();
     await withDom(server, { role: 'admin', hash: from, handler: world.handler }, async (d) => {
+      withBrowserListenerGaps(d.w);
       await mountShell(d);
       d.w.location.hash = pasted;
       const afterPaste = d.w.history.length;
