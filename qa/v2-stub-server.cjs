@@ -43,7 +43,9 @@ const ONBOARD = process.env.QA_ONBOARD || '';
 if (ONBOARD === 'member' || ONBOARD === 'both') ACCOUNTS['qa-member'].onboarded = false;
 if (ONBOARD === 'admin' || ONBOARD === 'both') ACCOUNTS['qa-v2'].onboarded = false;
 let USER = ACCOUNTS['qa-v2'];
-const CODE_ON = process.env.QA_CODE === '1' || process.env.QA_PIPELINE === '1';
+// QA_MEMBER_CODE=1 (#218): the harness is on and a member's read of their own project's Code tab answers 200 (a repository, two tasks, one with a diff to read); every start, approve and cancel from a member still answers 403 (counted at /api/qa-member-acts). Without it a member's read answers 403, as the server did before the read-only view.
+const MEMBER_CODE = process.env.QA_MEMBER_CODE === '1';
+const CODE_ON = process.env.QA_CODE === '1' || process.env.QA_PIPELINE === '1' || MEMBER_CODE;
 const RESEARCH = process.env.QA_RESEARCH || '';
 const BROWSER = process.env.QA_BROWSER || '';
 const ENGINE_VIEW = process.env.QA_ENGINE_VIEW === '1';
@@ -692,6 +694,14 @@ http.createServer(async (req, res) => {
       approval: P.status === 'waiting_approval' ? { id: 'ap-qa-pipe', action: 'review_change', title: 'Accept the change', kind: 'review', command: '', paths: [], reason: '', arguments: { branch: 'task/fix-login', baseSha: '0000000bbbb2222', headSha: '2222222cccc4444', files: ['src/login.js', 'test/login.test.js'] }, diff: null,
         review: { status: 'completed', reviewer: 'planner', baseSha: '0000000bbbb2222', headSha: '2222222cccc4444', verdict: 'approve', summary: 'The change does what the plan says.', findings }, verdict: { verdict: 'approve', summary: 'The change does what the plan says.', findings: 2 }, audit, evidence: { revision: 2, headSha: '2222222cccc4444', planHash: 'hhhhhhhhhhhhhhhhhh', tests, completeness: null }, merge: { into: 'main', from: 'task/fix-login', to: '2222222cccc4444' }, mergeWithheld: null } : null };
   };
+  const memberTasks = () => [{ id: 'qa-m1', status: 'waiting_approval', stage: 'edit', updatedAt: Date.now() - 30000, title: 'Tidy the readme', branch: 'task/tidy-readme' }, { id: 'qa-m2', status: 'completed', stage: null, updatedAt: Date.now() - 3600000, title: 'Rename the helper', branch: 'task/rename-helper' }].map(codeTaskView);
+  if (p === '/api/qa-member-acts') return json({ count: state.memberActs || 0 });
+  if (CODE_ON && USER.role !== 'admin' && /^\/api\/projects\/proj-qa1\/code(\/|$)/.test(p)) {
+    if (!MEMBER_CODE || req.method !== 'GET') { if (req.method !== 'GET') state.memberActs = (state.memberActs || 0) + 1; return json({ error: 'Administrator required' }, 403); }
+    if (p === '/api/projects/proj-qa1/code') return json({ ...CODE_STATE(), tasks: memberTasks() });
+    const mt = memberTasks().find((x) => p === `/api/projects/proj-qa1/code/${x.id}`);
+    return mt ? json(mt) : json({ error: 'not found' }, 404);
+  }
   if (p === '/api/projects/proj-qa1/code' && req.method === 'GET') return CODE_ON ? json(CODE_STATE()) : json({ error: 'Not found.' }, 404);
   if (p === '/api/projects/proj-qa1/code' && req.method === 'POST') {
     if (!CODE_ON) return json({ error: 'Not found.' }, 404);

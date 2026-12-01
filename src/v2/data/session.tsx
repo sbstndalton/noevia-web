@@ -10,6 +10,7 @@ import { ACCOUNT_CHANGED_EVENT, ACCOUNT_RELOAD_BLOCKED_EVENT, beginSignIn, watch
 import { AccountChangedScreen } from '../shell/GetIn';
 import { StartupMark } from '../shell/StartupMark';
 import { signInWithPasskey } from './passkeys';
+import { setCodeActor } from '../../shared/code/api';
 import { readSetupState } from './setup-api';
 import { modeForUser, type WizardMode } from '../lib/setup-core';
 
@@ -208,5 +209,11 @@ export function SessionGate({ signIn, guided, children }: { signIn: (props: Sign
     const out = phase.kind === 'signed-out' ? phase : undefined;
     return <>{signIn({ onSubmit, onPasskey, onAcceptInvite, onResetPassword, onLeaveLink, error: out?.error, notice: out?.notice, checking: phase.kind === 'checking', passkeys, link })}</>;
   }
-  return <SessionContext.Provider value={{ user: phase.user, signOut }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ user: phase.user, signOut }}><CodeActor admin={phase.user.role === 'admin'} />{children}</SessionContext.Provider>;
+}
+
+/** Tells the Code request helpers whether this account may start or answer tasks (they refuse to send those for anyone else). */
+function CodeActor({ admin }: { admin: boolean }) {
+  useEffect(() => { setCodeActor(admin); return () => setCodeActor(false); }, [admin]);
+  return null;
 }
