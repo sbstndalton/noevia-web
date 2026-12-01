@@ -210,8 +210,37 @@ test('member: the same section without the machines (the server refuses them), t
     assert.deepEqual(chipsOf(local, 'synth-chat-big'), ['smart']);
     assert.equal(d.qa('[data-machine]').length, 1);
     assert.match(d.q('[data-engine-live]').textContent, /Running/);
+    // R5: the card's own state comes from the engine reading, so it agrees with the Running tile instead of saying "Not measured" beside it.
+    const head = local.querySelector('[data-slot="card-header"]').textContent;
+    assert.match(head, /Running/);
+    assert.doesNotMatch(head, /Not measured/);
     // The budget is an administrator's number: without it the tile shows what is in use and no "of".
     assert.doesNotMatch(d.q('[data-engine-live]').textContent, /GiB of /);
+  });
+});
+
+test("a member's single server card takes its state from the engine reading, so it never says 'Not measured' beside a Running tile (R5)", async () => {
+  for (const [up, word] of [[true, /Running/], [false, /Not running/]]) {
+    const st = world({ role: 'member', stats: { ...STATS, up, tokensPerSecond: up ? 41.2 : null } });
+    await withDom(server, { role: 'member', hash: '#/engine/live', handler: st.handler }, async (d) => {
+      await page(d);
+      const head = card(d, 'local').querySelector('[data-slot="card-header"]').textContent;
+      assert.match(head, word);
+      assert.doesNotMatch(head, /Not measured/);
+      assert.ok(card(d, 'local').querySelector('[data-slot="card-header"] [aria-hidden]'), 'the dot is decoration: the words carry the state');
+    });
+  }
+  // Nothing read yet or the stats route failing: the card still says "Not measured" (nothing to derive it from).
+  const failed = world({ role: 'member', off: ['/api/stats'] });
+  await withDom(server, { role: 'member', hash: '#/engine/live', handler: failed.handler }, async (d) => {
+    await page(d);
+    assert.match(card(d, 'local').querySelector('[data-slot="card-header"]').textContent, /Not measured/);
+  });
+  // An administrator's card still uses the machines route's own word.
+  const admin = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: admin.handler }, async (d) => {
+    await page(d);
+    assert.match(card(d, 'local').querySelector('[data-slot="card-header"]').textContent, /Up$/);
   });
 });
 

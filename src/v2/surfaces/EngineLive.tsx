@@ -136,16 +136,20 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
   );
 }
 
-function MachineCard({ card, bar }: { card: LiveCard; bar: MemoryBar | null }) {
+function MachineCard({ card, bar, statsUp }: { card: LiveCard; bar: MemoryBar | null; /** What the engine's own reading says (null: not read). */ statsUp: boolean | null }) {
   const t = useT();
   const name = card.name ?? t('engine.mach.thisMachine');
+  // The machine this server runs on has no health from the machines route when the reader is not an administrator (the server refuses it): its state
+  // is the engine's own reading, the same one the Engine tile above shows, so a card never says "Not measured" beside a "Running" tile.
+  const own = card.builtIn && card.health === 'unknown' && statsUp != null;
+  const dot: DotState = own ? (statsUp ? 'running' : 'disconnected') : HEALTH_DOT[card.health];
   return (
     <Card data-machine={card.id}>
       <CardHeader>
         <CardTitle>{name}</CardTitle>
         <span className="flex items-center gap-1.5 text-xs text-fg-muted">
-          <span aria-hidden className="flex"><StatusDot state={HEALTH_DOT[card.health]} /></span>
-          {card.health === 'unknown' ? <NotMeasured /> : t(HEALTH_KEY[card.health])}
+          <span aria-hidden className="flex"><StatusDot state={dot} /></span>
+          {own ? (statsUp ? t('engine.live.up') : t('engine.live.down')) : card.health === 'unknown' ? <NotMeasured /> : t(HEALTH_KEY[card.health])}
         </span>
       </CardHeader>
       <section className="flex flex-col gap-1.5">
@@ -240,7 +244,7 @@ export function EngineLive({ isAdmin, models: pageModels, intervals = LIVE_INTER
           : (isAdmin && !view) ? <p className="px-1 py-2 text-sm text-fg-muted">{t('engine.mach.reading')}</p>
           : (
             <div className="grid gap-3 md:grid-cols-2">
-              {cards.map((c) => <MachineCard key={c.id} card={c} bar={c.builtIn ? bar : null} />)}
+              {cards.map((c) => <MachineCard key={c.id} card={c} bar={c.builtIn ? bar : null} statsUp={reading ? reading.up : null} />)}
             </div>
           )}
       </section>
