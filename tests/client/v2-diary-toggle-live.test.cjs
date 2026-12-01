@@ -40,7 +40,11 @@ async function mountApp(d) {
 }
 
 const diaryButtons = (d) => d.qa('button, a').filter((b) => b.textContent.trim() === 'Diary' && !b.closest('[role="dialog"]'));
-const openSettings = async (d) => { await d.click(d.qa('button').find((b) => b.getAttribute('aria-label') === 'Settings')); await d.waitFor(() => d.q('[role="switch"][aria-label="Diary"]'), { what: 'the Diary switch' }); };
+const toAccount = async (d) => {
+  const btn = await d.waitFor(() => d.qa('[role="dialog"] button').find((b) => b.textContent.trim() === 'Account') || d.q('[role="dialog"] select'), { what: 'the Account page link' });
+  if (btn.tagName === 'SELECT') { await d.act(async () => { Object.getOwnPropertyDescriptor(d.w.HTMLSelectElement.prototype, 'value').set.call(btn, 'Account'); btn.dispatchEvent(new d.w.Event('change', { bubbles: true })); }); } else await d.click(btn);
+};
+const openSettings = async (d) => { await d.click(d.qa('button').find((b) => b.getAttribute('aria-label') === 'Settings')); await toAccount(d); await d.waitFor(() => d.q('[role="switch"][aria-label="Diary"]'), { what: 'the Diary switch' }); };
 const closeSettings = async (d) => { await d.act(async () => { d.w.document.dispatchEvent(new d.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }); await d.settle(150); };
 const flip = async (d) => { await d.click(d.q('[role="switch"][aria-label="Diary"]')); await d.settle(200); };
 const profileReads = (d) => d.requests.filter((r) => r.url === '/api/profile' && r.method === 'GET').length;
@@ -99,6 +103,7 @@ test('phone: the Diary tab appears right after the switch is turned on', async (
     const settings = d.qa('button').find((b) => /^Settings$/.test(b.getAttribute('aria-label') || '') || b.textContent.trim() === 'Settings');
     assert.ok(settings || d.byText('button', 'More'), 'a way to reach Settings on the phone');
     if (settings) await d.click(settings); else { await d.click(d.byText('button', 'More')); await d.click(d.byText('button', 'Settings')); }
+    await toAccount(d);
     await d.waitFor(() => d.q('[role="switch"][aria-label="Diary"]'), { what: 'the Diary switch' });
     await flip(d);
     await closeSettings(d);
