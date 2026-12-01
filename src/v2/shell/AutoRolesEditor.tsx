@@ -9,7 +9,7 @@ import { notifyModelsChanged } from '../../shared/models-changed';
 import { modelDisplayName } from '../../shared/model-display-name';
 import type { InstalledModel } from '../../shared/types';
 import {
-  ROLE_ORDER, buildRolesBody, emptyDraft, isFailedLoad, isRefusal, isRequiredRole, mergeAfterRefresh, needsReplacing, parseRolesReply, refusalCauses,
+  ROLE_ORDER, buildRolesBody, emptyDraft, isFailedLoad, isRefusal, isRequiredRole, mergeAfterRefresh, needsReplacing, parseRolesReply, refusalCauses, rejectedRoles,
   roleChoices, roleState, sameDraft, saveFailureKey, suggestFor,
   type RoleId, type RolesDraft, type RolesReply,
 } from '../lib/auto-roles';
@@ -70,12 +70,13 @@ export function AutoRolesEditor() {
   const blocked = plan.unresolved.length > 0;
   const blockedId = `${uid}-blocked`;
 
-  /** The fixed sentence for a failed save. A refusal that the lists cannot explain names the roles that were sent instead of telling the person to "check each role". */
+  /** The fixed sentence for a failed save. A refusal that the lists cannot explain names the roles the server's own refusal names (its text names the
+   *  role, or the models, which are mapped back to the sent roles); when it does not tell them apart, every role that was sent: never "check each role". */
   const failureText = (e: unknown, sentRoles: RoleId[]) => {
     const key = saveFailureKey(e);
-    return key === 'settings.engine.roles.errRejected' && sentRoles.length
-      ? t('settings.engine.roles.errRejectedRoles', { roles: sentRoles.map((r) => t(roleName(r))).join(', ') })
-      : t(key);
+    if (key !== 'settings.engine.roles.errRejected' || !sentRoles.length) return t(key);
+    const named = rejectedRoles(e, plan.body)?.filter((r) => sentRoles.includes(r)) ?? [];
+    return t('settings.engine.roles.errRejectedRoles', { roles: (named.length ? named : sentRoles).map((r) => t(roleName(r))).join(', ') });
   };
 
   /** The server refused the save for what was in it: read both lists again, keep the person's picks that still work, and say which role needs a replacement. */

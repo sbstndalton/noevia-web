@@ -8,7 +8,7 @@ import { isSystemModel } from '../../shared/model-system';
 // names a model its own engine does not list (400 "unknown model(s)": a model another machine serves is not in that list), and
 // Fast and Smart cannot be empty (400): one save therefore has to replace or clear every unusable role at once. The engine lists a
 // model whose last load failed (only a missing file drops it, `missing` in the same file), so a failed-load model is usable. Every role
-// also needs a CHAT model (400 "The <role> role needs a chat model"): a system, sidecar or embedding model is listed but refused.
+// also needs a CHAT model (400 "The <role> role needs a chat model"): a system, embedding or reranking model is listed but refused.
 
 export const ROLE_ORDER = ['fast', 'smart', 'code', 'creative', 'vision'] as const;
 export type RoleId = (typeof ROLE_ORDER)[number];
@@ -59,24 +59,36 @@ export const isFailedLoad = (m: InstalledModel): boolean => m.failed === true &&
 
 const seesImages = (m: InstalledModel): boolean => m.labels.some((l) => /^vision$/i.test(l));
 
-/** Whether an installed model can hold a role at all: a chat model whose file is there. Left out: the system and sidecar models and anything
- *  labelled embedding or reranking (by the server's own flags and labels, never by a model's name). A failed-load model stays in. */
-export const canHoldRole = (m: InstalledModel): boolean =>
-  !m.system && !m.missingFile && !m.servedElsewhere && !m.sidecarProtected && !isSystemModel(m.name) && isChatGenerationModel(m.name, m.labels ?? []);
+/** The server's chat-model rule for a role, exactly (noevia-rs `bins/noevia-server/src/model_kind.rs` `is_chat_generation_model`, called by
+ *  `bins/noevia-server/src/auto_roles_routes.rs` `prepared`: 400 "The <role> role needs a chat model"). A model is NOT a chat model only when it is
+ *  the system (routing) model of the presets (the list's `system` flag), has an embed/rerank name pattern, or carries an embedding or reranking
+ *  label. The name pattern and the label words live as data in shared/model-kind.ts, next to the same citation. Nothing else makes a model "not a
+ *  chat model": `sidecarProtected` only stops it being unloaded or deleted, `servedElsewhere` and `missingFile` are about where or whether its file
+ *  runs (the machine and gone paths), not about what kind of model it is.
+ *  The list's `system` flag also covers a model flagged only by a path segment, which the role check itself does not look at; the client cannot tell
+ *  the two apart, and the app calls both a system model, so a flagged model stays "not a chat model" here. */
+export const isChatModel = (m: InstalledModel): boolean => m.system !== true && isChatGenerationModel(m.name, m.labels ?? []);
 
-/** The installed models a role can hold (see canHoldRole). Vision lists vision models first. */
+/** Whether an installed model can hold a role by the server's rule (see isChatModel). A failed-load model stays in. */
+export const canHoldRole = (m: InstalledModel): boolean => isChatModel(m);
+
+/** Whether a model is worth offering for a role: it can hold one, its file is there and it runs on this engine (a model served elsewhere is
+ *  handled by the machine path and is not offered; it is never called "not a chat model" for that). */
+export const offeredForRole = (m: InstalledModel): boolean => canHoldRole(m) && !m.missingFile && !m.servedElsewhere;
+
+/** The installed models a role can hold (see offeredForRole). Vision lists vision models first. */
 export function roleChoices(rows: readonly InstalledModel[], role?: RoleId): InstalledModel[] {
-  const served = rows.filter(canHoldRole);
+  const served = rows.filter(offeredForRole);
   if (role !== 'vision') return served;
   return [...served.filter(seesImages), ...served.filter((m) => !seesImages(m))];
 }
 
-/** `notChat`: the model is installed but is a system, sidecar or embedding model, which the server refuses for any role (400 "needs a chat model"). */
+/** `notChat`: the model is installed but is a system, embedding or reranking model, which the server refuses for any role (400 "needs a chat model"). */
 export type RoleState = 'ok' | 'unset' | 'gone' | 'machine' | 'notChat';
 
 /** Whether a role's value is usable. `rows` null means the model list could not be read: nothing is called gone then. A model is
  *  gone only when the server says its file is missing (`reply.missing`) or the installed list no longer has it, or has it with a
- *  missing file; a failed load is not "gone". A system, sidecar or embedding model is `notChat`. */
+ *  missing file; a failed load is not "gone". A system, embedding or reranking model (the server's rule) is `notChat`. */
 export function roleState(role: RoleId, value: string, reply: RolesReply, rows: readonly InstalledModel[] | null): RoleState {
   if (!value) return 'unset';
   if (reply.machine[role]?.model === value) return 'machine';
@@ -164,6 +176,23 @@ export function refusalCauses(sent: RolesDraft, reply: RolesReply, rows: readonl
   const roles = ROLE_ORDER.filter((r) => sent[r] !== '');
   const by = (state: RoleState) => roles.filter((r) => roleState(r, sent[r], reply, rows) === state);
   return { machine: by('machine'), gone: by('gone'), notChat: by('notChat'), sent: [...roles] };
+}
+
+/** Which of the SENT roles the server's own refusal text names, when the text tells them apart; null when it does not (the caller then keeps the
+ *  wording that names every sent role). The two bodies that name something (noevia-rs `auto_roles_routes.rs` `prepared`):
+ *  - 400 "The <role> role needs a chat model; ..." names the role itself (the first one it finds, so one role);
+ *  - 400 "unknown model(s): a, b" names the MODELS, so the roles are the sent ones holding those names.
+ *  Anything else ("both fast and smart model names are required", a body this app does not know) is null: never a guess. */
+export function rejectedRoles(e: unknown, sent: RolesDraft): RoleId[] | null {
+  const text = e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string' ? (e as { message: string }).message : '';
+  const chat = /^The (fast|smart|code|creative|vision) role needs a chat model\b/.exec(text);
+  if (chat && isRole(chat[1]) && sent[chat[1]] !== '') return [chat[1]];
+  const unknown = /^unknown model\(s\): (.+)$/s.exec(text);
+  if (!unknown) return null;
+  // A model name may itself hold ", ": a role is rejected when its whole name is in the list, as the server joined it.
+  const list = unknown[1];
+  const hit = ROLE_ORDER.filter((r) => sent[r] !== '' && (`, ${list}, `).includes(`, ${sent[r]}, `));
+  return hit.length ? hit : null;
 }
 
 /** The translated key for a failed save: fixed plain sentences, keyed on the server's stable code (or the status), never its own text. */
