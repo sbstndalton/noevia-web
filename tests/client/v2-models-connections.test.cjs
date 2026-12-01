@@ -25,7 +25,7 @@ test('paste reader: Hugging Face links, ids, tags and file paths; bad input is n
   assert.deepEqual(parseModelPaste('unsloth/Qwen3-8B-GGUF:Q4_K_M'), hf('unsloth/Qwen3-8B-GGUF', null, 'Q4_K_M'));
   assert.deepEqual(parseModelPaste('unsloth/Qwen3-8B-GGUF:Qwen3-8B-Q6_K.gguf'), hf('unsloth/Qwen3-8B-GGUF', 'Qwen3-8B-Q6_K.gguf'));
   assert.deepEqual(parseModelPaste('unsloth/Qwen3-8B-GGUF/UD/Qwen3-8B-UD-Q4_K_XL.gguf'), hf('unsloth/Qwen3-8B-GGUF', 'UD/Qwen3-8B-UD-Q4_K_XL.gguf'));
-  assert.deepEqual(parseModelPaste('https://example.org/models/tiny-Q4_0.gguf'), { kind: 'url', url: 'https://example.org/models/tiny-Q4_0.gguf', filename: 'tiny-Q4_0.gguf' });
+  assert.deepEqual(parseModelPaste('https://example.org/models/tiny-Q4_0.gguf'), { kind: 'url', url: 'https://example.org/models/tiny-Q4_0.gguf', filename: 'tiny-Q4_0.gguf', host: 'example.org' });
   const reason = (v) => parseModelPaste(v).reason;
   assert.equal(reason(''), 'empty');
   assert.equal(reason('   '), 'empty');
@@ -62,20 +62,30 @@ const REPO = {
 function world(over = {}) {
   const st = {
     models: MODELS(), roles: { fast: 'flash-9b', smart: 'qwen-27b' }, free: 200e9, jobs: [], providers: [], nextId: 1, routing: { enabled: true, mode: 'hybrid', cloud: { providerId: '', fast: '', smart: '', code: '' } },
-    testRefuses: false, ...over,
+    testRefuses: false, delays: {}, hub: {}, setUps: [], ...over,
   };
+  const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
   st.handler = (rel, method, body) => {
+    // A route can be made slow on purpose (out-of-order answers): `delays[url]` milliseconds, once.
+    const wait = st.delays[`${method} ${rel}`];
+    if (wait) { delete st.delays[`${method} ${rel}`]; return later(wait, undefined).then(() => st.handler(rel, method, body)); }
     if (rel === '/api/models/installed') return st.models;
     if (rel === '/api/stats') return { up: true };
     if (rel === '/api/auto-roles' && method === 'GET') return { configured: true, roles: st.roles };
     if (rel === '/api/auto-roles' && method === 'PUT') { st.roles = body; return { configured: true }; }
     if (rel.startsWith('/api/model-manager/search/repo?repo=')) {
       const repo = decodeURIComponent(rel.split('=')[1]);
+      if (st.hub[repo]) return st.hub[repo];
       return repo === REPO.repo ? REPO : { repo, groups: [], error: '404 Client Error' };
     }
     if (rel === '/api/model-manager/overview') return { modelsDir: { path: '/models', disk: { free: st.free } } };
     if (rel === '/api/model-manager/downloads' && method === 'POST') { st.jobs.push({ id: `j${st.jobs.length + 1}`, repo: body.repo, filename: body.path || body.filename || `${body.shardBase}-00001-of-00002.gguf`, status: 'queued', pct: 0 }); return { queued: [body.path || body.shardBase || body.filename] }; }
     if (rel === '/api/model-manager/downloads' && method === 'GET') return { jobs: st.jobs };
+    let c;
+    if ((c = /^\/api\/model-manager\/downloads\/(\w+)\/cancel$/.exec(rel)) && method === 'POST') { st.jobs = st.jobs.map((j) => (j.id === c[1] ? { ...j, status: 'canceled' } : j)); return { ok: true }; }
+    if ((c = /^\/api\/model-manager\/sections\/([^/]+)\/safe-defaults$/.exec(rel)) && method === 'POST') { st.setUps.push(decodeURIComponent(c[1])); return { ok: true }; }
+    if (rel === '/api/models/presets/reload' && method === 'POST') return { unloaded: [] };
+    if (rel.startsWith('/api/models/autotune?model=')) return { job: null, history: [] };
     if (rel === '/api/providers' && method === 'GET') return { providers: st.providers };
     if (rel === '/api/providers/test' && method === 'POST') return st.testRefuses ? json({ error: 'Error: 401 at /srv/x', code: 'providerAuth' }, 400) : { ok: true, models: ['m1'] };
     if (rel === '/api/providers' && method === 'POST') {
@@ -84,6 +94,10 @@ function world(over = {}) {
     }
     let m;
     if ((m = /^\/api\/providers\/(p\d+)$/.exec(rel)) && method === 'DELETE') { st.providers = st.providers.filter((p) => p.id !== m[1]); return { ok: true }; }
+    if ((m = /^\/api\/providers\/(p\d+)$/.exec(rel)) && method === 'PUT') {
+      st.providers = st.providers.map((p) => (p.id === m[1] ? { ...p, defaultModel: body.defaultModel, contextTokens: body.contextTokens ?? undefined, ...(body.apiKey ? { apiKeyMasked: `••••${body.apiKey.slice(-4)}` } : {}) } : p));
+      return st.providers.find((p) => p.id === m[1]);
+    }
     if (rel === '/api/routing-mode') return st.routing;
     if (rel.startsWith('/api/models/machines')) return { machines: [{ id: 'local', builtIn: true, name: null, address: null, services: ['chatFast', 'chatSmart', 'embedding'] }, { id: 'm2', name: 'MS02', address: '10.0.0.2', services: [] }], services: [{ id: 'chatFast', mode: 'chat', machine: 'local' }, { id: 'chatSmart', mode: 'chat', machine: 'local' }, { id: 'embedding', mode: 'reindex', machine: 'm2', model: 'embed-small' }], health: { services: {}, machines: { local: 'up', m2: 'up' } } };
     return undefined;
@@ -155,7 +169,7 @@ test('Get a model: a Hugging Face link shows the files with size, quant and fit 
   const st = world();
   await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
     await page(d);
-    assert.equal(d.q('[role="tab"][aria-selected="true"]').textContent.trim(), 'Get a model');
+    assert.equal(d.q('nav [data-section][aria-current="page"]').textContent.trim(), 'Get a model');
     await paste(d, 'https://huggingface.co/unsloth/Qwen3-8B-GGUF');
     assert.equal(d.requests.filter((r) => r.url.startsWith('/api/model-manager/search/repo?repo=unsloth%2FQwen3-8B-GGUF')).length, 1);
     const labels = d.qa('fieldset label').map((l) => l.textContent);
@@ -316,5 +330,289 @@ test('Connections: another engine address is added through the service form (tes
     assert.match(d.text(), /MS02/);
     assert.match(d.text(), /Who answers what/);
     assert.match(d.text(), /embed-small/);
+  });
+});
+
+// ---------- Council review fixes (2026-12-01) ----------
+
+test('paste reader: a direct link with a sign-in, or whose decoded file name is not one plain name, is refused; the host comes back', async () => {
+  const { parseModelPaste } = await server.ssrLoadModule('/src/v2/data/hf-paste.ts');
+  const reason = (v) => parseModelPaste(v).reason;
+  assert.equal(reason('https://user:pass@example.org/x.gguf'), 'credentials');
+  assert.equal(reason('https://token@example.org/x.gguf'), 'credentials');
+  assert.equal(reason('https://user:pass@huggingface.co/a/b'), 'credentials');
+  for (const bad of ['a%2Fb.gguf', 'a%5Cb.gguf', '.hidden.gguf', '%2E%2E.gguf', 'x..y.gguf', 'a%00b.gguf', 'a%0Ab.gguf', 'a%7Fb.gguf']) {
+    assert.equal(reason(`https://example.org/m/${bad}`), 'badFile', bad);
+  }
+  assert.deepEqual(parseModelPaste('https://cdn.example.org:8443/m/tiny%20Q4.gguf'), { kind: 'url', url: 'https://cdn.example.org:8443/m/tiny%20Q4.gguf', filename: 'tiny Q4.gguf', host: 'cdn.example.org' });
+});
+
+test('Get a model: the confirm for a direct link names the host it downloads from; refused links say why in plain words', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'https://files.example.net/models/tiny-Q4_0.gguf');
+    assert.match(d.text(), /Direct link to tiny-Q4_0\.gguf/);
+    assert.match(d.text(), /From files\.example\.net/);
+    await paste(d, 'https://me:secret@files.example.net/models/tiny-Q4_0.gguf');
+    assert.match(d.q('[role="alert"]').textContent, /user name or password/);
+    assert.doesNotMatch(d.text(), /secret@/);
+    await paste(d, 'https://files.example.net/models/..%2Fetc.gguf');
+    assert.match(d.q('[role="alert"]').textContent, /file name in that link cannot be used/);
+    assert.equal(d.requests.some((r) => r.url === '/api/model-manager/downloads' && r.method === 'POST'), false);
+  });
+});
+
+test('Get a model: the hub limiting requests or not answering is not reported as "not found"', async () => {
+  const st = world({ hub: { 'busy/repo': { repo: 'busy/repo', groups: [], error: '429 Client Error: Too Many Requests' }, 'down/repo': { repo: 'down/repo', groups: [], error: 'ConnectionError: Max retries exceeded' }, 'gone/repo': { repo: 'gone/repo', groups: [], error: '401 Client Error: Repository Not Found' } } });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'busy/repo');
+    assert.match(d.q('[role="alert"]').textContent, /limiting requests right now/);
+    await paste(d, 'down/repo');
+    assert.match(d.q('[role="alert"]').textContent, /Could not reach Hugging Face right now/);
+    await paste(d, 'gone/repo');
+    assert.match(d.q('[role="alert"]').textContent, /did not find gone\/repo, or it is private/);
+    assert.doesNotMatch(d.text(), /Client Error|ConnectionError/);
+  });
+});
+
+test('Get a model: only the newest lookup answers, even when an older one comes back later', async () => {
+  const slow = { repo: 'slow/one', groups: [{ shardBase: '', shards: null, bytes: 1e9, quant: 'Q2_K', projector: false, files: [{ path: 'slow-Q2_K.gguf', bytes: 1e9 }], fit: [] }] };
+  const st = world({ hub: { 'slow/one': slow }, delays: { 'GET /api/model-manager/search/repo?repo=slow%2Fone': 400 } });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    const submit = () => d.act(async () => { d.q('form').dispatchEvent(new d.w.Event('submit', { bubbles: true, cancelable: true })); });
+    await d.setValue(field(d), 'slow/one');
+    await submit();
+    await d.settle(20);
+    await d.setValue(field(d), 'unsloth/Qwen3-8B-GGUF');
+    await submit();
+    await d.settle(120);
+    assert.match(d.text(), /Will download Qwen3-8B-Q4_K_M\.gguf/);
+    await d.settle(500); // the older answer arrives now
+    assert.match(d.text(), /Will download Qwen3-8B-Q4_K_M\.gguf/);
+    assert.doesNotMatch(d.text(), /slow-Q2_K|slow\/one/);
+  });
+});
+
+test('Get a model: a download that finishes queueing does not clear a lookup started meanwhile', async () => {
+  const st = world({ delays: { 'POST /api/model-manager/downloads': 300 } });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'unsloth/Qwen3-8B-GGUF:Q8_0');
+    await d.click(button(d, 'Download (8.7 GB)'));
+    await d.settle(20);
+    await paste(d, 'https://files.example.net/next-Q4_0.gguf');
+    await d.settle(400);
+    assert.match(d.text(), /Qwen3-8B-Q8_0\.gguf is queued/);
+    assert.equal(field(d).value, 'https://files.example.net/next-Q4_0.gguf', 'the new text stays');
+    assert.match(d.text(), /Direct link to next-Q4_0\.gguf/, 'the new lookup stays');
+  });
+});
+
+test('Get a model: the "not in this repository" warning follows what was pasted, not the file picked; the fit badge is not hidden on phones', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'unsloth/Qwen3-8B-GGUF:Q8_0');
+    assert.doesNotMatch(d.text(), /not in this repository/);
+    await d.click(d.qa('fieldset input[type="radio"]')[0]);
+    assert.ok(d.qa('fieldset input[type="radio"]')[0].checked);
+    assert.doesNotMatch(d.text(), /not in this repository/, 'picking another file does not claim the pasted one is missing');
+    await paste(d, 'unsloth/Qwen3-8B-GGUF:Q2_K');
+    assert.match(d.text(), /Q2_K is not in this repository/);
+    await d.click(d.qa('fieldset input[type="radio"]')[1]);
+    assert.match(d.text(), /Q2_K is not in this repository/, 'still missing after a pick');
+    const tooBig = d.qa('fieldset label span').find((n) => n.textContent.trim() === 'Too big for memory');
+    assert.ok(tooBig, 'the badge is there');
+    assert.doesNotMatch(tooBig.className, /(^|\s)hidden(\s|$)/, 'not hidden below the sm breakpoint');
+  });
+});
+
+test('Downloads: a download that finished while nobody watched is set up once on the first read; one whose model is listed is left alone', async () => {
+  const st = world({ jobs: [
+    { id: 'j1', repo: 'a/b', filename: 'Fresh-Q4_K_M.gguf', status: 'done', pct: 100 },
+    { id: 'j2', repo: 'a/c', filename: 'flash-9b.gguf', status: 'done', pct: 100 },
+    { id: 'j3', repo: 'a/d', filename: 'mmproj-F16.gguf', status: 'done', pct: 100 },
+  ] });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await d.settle(150);
+    assert.deepEqual(st.setUps, ['Fresh-Q4_K_M'], 'only the model that is not on the list, and no vision projector');
+    assert.ok(d.requests.some((r) => r.url === '/api/models/presets/reload' && r.method === 'POST'));
+    assert.match(d.text(), /Fresh-Q4_K_M\.gguf finished downloading and is ready to use/);
+    await d.settle(150);
+    assert.deepEqual(st.setUps, ['Fresh-Q4_K_M'], 'once');
+  });
+});
+
+test('Downloads: queueing a new download re-reads the list without remounting it; a watched download that finished is set up', async () => {
+  const st = world({ jobs: [{ id: 'j1', repo: 'a/b', filename: 'Watched-Q4_K_M.gguf', status: 'downloading', pct: 40 }] });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    const list = d.qa('h2').find((h) => h.textContent === 'Downloads').parentElement;
+    assert.match(list.textContent, /Watched-Q4_K_M\.gguf[\s\S]*40%/);
+    st.jobs[0] = { ...st.jobs[0], status: 'done', pct: 100 };
+    await paste(d, 'unsloth/Qwen3-8B-GGUF:Q8_0');
+    await d.click(button(d, 'Download (8.7 GB)'));
+    await d.settle(200);
+    assert.ok(list.isConnected, 'the same list element: nothing was remounted');
+    assert.equal(d.qa('h2').find((h) => h.textContent === 'Downloads').parentElement, list);
+    assert.deepEqual(st.setUps, ['Watched-Q4_K_M']);
+    assert.match(list.textContent, /Watched-Q4_K_M\.gguf finished downloading and is ready to use/);
+    assert.match(list.textContent, /Qwen3-8B-Q8_0\.gguf[\s\S]*Queued/);
+  });
+});
+
+test('Downloads: cancelling a running download asks first; Keep downloading sends nothing', async () => {
+  const st = world({ jobs: [{ id: 'j1', repo: 'a/b', filename: 'Big-Q8_0.gguf', status: 'downloading', pct: 10 }] });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    const cancels = () => d.requests.filter((r) => r.url.endsWith('/cancel')).length;
+    await d.click(d.q('button[aria-label="Cancel Big-Q8_0.gguf"]'));
+    assert.match(d.q('[role="alertdialog"]').textContent, /Cancel the download of Big-Q8_0\.gguf\?/);
+    assert.equal(cancels(), 0, 'nothing sent before the confirm');
+    await d.click(dialogButton(d, 'Keep downloading'));
+    await d.settle();
+    assert.equal(cancels(), 0);
+    await d.click(d.q('button[aria-label="Cancel Big-Q8_0.gguf"]'));
+    await d.click(dialogButton(d, 'Cancel download'));
+    await d.settle(150);
+    assert.deepEqual(d.requests.filter((r) => r.url.endsWith('/cancel')).map((r) => r.url), ['/api/model-manager/downloads/j1/cancel']);
+  });
+});
+
+test('Auto-tune: a picker of chat models only (never the embedding helper), Smart first; the status follows the pick', async () => {
+  const st = world({ models: [
+    { name: 'embed-small', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, sidecarProtected: true },
+    { name: 'rerank-x', sizeGB: 0.3, loaded: true, labels: ['reranker'], maxContext: 8192, suggested: false },
+    ...MODELS(),
+  ] });
+  await withDom(server, { role: 'admin', hash: '#/engine/autotune', handler: st.handler }, async (d) => {
+    await page(d);
+    const select = [...d.qa('label')].find((l) => l.textContent.startsWith('Model to tune')).querySelector('select');
+    assert.deepEqual([...select.options].map((o) => o.value), ['qwen-27b', 'flash-9b', 'nap-4b']);
+    assert.equal(select.value, 'qwen-27b', 'Smart\'s model first');
+    const asked = () => d.requests.filter((r) => r.url.startsWith('/api/models/autotune?model=')).map((r) => decodeURIComponent(r.url.split('=')[1]));
+    assert.deepEqual(asked(), ['qwen-27b']);
+    await d.act(async () => {
+      Object.getOwnPropertyDescriptor(d.w.HTMLSelectElement.prototype, 'value').set.call(select, 'flash-9b');
+      select.dispatchEvent(new d.w.Event('change', { bubbles: true }));
+    });
+    await d.settle(120);
+    assert.equal(asked().at(-1), 'flash-9b');
+    assert.match(d.text(), /Auto-tune · flash-9b/);
+  });
+});
+
+test('page navigation is buttons with aria-current, not tabs: no tab roles and no aria-controls pointing at missing panels', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await page(d);
+    assert.equal(d.qa('[role="tab"], [role="tablist"], [role="tabpanel"]').length, 0);
+    for (const el of d.qa('nav [aria-controls]')) assert.ok(d.w.document.getElementById(el.getAttribute('aria-controls')), el.outerHTML);
+    assert.deepEqual(d.qa('nav [data-section]').map((b) => [b.textContent.trim(), b.getAttribute('aria-current')]), [['Models', 'page'], ['Get a model', null], ['Connections', null]]);
+    await d.click(d.q('nav [data-section="connections"]'));
+    assert.equal(d.w.location.hash, '#/engine/connections');
+  });
+});
+
+test('Connections: two providers on one host are both visible; the card shows the one this person can change, the list keeps the other removable', async () => {
+  const providers = () => [
+    { id: 'p1', label: 'Team OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', apiKeyMasked: '••••aaaa', shared: true },
+    { id: 'p2', label: 'My OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', apiKeyMasked: '••••bbbb' },
+  ];
+  const other = (d) => d.qa('section').find((s) => /Other services and engine addresses/.test(s.querySelector('h3')?.textContent || ''));
+  // A member: the card is their own key (changeable); the administrator's shared one is still listed (the server keeps it theirs).
+  const member = world({ providers: providers() });
+  await withDom(server, { role: 'member', hash: '#/engine/connections', handler: member.handler }, async (d) => {
+    await page(d);
+    assert.match(card(d, 'openrouter').textContent, /••••bbbb/);
+    assert.ok(card(d, 'openrouter').querySelector('button[aria-label="Disconnect OpenRouter"]'));
+    assert.match(other(d).textContent, /Team OpenRouter/);
+    assert.doesNotMatch(other(d).textContent, /My OpenRouter/);
+  });
+  // An administrator can change both: the card takes the first, the list keeps the second with its Remove button.
+  const admin = world({ providers: providers() });
+  await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: admin.handler }, async (d) => {
+    await page(d);
+    assert.match(card(d, 'openrouter').textContent, /••••aaaa/);
+    assert.match(other(d).textContent, /My OpenRouter/);
+    await d.click(d.q('button[aria-label="Remove My OpenRouter"]'));
+    await d.click(dialogButton(d, 'Remove'));
+    await d.settle(150);
+    assert.deepEqual(d.requests.filter((r) => r.method === 'DELETE').map((r) => r.url), ['/api/providers/p2']);
+    await d.click(card(d, 'openrouter').querySelector('button[aria-label="Disconnect OpenRouter"]'));
+    await d.click(dialogButton(d, 'Disconnect'));
+    await d.settle(150);
+    assert.deepEqual(d.requests.filter((r) => r.method === 'DELETE').map((r) => r.url), ['/api/providers/p2', '/api/providers/p1']);
+    assert.match(card(d, 'openrouter').textContent, /Not connected/);
+  });
+});
+
+test('Connections: an account card changes its default model and memory size (as the old Settings editor did); an empty key box keeps the key', async () => {
+  const st = world({ providers: [{ id: 'p9', label: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', apiKeyMasked: '••••abcd', defaultModel: 'claude-x', contextTokens: 100000 }] });
+  await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: st.handler }, async (d) => {
+    await page(d);
+    const a = () => card(d, 'anthropic');
+    assert.match(a().textContent, /Model: claude-x · Memory: 100,000 tokens/);
+    await d.click(a().querySelector('button[aria-label="Change Anthropic"]'));
+    const input = (label) => [...a().querySelectorAll('label')].find((l) => l.textContent.startsWith(label))?.querySelector('input');
+    const key = a().querySelector('input[type="password"]');
+    assert.equal(key.getAttribute('autocomplete'), 'off');
+    assert.equal(key.getAttribute('data-lpignore'), 'true');
+    assert.ok(key.hasAttribute('data-1p-ignore'));
+    assert.equal(input('Model to use').value, 'claude-x');
+    assert.equal(input('Memory size').value, '100000');
+    await d.setValue(input('Model to use'), 'claude-y');
+    await d.setValue(input('Memory size'), '12');
+    await d.click(button(d, 'Save changes'));
+    assert.match(a().querySelector('[role="alert"]').textContent, /2,048/, 'a size out of range is refused before sending');
+    await d.setValue(input('Memory size'), '200000');
+    await d.click(button(d, 'Save changes'));
+    await d.settle(150);
+    assert.equal(d.requests.some((r) => r.url === '/api/providers/test'), false, 'no new key, so no new test');
+    assert.deepEqual(d.requests.find((r) => r.method === 'PUT').body, { label: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', defaultModel: 'claude-y', contextTokens: 200000 });
+    assert.match(a().textContent, /Model: claude-y · Memory: 200,000 tokens/);
+    assert.match(a().textContent, /Anthropic was saved/);
+    // A new key is tested first, then saved with the rest.
+    await d.click(a().querySelector('button[aria-label="Change Anthropic"]'));
+    await d.setValue(a().querySelector('input[type="password"]'), 'sk-ant-new-WXYZ');
+    await d.click(button(d, 'Save changes'));
+    await d.settle(150);
+    assert.deepEqual(d.requests.find((r) => r.url === '/api/providers/test').body, { baseUrl: 'https://api.anthropic.com/v1', apiKey: 'sk-ant-new-WXYZ', providerId: 'p9' });
+    assert.equal(d.requests.filter((r) => r.method === 'PUT').at(-1).body.apiKey, 'sk-ant-new-WXYZ');
+    assert.match(a().textContent, /••••WXYZ/);
+  });
+});
+
+test('Who answers what: a role cloud routing sends to an account says so, and a local model that is not on this server is marked', async () => {
+  const providers = [{ id: 'p9', label: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', apiKeyMasked: '••••abcd' }];
+  const row = (d, id) => d.q(`tr[data-service="${id}"]`).textContent;
+  const hybrid = world({ providers, roles: { fast: 'ghost-1b', smart: 'qwen-27b' }, routing: { enabled: true, mode: 'hybrid', cloud: { providerId: 'p9', fast: '', smart: 'claude-x', code: '' } } });
+  await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: hybrid.handler }, async (d) => {
+    await page(d);
+    await d.settle(120);
+    assert.match(row(d, 'chatSmart'), /claude-x[\s\S]*Anthropic \(cloud\), or this server for messages kept local/);
+    assert.doesNotMatch(row(d, 'chatSmart'), /qwen-27b/);
+    assert.match(row(d, 'chatFast'), /ghost-1b[\s\S]*Not on this server[\s\S]*This server/);
+    assert.match(row(d, 'embedding'), /embed-small[\s\S]*MS02/);
+    assert.doesNotMatch(row(d, 'embedding'), /Not on this server/, 'another machine\'s model is not checked against this list');
+    assert.match(d.text(), /follow your cloud routing/);
+  });
+  const cloud = world({ providers, routing: { enabled: true, mode: 'cloud', cloud: { providerId: 'p9', fast: 'claude-f', smart: 'claude-x', code: '' } } });
+  await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: cloud.handler }, async (d) => {
+    await page(d);
+    await d.settle(120);
+    assert.match(row(d, 'chatFast'), /claude-f[\s\S]*Anthropic \(cloud\)/);
+    assert.doesNotMatch(row(d, 'chatFast'), /kept local/);
+  });
+  const local = world({ providers, routing: { enabled: true, mode: 'local', cloud: { providerId: 'p9', fast: 'claude-f', smart: 'claude-x', code: '' } } });
+  await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: local.handler }, async (d) => {
+    await page(d);
+    await d.settle(120);
+    assert.match(row(d, 'chatSmart'), /qwen-27b[\s\S]*This server/);
+    assert.doesNotMatch(d.text(), /\(cloud\)/);
   });
 });

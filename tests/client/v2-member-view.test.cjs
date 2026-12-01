@@ -27,8 +27,9 @@ const handler = (rel) => {
   for (const [prefix, body] of Object.entries(routes).sort((a, b) => b[0].length - a[0].length)) if (rel === prefix || rel.startsWith(`${prefix}?`) || rel.startsWith(`${prefix}/`)) return body;
   return undefined;
 };
-const tabs = (d) => d.qa('[role="tab"]').map((t) => t.textContent.trim());
-const moreLinks = (d) => d.qa('nav button:not([role="tab"])').map((b) => b.textContent.trim());
+// The main sections are page navigation (buttons with aria-current), not tabs: no role="tab" whose aria-controls names a missing panel.
+const tabs = (d) => d.qa('nav [data-section]').map((t) => t.textContent.trim());
+const moreLinks = (d) => d.qa('nav [data-more]').map((b) => b.textContent.trim());
 async function page(d) {
   const { invalidateModelReads } = await d.ssr('/src/shared/model-reads.ts');
   invalidateModelReads();
@@ -75,7 +76,7 @@ test('a member does not send the admin-only requests, and a member deep link to 
       await page(d);
       const urls = d.requests.map((r) => r.url);
       assert.equal(urls.some((u) => /^\/api\/(model-manager|models\/(machines|autotune|inference-budget|idle-unload)|auto-roles)/.test(u)), false, `${hash}: ${urls.join(' ')}`);
-      if (hash !== '#/engine/machines') assert.equal(d.q('[role="tab"][aria-selected="true"]').textContent.trim(), 'Models', hash);
+      if (hash !== '#/engine/machines') assert.equal(d.q('nav [data-section][aria-current="page"]').textContent.trim(), 'Models', hash);
     });
   }
 });

@@ -7,17 +7,23 @@
 //   <owner>/<repo>:<file>.gguf  or  <owner>/<repo>/<path>.gguf   one file of the repository
 //   https://<any host>/<…>.gguf                                  a direct link to one file (no size preview: the model service
 //                                                                downloads it as it is)
+// Refused: links with a user name or password in them (user:pass@host), and a direct link whose file name, once decoded, is not one
+// plain file name (a slash or backslash, a leading dot, `..` or a control character): the model service would save under that name.
 
 export type PasteResult =
   | { kind: 'hf'; repo: string; file: string | null; quant: string | null }
-  | { kind: 'url'; url: string; filename: string }
-  | { kind: 'error'; reason: 'empty' | 'notModel' | 'badRepo' | 'notGguf' | 'insecure' };
+  | { kind: 'url'; url: string; filename: string; host: string }
+  | { kind: 'error'; reason: 'empty' | 'notModel' | 'badRepo' | 'notGguf' | 'insecure' | 'credentials' | 'badFile' };
 
 const PART = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,95})$/;
 const HF_HOSTS = new Set(['huggingface.co', 'www.huggingface.co', 'hf.co']);
 const isGguf = (p: string) => /\.gguf$/i.test(p);
 const validPart = (p: string) => PART.test(p) && !p.includes('..') && !/[.-]$/.test(p);
 const cleanPath = (parts: string[]) => parts.filter(Boolean).join('/');
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+/** One plain file name the model service can save under: no path, no hidden or parent name, no control characters. */
+const safeFileName = (name: string) => !!name && !/[/\\]/.test(name) && !name.startsWith('.') && !name.includes('..') && !CONTROL.test(name);
 
 function repoFrom(owner: string, name: string): string | null {
   return validPart(owner) && validPart(name) ? `${owner}/${name}` : null;
@@ -30,6 +36,8 @@ export function parseModelPaste(raw: string): PasteResult {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(?:www\.)?(?:huggingface\.co|hf\.co)\//i.test(text)) {
     let url: URL;
     try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`); } catch { return { kind: 'error', reason: 'notModel' }; }
+    // A sign-in inside the link would be sent to (and logged by) the model service: never accepted.
+    if (url.username || url.password) return { kind: 'error', reason: 'credentials' };
     const host = url.hostname.toLowerCase();
     if (HF_HOSTS.has(host)) {
       if (url.protocol !== 'https:' && url.protocol !== 'http:') return { kind: 'error', reason: 'notModel' };
@@ -55,8 +63,10 @@ export function parseModelPaste(raw: string): PasteResult {
     const last = url.pathname.split('/').filter(Boolean).pop() ?? '';
     let name = '';
     try { name = decodeURIComponent(last); } catch { name = ''; }
+    if (!name) return { kind: 'error', reason: 'notGguf' };
+    if (!safeFileName(name)) return { kind: 'error', reason: 'badFile' };
     if (!isGguf(name)) return { kind: 'error', reason: 'notGguf' };
-    return { kind: 'url', url: url.toString(), filename: name };
+    return { kind: 'url', url: url.toString(), filename: name, host };
   }
   // A repository id, with an optional `:tag` or `/path/file.gguf`.
   if (/\s/.test(text)) return { kind: 'error', reason: 'notModel' };

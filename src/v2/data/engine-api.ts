@@ -55,13 +55,25 @@ export interface RepoPreview { repo: string; choices: RepoChoice[]; gated: boole
 export class GetModelError extends Error {
   constructor(readonly status: number, readonly code?: string) { super(`HTTP ${status}`); }
 }
-const mmFailure = (e: unknown) => new GetModelError((e as { status?: number })?.status ?? 0, (e as { code?: string })?.code);
+const mmFailure = (e: unknown) => {
+  const status = (e as { status?: number })?.status ?? 0;
+  return new GetModelError(status, (e as { code?: string })?.code ?? (status === 429 ? 'rateLimited' : undefined));
+};
+
+export type HubRefusal = 'repoUnavailable' | 'rateLimited' | 'hubUnreachable';
+/** What the hub's refusal (the service passes its words on) was: no such repository or a private one, too many requests, or no answer at
+ *  all. The words are only read here, never shown. */
+export function hubRefusal(error: string): HubRefusal {
+  if (/\b429\b|rate.?limit|too many requests/i.test(error)) return 'rateLimited';
+  if (/\b(401|403|404)\b|not.?found|private|gated|unauthori[sz]ed|forbidden|does not exist|no such/i.test(error)) return 'repoUnavailable';
+  return 'hubUnreachable';
+}
 
 export async function fetchRepoPreview(repo: string): Promise<RepoPreview> {
   let v: { repo?: unknown; groups?: unknown; gated?: unknown; error?: unknown };
   try { v = await mm(`search/repo?repo=${encodeURIComponent(repo)}`); } catch (e) { throw mmFailure(e); }
-  // The service answers 200 with `error` when the hub refused (no such repository, private): that is not an empty repository.
-  if (typeof v.error === 'string' && v.error) throw new GetModelError(404, 'repoUnavailable');
+  // The service answers 200 with `error` when the hub refused: that is not an empty repository. Which refusal it was decides the sentence.
+  if (typeof v.error === 'string' && v.error) throw new GetModelError(404, hubRefusal(v.error));
   return { repo: typeof v.repo === 'string' && v.repo ? v.repo : repo, choices: repoChoices(v.groups), gated: typeof v.gated === 'string' ? !!v.gated : v.gated === true };
 }
 

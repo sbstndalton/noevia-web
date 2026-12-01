@@ -133,6 +133,7 @@ test('a model opened as "in use" whose service has already let go can still be d
     await engine(d);
     await open(d, 'embed-small');
     assert.match(d.text(), /has just stopped using this model/);
+    assert.match(d.text(), /permanently deletes its downloaded files from this server’s disk/, 'a downloaded model: the engine deletes its files');
     await d.click(dialogButton(d, 'Delete for good'));
     await d.settle(250);
     assert.equal(deleteCalls(d), 3);
@@ -143,6 +144,21 @@ test('a model opened as "in use" whose service has already let go can still be d
     await engine(d);
     await open(d, 'embed-small');
     assert.match(d.text(), /Choose a different model for that service first/);
+    assert.equal(dialogButton(d, 'Delete for good'), undefined);
+    assert.equal(deleteCalls(d), 0);
+  });
+});
+
+test('a folder model a service is letting go of: the confirm runs the same file check, so it never promises a deletion it cannot do', async () => {
+  await fast();
+  const folder = { name: 'embed-folder', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, sidecarProtected: true, source: 'preset', canDelete: false };
+  const st = world({ models: [...MODELS(), folder] });
+  await withDom(server, { role: 'admin', hash: '#/engine', handler: st.handler }, async (d) => {
+    await engine(d);
+    await open(d, 'embed-folder');
+    assert.match(d.text(), /has just stopped using this model/);
+    assert.match(d.text(), /cannot find the file for embed-folder in its models folder, so it cannot delete it from here/);
+    assert.doesNotMatch(d.q('[role="alertdialog"]').textContent, /permanently deletes/);
     assert.equal(dialogButton(d, 'Delete for good'), undefined);
     assert.equal(deleteCalls(d), 0);
   });

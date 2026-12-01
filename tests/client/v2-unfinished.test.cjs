@@ -432,7 +432,8 @@ test('members get a read-only Models page: Models, their own Connections and Usa
   const src = read('surfaces', 'Engine.tsx');
   assert.match(src, /MEMBER_ENGINE_TABS = \['models', 'connections', 'usage'\]/);
   assert.match(src, /allowedTabs\.includes\(sub\)/, 'a member deep link to #/engine/autotune falls back to Models');
-  assert.match(src, /\{isAdmin && <TabsTrigger value="get">/);
+  // The main sections are filtered by the same allowed list (Get a model is not a member area).
+  assert.match(src, /\['get', t\('engine\.tab\.get'\)\][\s\S]*?\.filter\(\(\[id\]\) => allowedTabs\.includes\(id\)\)/);
   for (const t of ['get', 'autotune', 'memory']) assert.match(src, new RegExp(`\\{tab === '${t}' && isAdmin && `), t);
   assert.match(src, /engine\.memberNote/);
   assert.doesNotMatch(src, /ClassicModelsLink|href="\/models"/, 'no link to the classic Models page');

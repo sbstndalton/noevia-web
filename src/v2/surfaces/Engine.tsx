@@ -2,13 +2,12 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { plainError } from '../lib/errors';
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Download, Loader2, Pause, X } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { Button } from '../components/ui/button';
+import { Button, buttonVariants } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { go, useSubroute } from '../shell/routes';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Progress } from '../components/ui/progress';
-import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -22,6 +21,7 @@ import type { InstalledModel, UsageSummary } from '../../shared/types';
 import type { AutoRoles } from '../../shared/api';
 import { isResident, isSleeping } from '../../shared/model-residency';
 import { isSystemModel } from '../../shared/model-system';
+import { isChatGenerationModel } from '../../shared/model-kind';
 import { useShowUnfinished } from '../lib/unfinished';
 import { t, useT } from '../i18n';
 import { formatDay, formatFixed, formatSizeGB } from '../i18n/format';
@@ -33,7 +33,7 @@ import { GetModel } from './EngineGet';
 import { Connections } from './EngineConnections';
 import { SessionContext } from '../data/session';
 import { EngineAccessError, cancelDownloadJob, fetchAutotuneStatus, fetchDownloadJobs, setUpDownloaded, type DownloadJob, type TuneStatus } from '../data/engine-api';
-import { isModelFile } from '../data/hf-paste';
+import { isModelFile, sectionFor } from '../data/hf-paste';
 import { compactCount, usageGrid } from '../data/usage-grid';
 import { useEngineStatsState } from '../data/engine-status';
 import {
@@ -145,7 +145,7 @@ function Models({ models, error, roles, admin, onChanged, onNotice }: { models: 
     const list = by(g);
     return (
       <section aria-labelledby={`v2-models-${g}`} className="flex flex-col gap-2">
-        <h2 id={`v2-models-${g}`} className="flex items-baseline gap-2 text-sm font-medium text-fg">{title}<span className="text-xs font-normal tabular-nums text-fg-subtle">{list.length}</span></h2>
+        <h2 id={`v2-models-${g}`} tabIndex={-1} className="flex items-baseline gap-2 text-sm font-medium text-fg outline-none">{title}<span className="text-xs font-normal tabular-nums text-fg-subtle">{list.length}</span></h2>
         {list.length === 0 ? <p className="text-xs text-fg-subtle">{empty}</p> : <ul className="flex flex-col gap-1.5">{list.map(row)}</ul>}
       </section>
     );
@@ -384,34 +384,50 @@ function usePolled<T>(load: () => Promise<T>, pollMs: number, keepPolling: (v: T
 
 const jobStatus = (status: string): string => (status === 'queued' ? t('engine.job.queued') : status === 'done' ? t('engine.job.done') : status === 'canceled' || status === 'cancelled' ? t('engine.job.cancelled') : status);
 
-function RealDownloads({ onFinished }: { onFinished?: () => void }) {
+function RealDownloads({ onFinished, models, refreshKey = 0 }: { onFinished?: () => void; models?: InstalledModel[] | null; refreshKey?: number }) {
   const t = useT();
   const { data: jobs, error, reload } = usePolled(fetchDownloadJobs, 3000, (v) => v.some((j) => j.status === 'queued' || j.status === 'downloading'));
   const [failure, setFailure] = useState('');
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [asking, setAsking] = useState<DownloadJob | null>(null);
   const [setUp, setSetUp] = useState<Notice | null>(null);
-  // A download that finishes while this page watches it becomes a model: safe starting settings once, then the engine re-reads its list
-  // (classic's DownloadTab did the same). Jobs already finished on the first read are left alone.
+  // A new download was queued: read the list again (the page keeps this list mounted, so what it is watching and its messages stay).
+  const firstKey = useRef(refreshKey);
+  useEffect(() => { if (refreshKey !== firstKey.current) reload(); }, [refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A finished download becomes a model: safe starting settings once, then the engine re-reads its list (classic's DownloadTab did the
+  // same). That covers a download this page watched finish, and one that finished while nobody watched (already done on the first read)
+  // whose model is not on the list yet. Setting up one that already has settings answers 409, which reads as "ready", so it is harmless.
   const watching = useRef(new Set<string>());
+  const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!jobs) return;
     for (const j of jobs) {
-      if (j.status === 'queued' || j.status === 'downloading') { watching.current.add(j.id); continue; }
-      if (!watching.current.has(j.id)) continue;
-      watching.current.delete(j.id);
+      if (j.status === 'queued' || j.status === 'downloading') { watching.current.add(j.id); seen.current.add(j.id); continue; }
+      const watched = watching.current.has(j.id);
+      if (watched) {
+        watching.current.delete(j.id);
+      } else {
+        // Not watched: decided once, and only against a model list that has been read (null: not read yet, so ask again then).
+        if (seen.current.has(j.id) || models === null) continue;
+        seen.current.add(j.id);
+        if (!models || models.some((m) => m.name === sectionFor(j.filename))) continue;
+      }
       if (j.status !== 'done' || !isModelFile(j.filename)) continue;
       const name = j.filename.split('/').pop() ?? j.filename;
       void setUpDownloaded(j.filename).then((r) => {
+        // One nobody watched that turns out to be set up already (409) needs no message: nothing changed.
+        if (!watched && r === 'exists') return;
         setSetUp({ ok: r !== 'failed', text: r === 'ready' || r === 'exists' ? t('engine.get.setUpReady', { name }) : r === 'afterUnload' ? t('engine.get.setUpLater', { name }) : r === 'savedNoReload' ? t('engine.get.setUpNoReload', { name }) : t('engine.get.setUpFailed', { name }) });
         notifyModelsChanged(); onFinished?.();
       });
     }
-  }, [jobs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [jobs, models]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error && !jobs) return <p role="alert" className="rounded-lg border border-border px-3 py-4 text-sm text-fg-muted">{error}</p>;
   if (!jobs) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.dl.reading')}</p>;
   const running = (j: DownloadJob) => j.status === 'queued' || j.status === 'downloading';
   const shown = [...jobs.filter(running), ...jobs.filter((j) => !running(j)).slice(0, 5)];
-  const cancel = (id: string) => { if (cancelling) return; setFailure(''); setCancelling(id); void cancelDownloadJob(id).then(reload).catch((e: unknown) => setFailure(plainError(e, t('engine.dl.cancelFailed')))).finally(() => setCancelling(null)); };
+  const cancel = (id: string) => { if (cancelling) return; setFailure(''); setCancelling(id); void cancelDownloadJob(id).then(reload).catch((e: unknown) => setFailure(plainError(e, t('engine.dl.cancelFailed')))).finally(() => { setCancelling(null); setAsking(null); }); };
+  const jobName = (j: DownloadJob) => j.filename || j.repo;
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-sm font-medium">{t('engine.dl.title')}</h2>
@@ -421,15 +437,27 @@ function RealDownloads({ onFinished }: { onFinished?: () => void }) {
       {shown.map((j) => (
         <div key={j.id} className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2 text-sm">
-            <span className="flex-1 truncate" title={j.repo}>{j.filename || j.repo}</span>
+            <span className="flex-1 truncate" title={j.repo}>{jobName(j)}</span>
             <span className="text-xs text-fg-subtle">
               {j.status === 'downloading' ? `${Math.round(j.pct)}%${j.etaH ? ` · ${j.etaH}` : ''}` : j.status === 'error' ? (j.error ? t('engine.job.failedWhy', { why: plainError(new Error(j.error), t('engine.job.didNotFinish')) }) : t('engine.job.failed')) : jobStatus(j.status)}
             </span>
-            {running(j) && <Button size="icon-sm" variant="ghost" disabled={cancelling !== null} aria-label={t('engine.dl.cancelName', { name: j.filename || j.repo })} onClick={() => cancel(j.id)}><X /></Button>}
+            {running(j) && <Button size="icon-sm" variant="ghost" disabled={cancelling !== null} aria-label={t('engine.dl.cancelName', { name: jobName(j) })} onClick={() => { setFailure(''); setAsking(j); }}><X /></Button>}
           </div>
           {j.status === 'downloading' && <Progress value={j.pct} aria-label={t('engine.dl.progressName', { name: j.filename })} />}
         </div>
       ))}
+      <AlertDialog open={!!asking} onOpenChange={(o) => { if (!o && !cancelling) setAsking(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="break-words">{t('engine.dl.cancelTitle', { name: asking ? jobName(asking) : '' })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('engine.dl.cancelBody')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelling !== null}>{t('engine.dl.keepGoing')}</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} disabled={cancelling !== null} onClick={(e) => { e.preventDefault(); if (asking) cancel(asking.id); }}>{cancelling ? t('engine.dl.cancelling') : t('engine.dl.cancelConfirm')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -564,8 +592,34 @@ function RealUsage() {
   );
 }
 
-export function Downloads({ onFinished }: { onFinished?: () => void } = {}) { return useShowUnfinished() ? <SampleDownloads /> : <RealDownloads onFinished={onFinished} />; }
+export function Downloads({ onFinished, models, refreshKey }: { onFinished?: () => void; models?: InstalledModel[] | null; refreshKey?: number } = {}) { return useShowUnfinished() ? <SampleDownloads /> : <RealDownloads onFinished={onFinished} models={models} refreshKey={refreshKey} />; }
 export function AutoTune({ model }: { model: string }) { return useShowUnfinished() ? <SampleAutoTune /> : <RealAutoTune key={model} model={model} />; }
+
+/** The models an auto-tune can be for: chat models with a file here that the engine runs itself (not embedding, reranking or system ones). */
+export const tunableModels = (models: readonly InstalledModel[] | null): InstalledModel[] => (models ?? []).filter((m) => !m.missingFile && !m.servedElsewhere && !m.sidecarProtected && isChatGenerationModel(m.name, m.labels));
+
+/** Auto-tune for one chosen model (the classic page tuned the selected model): Smart's model first, else the first chat model. */
+function AutoTunePicker({ models, roles }: { models: InstalledModel[] | null; roles: AutoRoles | null }) {
+  const t = useT();
+  const list = tunableModels(models);
+  const fallback = (roles?.smart && list.some((m) => m.name === roles.smart) ? roles.smart : list[0]?.name) ?? '';
+  const [picked, setPicked] = useState<string | null>(null);
+  const model = picked && list.some((m) => m.name === picked) ? picked : fallback;
+  if (!models) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.loadingModels')}</p>;
+  if (list.length === 0) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.tune.noChatModels')}</p>;
+  return (
+    <div className="flex flex-col gap-4">
+      <label className="flex min-w-0 flex-col gap-1 text-xs text-fg-muted">
+        {t('engine.tune.modelLabel')}
+        <select value={model} onChange={(e) => setPicked(e.target.value)}
+          className="min-h-touch w-full max-w-sm rounded-md border border-border bg-elevated px-2 text-sm text-fg outline-none focus-visible:border-brand">
+          {list.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+        </select>
+      </label>
+      <AutoTune model={model} />
+    </div>
+  );
+}
 export function Machines() { return useShowUnfinished() ? <SampleMachines /> : <RealMachines />; }
 export function Usage() { return useShowUnfinished() ? <SampleUsage /> : <RealUsage />; }
 
@@ -613,7 +667,7 @@ export function EngineSurface() {
   const [error, setError] = useState<string | null>(null);
   const [roles, setRoles] = useState<AutoRoles | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [dlKey, setDlKey] = useState(0);
+  const [queuedCount, setQueuedCount] = useState(0);
   const raw = useSubroute();
   const sub = ALIASES[raw] ?? raw;
   const unfinished = useShowUnfinished();
@@ -639,6 +693,7 @@ export function EngineSurface() {
   // Something else changed the list (a download finished, a model was registered): ask again.
   useModelsChanged(refresh);
   const counts = models ? { loaded: models.filter((m) => !m.missingFile && isResident(m)).length, all: models.filter((m) => !m.missingFile).length } : null;
+  const main = ([['models', t('engine.tab.models')], ['get', t('engine.tab.get')], ['connections', t('engine.tab.connections')]] as const).filter(([id]) => allowedTabs.includes(id));
   const more = ([['autotune', t('engine.tab.autotune')], ['memory', t('engine.tab.memory')], ['usage', t('engine.tab.usage')]] as const).filter(([id]) => allowedTabs.includes(id));
   const secondary = !(MAIN_TABS as readonly string[]).includes(tab);
   return (
@@ -653,18 +708,21 @@ export function EngineSurface() {
           {counts && <p className="text-xs tabular-nums text-fg-subtle">{t('engine.page.counts', { loaded: String(counts.loaded), all: String(counts.all) })}</p>}
         </header>
         <TelemetryStrip />
+        {/* Page navigation, not tabs: each section is its own address (#/engine/<section>) and only the open one is rendered, so these are
+            buttons with aria-current rather than tab roles whose aria-controls would point at panels that do not exist. */}
         <nav aria-label={t('engine.page.navAria')} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <Tabs value={secondary ? '' : tab} onValueChange={setTab}>
-            <TabsList className="max-w-full overflow-x-auto">
-              <TabsTrigger value="models">{t('engine.tab.models')}</TabsTrigger>
-              {isAdmin && <TabsTrigger value="get">{t('engine.tab.get')}</TabsTrigger>}
-              <TabsTrigger value="connections">{t('engine.tab.connections')}</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <span className="inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface p-1">
+            {main.map(([id, label]) => (
+              <button key={id} type="button" data-section={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}
+                className={cn('inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-sm text-fg-muted outline-none transition-colors duration-fast hover:text-fg focus-visible:ring-2 focus-visible:ring-ring', tab === id && 'bg-selected font-medium text-fg')}>
+                {label}
+              </button>
+            ))}
+          </span>
           <span className="flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
             <span className="mr-1">{t('engine.page.more')}</span>
             {more.map(([id, label]) => (
-              <Button key={id} size="sm" variant="ghost" aria-current={tab === id ? 'page' : undefined} className={cn('px-2 text-xs font-normal', tab === id && 'bg-selected text-fg')} onClick={() => setTab(id)}>{label}</Button>
+              <Button key={id} size="sm" variant="ghost" data-more={id} aria-current={tab === id ? 'page' : undefined} className={cn('px-2 text-xs font-normal', tab === id && 'bg-selected text-fg')} onClick={() => setTab(id)}>{label}</Button>
             ))}
           </span>
         </nav>
@@ -673,19 +731,20 @@ export function EngineSurface() {
         )}
         {tab === 'models' && (
           <div className="flex flex-col gap-3">
-            {isAdmin && notice && <p role={notice.ok ? 'status' : 'alert'} className={cn('break-words text-sm', notice.ok ? 'text-fg-muted' : 'text-danger')}>{notice.text}</p>}
+            {/* Where focus lands after a delete or clean-up dialog closes (the row that opened it may be gone). */}
+            {isAdmin && notice && <p id="v2-engine-notice" tabIndex={-1} role={notice.ok ? 'status' : 'alert'} className={cn('break-words text-sm outline-none', notice.ok ? 'text-fg-muted' : 'text-danger')}>{notice.text}</p>}
             {isAdmin && <p className="text-xs text-fg-subtle">{t('engine.selectHint2')}</p>}
             <Models models={models} error={error} roles={roles} admin={isAdmin} onChanged={refresh} onNotice={setNotice} />
           </div>
         )}
         {tab === 'get' && isAdmin && (
           <div className="flex flex-col gap-8">
-            <GetModel onQueued={() => setDlKey((n) => n + 1)} />
-            <Downloads key={dlKey} onFinished={refresh} />
+            <GetModel onQueued={() => setQueuedCount((n) => n + 1)} />
+            <Downloads refreshKey={queuedCount} models={models} onFinished={refresh} />
           </div>
         )}
         {tab === 'connections' && <Connections isAdmin={isAdmin} models={models} roles={roles} />}
-        {tab === 'autotune' && isAdmin && <AutoTune model={models?.find((m) => isResident(m))?.name ?? ''} />}
+        {tab === 'autotune' && isAdmin && <AutoTunePicker models={models} roles={roles} />}
         {tab === 'memory' && isAdmin && <MemoryAndIdle onChanged={refresh} />}
         {tab === 'usage' && <Usage />}
       </Column>

@@ -26,15 +26,21 @@ export const ACCOUNT_PRESETS: readonly AccountPreset[] = [
 
 const hostOf = (url: string): string => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } };
 
-/** The saved provider that is this account (first match by host), or null. The ChatGPT sign-in row is never one. */
-export function accountProvider(preset: AccountPreset, providers: readonly Provider[]): Provider | null {
-  return providers.find((p) => p.kind !== 'chatgpt-oauth' && hostOf(p.baseUrl) === preset.host) ?? null;
+/** Whether this person may change or remove a saved provider (the server stays the authority; this only decides what is offered). */
+export const canEditProvider = (p: Provider, admin: boolean): boolean => !p.isDefault && !p.managed && (!p.shared || admin);
+
+/** The saved provider an account card shows: of the providers on this account's host (a member can have their own key next to one an
+ *  administrator shared), the one this person can change, else the first. The ChatGPT sign-in row is never one. */
+export function accountProvider(preset: AccountPreset, providers: readonly Provider[], admin = false): Provider | null {
+  const here = providers.filter((p) => p.kind !== 'chatgpt-oauth' && hostOf(p.baseUrl) === preset.host);
+  return here.find((p) => canEditProvider(p, admin)) ?? here[0] ?? null;
 }
 
-/** Providers that no account card shows: the "other services and engine addresses" list. */
-export function otherProviders(providers: readonly Provider[]): Provider[] {
-  const hosts = new Set(ACCOUNT_PRESETS.map((a) => a.host));
-  return providers.filter((p) => p.kind !== 'chatgpt-oauth' && !hosts.has(hostOf(p.baseUrl)));
+/** Providers that no account card shows: the "other services and engine addresses" list. Only the rows the cards actually show are left
+ *  out, so a second provider on an account's host stays visible (and removable) here. */
+export function otherProviders(providers: readonly Provider[], admin = false): Provider[] {
+  const shown = new Set(ACCOUNT_PRESETS.map((a) => accountProvider(a, providers, admin)?.id).filter(Boolean));
+  return providers.filter((p) => p.kind !== 'chatgpt-oauth' && !shown.has(p.id));
 }
 
 /** The chat roles a provider answers when cloud routing points at it (Fast, Smart, Code), as `role → model`. */

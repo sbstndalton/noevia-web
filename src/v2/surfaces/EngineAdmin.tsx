@@ -41,6 +41,13 @@ export function modelErrorText(e: unknown, fallback: string, name: string): stri
 
 const gbText = (g: number | null | undefined) => formatModelSizeGB(g, activeLocale());
 
+/** After a delete or clean-up the row (or button) that opened the dialog may be gone: focus goes to the page's result notice, else the
+ *  model list's first heading, never to the document body. */
+export function focusResult(): void {
+  const el = document.getElementById('v2-engine-notice') ?? document.getElementById('v2-models-loaded');
+  el?.focus();
+}
+
 // ---------- One model: Load, Unload, Delete ----------
 
 export function ModelAdminControls({ model, onChanged, onNotice }: { model: InstalledModel; onChanged: () => void; onNotice: (n: Notice) => void }) {
@@ -123,10 +130,12 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   const [releasing, setReleasing] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const live = useRef(true);
+  const finished = useRef(false);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  // The folder scan names the file (and its saved settings). Without it classic deletes by the model's name; so does this.
+  // The folder scan names the file (and its saved settings). Every confirm that promises a deletion from disk (normal, system, and a
+  // service letting go) waits for it, so its words match what the server will do; only a missing file's list entry needs none.
   useEffect(() => {
-    if (kind !== 'normal') return;
+    if (kind === 'missing') return;
     let on = true;
     setScan({ state: 'loading' });
     fetchModelFiles().then((files) => { if (on) setScan({ state: 'ready', file: fileForModel(files, model.name) }); }).catch(() => { if (on) setScan({ state: 'failed' }); });
@@ -149,7 +158,7 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
 
   const file = scan.state === 'ready' ? scan.file : undefined;
   const freed = (file ? gbText(bytesToModelSizeGB(file.bytes)) : null) ?? gbText(model.sizeGB);
-  const checking = (kind === 'normal' && scan.state === 'loading') || (kind !== 'inuse' && held.state === 'loading');
+  const checking = (kind !== 'missing' && scan.state === 'loading') || (kind !== 'inuse' && held.state === 'loading');
   const roles = held.state === 'ready' ? held.roles : [];
   // A folder-configured model is deleted file by file, so its saved settings are a separate choice; any other is deleted by name and the server removes both.
   const folderModel = model.canDelete === false || model.source === 'preset';
@@ -157,7 +166,8 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   // What Delete really does on the server (noevia-rs delete_model.rs and the engine's DELETE /models): a folder model's file goes through
   // the model manager's file delete, which needs the folder scan to name the file; a downloaded (cache) model's files go through the
   // engine; a folder model whose file the scan does not name cannot be deleted from here at all (the engine refuses non-cache models).
-  const how: DeleteHow = kind !== 'normal' ? 'other'
+  // The same holds for the system model and for one a service is letting go of: only a list entry whose file is missing is different.
+  const how: DeleteHow = kind === 'missing' ? 'other'
     : !folderModel ? 'cache'
     : scan.state === 'loading' ? 'checking'
     : scan.state === 'failed' ? 'unknown'
@@ -178,6 +188,7 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
         else throw e;
       }
       const cleared = out.rolesCleared?.length ? ` ${t.plural('engine.del.cleared', out.rolesCleared.length, { roles: formatList(out.rolesCleared.map(roleLabel)) })}` : '';
+      finished.current = true;
       onDone({ ok: true, text: `${asked === 'missing' ? t('engine.del2.removedListOnly', { name: model.name }) : t('engine.del.done', { name: model.name })}${out.settingsCleanupFailed ? ` ${t('engine.del.settingsFailed')}` : ''}${cleared}` });
     } catch (e) {
       const id = (e as { errorId?: string })?.errorId;
@@ -192,23 +203,23 @@ function DeleteModelDialog({ model, system, onClose, onDone }: { model: Installe
   const title = kind === 'missing' ? t('engine.del.removeTitle', { name: model.name }) : kind === 'inuse' && !releasing ? t('engine.del.inUseTitle', { name: model.name }) : sizeName;
   const what = file ? (file.projector ? t('engine.del.whatFileVision', { file: file.name }) : t('engine.del.whatFile', { file: file.name })) : t('engine.del2.whatDownloaded');
   const canConfirm = (kind !== 'inuse' || releasing) && how !== 'notFound' && how !== 'unknown';
+  // What happens to the file, in the same words for every confirm that deletes one.
+  const fileSentence = how === 'file' || how === 'cache' ? (freed ? t('engine.del2.normalFreed', { what, size: freed, name: model.name }) : t('engine.del2.normal', { what, name: model.name }))
+    : how === 'checking' ? t('engine.del2.checking') : how === 'notFound' ? t('engine.del2.notFound', { name: model.name }) : how === 'unknown' ? t('engine.del2.unknown') : '';
   return (
     <AlertDialog open onOpenChange={(o) => { if (!o && (!busy || waiting)) onClose(); }}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={(e) => { if (finished.current) { e.preventDefault(); focusResult(); } }}>
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
           <AlertDialogDescription>
             {kind === 'missing' && t('engine.del2.missing', { name: model.name })}
-            {kind === 'system' && t('engine.del.system')}
+            {kind === 'system' && `${t('engine.del3.systemWhy')} ${fileSentence}`}
             {kind === 'inuse' && !releasing && t('engine.del.inUse')}
-            {kind === 'inuse' && releasing && t('engine.del.releasing')}
-            {kind === 'normal' && (how === 'file' || how === 'cache') && (freed ? t('engine.del2.normalFreed', { what, size: freed, name: model.name }) : t('engine.del2.normal', { what, name: model.name }))}
-            {kind === 'normal' && how === 'checking' && t('engine.del2.checking')}
-            {kind === 'normal' && how === 'notFound' && t('engine.del2.notFound', { name: model.name })}
-            {kind === 'normal' && how === 'unknown' && t('engine.del2.unknown')}
+            {kind === 'inuse' && releasing && `${t('engine.del3.releasingWait')} ${fileSentence}`}
+            {kind === 'normal' && fileSentence}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {kind === 'normal' && file && folderPath && file.sections.length > 0 && (
+        {kind !== 'missing' && (kind !== 'inuse' || releasing) && file && folderPath && file.sections.length > 0 && (
           <label className="flex min-w-0 items-start gap-2 text-xs text-fg-muted">
             <input type="checkbox" className="mt-0.5 shrink-0" checked={removeSettings} disabled={busy} onChange={(e) => setRemoveSettings(e.target.checked)} />
             <span className="min-w-0 break-words">{t('engine.del.alsoSettings', { sections: file.sections.join(', ') })}</span>
@@ -250,11 +261,13 @@ export function CleanUpMissing({ models, onChanged, onNotice }: { models: Instal
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const finished = useRef(false);
   if (leftover.length === 0) return null;
   const run = async () => {
     setBusy(true); setError('');
     try {
       const r = await pruneMissing();
+      finished.current = true;
       setOpen(false);
       if (r.removed.length) {
         onNotice({ ok: true, text: `${t.plural('engine.nf.removed', r.removed.length)}${r.kept.length ? ` ${t.plural('engine.clean.kept', r.kept.length)}` : ''}` });
@@ -268,8 +281,8 @@ export function CleanUpMissing({ models, onChanged, onNotice }: { models: Instal
     <div className="flex min-w-0 flex-col gap-2">
       <Button size="sm" variant="ghost" className="self-start text-fg-muted" onClick={() => { setError(''); setOpen(true); }}>{t.plural('engine.nf.button', leftover.length)}</Button>
       {error && !open && <span role="alert" className="text-xs text-danger">{error}</span>}
-      <AlertDialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
-        <AlertDialogContent>
+      <AlertDialog open={open} onOpenChange={(o) => { if (!busy) { finished.current = false; setOpen(o); } }}>
+        <AlertDialogContent onCloseAutoFocus={(e) => { if (finished.current) { finished.current = false; e.preventDefault(); focusResult(); } }}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t.plural('engine.nf.title', leftover.length)}</AlertDialogTitle>
             <AlertDialogDescription className="break-words">{t('engine.nf.body')}</AlertDialogDescription>

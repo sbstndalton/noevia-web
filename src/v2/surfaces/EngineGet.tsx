@@ -22,12 +22,18 @@ type Look =
   | { state: 'idle' }
   | { state: 'loading'; repo: string }
   | { state: 'ready'; preview: RepoPreview; want: { file: string | null; quant: string | null } }
-  | { state: 'url'; url: string; filename: string }
+  | { state: 'url'; url: string; filename: string; host: string }
   | { state: 'failed'; text: string };
 
 const PASTE_ERROR: Record<Extract<PasteResult, { kind: 'error' }>['reason'], V2Key> = {
   empty: 'engine.get.errEmpty', notModel: 'engine.get.errNotModel', badRepo: 'engine.get.errBadRepo', notGguf: 'engine.get.errNotGguf', insecure: 'engine.get.errInsecure',
+  credentials: 'engine.get.errCredentials', badFile: 'engine.get.errBadFile',
 };
+const baseName = (p: string) => (p.split('/').pop() ?? p).toLowerCase();
+/** Whether a choice is the file or quant that was pasted. */
+const isWanted = (c: RepoChoice, want: { file: string | null; quant: string | null }) => (want.file
+  ? c.path.toLowerCase() === want.file.toLowerCase() || baseName(c.path) === baseName(want.file)
+  : !!want.quant && ((c.quant ?? '').toLowerCase() === want.quant.toLowerCase() || c.path.toLowerCase().includes(want.quant.toLowerCase())));
 const FIT: Record<string, { key: V2Key; variant: 'success' | 'warning' | 'destructive' }> = {
   fits: { key: 'engine.get.fits', variant: 'success' }, tight: { key: 'engine.get.tight', variant: 'warning' },
   oom: { key: 'engine.get.oom', variant: 'destructive' }, impossible: { key: 'engine.get.impossible', variant: 'destructive' },
@@ -50,7 +56,7 @@ export function GetModel({ onQueued }: { onQueued?: () => void }) {
     setDone(''); setStartError('');
     const r = parseModelPaste(raw);
     if (r.kind === 'error') { setLook({ state: 'failed', text: t(PASTE_ERROR[r.reason]) }); return; }
-    if (r.kind === 'url') { setLook({ state: 'url', url: r.url, filename: r.filename }); return; }
+    if (r.kind === 'url') { setLook({ state: 'url', url: r.url, filename: r.filename, host: r.host }); return; }
     setLook({ state: 'loading', repo: r.repo });
     try {
       const preview = await fetchRepoPreview(r.repo);
@@ -61,7 +67,10 @@ export function GetModel({ onQueued }: { onQueued?: () => void }) {
     } catch (e) {
       if (mine !== asked.current) return;
       const err = e as GetModelError;
-      setLook({ state: 'failed', text: err.code === 'repoUnavailable' || err.status === 404 ? t('engine.get.errNoRepo', { repo: r.repo })
+      // Only the newest lookup answers (the `mine` check above); which refusal it was decides the sentence.
+      setLook({ state: 'failed', text: err.code === 'rateLimited' ? t('engine.get.errRateLimited')
+        : err.code === 'hubUnreachable' ? t('engine.get.errHubDown')
+        : err.code === 'repoUnavailable' || err.status === 404 ? t('engine.get.errNoRepo', { repo: r.repo })
         : err.status === 401 || err.status === 403 ? t('engine.api.adminOnly') : plainError(e, t('engine.get.errLookup')) });
     }
   };
@@ -72,14 +81,17 @@ export function GetModel({ onQueued }: { onQueued?: () => void }) {
     const body = look.state === 'url' ? { url: look.url, filename: look.filename } : look.state === 'ready' && choice ? downloadBody(look.preview.repo, choice) : null;
     if (!body) return;
     const label = look.state === 'url' ? look.filename : choice!.path.split('/').pop() ?? choice!.path;
+    // A lookup started while this download was being queued is the person's next step: the answer must not wipe it.
+    const lookup = asked.current;
     setBusy(true); setStartError('');
     try {
       const queued = await startDownload(body);
       setDone(queued.length > 1 ? t('engine.get.queuedWith', { file: label, n: String(queued.length - 1) }) : t('engine.get.queued', { file: label }));
-      setLook({ state: 'idle' }); setText('');
+      if (lookup === asked.current) { setLook({ state: 'idle' }); setText(''); }
       onQueued?.();
     } catch (e) {
       const err = e as GetModelError;
+      if (lookup !== asked.current) return;
       setStartError(err.status === 409 ? t('engine.get.errBusy') : err.status === 401 || err.status === 403 ? t('engine.api.adminOnly') : plainError(e, t('engine.get.errStart')));
     } finally { setBusy(false); }
   };
@@ -111,6 +123,7 @@ export function GetModel({ onQueued }: { onQueued?: () => void }) {
         {look.state === 'url' && (
           <div className="flex flex-col gap-2 rounded-lg bg-field p-3">
             <p className="break-all text-sm text-fg">{t('engine.get.directFile', { file: look.filename })}</p>
+            <p className="break-all text-sm text-fg-muted">{t('engine.get.directFrom', { host: look.host })}</p>
             <p className="text-xs text-fg-subtle">{t('engine.get.directNote')}</p>
           </div>
         )}
@@ -119,7 +132,8 @@ export function GetModel({ onQueued }: { onQueued?: () => void }) {
           <div className="flex flex-col gap-2 rounded-lg bg-field p-3">
             <p className="break-all text-sm font-medium text-fg">{look.preview.repo}</p>
             {look.preview.gated && <p className="text-xs text-warning">{t('engine.get.gated')}</p>}
-            {(look.want.file || look.want.quant) && !look.preview.choices.some((c) => c.key === picked && (look.want.file ? c.path.toLowerCase().endsWith((look.want.file.split('/').pop() ?? '').toLowerCase()) : (c.quant ?? '').toLowerCase() === look.want.quant!.toLowerCase())) && (
+            {/* Follows what was pasted, not the file picked below: choosing another file does not make the pasted one appear or vanish. */}
+            {(look.want.file || look.want.quant) && !look.preview.choices.some((c) => isWanted(c, look.want)) && (
               <p className="text-xs text-warning">{t('engine.get.wantMissing', { want: look.want.file ?? look.want.quant ?? '' })}</p>
             )}
             <fieldset className="flex min-w-0 flex-col gap-1">
@@ -133,8 +147,11 @@ export function GetModel({ onQueued }: { onQueued?: () => void }) {
                       <span className="text-sm font-medium text-fg">{c.quant ?? t('engine.get.noQuant')}</span>
                       <span className="truncate font-mono text-xs text-fg-subtle" title={c.path}>{c.path}{c.shards ? ` · ${t('engine.get.parts', { n: String(c.shards) })}` : ''}</span>
                     </span>
-                    <span className="shrink-0 text-xs tabular-nums text-fg-muted">{formatSize(c.bytes)}</span>
-                    {fit && <Badge variant={fit.variant} className="hidden sm:inline-flex">{t(fit.key)}</Badge>}
+                    {/* Size and fit stay together on the right; on a phone the badge sits under the size instead of being hidden. */}
+                    <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                      <span className="text-xs tabular-nums text-fg-muted">{formatSize(c.bytes)}</span>
+                      {fit && <Badge variant={fit.variant}>{t(fit.key)}</Badge>}
+                    </span>
                   </label>
                 );
               })}
