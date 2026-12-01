@@ -79,13 +79,9 @@ test('the rule: only an exact false hides a row; absent and non-boolean flags hi
   assert.equal(m.isListableChatRow({ servable: false }), false);
   assert.equal(m.isListableChatRow({ chatCapable: true, servable: false }), false);
   assert.equal(m.isListableChatRow({ chatCapable: undefined, servable: undefined }), true);
-  // A non-chat job (embedding, reranking, the decision job) looks at `servable` only: not chat capable but servable stays offered.
-  assert.equal(m.isServableRow({ chatCapable: false, servable: true }), true, 'offered for a non-chat job');
+  // chatCapable:false with servable:true is not a chat row. (`servable` means chat-servable on the server, so a non-chat job list must NOT use it.)
   assert.equal(m.isListableChatRow({ chatCapable: false, servable: true }), false, 'not offered in a chat picker or for a chat role');
-  assert.equal(m.isServableRow({ chatCapable: false, servable: false }), false, 'servable:false hides it for a non-chat job too');
-  assert.equal(m.isServableRow({ chatCapable: true, servable: false }), false);
-  assert.equal(m.isServableRow({}), true, 'absent: nothing hidden');
-  assert.equal(m.isServableRow({ chatCapable: false }), true, 'chatCapable never applies to a non-chat job');
+  assert.equal(m.isServableRow, undefined, 'retired: servable means chat-servable and must not gate a non-chat job list');
 });
 
 test('reading the list keeps real booleans and treats anything else as absent', async () => {

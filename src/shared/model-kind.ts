@@ -14,12 +14,10 @@ export function isChatGenerationModel(name: string, labels: readonly string[] = 
   return !labels.some((l) => NON_CHAT_LABEL.test(l));
 }
 
-/** #228: whether a model may be offered for a job that is NOT a chat (embedding, reranking, the decision / system job): only `servable` applies, never
- *  `chatCapable` (a rerank or decision model is not chat capable and must stay offered for its own job). Only an exact `false` hides it. */
-export const isServableRow = (row: { servable?: boolean }): boolean => row.servable !== false;
-
 /** #228: whether the picker lists a row. The server's `chatCapable` / `servable` say a model cannot answer a chat or cannot be served; only an exact `false`
- *  hides it. A flag that is absent (an older server) is ignored, so nothing is hidden because of it. */
+ *  hides it. A flag that is absent (an older server) is ignored, so nothing is hidden because of it.
+ *  `servable` is the server's CHAT-servable answer (false for system/decision/sidecar models and ones served elsewhere): use this only for chat lists.
+ *  A non-chat job list (embedding, rerank, decision) uses `!failed && !missingFile` instead. */
 export const isListableChatRow = (row: { chatCapable?: boolean; servable?: boolean }): boolean => row.chatCapable !== false && row.servable !== false;
 
 /** #1895: the installed models a chat could answer with. The composer pill's label is picked from this list only, so an
