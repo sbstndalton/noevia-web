@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #769: the approval card names where a write's sensitive argument came from ("Contains text from
 // <source> in <field>"). The rendered card was classic-only and went with it; the pending-card state is shared with v2.
 const test = require('node:test');
@@ -9,7 +10,7 @@ const ts = require('typescript');
 
 const load = (file) => {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../..', 'src', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
   return exports;
 };
 

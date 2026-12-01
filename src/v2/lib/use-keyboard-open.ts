@@ -13,27 +13,3 @@ export function useKeyboardOpen(): boolean {
   }, []);
   return open;
 }
-
-// iOS Safari leaves a blank band under the page when the keyboard is open and the page is scrolled,
-// because the layout keeps the full-height viewport. Size the app root to the visual viewport (what is
-// actually visible above the keyboard) and follow its offset, so nothing extends under the keyboard.
-export function useVisualViewportFit(): void {
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const root = document.documentElement;
-    const apply = () => {
-      root.style.setProperty('--vv-height', `${vv.height}px`);
-      root.style.setProperty('--vv-offset-top', `${vv.offsetTop}px`);
-    };
-    apply();
-    vv.addEventListener('resize', apply);
-    vv.addEventListener('scroll', apply);
-    return () => {
-      vv.removeEventListener('resize', apply);
-      vv.removeEventListener('scroll', apply);
-      root.style.removeProperty('--vv-height');
-      root.style.removeProperty('--vv-offset-top');
-    };
-  }, []);
-}

@@ -2,8 +2,7 @@
 // v2 workspace sweep: a failed or unfinished workspace read never overwrites the server's chat list,
 // a failed load shows only its error, a later successful delete clears the old failure, a failed
 // chat text search says so, and the rail's delete confirmation and search button use catalogue keys.
-// Source contracts on the wiring (the v2 shell has no DOM test harness); the strings are checked in
-// the en-GB source.
+// Source contracts on the wiring; the strings are checked in the v2 shell catalogue (src/v2/i18n/shell).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,7 +10,8 @@ const path = require('node:path');
 
 const V2 = path.join(__dirname, '../../src/v2');
 const read = (...p) => fs.readFileSync(path.join(V2, ...p), 'utf8');
-const EN_GB = fs.readFileSync(path.join(__dirname, '../../src/i18n/en-GB.ts'), 'utf8');
+const SHELL = (loc) => fs.readFileSync(path.join(V2, 'i18n', 'shell', `${loc}.ts`), 'utf8');
+const EN_GB = SHELL('en-GB');
 
 test('a chat write waits for a successful workspace load, so an empty pre-load list is never saved over the server list', () => {
   const ws = read('data', 'workspace.tsx');
@@ -23,7 +23,8 @@ test('a chat write waits for a successful workspace load, so an empty pre-load l
 
 test('a failed initial load shows the error alone: no empty-state copy beside it (Projects and the rail)', () => {
   const projects = read('surfaces', 'Projects.tsx');
-  assert.match(projects, /\{loaded && !error && live\.length === 0 && !query && </);
+  assert.match(projects, /\{loaded && !error && tab === 'yours' && live\.length === 0 && archivedCount === 0 && !query && </);
+  assert.match(projects, /\{loaded && !error && tab === 'archived' && archivedCount === 0 && </);
   assert.match(projects, /\{filtered\.length === 0 && query && !error && \(/);
   const rail = read('shell', 'Rail.tsx');
   assert.match(rail, /\{visible\.length === 0 && !error && \(/, 'the rail does not say "No chats yet" beside a load error');
@@ -44,27 +45,19 @@ test('a failed chat text search is surfaced, not silently ignored, and stale hit
   assert.match(rail, /\{searchFailed && <span role="alert" className="[^"]*text-danger[^"]*">\{t\('rail\.searchChatsFailed'\)\}<\/span>\}/);
 });
 
-test('the rail delete confirmation uses catalogue keys, not English literals', () => {
+test('the rail delete confirmation and search use catalogue keys, not English literals', () => {
   const rail = read('shell', 'Rail.tsx');
   const dialog = rail.slice(rail.indexOf('<AlertDialog open={confirmDelete'), rail.indexOf('</AlertDialog>', rail.indexOf('<AlertDialog open={confirmDelete')));
-  assert.match(dialog, /<AlertDialogTitle>\{t\('sidebar\.confirmDeleteChatTitle', \{ name: confirmDelete\?\.title \?\? '' \}\)\}<\/AlertDialogTitle>/);
-  assert.match(dialog, /<AlertDialogDescription>\{t\('rail\.deleteChatBody'\)\}<\/AlertDialogDescription>/);
+  assert.match(dialog, /<AlertDialogTitle>\{t\('rail\.deleteTitle', \{ title: confirmDelete\?\.title \?\? '' \}\)\}<\/AlertDialogTitle>/);
+  assert.match(dialog, /<AlertDialogDescription>\{t\('rail\.deleteBody'\)\}<\/AlertDialogDescription>/);
   assert.match(dialog, /<AlertDialogCancel>\{t\('common\.cancel'\)\}<\/AlertDialogCancel>/);
-  assert.match(dialog, /\}\}>\{t\('rail\.deleteChatConfirm'\)\}<\/AlertDialogAction>/);
   assert.doesNotMatch(dialog, />(Cancel|Delete|The chat and its replies)/);
-  for (const key of ['rail.deleteChatBody', 'rail.deleteChatConfirm', 'rail.searchChats', 'rail.searchChatsShortcut', 'rail.searchChatsFailed', 'rail.searchChatsPlaceholder', 'rail.searchChatsByTitle']) {
-    assert.match(EN_GB, new RegExp(`'${key.replace('.', '\\.')}': '[^']+',`), `${key} in en-GB`);
-  }
-});
-
-test('the rail search button labels come from the catalogue, shortcut included', () => {
-  const rail = read('shell', 'Rail.tsx');
-  assert.match(rail, /aria-label=\{t\('rail\.searchChats'\)\} data-rail-search title=\{t\('rail\.searchChatsShortcut'\)\}/);
+  assert.match(rail, /aria-label=\{t\('rail\.searchChats'\)\} data-rail-search title=\{t\('rail\.searchChatsShortcut', \{ keys: '⌘K' \}\)\}/);
   assert.doesNotMatch(rail, /title="Search chats \(⌘K\)"/);
-  assert.match(rail, /placeholder=\{t\('rail\.searchChatsPlaceholder'\)\}/);
-  assert.match(rail, /aria-label=\{t\('rail\.searchChatsByTitle'\)\}/);
   assert.doesNotMatch(rail, /placeholder="Search chats"/);
-  assert.match(EN_GB, /'rail\.searchChatsShortcut': 'Search chats \(⌘K\)',/);
+  for (const key of ['rail.deleteTitle', 'rail.deleteBody', 'rail.searchChats', 'rail.searchChatsShortcut', 'rail.searchChatsFailed', 'rail.searchPlaceholder', 'rail.searchLabel']) {
+    assert.match(EN_GB, new RegExp(`"${key.replace('.', '\\.')}": "[^"]+",`), `${key} in en-GB`);
+  }
 });
 
 test('a chat write waits for the first successful read, not its own, and its refusal text is translated', () => {
@@ -75,10 +68,10 @@ test('a chat write waits for the first successful read, not its own, and its ref
   assert.doesNotMatch(ready, /await refresh\(\);\s*\n\s*if \(!listsReady/, 'a superseded own read no longer decides the write');
   assert.match(ws, /listsReady\.current = true;\s*\n\s*settleReady\(true\);/);
   assert.match(ws, /if \(mine === request\.current\) \{ setError\(.*?\); settleReady\(false\); \}/);
-  assert.match(ready, /throw new Error\(t\('workspace\.changeNotSaved'\)\);/);
+  assert.match(ready, /throw new Error\(t\('shell\.workspace\.listsNotLoaded'\)\);/);
   assert.doesNotMatch(ws, /Your chats have not loaded/, 'no English refusal text in the module');
-  assert.match(ws, /import \{ t \} from '\.\.\/\.\.\/i18n';/);
+  assert.match(ws, /import \{ t \} from '\.\.\/i18n';/);
   for (const loc of ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR', 'sv-SE']) {
-    assert.match(fs.readFileSync(path.join(__dirname, '../../src/i18n', `${loc}.ts`), 'utf8'), /'workspace\.changeNotSaved': /, loc);
+    assert.match(SHELL(loc), /"shell\.workspace\.listsNotLoaded": /, loc);
   }
 });

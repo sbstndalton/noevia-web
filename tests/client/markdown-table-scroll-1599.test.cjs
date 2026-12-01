@@ -33,7 +33,7 @@ async function withSsr(run) {
 
 test('#1599 tableEdges says which side of a wide table still has columns to scroll to', async () => {
   await withSsr(async (server) => {
-    const { tableEdges } = await server.ssrLoadModule('/src/components/DiaryModal.tsx');
+    const { tableEdges } = await server.ssrLoadModule('/src/shared/markdown-preview.tsx');
     assert.equal(tableEdges(0, 742, 816), 'end', 'at the start: more to the right only');
     assert.equal(tableEdges(30, 742, 816), 'start end', 'in the middle: both edges');
     assert.equal(tableEdges(74, 742, 816), 'start', 'scrolled to the end: more to the left only');
@@ -46,7 +46,7 @@ test('#1599 a wide table sits in a frame around its scroll box; the box is not f
   await withSsr(async (server) => {
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
-    const { MarkdownPreview } = await server.ssrLoadModule('/src/components/DiaryModal.tsx');
+    const { MarkdownPreview } = await server.ssrLoadModule('/src/shared/markdown-preview.tsx');
     const html = renderToStaticMarkup(React.createElement(MarkdownPreview, {
       autolink: true,
       text: ['| Protocol | Multiplexing | Header compression | Connection reuse |', '| --- | --- | --- | --- |', '| HTTP/2 | Binary frames, interleaved streams | HPACK | One TCP connection |'].join('\n'),
@@ -54,7 +54,7 @@ test('#1599 a wide table sits in a frame around its scroll box; the box is not f
     assert.match(html, /<div class="md-table-frame"><div class="md-table-wrap"><table class="md-table">/, 'the scroll box sits in the frame that carries the focus ring');
     // Server render has not measured the box yet, so no tabindex and no region role; the component adds both on overflow.
     assert.doesNotMatch(html, /tabindex=/);
-    const source = fs.readFileSync(path.join(ROOT, 'src/components/DiaryModal.tsx'), 'utf8');
+    const source = fs.readFileSync(path.join(ROOT, 'src/shared/markdown-preview.tsx'), 'utf8');
     assert.match(source, /tabIndex=\{more \? 0 : undefined\}/, 'focusable only while there are columns to scroll to');
     assert.match(source, /role=\{more \? 'region' : undefined\}/);
     assert.match(source, /aria-label=\{more \? t\('diary\.markdown\.tableScroll'\) : undefined\}/, 'the scroll region has a name');

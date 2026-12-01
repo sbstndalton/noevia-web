@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #619: the Diary calendar's month heading and day labels follow the interface locale (Intl), and
 // its week starts where that locale's does. Synthetic dates only; no Diary content is read.
 const test = require('node:test');
@@ -8,7 +9,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 function load(name, extra = {}) {
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src', name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const code = ts.transpileModule(fs.readFileSync(srcPath(name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
   vm.runInNewContext(code, { exports, Intl, Date, ...extra });
   return exports;

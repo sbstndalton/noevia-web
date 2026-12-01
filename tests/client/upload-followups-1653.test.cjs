@@ -13,7 +13,7 @@ const { catalogue, LOCALES } = require('./i18n-catalogue.cjs');
 const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const load = (file) => { const exports = {}; vm.runInNewContext(ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require }); return exports; };
-const { uploadUnderFreeName, storageFolderKeepsOldName, FREE_NAME_ATTEMPTS } = load('src/project-files.ts');
+const { uploadUnderFreeName, storageFolderKeepsOldName, FREE_NAME_ATTEMPTS } = load('src/shared/project-files.ts');
 
 test('#1653 a name the server keeps refusing is given up after 10 attempts, not 50, so the body is not resent 50 times', async () => {
   assert.equal(FREE_NAME_ATTEMPTS, 10);
@@ -29,7 +29,7 @@ test('#1653 the give-up error is translated in every interface locale', () => {
     assert.ok(typeof text === 'string' && text.trim(), `${locale} has upload.noFreeName`);
     assert.doesNotMatch(text, /\{\w+\}/, `${locale} has no placeholder to fill`);
   }
-  assert.match(read('src/source-status.ts'), /noFreeName: \{ key: 'upload\.noFreeName'/);
+  assert.match(read('src/shared/source-status.ts'), /noFreeName: \{ key: 'upload\.noFreeName'/);
 });
 
 async function withServer(fn) {

@@ -4,7 +4,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
 const read = (file) => fs.readFileSync(path.join(__dirname, '../..', file), 'utf8');
 const load = (file) => { const exports = {}; vm.runInNewContext(ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require }); return exports; };
-const { startDraft, frameChips, frameDraftReducer, acceptedFrame, acceptPlan, parseTags, cleanTag, MAX_FRAME_TAGS, chatDestinationIds, chatDestinations } = load('src/chat-frame.ts');
+const { startDraft, frameChips, frameDraftReducer, acceptedFrame, acceptPlan, parseTags, cleanTag, MAX_FRAME_TAGS, chatDestinationIds, chatDestinations } = load('src/shared/chat-frame.ts');
 
 const projects = [{ id: 'p-trip', name: 'Synthetic trip' }, { id: 'p-work', name: 'Synthetic work' }];
 const suggestion = { projectId: 'p-trip', kind: 'search', tags: ['flights', '#budget'], links: ['c1', 'c2'], confirmed: false, source: 'suggested' };

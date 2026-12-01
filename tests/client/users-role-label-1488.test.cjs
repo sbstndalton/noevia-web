@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1488: Settings > Users shows the raw English role keys ("admin", "member") in the translated
 // locales. The row now words the role with the same catalogue keys the Account page uses
 // (profile.admin / profile.member), so the two pages agree in every locale. The list is effect-gated
@@ -11,7 +12,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 const SRC = path.join(__dirname, '../../src');
-const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+const read = (rel) => fs.readFileSync(srcPath(rel), 'utf8');
 
 function loadCatalogue(file) {
   const code = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;

@@ -55,12 +55,14 @@ export type Appearance = {
   fontMono: (typeof MONO_FONTS)[number]['id'];
   ambient: (typeof AMBIENTS)[number]['id'];
   radius: (typeof RADII)[number]['id'];
+  /** Forces the reduced-motion look; off follows the system setting (tokens.css `[data-motion="reduce"]`). */
+  reduceMotion: boolean;
   /** Dark mode only: the page background is pure black (OLED) and surfaces step up from it (tokens.css `[data-oled]`). */
   trueBlack: boolean;
 };
 
 export const DEFAULT_APPEARANCE: Appearance = {
-  preset: 'burgundy', custom: null, fontUi: 'inter', fontDisplay: 'fraunces', fontMono: 'jetbrains', ambient: 'subtle', radius: 'default', trueBlack: false,
+  preset: 'burgundy', custom: null, fontUi: 'inter', fontDisplay: 'fraunces', fontMono: 'jetbrains', ambient: 'subtle', radius: 'default', reduceMotion: false, trueBlack: false,
 };
 
 // ---- colour maths (WCAG 2.x), for the contrast badge and the custom light/dark decision ----
@@ -102,19 +104,18 @@ export function mix(a: string, b: string, weightA: number): string {
   return toHex([0, 1, 2].map((i) => x[i] * weightA + y[i] * (1 - weightA)) as [number, number, number]);
 }
 
-/** `key` is the en-GB translation key for `label` (the English stays as the fallback text). */
-export type ContrastIssue = { label: string; key: string; ratio: number; floor: number };
+export type ContrastIssue = { label: string; ratio: number; floor: number };
 
 /** Readability problems with a custom palette (floors from OPUS-DESIGN-SPEC §2). */
 export function contrastIssues(c: CustomColors): ContrastIssue[] {
-  const checks: [string, string, string, string, number][] = [
-    ['Text on background', 'settings.theme.contrast.textOnBackground', c.text, c.bg, 7],
-    ['Text on surface', 'settings.theme.contrast.textOnSurface', c.text, c.surface, 4.5],
-    ['Muted text', 'settings.theme.contrast.mutedText', mix(c.text, c.bg, 0.78), c.bg, 4.5],
-    ['Subtle text', 'settings.theme.contrast.subtleText', mix(c.text, c.bg, 0.64), c.bg, 4.5],
-    ['Accent on background', 'settings.theme.contrast.accentOnBackground', c.accent, c.bg, 3],
+  const checks: [string, string, string, number][] = [
+    ['Text on background', c.text, c.bg, 7],
+    ['Text on surface', c.text, c.surface, 4.5],
+    ['Muted text', mix(c.text, c.bg, 0.78), c.bg, 4.5],
+    ['Subtle text', mix(c.text, c.bg, 0.64), c.bg, 4.5],
+    ['Accent on background', c.accent, c.bg, 3],
   ];
-  return checks.map(([label, key, fg, bg, floor]) => ({ label, key, ratio: contrast(fg, bg), floor })).filter((i) => i.ratio < i.floor);
+  return checks.map(([label, fg, bg, floor]) => ({ label, ratio: contrast(fg, bg), floor })).filter((i) => i.ratio < i.floor);
 }
 
 /** The preset's palette as it resolves now, read from tokens.css through a probe element. */
@@ -172,11 +173,15 @@ export function useTheme(): {
       ds.fontMono = appearance.fontMono;
       ds.ambient = appearance.ambient;
       ds.radius = appearance.radius;
+      if (appearance.reduceMotion) ds.motion = 'reduce'; else delete ds.motion;
+      // The browser's own chrome (address bar, an installed app's title bar) follows the page background, not only the device setting.
+      const chrome = normalizeColor(getComputedStyle(root).getPropertyValue('--bg'));
+      if (chrome) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', chrome));
     };
     apply();
     mql.addEventListener('change', apply);
     return () => mql.removeEventListener('change', apply);
-  }, [theme, custom, appearance.preset, appearance.fontUi, appearance.fontDisplay, appearance.fontMono, appearance.ambient, appearance.radius, appearance.trueBlack]);
+  }, [theme, custom, appearance.preset, appearance.fontUi, appearance.fontDisplay, appearance.fontMono, appearance.ambient, appearance.radius, appearance.reduceMotion, appearance.trueBlack]);
 
   return { theme, setTheme, appearance, setAppearance, mode };
 }

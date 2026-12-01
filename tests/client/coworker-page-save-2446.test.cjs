@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #2446 slice 4b: a coworker's `space_page_save`. The card for it shows the title, the destination and the whole draft with
 // "Approve & save" and "Decline" (no "Allow for this chat"); a finished save renders a chip that opens the page. Synthetic data only.
 const test = require('node:test');
@@ -9,7 +10,7 @@ const ts = require('typescript');
 
 const load = (file) => {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../..', 'src', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
   return exports;
 };
 
@@ -41,7 +42,7 @@ test('the pending call keeps `once` only when the server sent exactly true', () 
 });
 
 test('every shipped locale words the card', () => {
-  const dir = path.join(__dirname, '../../src/i18n/coworkers');
+  const dir = path.join(__dirname, '../../src/shared/i18n/coworkers');
   const keys = ['pageSave.titleLabel', 'pageSave.draftLabel', 'pageSave.ask', 'pageSave.notGranted', 'pageSave.approve', 'pageSave.decline', 'pageSave.group', 'pageSave.checking', 'pageSave.unverified', 'pageSave.askTwin'];
   for (const file of fs.readdirSync(dir).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f) && f !== 'en-US.ts')) {
     const text = fs.readFileSync(path.join(dir, file), 'utf8');

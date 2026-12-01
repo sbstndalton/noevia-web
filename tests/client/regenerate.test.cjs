@@ -17,7 +17,7 @@ function loadPure(relPath) {
   return exports;
 }
 
-const { planRegenerate, resendOutcome } = loadPure('../src/regenerate.ts');
+const { planRegenerate, resendOutcome } = loadPure('../src/shared/regenerate.ts');
 
 const user = (id, content) => ({ id, role: 'user', content });
 // A "loaded" assistant reply carrying the metadata a real turn accumulates: routing decision,

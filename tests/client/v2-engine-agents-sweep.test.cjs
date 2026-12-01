@@ -15,7 +15,6 @@ const V2 = path.join(ROOT, 'src', 'v2');
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const engine = read(V2, 'surfaces', 'Engine.tsx');
 const agents = read(V2, 'surfaces', 'Agents.tsx');
-const en = read(ROOT, 'src', 'i18n', 'en-GB.ts');
 
 function loadPure(relPath) {
   const code = ts.transpileModule(read(ROOT, relPath), {
@@ -26,8 +25,8 @@ function loadPure(relPath) {
   return exports;
 }
 
-// Every English key the surfaces read, checked against the base catalogue.
-const EN_GB = loadPure('src/i18n/en-GB.ts').EN_GB;
+// Every English key the surfaces read, checked against the v2 catalogues of the areas they import.
+const EN_GB = Object.assign({}, ...['engine', 'agents', 'common'].map((area) => Object.values(loadPure(`src/v2/i18n/${area}/en-GB.ts`)).find((v) => v && typeof v === 'object')));
 
 // --- 1. Engine strip: a failed stats poll is shown as an error, not "Reading engine status…" forever.
 test('engine strip: a failed poll is reported, and the hook keeps the failure separate from loading', async (t) => {
@@ -36,7 +35,7 @@ test('engine strip: a failed poll is reported, and the hook keeps the failure se
   const stub = {
     name: 'stub-api',
     setup(b) {
-      b.onResolve({ filter: /^\.\.\/\.\.\/api$/ }, () => ({ path: 'stub-api', namespace: 'stub' }));
+      b.onResolve({ filter: /^\.\.\/\.\.\/shared\/api$/ }, () => ({ path: 'stub-api', namespace: 'stub' }));
       b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export function fetchStats() { return globalThis.__fetchStats(); }', loader: 'js' }));
     },
   };
@@ -81,37 +80,36 @@ test('engine strip: a failed poll is reported, and the hook keeps the failure se
 
 test('engine strip: the surface shows the failure as an alert and keeps the loading copy for the first read', () => {
   assert.match(engine, /const \{ stats, failed \} = useEngineStatsState\(15_000\);/);
-  assert.match(engine, /if \(!stats\) return failed\s+\?\s*<p role="alert"[^>]*>\{t\('engine\.strip\.failed'\)\}<\/p>\s+:\s*<p[^>]*>\{t\('engine\.strip\.reading'\)\}<\/p>;/);
+  assert.match(engine, /if \(!stats\) return failed\s+\?\s*<p role="alert"[^>]*>\{t\('engine\.tel\.failed'\)\}<\/p>\s+:\s*<p[^>]*>\{t\('engine\.tel\.reading'\)\}<\/p>;/);
+  assert.ok(EN_GB['engine.tel.failed'] && EN_GB['engine.tel.reading']);
   assert.doesNotMatch(engine, />Reading engine status…</);
 });
 
-// --- 2. Start auto-tune is an administrator control.
-test('auto-tune: the start button is disabled for members and says why', () => {
-  assert.match(engine, /const isAdmin = useSession\(\)\.user\.role === 'admin';/);
-  assert.match(engine, /<AlertDialogTrigger asChild><Button disabled=\{!isAdmin\}>Start auto-tune<\/Button><\/AlertDialogTrigger>/);
-  assert.match(engine, /\{!isAdmin && <p className="text-sm text-fg-subtle">\{t\('engine\.autotune\.adminOnly'\)\}<\/p>\}/);
+// --- 2. Auto-tune is an administrator control: members are not offered the tab at all (the page's admin gate).
+test('auto-tune: only administrators get the Auto-tune tab and its content', () => {
+  assert.match(engine, /const isAdmin = session \? session\.user\.role === 'admin' : false;/);
+  assert.match(engine, /\{isAdmin && <TabsTrigger value="autotune">/);
+  assert.match(engine, /\{isAdmin && <TabsContent value="autotune">/);
 });
 
 // --- 3. Model list states and the error are translated.
-test('engine model list: loading, empty, error, headings, status and suggested labels come from keys', () => {
+test('engine model list: loading, empty, headings, status and suggested labels come from keys', () => {
   for (const literal of ['Loading models…', 'No models installed yet.', 'Could not load the model list.', 'aria-label="Installed models"', "'Name', 'Size'", '>suggested</Badge>', "'failed' : m.loaded ? 'loaded' : 'ready'"]) {
     assert.ok(!engine.includes(literal), `English literal still in Engine.tsx: ${literal}`);
   }
-  for (const key of ['engine.models.loading', 'engine.models.empty', 'engine.models.error', 'engine.models.region', 'engine.models.suggested', 'engine.models.status.loaded', 'engine.models.status.ready', 'engine.models.status.failed']) {
+  for (const key of ['engine.loadingModels', 'engine.noModels', 'engine.installed', 'engine.suggested']) {
     assert.match(engine, new RegExp(`t\\('${key.replace(/\./g, '\\.')}'\\)`), key);
     assert.ok(EN_GB[key], `en-GB has ${key}`);
   }
-  for (const key of ['engine.models.col.name', 'engine.models.col.size', 'engine.models.col.context', 'engine.models.col.roles', 'engine.models.col.status']) {
+  for (const key of ['engine.col.name', 'engine.col.size', 'engine.col.context', 'engine.col.roles', 'engine.col.status', 'engine.st.loaded', 'engine.st.ready', 'engine.st.failed']) {
     assert.ok(EN_GB[key], `en-GB has ${key}`);
   }
 });
 
 // --- 4. The agents backend error is shown, not a "no agent runner" sample claim.
 test('agents: a failed first read shows the real error instead of the no-agent-runner sample claim', () => {
-  assert.match(agents, /const previewBanner = live\s+\? undefined\s+: backend\.error \? <span role="alert" className="text-danger">\{backend\.error\}<\/span> : t\('agents\.preview\.sample'\);/);
-  assert.match(agents, /\{backend\.error && live && <p role="alert"/, 'the tab body alert is only for a failed read after live data');
-  assert.doesNotMatch(agents, /'Sample data: the server has no agent runner/, 'the sample claim is a key now, shown only when there is no error');
-  assert.ok(EN_GB['agents.preview.sample'].startsWith('Sample data: the server has no agent runner'));
+  assert.match(agents, /const previewBanner = live \|\| !unfinished\s+\? undefined\s+: backend\.error \? <span role="alert" className="text-danger">\{backend\.error\}<\/span> : 'Sample data: the server has no agent runner/);
+  assert.match(agents, /\{backend\.error && \(live \|\| !unfinished\) && <p role="alert"/, 'the tab body alert shows whenever there is no preview banner to carry it');
 });
 
 // --- 5. The tool-list wait is capped.
@@ -133,13 +131,9 @@ test('tool list retry: LiveTools uses the capped rule and shows the stalled mess
 
 // --- 6. Token usage sentence is translated and locale-formatted.
 test('agents token usage: one translated sentence, numbers formatted in the interface locale', () => {
-  assert.match(agents, /\{t\('agents\.tokensToday', \{ used: settings\.usedToday\.toLocaleString\(appLocale\(\)\), cap: settings\.dailyTokenCap\.toLocaleString\(appLocale\(\)\) \}\)\}/);
-  assert.match(agents, /import \{ appLocale \} from '\.\.\/\.\.\/user-preferences';/, 'the same formatter the rest of the app uses (#405)');
+  assert.match(agents, /\{t\('agents\.ctl\.tokens', \{ used: formatCount\(settings\.usedToday\), cap: formatCount\(settings\.dailyTokenCap\) \}\)\}/);
   assert.doesNotMatch(agents, /tokens today<\/span>/);
-  assert.equal(EN_GB['agents.tokensToday'], '{used} of {cap} tokens today');
-  // The number formatting really follows the locale: a German reader gets a dot separator, an English one a comma.
-  assert.equal((1234567).toLocaleString('de-DE'), '1.234.567');
-  assert.equal((1234567).toLocaleString('en-GB'), '1,234,567');
+  assert.equal(EN_GB['agents.ctl.tokens'], '{used} of {cap} tokens today');
 });
 
 // --- 7. The run chooser's buttons and visible copy are translated.

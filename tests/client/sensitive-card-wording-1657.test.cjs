@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #1657: since noevia-core#88 (#1646), "Send to cloud" on the sensitive card also lets that one reply use
 // private-data tools (project files, Drive, Nextcloud) on the cloud model. The card now says so in one plain
 // sentence under the question. The two buttons keep their behaviour and wording.
@@ -8,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
-const read = (rel) => fs.readFileSync(path.join(ROOT, 'src', rel), 'utf8');
+const read = (rel) => fs.readFileSync(srcPath(rel), 'utf8');
 const SENTENCE = 'Sending to the cloud also lets this reply read your project files and connected storage.';
 const FLAGS = ['diary', 'secret', 'iban', 'card', 'health', 'router', 'unavailable'];
 
@@ -49,7 +50,7 @@ test('#1657 every locale with the pending card also has a translated detail sent
   };
   const english = textFor('en-GB', 'chat.routing.pendingDetail');
   assert.equal(english, SENTENCE, 'the English sentence matches the card');
-  const locales = fs.readdirSync(path.join(ROOT, 'src/i18n')).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f)).map((f) => f.replace(/\.ts$/, ''));
+  const locales = fs.readdirSync(path.join(ROOT, 'src/shared/i18n')).filter((f) => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(f)).map((f) => f.replace(/\.ts$/, ''));
   let checked = 0;
   for (const locale of locales) {
     if (!textFor(locale, 'chat.routing.pending')) continue;

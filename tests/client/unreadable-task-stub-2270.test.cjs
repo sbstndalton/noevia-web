@@ -21,8 +21,8 @@ async function render(language) {
   global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   global.navigator = { language, languages: [language] };
   try {
-    const core = await server.ssrLoadModule('/src/i18n/core.ts');
-    core.registerCatalogue('de-DE', (await server.ssrLoadModule('/src/i18n/de-DE.ts')).DE_DE);
+    const core = await server.ssrLoadModule('/src/shared/i18n/core.ts');
+    core.registerCatalogue('de-DE', (await server.ssrLoadModule('/src/shared/i18n/de-DE.ts')).DE_DE);
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
     const { TaskCard } = await server.ssrLoadModule('/src/components/code/CodePanel.tsx');
@@ -42,8 +42,8 @@ async function render(language) {
 
 test('every catalogue carries the two labels', () => {
   const fs = require('node:fs');
-  for (const f of fs.readdirSync(path.join(__dirname, '../../src/i18n')).filter(n => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(n) && n !== 'en-US.ts')) {
-    const src = fs.readFileSync(path.join(__dirname, '../../src/i18n', f), 'utf8');
+  for (const f of fs.readdirSync(path.join(__dirname, '../../src/shared/i18n')).filter(n => /^[a-z]{2}-[A-Z]{2}\.ts$/.test(n) && n !== 'en-US.ts')) {
+    const src = fs.readFileSync(path.join(__dirname, '../../src/shared/i18n', f), 'utf8');
     assert.match(src, /'code\.status\.unreadable':/, f);
     assert.match(src, /'code\.task\.unreadable':/, f);
   }

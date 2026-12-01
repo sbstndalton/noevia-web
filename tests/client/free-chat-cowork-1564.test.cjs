@@ -51,12 +51,12 @@ test('every catalogue carries the free-chat hint and button, translated outside 
   const { createServer } = require('./vite-ssr-server.cjs');
   const server = await createServer({ configFile: false, root: path.resolve(__dirname, '../..'), server: { middlewareMode: true }, appType: 'custom' });
   try {
-    const en = (await server.ssrLoadModule('/src/i18n/en-GB.ts')).EN_GB;
+    const en = (await server.ssrLoadModule('/src/shared/i18n/en-GB.ts')).EN_GB;
     assert.equal(en['mode.runsInProject'], 'Task runs inside a project.');
     assert.equal(en['mode.openProjects'], 'Open Projects');
     const FILES = { 'de-DE': 'DE_DE', 'es-ES': 'ES_ES', 'fr-FR': 'FR_FR', 'it-IT': 'IT_IT', 'nb-NO': 'NB_NO', 'nl-NL': 'NL_NL', 'pt-BR': 'PT_BR', 'sv-SE': 'SV_SE' };
     for (const [locale, name] of Object.entries(FILES)) {
-      const cat = (await server.ssrLoadModule(`/src/i18n/${locale}.ts`))[name];
+      const cat = (await server.ssrLoadModule(`/src/shared/i18n/${locale}.ts`))[name];
       for (const key of ['mode.runsInProject', 'mode.openProjects']) {
         assert.ok(cat[key] && cat[key].trim(), `${locale} ${key}`);
         assert.notEqual(cat[key], en[key], `${locale} ${key} is translated`);
@@ -73,7 +73,7 @@ test('#1595 every catalogue words the hint about Task, in that language\'s own n
   try {
     const FILES = { 'en-GB': 'EN_GB', 'de-DE': 'DE_DE', 'es-ES': 'ES_ES', 'fr-FR': 'FR_FR', 'it-IT': 'IT_IT', 'nb-NO': 'NB_NO', 'nl-NL': 'NL_NL', 'pt-BR': 'PT_BR', 'sv-SE': 'SV_SE' };
     for (const [locale, name] of Object.entries(FILES)) {
-      const cat = (await server.ssrLoadModule(`/src/i18n/${locale}.ts`))[name];
+      const cat = (await server.ssrLoadModule(`/src/shared/i18n/${locale}.ts`))[name];
       assert.ok(cat['mode.runsInProject'].toLowerCase().includes(cat['projects.modeCowork'].toLowerCase()), `${locale}: "${cat['mode.runsInProject']}" names "${cat['projects.modeCowork']}"`);
     }
   } finally {

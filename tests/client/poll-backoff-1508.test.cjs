@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 const src = (rel) => fs.readFileSync(path.join(__dirname, '../..', rel), 'utf8');
-const code = ts.transpileModule(src('src/diary-storage-poll.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const code = ts.transpileModule(src('src/shared/diary-storage-poll.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const mod = { exports: {} };
 vm.runInNewContext(code, { exports: mod.exports, require: () => ({}) });
 const { storagePollDelayMs } = mod.exports;

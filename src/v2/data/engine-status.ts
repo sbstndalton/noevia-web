@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fetchStats } from '../../api';
-import type { LiveStats } from '../../types';
+import { fetchStats } from '../../shared/api';
+import type { LiveStats } from '../../shared/types';
 
 export interface EngineStatsState {
   /** The latest reading, or null until the first answer and after a failed poll. */

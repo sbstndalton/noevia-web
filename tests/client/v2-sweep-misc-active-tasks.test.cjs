@@ -48,5 +48,6 @@ test('the active-tasks provider checks the gate before every state write in refr
   assert.match(tsx, /const current = gate\.begin\(\);/);
   assert.match(tsx, /if \(!current\(\)\) return;\n\s*if \(r\.status === 403\)/);
   assert.match(tsx, /if \(!current\(\)\) return;\n\s*setTasks\(parsed\.tasks\);/);
-  assert.match(tsx, /if \(!current\(\)\) return;\n\s*setError\(e instanceof Error/);
+  // The failure is a fixed translated sentence (the server's or the network's words are not shown), written only for the newest request.
+  assert.match(tsx, /if \(!current\(\)\) return;\n(\s*\/\/[^\n]*\n)?\s*setError\(t\('shell\.activeTaskStatusFailed'\)\)/);
 });

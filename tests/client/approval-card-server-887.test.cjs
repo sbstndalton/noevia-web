@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #887: the approval card says which MCP server a write goes to ("via <server>") from the tool_pending
 // event's `server`; all three actions and the full arguments are unchanged, and nothing shows without it.
 const test = require('node:test');
@@ -9,7 +10,7 @@ const ts = require('typescript');
 
 const load = (file) => {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../..', 'src', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(srcPath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: () => ({}) });
   return exports;
 };
 

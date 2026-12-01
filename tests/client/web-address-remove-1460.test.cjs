@@ -1,3 +1,4 @@
+const srcPath = require('./src-path.cjs');
 // #1460 (web half): Settings → Web address lists each earlier address with its own Remove control. Removing
 // one asks first (the confirm says passkeys made at that address stop working there), then calls the core
 // endpoint core implements (draft b21, server/routes/web-address.cjs): POST /api/admin/web-address/remove with { origin }, answered
@@ -9,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '../../src');
-const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
+const read = (f) => fs.readFileSync(srcPath(f), 'utf8');
 
 test('every settings catalogue carries the six remove strings', () => {
   for (const file of ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'it-IT', 'nb-NO', 'nl-NL', 'pt-BR']) {

@@ -1,4 +1,5 @@
 'use strict';
+const srcPath = require('./src-path.cjs');
 // #791: unsent drafts (keyed by chat id only) and the last place (which names a chat) are this
 // account's. Sign-out removes them; a sign-in by anyone else drops them before the app renders.
 const test = require('node:test');
@@ -17,11 +18,13 @@ function fakeLocalStorage() {
   };
 }
 
-const src = (name) => path.join(__dirname, '../../src', name);
+const src = (name) => srcPath(name);
+const { safeStorageModule } = require('./src-path.cjs');
 function load(name, requireMap, extra = {}) {
   const exports_ = {};
   const code = ts.transpileModule(fs.readFileSync(src(name), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { exports: exports_, require: (id) => requireMap[id], localStorage: global.localStorage, JSON, Date, Object, ...extra });
+  const globals = { localStorage: global.localStorage, ...extra };
+  vm.runInNewContext(code, { exports: exports_, require: (id) => (id === './safe-storage' ? safeStorageModule(globals) : requireMap[id]), ...globals, JSON, Date, Object });
   return exports_;
 }
 // #905: sign-in and sign-out also claim and clear the cached account preferences.
