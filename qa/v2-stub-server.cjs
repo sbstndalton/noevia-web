@@ -732,6 +732,20 @@ http.createServer(async (req, res) => {
       services: [{ id: 'chatFast', mode: 'chat', machine: 'local' }, { id: 'chatSmart', mode: 'chat', machine: 'local' }, { id: 'vision', mode: 'chat', machine: 'local' }, { id: 'embedding', mode: 'reindex', machine: 'qa-m1', model: 'Synthetic-Embed' }, { id: 'reranker', mode: 'runtime', machine: 'local' }],
       health: { services: {}, machines: { local: 'up', 'qa-m1': 'up' } } });
   }
+  // Engine page, Auto-tune and Usage tabs (synthetic). Shapes follow parseAutotune (src/v2/data/autotune-parse.ts) and parseUsage (src/shared/settings-data.ts).
+  if (p === '/api/models/autotune' && req.method === 'GET') {
+    const model = url.searchParams.get('model') || '';
+    return json({ job: null, history: [{ at: Date.now() - 2 * 86400000, specLabel: `Synthetic ${model || 'model'} · 8k context`, generation: 41.7 }, { at: Date.now() - 9 * 86400000, specLabel: 'Synthetic model · 4k context', generation: 38.2 }] });
+  }
+  if ((p === '/api/usage' || p === '/api/usage/aggregate') && req.method === 'GET') {
+    const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    const days = Array.from({ length: 14 }, (_, i) => ({ day: day(13 - i), input: 1200 + i * 90, output: 800 + i * 60, replies: 3 + (i % 5) }));
+    const sum = (rows) => rows.reduce((a, r) => ({ input: a.input + r.input, output: a.output + r.output, replies: a.replies + r.replies }), { input: 0, output: 0, replies: 0 });
+    const cost = (t) => ({ amount: null, pricedSubtotal: 0, pricedTokens: 0, unattributedTokens: t, unpricedModels: ['Synthetic-Chat'] });
+    return json({ allTime: sum(days), last7: sum(days.slice(-7)), last30: sum(days), days, models: [{ name: 'Synthetic-Chat', ...sum(days) }], timeZone: 'UTC', activeDays: days.length, currentStreak: days.length, longestStreak: days.length, retentionDays: 365,
+      costs: { currency: 'USD', configured: false, allTime: cost(1000), last7: cost(500), last30: cost(1000) },
+      ...(p === '/api/usage/aggregate' ? { aggregate: { accounts: 1, unreadableAccounts: 0, checkedAt: Date.now() } } : {}) });
+  }
   if (p === '/api/models/assignments' && req.method === 'GET') return process.env.QA_RELEASE === '1' ? json({ admin: true, services: [{ id: 'embedding', model: 'Synthetic-Other', state: 'ready', canChange: true, managed: true }, { id: 'reranker', model: null, state: 'off', canChange: true }] }) : json({ error: 'Not found.' }, 404);
   if (p === '/api/models/prune-missing' && req.method === 'POST') {
     if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
