@@ -115,8 +115,8 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
   const widths = segmentWidths(bar);
   const estimate = t('engine.live.estimate');
   const items: { id: string; label: string; value: string; kind?: string; swatch?: string }[] = [
-    { id: 'files', label: t('engine.live.mem.files'), value: gib(bar.filesGib), kind: estimate, swatch: 'bg-seg-model' },
-    { id: 'other', label: t('engine.live.mem.rest'), value: bar.otherGib != null ? gib(bar.otherGib) : t('engine.live.notMeasured'), kind: bar.otherGib != null ? estimate : undefined, swatch: 'bg-seg-kv' },
+    { id: 'files', label: t('engine.live.mem.files'), value: gib(bar.filesGib), kind: estimate, swatch: 'rounded-sm bg-seg-model' },
+    { id: 'other', label: t('engine.live.mem.rest'), value: bar.otherGib != null ? gib(bar.otherGib) : t('engine.live.notMeasured'), kind: bar.otherGib != null ? estimate : undefined, swatch: 'rounded-full bg-seg-kv' },
     ...(bar.budgetGib != null ? [
       { id: 'free', label: t('engine.live.mem.free'), value: gib(Math.max(0, bar.totalGib - bar.filesGib - (bar.otherGib ?? 0))), kind: estimate },
       { id: 'budget', label: t('engine.live.mem.budget'), value: gib(bar.budgetGib) },
@@ -132,7 +132,7 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
       <ul className="flex flex-col gap-1 text-xs text-fg-muted sm:flex-row sm:flex-wrap sm:gap-x-4">
         {items.map((i) => (
           <li key={i.id} data-legend={i.id} className="flex items-center gap-1.5">
-            {i.swatch && <span aria-hidden className={cn('size-2.5 shrink-0 rounded-sm', i.swatch)} />}
+            {i.swatch && <span aria-hidden data-swatch={i.id} className={cn('size-2.5 shrink-0', i.swatch)} />}
             <span>{say(i)}</span>
           </li>
         ))}
