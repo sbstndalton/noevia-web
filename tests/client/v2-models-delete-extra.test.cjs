@@ -101,7 +101,8 @@ test('the service lets go slowly: Delete waits with a plain message and tries ag
     await d.click(dialogButton(d, 'Delete for good'));
     await d.settle(1);
     assert.match(d.text(), /Waiting for the service to let go of this model…/);
-    await d.settle(200);
+    // Wait for the retries instead of a fixed pause: a loaded build machine runs the timers late (#160).
+    for (let end = Date.now() + 10000; Date.now() < end && !/plain-7b was deleted/.test(d.text()); ) await d.settle(25);
     assert.equal(deleteCalls(d), 4, 'three refusals, then the delete');
     assert.equal(st.models.some((m) => m.name === 'plain-7b'), false);
     assert.match(d.text(), /plain-7b was deleted/);
