@@ -32,10 +32,13 @@ import { CleanUpMissing, MemoryAndIdle, ModelAdminControls, type Notice } from '
 import { GetModel } from './EngineGet';
 import { Connections } from './EngineConnections';
 import { SessionContext } from '../data/session';
-import { EngineAccessError, cancelDownloadJob, fetchAutotuneStatus, fetchDownloadJobs, fetchUnregistered, setUpDownloaded, type DownloadJob, type TuneStatus } from '../data/engine-api';
+import { cancelDownloadJob, fetchAutotuneStatus, fetchDownloadJobs, fetchUnregistered, setUpDownloaded, type DownloadJob, type TuneStatus } from '../data/engine-api';
 import { isModelFile, sectionFor } from '../data/hf-paste';
 import { compactCount, usageGrid } from '../data/usage-grid';
 import { useEngineStatsState } from '../data/engine-status';
+import { usePolled } from '../data/poll';
+import { useFeature } from '../data/features';
+import { EngineLive } from './EngineLive';
 import {
   AUTOTUNE_STEPS, DOWNLOADS, ENGINE_MODELS, MACHINES, SEARCH_RESULTS, USAGE_GRID, USAGE_STATS,
 } from '../data/mock';
@@ -341,47 +344,6 @@ function SampleUsage() {
   );
 }
 
-/** Loads once, then again every `pollMs` while `keepPolling` says so (the tab is only mounted while it is open). */
-function usePolled<T>(load: () => Promise<T>, pollMs: number, keepPolling: (v: T) => boolean = () => true): { data: T | null; error: string; reload: () => void } {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState('');
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    let live = true;
-    let timer = 0;
-    let waiting = false; // a next read is scheduled: only then does coming back to the tab read early
-    let failures = 0;
-    const later = (ms: number) => { waiting = true; timer = window.setTimeout(run, ms); };
-    const run = (): void => {
-      waiting = false;
-      // A hidden tab asks nothing: the next look is scheduled, and the tab coming back reads straight away (onShow).
-      if (document.visibilityState === 'hidden' && started) { later(pollMs); return; }
-      started = true;
-      load().then((v) => {
-        if (!live) return;
-        failures = 0;
-        setData(v); setError('');
-        if (keepPolling(v)) later(pollMs);
-      }).catch((e: unknown) => {
-        if (!live) return;
-        setError(plainError(e, t('engine.pollFailed')));
-        // A dropped connection or restart must not freeze the list: keep the last good data and try again a few times.
-        failures += 1;
-        if (e instanceof EngineAccessError && (e.status === 401 || e.status === 403)) return;
-        if (failures <= 5) later(Math.min(30_000, 4000 * failures));
-      });
-    };
-    let started = false;
-    const onShow = () => { if (document.visibilityState === 'visible' && waiting) { window.clearTimeout(timer); run(); } };
-    document.addEventListener('visibilitychange', onShow);
-    run();
-    return () => { live = false; window.clearTimeout(timer); document.removeEventListener('visibilitychange', onShow); };
-    // `load` is a stable module function; `tick` re-reads after a change.
-  }, [tick, pollMs]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { data, error, reload: () => setTick((n) => n + 1) };
-}
-
-
 const jobStatus = (status: string): string => (status === 'queued' ? t('engine.job.queued') : status === 'done' ? t('engine.job.done') : status === 'canceled' || status === 'cancelled' ? t('engine.job.cancelled') : status);
 
 function RealDownloads({ onFinished, refreshKey = 0 }: { onFinished?: () => void; refreshKey?: number }) {
@@ -659,11 +621,11 @@ function TelemetryStrip() {
 
 /** The page's places: three main sections, then the secondary areas (reached from the "More" links, not tabs of the same weight). The
  *  old addresses still land: #/engine/downloads opens Get a model, #/engine/machines opens Connections. */
-const MAIN_TABS = ['models', 'get', 'connections'] as const;
-const ENGINE_TABS = ['models', 'get', 'connections', 'autotune', 'memory', 'usage'];
+const MAIN_TABS = ['models', 'live', 'get', 'connections'] as const;
+const ENGINE_TABS = ['models', 'live', 'get', 'connections', 'autotune', 'memory', 'usage'];
 const ALIASES: Record<string, string> = { downloads: 'get', machines: 'connections' };
 /** Members see the models (read only), their own cloud accounts and their usage; everything else stays with administrators. */
-export const MEMBER_ENGINE_TABS = ['models', 'connections', 'usage'];
+export const MEMBER_ENGINE_TABS = ['models', 'live', 'connections', 'usage'];
 
 export function EngineSurface() {
   const t = useT();
@@ -678,7 +640,10 @@ export function EngineSurface() {
   // No session around the screen counts as a member (the safe side); the real app always has one.
   const session = useContext(SessionContext);
   const isAdmin = session ? session.user.role === 'admin' : false;
-  const allowedTabs = isAdmin ? ENGINE_TABS : MEMBER_ENGINE_TABS;
+  // The Live section is behind the server's `engineView` switch (off until the server says yes): with it off the section is not in the page's
+  // navigation, its address falls back to the model list, and it asks for nothing.
+  const liveOn = useFeature('engineView').on;
+  const allowedTabs = (isAdmin ? ENGINE_TABS : MEMBER_ENGINE_TABS).filter((id) => id !== 'live' || liveOn);
   const tab = allowedTabs.includes(sub) ? sub : 'models';
   const setTab = (next: string) => go('engine', next === 'models' ? undefined : next);
   // Read the list (again) after a load, unload, delete, role change or clean-up. A failed re-read keeps the list that is on screen.
@@ -697,7 +662,7 @@ export function EngineSurface() {
   // Something else changed the list (a download finished, a model was registered): ask again.
   useModelsChanged(refresh);
   const counts = models ? { loaded: models.filter((m) => !m.missingFile && isResident(m)).length, all: models.filter((m) => !m.missingFile).length } : null;
-  const main = ([['models', t('engine.tab.models')], ['get', t('engine.tab.get')], ['connections', t('engine.tab.connections')]] as const).filter(([id]) => allowedTabs.includes(id));
+  const main = ([['models', t('engine.tab.models')], ['live', t('engine.tab.live')], ['get', t('engine.tab.get')], ['connections', t('engine.tab.connections')]] as const).filter(([id]) => allowedTabs.includes(id));
   const more = ([['autotune', t('engine.tab.autotune')], ['memory', t('engine.tab.memory')], ['usage', t('engine.tab.usage')]] as const).filter(([id]) => allowedTabs.includes(id));
   const secondary = !(MAIN_TABS as readonly string[]).includes(tab);
   return (
@@ -711,7 +676,8 @@ export function EngineSurface() {
           <p className="max-w-prose text-sm text-fg-muted">{isAdmin ? t('engine.page.lede') : t('engine.memberNote')}</p>
           {counts && <p className="text-xs tabular-nums text-fg-subtle">{t('engine.page.counts', { loaded: String(counts.loaded), all: String(counts.all) })}</p>}
         </header>
-        <TelemetryStrip />
+        {/* The Live section shows the same reading itself (and polls it faster), so the strip steps aside there. */}
+        {tab !== 'live' && <TelemetryStrip />}
         {/* Page navigation, not tabs: each section is its own address (#/engine/<section>) and only the open one is rendered, so these are
             buttons with aria-current rather than tab roles whose aria-controls would point at panels that do not exist. */}
         <nav aria-label={t('engine.page.navAria')} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -747,6 +713,7 @@ export function EngineSurface() {
             <Downloads refreshKey={queuedCount} onFinished={refresh} />
           </div>
         )}
+        {tab === 'live' && <EngineLive isAdmin={isAdmin} models={models} />}
         {tab === 'connections' && <Connections isAdmin={isAdmin} models={models} roles={roles} />}
         {tab === 'autotune' && isAdmin && <AutoTunePicker models={models} roles={roles} />}
         {tab === 'memory' && isAdmin && <MemoryAndIdle onChanged={refresh} />}
