@@ -99,6 +99,8 @@ export const PT_BR_ENGINE: Record<EngineKey, string> = {
   "engine.api.adminOnly": "Só administradores podem ver isto.",
   "engine.api.answered": "O servidor respondeu {status}.",
   "engine.err.inUse": "{name} está respondendo a uma solicitação. Tente de novo quando estiver ocioso.",
+  "engine.err.forceRefused": "Não foi possível descarregar {name}, nem à força. Ele ainda está respondendo a uma solicitação. Nada foi interrompido; tente de novo daqui a pouco.",
+  "engine.err.forceNotAllowed": "Este servidor não permite descarregar um modelo que está respondendo a uma solicitação, então {name} continua carregado. Peça a um administrador para configurar isso ou tente de novo quando estiver ocioso.",
   "engine.err.busy": "O modelo local está ocupado com outra solicitação. Tente de novo quando terminar.",
   "engine.err.unavailable": "O motor não está disponível agora. Tente de novo em instantes.",
   "engine.err.switching": "O motor ainda está trocando de modelo. Tente de novo em instantes.",

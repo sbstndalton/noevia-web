@@ -99,6 +99,8 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.api.adminOnly": "Bare administratorer kan se dette.",
   "engine.api.answered": "Serveren svarte {status}.",
   "engine.err.inUse": "{name} svarer på en forespørsel. Prøv igjen når den er inaktiv.",
+  "engine.err.forceRefused": "{name} kunne ikke lastes ut, selv med tvang. Den svarer fortsatt på en forespørsel. Ingenting ble stoppet; prøv igjen om litt.",
+  "engine.err.forceNotAllowed": "Denne serveren tillater ikke å laste ut en modell som svarer på en forespørsel, så {name} forblir lastet. Be en administrator sette det opp, eller prøv igjen når den er inaktiv.",
   "engine.err.busy": "Den lokale modellen er opptatt med en annen forespørsel. Prøv igjen når den er ferdig.",
   "engine.err.unavailable": "Motoren er ikke tilgjengelig akkurat nå. Prøv igjen om et øyeblikk.",
   "engine.err.switching": "Motoren bytter fortsatt modell. Prøv igjen om et øyeblikk.",

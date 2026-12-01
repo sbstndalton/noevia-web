@@ -99,6 +99,8 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.api.adminOnly": "Das können nur Administratoren sehen.",
   "engine.api.answered": "Der Server antwortete mit {status}.",
   "engine.err.inUse": "{name} beantwortet gerade eine Anfrage. Versuche es noch einmal, wenn es im Leerlauf ist.",
+  "engine.err.forceRefused": "{name} konnte nicht entladen werden, auch nicht erzwungen. Es beantwortet noch eine Anfrage. Nichts wurde beendet; versuche es in einer Weile noch einmal.",
+  "engine.err.forceNotAllowed": "Dieser Server erlaubt es nicht, ein Modell zu entladen, das gerade eine Anfrage beantwortet, daher bleibt {name} geladen. Bitte eine Administratorin oder einen Administrator, das einzurichten, oder versuche es noch einmal, wenn es im Leerlauf ist.",
   "engine.err.busy": "Das lokale Modell ist mit einer anderen Anfrage beschäftigt. Versuche es noch einmal, wenn es fertig ist.",
   "engine.err.unavailable": "Die Engine ist gerade nicht verfügbar. Versuche es gleich noch einmal.",
   "engine.err.switching": "Die Engine wechselt noch die Modelle. Versuche es gleich noch einmal.",
