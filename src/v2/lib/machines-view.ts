@@ -95,7 +95,7 @@ export type MachineRoleKind = 'server' | 'engine' | 'legacy-local' | 'other';
 export function machineRoleKind(m: Pick<Machine, 'id' | 'builtIn' | 'kind' | 'engineHost' | 'roles'>): MachineRoleKind {
   if (m.kind === 'server' || m.id === 'web') return 'server';
   if (m.engineHost === true || m.roles?.includes('engine') || (m.id === 'engine' && m.builtIn === true)) return 'engine';
-  if (m.id === 'local' && m.builtIn === true) return 'legacy-local';
+  if (m.builtIn === true) return 'legacy-local';
   return 'other';
 }
 

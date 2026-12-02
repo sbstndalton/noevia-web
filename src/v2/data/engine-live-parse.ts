@@ -3,8 +3,6 @@
 // worked out here from other numbers (model file sizes) is marked `estimate`. A role chip comes from what the server reports for a role or from
 // its explicit system flag, never from a model's name.
 
-import { isEngineHost } from '../lib/machines-view';
-
 export type ChipId = 'fast' | 'smart' | 'code' | 'creative' | 'vision' | 'embedding' | 'reranker' | 'decision' | 'system';
 /** The order chips are shown in. */
 export const CHIP_ORDER: readonly ChipId[] = ['fast', 'smart', 'code', 'creative', 'vision', 'embedding', 'reranker', 'decision', 'system'];
@@ -128,13 +126,19 @@ function localModelFor(service: string, roles: LiveRoles | null, assigned: LiveA
 
 const healthOf = (v: unknown): LiveHealth => (v === 'up' || v === 'down' || v === 'unreachable' || v === 'idle' ? v : 'unknown');
 
+function isEngineHostMachine(m: LiveMachine): boolean {
+  if (m.kind === 'server' || m.id === 'web') return false;
+  if (m.engineHost === true || m.roles?.includes('engine') || (m.id === 'engine' && m.builtIn === true)) return true;
+  return m.builtIn === true;
+}
+
 /** One card per machine. A machine lists the models its services use (with the chip for each role) and, for the machine this server runs on, the
  *  models loaded now. The system chip is the server's flag on the installed row, found by the model's name; a name alone never makes one. */
 export function buildCards(input: { machines: readonly LiveMachine[]; services: readonly LiveService[]; health?: Record<string, string> | null; roles: LiveRoles | null; assigned: LiveAssigned; installed: readonly LiveModel[] }): LiveCard[] {
   const byName = new Map(input.installed.map((m) => [m.name, m] as const));
   return input.machines.map((machine) => {
     const builtIn = machine.builtIn === true;
-    const isEngine = isEngineHost(machine);
+    const isEngine = isEngineHostMachine(machine);
     const here = input.services.filter((s) => s.machine === machine.id || (isEngine && s.machine === 'local'));
     const found = new Map<string, Set<ChipId>>();
     const add = (name: string, chip?: ChipId) => { let set = found.get(name); if (!set) { set = new Set(); found.set(name, set); } if (chip) set.add(chip); };

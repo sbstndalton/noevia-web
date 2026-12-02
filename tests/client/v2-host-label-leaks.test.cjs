@@ -73,7 +73,7 @@ const STATS = { up: true, tokensPerSecond: 41.2, timeToFirstToken: 0.4, requestC
 const DEVICES = {
   measuredAt: '2026-12-02T00:00:00Z',
   machines: [
-    { machineId: 'server', name: 'This server', kind: 'server', source: 'local', reason: null, devices: [{ id: 'cpu', kind: 'cpu', name: 'Xeon', memoryUsedBytes: 1e9, memoryTotalBytes: 4e9 }] },
+    { machineId: 'server', name: 'This server', kind: 'server', source: 'local', reason: null, devices: [{ id: 'ram', kind: 'ram', name: 'RAM', memUsedBytes: 1e9, memTotalBytes: 4e9 }] },
   ],
 };
 
@@ -88,8 +88,8 @@ function makeHandler(machinesPayload) {
     if (path === '/api/models/machines') return machinesPayload();
     if (path === '/api/models/inference-budget') return { budgetGib: 24, source: 'deployment', defaultGib: 24, minGib: 4, maxGib: 96 };
     if (path === '/api/models/assignments') return { admin: true, services: [{ id: 'embedding', model: 'synth-embed', state: 'active', canChange: false }, { id: 'decision', model: 'synth-router', state: 'active', canChange: false }] };
-    if (path === '/api/models/devices') return DEVICES;
-    if (path === '/api/models/placement') return json({ error: 'off' }, 404);
+    if (path === '/api/engine/devices') return DEVICES;
+    if (path === '/api/engine/placement') return json({ error: 'off' }, 404);
     if (path === '/api/providers') return { providers: [{ id: 'default', label: 'Local inference', baseUrl: 'http://10.69.0.133:18000/v1', isDefault: true, managed: true }, { id: 'openai', label: 'My OpenAI', baseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-x' }] };
     if (path === '/api/routing-mode') return { enabled: true, mode: 'local' };
     if (path === '/api/workspace') return { projects: [project], freeChats: [] };
