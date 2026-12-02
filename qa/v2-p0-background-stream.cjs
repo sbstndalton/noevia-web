@@ -81,6 +81,7 @@ async function signIn(p) {
 
     await p.getByRole('button', { name: 'Projects' }).first().click();
     await p.waitForFunction(() => window.location.hash.startsWith('#/projects'), { timeout: 5000 });
+    await p.getByRole('heading', { name: 'Projects' }).waitFor({ state: 'visible', timeout: 5000 });
     await shot(p, '02-away-on-projects');
 
     // Wait long enough for the 22-word * 250ms stream (~5.5s) to finish and save in the background.
@@ -94,8 +95,10 @@ async function signIn(p) {
 
     // 2. Send slow message, switch to another chat and back mid-stream: re-attaches live and completes.
     await p.getByRole('button', { name: 'New chat' }).first().click();
-    await p.waitForFunction(() => window.location.hash === '#/chat' || window.location.hash === '#/chat/', { timeout: 5000 });
+    await p.waitForFunction(() => (window.location.hash === '#/chat' || window.location.hash === '#/chat/') && !document.body.innerText.includes('slow background route test'), { timeout: 5000 });
+    await p.waitForTimeout(300);
     await p.locator('textarea[aria-label="Message"]').fill('slow switch reattach test');
+    await p.locator('button[aria-label="Send"]').waitFor({ state: 'visible', timeout: 5000 });
     await p.locator('button[aria-label="Send"]').click();
     await p.locator('button[aria-label="Stop generating"]').waitFor({ state: 'visible', timeout: 5000 });
     await p.waitForFunction(() => document.body.innerText.includes('A slow synthetic'), { timeout: 5000 });
