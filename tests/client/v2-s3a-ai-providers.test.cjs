@@ -205,7 +205,7 @@ test('status precedence, coloured dots only on warning/error, detail machine/mod
     assert.equal(cloudRow.querySelector('[data-status-dot]'), null, 'authenticated row has no coloured dot');
 
     const disabledRow = q('[data-provider-row="prov-disabled"]');
-    assert.match(disabledRow.textContent, /Disabled/);
+    assert.match(disabledRow.textContent, /Off/);
     assert.equal(disabledRow.querySelector('[data-status-dot]'), null, 'disabled row has no coloured dot');
 
     const warnRow = q('[data-provider-row="prov-warn"]');

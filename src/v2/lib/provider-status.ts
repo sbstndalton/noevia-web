@@ -1,5 +1,5 @@
 import { drafterTargetOf, helperKindOf } from '../../shared/model-kind';
-import type { MachinesView } from '../../shared/machines-api';
+import type { Machine, MachinesView } from '../../shared/machines-api';
 import type { ProviderDriver, ProviderStatusEntry, ProviderStatusModel } from '../../shared/providers-api';
 import type { Provider } from '../../shared/types';
 import type { Translate, V2Key } from '../i18n';
@@ -11,6 +11,8 @@ export type ProviderStatusKind =
   | 'disabled'
   | 'not-found'
   | 'not-authenticated'
+  | 'not-approved'
+  | 'invalid-url'
   | 'needs-attention'
   | 'unavailable'
   | 'authenticated'
@@ -58,25 +60,72 @@ export function getProviderStatusSummary(
       detailText: null,
     };
   }
-  if (status?.status === 'disabled') {
+  const errText = status?.error?.trim() || null;
+  if (status?.status === 'disabled' || status?.reason === 'disabled') {
     return {
       kind: 'disabled',
       dot: null,
       headlineKey: 'ai.providers.status.disabled',
       detailKey: 'ai.providers.status.disabledDetail',
-      detailText: status.error?.trim() || null,
+      detailText: errText,
     };
   }
-  if (status?.status === 'error' && status.error && NOT_FOUND_RE.test(status.error)) {
+  if (status && status.status !== 'ready' && status.reason) {
+    const dot: 'warning' | 'error' = status.status === 'warning' ? 'warning' : 'error';
+    switch (status.reason) {
+      case 'not_found':
+        return {
+          kind: 'not-found',
+          dot,
+          headlineKey: 'ai.providers.status.notFound',
+          detailKey: 'ai.providers.status.notFoundDetail',
+          detailText: errText,
+        };
+      case 'unauthenticated':
+        return {
+          kind: 'not-authenticated',
+          dot,
+          headlineKey: 'ai.providers.status.notAuthenticated',
+          detailKey: 'ai.providers.status.notAuthenticatedDetail',
+          detailText: errText,
+        };
+      case 'not_approved':
+        return {
+          kind: 'not-approved',
+          dot,
+          headlineKey: 'ai.providers.status.notApproved',
+          detailKey: 'ai.providers.status.notApprovedDetail',
+          detailText: errText,
+        };
+      case 'invalid_url':
+        return {
+          kind: 'invalid-url',
+          dot,
+          headlineKey: 'ai.providers.status.invalidUrl',
+          detailKey: 'ai.providers.status.invalidUrlDetail',
+          detailText: errText,
+        };
+      case 'unavailable':
+      default:
+        return {
+          kind: 'unavailable',
+          dot,
+          headlineKey: 'ai.providers.status.unavailable',
+          detailKey: 'ai.providers.status.unavailableDetail',
+          detailText: errText,
+        };
+    }
+  }
+  // Regex fallback only when `reason` is absent (older server).
+  if (status?.status === 'error' && errText && NOT_FOUND_RE.test(errText)) {
     return {
       kind: 'not-found',
       dot: 'error',
       headlineKey: 'ai.providers.status.notFound',
       detailKey: null,
-      detailText: status.error.trim(),
+      detailText: errText,
     };
   }
-  const errText = status?.error?.trim() || null;
   if (
     ((status?.status === 'error' || status?.status === 'warning') && errText && NOT_AUTH_RE.test(errText))
     || (provider.kind === 'chatgpt-oauth' && (provider.connection === 'reconnect' || provider.connection === 'disconnected') && status?.status !== 'ready')
@@ -225,4 +274,31 @@ export function modelKindBadgeText(model: ProviderStatusModel, t: Translate): st
     case 'control': return t('engine.helper.control');
     default: return t('engine.helper.generic');
   }
+}
+
+/** True for the env-configured default engine row, which cannot be disabled via PUT /api/providers/{id}. */
+export function isDefaultEnvProvider(provider: Provider): boolean {
+  return Boolean(provider.isDefault) || (provider.id === 'default' && inferDriverId(provider) === 'noevia-engine');
+}
+
+export function isProviderEnabled(provider: Provider, status?: ProviderStatusEntry): boolean {
+  if (typeof provider.enabled === 'boolean') return provider.enabled;
+  return status?.status !== 'disabled';
+}
+
+export function buildDiscoveredBaseUrl(address: string, port: number): string {
+  const trimmed = address.trim().replace(/\/+$/, '');
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    return `${parsed.protocol}//${parsed.hostname}:${port}/v1`;
+  } catch {
+    return `${withScheme}:${port}/v1`;
+  }
+}
+
+export function buildMachineBaseUrl(machine: Machine, port: number): string {
+  const raw = (machine.address || machine.host || '').trim();
+  if (!raw) return '';
+  return buildDiscoveredBaseUrl(raw, port);
 }

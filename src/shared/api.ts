@@ -349,7 +349,7 @@ export async function getJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-async function postJson<T>(url: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
+export async function postJson<T>(url: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
   const res = await apiFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -371,7 +371,7 @@ async function postJson<T>(url: string, body: unknown, headers: Record<string, s
   return res.json() as Promise<T>;
 }
 
-async function putJson<T>(url: string, body: unknown): Promise<T> {
+export async function putJson<T>(url: string, body: unknown): Promise<T> {
   const res = await apiFetch(url, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -394,7 +394,7 @@ export function fetchProviders(): Promise<{ providers: Provider[] }> {
   return getJson<unknown>('/api/providers').then(parseProviders);
 }
 
-export function createProvider(body: { label: string; baseUrl: string; apiKey?: string; defaultModel?: string; shared?: boolean; contextTokens?: number | null; capabilities?: ProviderCapabilities }): Promise<Provider> {
+export function createProvider(body: { label: string; baseUrl: string; apiKey?: string; defaultModel?: string; shared?: boolean; contextTokens?: number | null; capabilities?: ProviderCapabilities; driver?: string | null; machineId?: string | null; enabled?: boolean }): Promise<Provider> {
   return postJson('/api/providers', body);
 }
 /** Edit in place (#535). Leave `apiKey` out to keep the stored key; `contextTokens: null` clears it. */
