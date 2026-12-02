@@ -634,19 +634,6 @@
 :root[data-layout="mobile"][data-device="desktop"] body { display: flex; justify-content: center; background: var(--surface); }
 :root[data-layout="mobile"][data-device="desktop"] #root { width: min(100%, 430px); border-inline: 1px solid var(--border); overflow: hidden; }
 
-/* #230 Phone baseline: every control a thumb can hit is at least 44 x 44 px (WCAG 2.5.5, Apple 44 pt), whatever class it was written with.
-   Low specificity and inside the base layer, so a utility on the control (`phone:min-h-0`, `phone:size-11`) still wins. Opt out with
-   data-tap="own" where the control makes its own bigger hit area (a `phone:tap` ::after) because a bigger box would look wrong, e.g. the small
-   remove buttons inside a chip. Desktop: nothing here applies. */
-@layer base {
-  :where(button, [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], summary, select, a[href]):not([data-tap="own"], [data-slot="radio-group-item"], [data-slot="switch"]) {
-    @variant phone { min-height: 44px; min-width: 44px; }
-  }
-  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"]), textarea):not([data-tap="own"]) {
-    @variant phone { min-height: 44px; }
-  }
-}
-
 /* S3a AI Providers card: stacked below 48rem container width, 17rem list + detail beside it at >= 48rem (T3 pattern). */
 .ai-providers-container {
   container-type: inline-size;
@@ -675,5 +662,17 @@
   }
   .ai-providers-detail-scroll {
     height: 100%;
+  }
+}
+/* #230 Phone baseline: every control a thumb can hit is at least 44 x 44 px (WCAG 2.5.5, Apple 44 pt), whatever class it was written with.
+   Low specificity and inside the base layer, so a utility on the control (`phone:min-h-0`, `phone:size-11`) still wins. Opt out with
+   data-tap="own" where the control makes its own bigger hit area (a `phone:tap` ::after) because a bigger box would look wrong, e.g. the small
+   remove buttons inside a chip. Desktop: nothing here applies. */
+@layer base {
+  :where(button, [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], summary, select, a[href]):not([data-tap="own"], [data-slot="radio-group-item"], [data-slot="switch"]) {
+    @variant phone { min-height: 44px; min-width: 44px; }
+  }
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"]), textarea):not([data-tap="own"]) {
+    @variant phone { min-height: 44px; }
   }
 }

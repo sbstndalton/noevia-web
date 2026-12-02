@@ -54,7 +54,8 @@ export const SURFACE_META: Record<Surface, { icon: LucideIcon }> = {
   ai: { icon: SlidersHorizontal },
 };
 
-const ORDER: Surface[] = ['chat', 'agents', 'projects', 'diary', 'spaces', 'assistants', 'ai', 'engine'];
+const ORDER: Surface[] = ['chat', 'agents', 'projects', 'diary', 'spaces', 'assistants', 'engine'];
+const RAIL_ORDER: Surface[] = [...ORDER.slice(0, -1), 'ai', ORDER[ORDER.length - 1]];
 
 type Nav = (s: Surface, sub?: string) => void;
 
@@ -118,7 +119,7 @@ function Surfaces({ surface, collapsed, nav, hideProjects, hideChat }: { surface
   const t = useT();
   return (
     <section aria-label={t('rail.surfaces')} className="flex flex-col gap-0.5">
-      {ORDER.filter((s) => !(hideProjects && s === 'projects') && !(hideChat && s === 'chat') && surfaceVisible(s, facts)).map((s) => (
+      {RAIL_ORDER.filter((s) => !(hideProjects && s === 'projects') && !(hideChat && s === 'chat') && surfaceVisible(s, facts)).map((s) => (
         <RailRow
           key={s}
           icon={SURFACE_META[s].icon}

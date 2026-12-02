@@ -95,7 +95,6 @@ function baseHandler(flags, extra = {}) {
 test('flag gating: aiPane off or aiProviders off hides #/ai and sends no requests to /drivers or /status', async () => {
   for (const flags of [{ aiPane: false, aiProviders: true }, { aiPane: true, aiProviders: false }]) {
     await withDom(server, { role: 'admin', hash: '#/ai', handler: baseHandler(flags) }, async ({ React, ssr, mount, settle, requests, q, text }) => {
-      const { FeatureFlagsProvider } = await ssr('/src/shared/features/useFeatureFlags.ts');
       const { AiAvailabilityProvider, useAiAvailable } = await ssr('/src/v2/data/ai-availability.tsx');
       const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
 
@@ -107,7 +106,7 @@ test('flag gating: aiPane off or aiProviders off hides #/ai and sends no request
         );
       }
 
-      await mount(React.createElement(FeatureFlagsProvider, null, React.createElement(AiAvailabilityProvider, null, React.createElement(Probe))));
+      await mount(React.createElement(AiAvailabilityProvider, null, React.createElement(Probe)));
       await settle();
 
       assert.equal(q('[data-avail]').getAttribute('data-avail'), 'false');
@@ -121,7 +120,6 @@ test('flag gating: aiPane off or aiProviders off hides #/ai and sends no request
 
 test('member role: #/ai is not shown and sends no requests to /drivers or /status', async () => {
   await withDom(server, { role: 'member', hash: '#/ai', handler: baseHandler({ aiPane: true, aiProviders: true }) }, async ({ React, ssr, mount, settle, requests, q }) => {
-    const { FeatureFlagsProvider } = await ssr('/src/shared/features/useFeatureFlags.ts');
     const { AiAvailabilityProvider, useAiAvailable } = await ssr('/src/v2/data/ai-availability.tsx');
     const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
 
@@ -133,7 +131,7 @@ test('member role: #/ai is not shown and sends no requests to /drivers or /statu
       );
     }
 
-    await mount(React.createElement(FeatureFlagsProvider, null, React.createElement(AiAvailabilityProvider, null, React.createElement(Probe))));
+    await mount(React.createElement(AiAvailabilityProvider, null, React.createElement(Probe)));
     await settle();
 
     assert.equal(q('[data-avail]').getAttribute('data-avail'), 'false');
@@ -150,7 +148,6 @@ test('404 from /api/providers/status hides the AI surface', async () => {
   });
 
   await withDom(server, { role: 'admin', hash: '#/ai', handler }, async ({ React, ssr, mount, settle, q }) => {
-    const { FeatureFlagsProvider } = await ssr('/src/shared/features/useFeatureFlags.ts');
     const { AiAvailabilityProvider, useAiAvailable } = await ssr('/src/v2/data/ai-availability.tsx');
     const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
 
@@ -162,7 +159,7 @@ test('404 from /api/providers/status hides the AI surface', async () => {
       );
     }
 
-    await mount(React.createElement(FeatureFlagsProvider, null, React.createElement(AiAvailabilityProvider, null, React.createElement(Probe))));
+    await mount(React.createElement(AiAvailabilityProvider, null, React.createElement(Probe)));
     await settle();
 
     assert.equal(q('[data-avail]').getAttribute('data-avail'), 'false');
@@ -180,15 +177,12 @@ test('status precedence, coloured dots only on warning/error, detail machine/mod
   });
 
   await withDom(server, { role: 'admin', hash: '#/ai', handler }, async ({ React, ssr, mount, waitFor, click, q, qa }) => {
-    const { FeatureFlagsProvider } = await ssr('/src/shared/features/useFeatureFlags.ts');
     const { TooltipProvider } = await ssr('/src/v2/components/ui/tooltip.tsx');
     const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
 
     await mount(
       React.createElement(TooltipProvider, null,
-        React.createElement(FeatureFlagsProvider, null,
-          React.createElement(AiSurface),
-        ),
+        React.createElement(AiSurface),
       ),
     );
 

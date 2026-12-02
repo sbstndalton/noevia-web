@@ -273,7 +273,7 @@ export function AiSurface() {
           )}
 
           <div className="ai-providers-container">
-            <div className="ai-providers-grid overflow-hidden rounded-lg border border-border bg-surface">
+            <div className="ai-providers-grid overflow-hidden rounded-lg bg-surface">
               <div className="ai-providers-list border-b border-border bg-field">
                 <ScrollArea className="ai-providers-scroll">
                   <div className="divide-y divide-border">
@@ -387,7 +387,7 @@ export function AiSurface() {
                         {!selectedStatus || selectedStatus.models.length === 0 ? (
                           <p className="text-xs text-fg-subtle">{t('ai.providers.noModels')}</p>
                         ) : (
-                          <ul className="divide-y divide-border rounded-md border border-border bg-field" data-provider-models>
+                          <ul className="divide-y divide-border rounded-md bg-field" data-provider-models>
                             {selectedStatus.models.map((m) => (
                               <li
                                 key={m.id}
