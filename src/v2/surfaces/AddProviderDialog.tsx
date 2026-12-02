@@ -86,21 +86,21 @@ export function AddProviderDialog({
   const mergedMachines = useMemo(() => (machines ? mergeDuplicateMachines(machines) : null), [machines]);
   const machineList: readonly Machine[] = mergedMachines?.machines ?? [];
 
-  const clearFormState = () => {
+  const clearFormState = (resetShowMore = false) => {
     setPickedDriver(null);
     setValues({});
     setShared(false);
     setBaseUrlAuto(true);
     setError(null);
     setSubmitting(false);
-    setShowMore(false);
+    if (resetShowMore) setShowMore(false);
     pendingCreatedRef.current = null;
     setPendingCreated(null);
   };
 
   useEffect(() => {
     if (!open) {
-      clearFormState();
+      clearFormState(true);
       return;
     }
     setError(null);
@@ -343,7 +343,7 @@ export function AddProviderDialog({
                   type="button"
                   variant="ghost"
                   data-wizard-back
-                  onClick={clearFormState}
+                  onClick={() => clearFormState(false)}
                 >
                   {t('ai.providers.wizard.back')}
                 </Button>
@@ -457,7 +457,7 @@ export function AddProviderDialog({
                   variant="ghost"
                   data-wizard-back
                   disabled={submitting}
-                  onClick={clearFormState}
+                  onClick={() => clearFormState(false)}
                 >
                   {t('ai.providers.wizard.back')}
                 </Button>
