@@ -1,6 +1,10 @@
 import { fetchProviders, getJson } from './api';
+import { cached, invalidateCached } from './request-cache';
 
 export { fetchProviders };
+
+const DRIVERS_CACHE_KEY = 'noevia:provider-drivers';
+const STATUS_CACHE_KEY = 'noevia:provider-status';
 
 export interface ProviderDriverField {
   key: string;
@@ -49,12 +53,19 @@ export function isNotFoundError(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { status?: unknown }).status === 404;
 }
 
+/** True when the server returned 404 or 405 (endpoint missing or disabled). */
+export function isEndpointMissingError(err: unknown): boolean {
+  const status = typeof err === 'object' && err !== null ? (err as { status?: unknown }).status : undefined;
+  return status === 404 || status === 405;
+}
+
 /** GET /api/providers/drivers (S2a contract). */
 export function fetchProviderDrivers(): Promise<ProviderDriversResponse> {
-  return getJson<ProviderDriversResponse>('/api/providers/drivers');
+  return cached(DRIVERS_CACHE_KEY, () => getJson<ProviderDriversResponse>('/api/providers/drivers'));
 }
 
 /** GET /api/providers/status (S2a contract). */
-export function fetchProviderStatus(): Promise<ProviderStatusResponse> {
-  return getJson<ProviderStatusResponse>('/api/providers/status');
+export function fetchProviderStatus(opts?: { refresh?: boolean }): Promise<ProviderStatusResponse> {
+  if (opts?.refresh) invalidateCached(STATUS_CACHE_KEY);
+  return cached(STATUS_CACHE_KEY, () => getJson<ProviderStatusResponse>('/api/providers/status'));
 }

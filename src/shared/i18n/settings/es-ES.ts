@@ -920,6 +920,8 @@ export const ES_ES_SETTINGS: SettingsCatalogue = {
   'features.item.specialistRuns.description': "Transmite la respuesta de un asistente directamente en la página de Asistentes con pasos en vivo, llamadas a herramientas y páginas de Space guardadas, en lugar de abrir un chat aparte. Desactivada hasta que se active.",
   'features.item.agents.label': 'Agentes',
   'features.item.agents.description': "Muestra el área Agentes cuando el servidor ejecuta agentes para esta cuenta. Desactivado hasta que el servidor lo active.",
+  'features.item.aiProviders.label': 'Proveedores de IA',
+  'features.item.aiProviders.description': "Muestra la sección Proveedores en la página IA para administradores. Desactivado hasta que el servidor lo active.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Máquinas de inferencia",
   "settings.keywords.machines": "máquinas máquina pi raspberry rock lan tailscale remoto host embedding reranker decisión",

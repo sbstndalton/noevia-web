@@ -51,6 +51,11 @@ const DRIVER_ICONS: Record<string, LucideIcon> = {
   key: KeyRound,
   globe: Globe,
   plug: Plug,
+  chatgpt: Sparkles,
+  gemini: Sparkles,
+  anthropic: Cloud,
+  openai: Cloud,
+  openrouter: Cloud,
 };
 
 function DriverIcon({ icon, className }: { icon: string; className?: string }) {
@@ -89,6 +94,7 @@ export function AiSurface() {
   const [refreshing, setRefreshing] = useState(false);
   const [hiddenBy404, setHiddenBy404] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const enabled = isAdmin && aiPane.on && aiProviders.on;
@@ -98,6 +104,7 @@ export function AiSurface() {
     let live = true;
     setLoadingStatus(true);
     setHiddenBy404(false);
+    setStatusError(null);
 
     fetchProviders()
       .then((res) => {
@@ -125,12 +132,17 @@ export function AiSurface() {
         const map: Record<string, ProviderStatusEntry> = {};
         for (const entry of res.providers ?? []) map[entry.id] = entry;
         setStatusById(map);
+        setStatusError(null);
         setNow(Date.now());
         setLoadingStatus(false);
       })
       .catch((err: unknown) => {
         if (!live) return;
-        if (isNotFoundError(err)) setHiddenBy404(true);
+        if (isNotFoundError(err)) {
+          setHiddenBy404(true);
+        } else {
+          setStatusError(plainError(err, t('ai.providers.statusLoadFailed')));
+        }
         setLoadingStatus(false);
       });
 
@@ -145,21 +157,34 @@ export function AiSurface() {
     };
   }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!enabled) return;
+    const id = setInterval(() => {
+      setNow(Date.now());
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [enabled]);
+
   const refreshStatus = useCallback(async () => {
     if (!enabled || refreshing) return;
     setRefreshing(true);
     try {
-      const res = await fetchProviderStatus();
+      const res = await fetchProviderStatus({ refresh: true });
       const map: Record<string, ProviderStatusEntry> = {};
       for (const entry of res.providers ?? []) map[entry.id] = entry;
       setStatusById(map);
+      setStatusError(null);
       setNow(Date.now());
     } catch (err: unknown) {
-      if (isNotFoundError(err)) setHiddenBy404(true);
+      if (isNotFoundError(err)) {
+        setHiddenBy404(true);
+      } else {
+        setStatusError(plainError(err, t('ai.providers.statusLoadFailed')));
+      }
     } finally {
       setRefreshing(false);
     }
-  }, [enabled, refreshing]);
+  }, [enabled, refreshing, t]);
 
   const latestCheckedAt = useMemo(() => {
     const entries = Object.values(statusById);
@@ -182,7 +207,7 @@ export function AiSurface() {
   const selectedStatus = selectedProvider ? statusById[selectedProvider.id] : undefined;
   const selectedDriver = selectedProvider ? resolveDriverMeta(selectedProvider, drivers) : null;
   const selectedSummary = selectedProvider
-    ? getProviderStatusSummary(selectedProvider, selectedStatus, loadingStatus)
+    ? getProviderStatusSummary(selectedProvider, selectedStatus, loadingStatus, Boolean(statusError))
     : null;
   const selectedVersion = formatProviderVersion(selectedStatus?.version);
   const selectedMachineName =
@@ -272,6 +297,25 @@ export function AiSurface() {
             </p>
           )}
 
+          {statusError && (
+            <div
+              role="alert"
+              data-status-error
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2 text-sm text-danger"
+            >
+              <span>{statusError}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={refreshing}
+                onClick={() => void refreshStatus()}
+              >
+                {t('ai.providers.retry')}
+              </Button>
+            </div>
+          )}
+
           <div className="ai-providers-container">
             <div className="ai-providers-grid overflow-hidden rounded-lg bg-surface">
               <div className="ai-providers-list border-b border-border bg-field">
@@ -280,7 +324,7 @@ export function AiSurface() {
                     {rows.map((provider) => {
                       const driver = resolveDriverMeta(provider, drivers);
                       const status = statusById[provider.id];
-                      const summary = getProviderStatusSummary(provider, status, loadingStatus);
+                      const summary = getProviderStatusSummary(provider, status, loadingStatus, Boolean(statusError));
                       const version = formatProviderVersion(status?.version);
                       const selected = selectedProvider?.id === provider.id;
                       return (

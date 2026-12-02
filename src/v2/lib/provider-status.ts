@@ -7,6 +7,7 @@ import { engineHostName, machineDisplayName, machineRoleKind, mergeDuplicateMach
 
 export type ProviderStatusKind =
   | 'checking'
+  | 'unknown'
   | 'disabled'
   | 'not-found'
   | 'not-authenticated'
@@ -37,6 +38,7 @@ export function getProviderStatusSummary(
   provider: Provider,
   status: ProviderStatusEntry | undefined,
   checking: boolean,
+  statusUnavailable = false,
 ): ProviderStatusSummary {
   if (!status && checking) {
     return {
@@ -44,6 +46,15 @@ export function getProviderStatusSummary(
       dot: null,
       headlineKey: 'ai.providers.status.checking',
       detailKey: 'ai.providers.status.checkingDetail',
+      detailText: null,
+    };
+  }
+  if (!status && statusUnavailable) {
+    return {
+      kind: 'unknown',
+      dot: null,
+      headlineKey: 'ai.providers.status.unknown',
+      detailKey: 'ai.providers.status.unknownDetail',
       detailText: null,
     };
   }
@@ -121,7 +132,7 @@ export function getProviderStatusSummary(
 export function formatProviderVersion(version?: string | null): string | null {
   const v = typeof version === 'string' ? version.trim() : '';
   if (!v) return null;
-  return /^\d/.test(v) ? `v${v}` : v;
+  return /^\d+\.\d+/.test(v) ? `v${v}` : v;
 }
 
 export function formatCheckedRelative(checkedAt: number | null, now: number, t: Translate): string {
@@ -130,12 +141,13 @@ export function formatCheckedRelative(checkedAt: number | null, now: number, t: 
   }
   const diffSec = Math.max(0, Math.floor((now - checkedAt) / 1000));
   if (diffSec < 60) return t('ai.providers.checkedJustNow');
+  const rtf = new Intl.RelativeTimeFormat(t.locale || 'en-GB', { numeric: 'always' });
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return t('ai.providers.checkedAgo', { time: `${diffMin}m` });
+  if (diffMin < 60) return t('ai.providers.checkedRelative', { time: rtf.format(-diffMin, 'minute') });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return t('ai.providers.checkedAgo', { time: `${diffHr}h` });
+  if (diffHr < 24) return t('ai.providers.checkedRelative', { time: rtf.format(-diffHr, 'hour') });
   const diffDays = Math.floor(diffHr / 24);
-  return t('ai.providers.checkedAgo', { time: `${diffDays}d` });
+  return t('ai.providers.checkedRelative', { time: rtf.format(-diffDays, 'day') });
 }
 
 export function inferDriverId(provider: Provider): string {
