@@ -92,13 +92,6 @@ const MACHINES = {
       { id: 'prov-off', status: 'disabled', reason: 'disabled', checkedAt: Date.now() - 60_000, models: [] },
     ];
 
-    await p.route('**/api/features', (route) => route.fulfill({ json: { flags: { aiPane: true, aiProviders: true, engineView: true } } }));
-    await p.route('**/api/providers/drivers', (route) => route.fulfill({ json: DRIVERS }));
-    await p.route('**/api/providers/status', (route) => route.fulfill({ json: { providers: statuses } }));
-    await p.route('**/api/models/machines', (route) => route.fulfill({ json: MACHINES }));
-    await p.route('**/api/providers/discover', (route) => route.fulfill({
-      json: [{ machineId: 'ms02', address: 'http://10.69.0.133', port: 11434, driverGuess: 'local-runner', models: [{ id: 'local-chat', kind: 'chat' }, { id: 'local-embed', kind: 'embedding' }] }],
-    }));
     await p.route('**/api/providers/*', (route) => {
       const req = route.request();
       if (req.method() === 'PUT') {
@@ -108,8 +101,15 @@ const MACHINES = {
         statuses = statuses.map((s) => (s.id === id ? { ...s, status: body.enabled ? 'ready' : 'disabled', reason: body.enabled ? undefined : 'disabled' } : s));
         return route.fulfill({ json: providers.find((x) => x.id === id) });
       }
-      return route.continue();
+      return route.fallback();
     });
+    await p.route('**/api/features', (route) => route.fulfill({ json: { flags: { aiPane: true, aiProviders: true, engineView: true } } }));
+    await p.route('**/api/providers/drivers', (route) => route.fulfill({ json: DRIVERS }));
+    await p.route('**/api/providers/status', (route) => route.fulfill({ json: { providers: statuses } }));
+    await p.route('**/api/models/machines', (route) => route.fulfill({ json: MACHINES }));
+    await p.route('**/api/providers/discover', (route) => route.fulfill({
+      json: [{ machineId: 'ms02', address: 'http://10.69.0.133', port: 11434, driverGuess: 'local-runner', models: [{ id: 'local-chat', kind: 'chat' }, { id: 'local-embed', kind: 'embedding' }] }],
+    }));
     await p.route('**/api/providers', (route) => {
       const req = route.request();
       if (req.method() === 'POST') {
