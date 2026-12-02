@@ -6,6 +6,8 @@ import {
   Globe,
   KeyRound,
   Plug,
+  Plus,
+  Radar,
   RefreshCw,
   Server,
   Sparkles,
@@ -13,10 +15,14 @@ import {
 } from 'lucide-react';
 import { fetchMachines, type MachinesView } from '../../shared/machines-api';
 import {
+  discoverProviders,
   fetchProviderDrivers,
   fetchProviderStatus,
   fetchProviders,
+  isForbiddenOrNotFoundError,
   isNotFoundError,
+  setProviderEnabled,
+  type DiscoveredProvider,
   type ProviderDriver,
   type ProviderStatusEntry,
 } from '../../shared/providers-api';
@@ -24,15 +30,20 @@ import type { Provider } from '../../shared/types';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { ScrollArea } from '../components/ui/scroll-area';
+import { Switch } from '../components/ui/switch';
 import { useFeature } from '../data/features';
 import { SessionContext } from '../data/session';
 import { useT } from '../i18n';
 import '../i18n/engine';
 import { plainError } from '../lib/errors';
+import { machineDisplayName, mergeDuplicateMachines } from '../lib/machines-view';
 import {
+  buildDiscoveredBaseUrl,
   formatCheckedRelative,
   formatProviderVersion,
   getProviderStatusSummary,
+  isDefaultEnvProvider,
+  isProviderEnabled,
   modelKindBadgeText,
   resolveDriverMeta,
   resolveProviderMachineName,
@@ -41,6 +52,7 @@ import {
 import { cn } from '../lib/utils';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { go } from '../shell/routes';
+import { AddProviderDialog, type AddProviderPrefill } from './AddProviderDialog';
 
 const DRIVER_ICONS: Record<string, LucideIcon> = {
   cpu: Cpu,
@@ -96,6 +108,14 @@ export function AiSurface() {
   const [error, setError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [wizardPrefill, setWizardPrefill] = useState<AddProviderPrefill | null>(null);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverHidden, setDiscoverHidden] = useState(false);
+  const [discovered, setDiscovered] = useState<DiscoveredProvider[] | null>(null);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
 
   const enabled = isAdmin && aiPane.on && aiProviders.on;
 
@@ -192,6 +212,65 @@ export function AiSurface() {
     return entries.reduce((max, e) => (e.checkedAt > max ? e.checkedAt : max), entries[0]!.checkedAt);
   }, [statusById]);
 
+  const reloadProvidersAndStatus = useCallback(async (selectId?: string) => {
+    const [provRes, statRes] = await Promise.all([
+      fetchProviders(),
+      fetchProviderStatus({ refresh: true }).catch(() => null),
+    ]);
+    const nextRows = provRes.providers ?? [];
+    setProviders(nextRows);
+    if (selectId) {
+      setSelectedId(selectId);
+    } else {
+      setSelectedId((cur) => (cur && nextRows.some((r) => r.id === cur) ? cur : (nextRows[0]?.id ?? null)));
+    }
+    if (statRes) {
+      const map: Record<string, ProviderStatusEntry> = {};
+      for (const entry of statRes.providers ?? []) map[entry.id] = entry;
+      setStatusById(map);
+      setStatusError(null);
+      setNow(Date.now());
+    }
+  }, []);
+
+  const handleToggleEnabled = useCallback(async (provider: Provider, nextEnabled: boolean) => {
+    if (!isAdmin || togglingId) return;
+    setTogglingId(provider.id);
+    setToggleError(null);
+    try {
+      await setProviderEnabled(provider.id, nextEnabled);
+      await reloadProvidersAndStatus(provider.id);
+    } catch (err: unknown) {
+      setToggleError(plainError(err, t('ai.providers.toggleFailed')));
+    } finally {
+      setTogglingId(null);
+    }
+  }, [isAdmin, togglingId, reloadProvidersAndStatus, t]);
+
+  const handleDiscover = useCallback(async () => {
+    if (!isAdmin || discovering) return;
+    setDiscovering(true);
+    setDiscoverError(null);
+    try {
+      const results = await discoverProviders();
+      setDiscovered(Array.isArray(results) ? results : []);
+    } catch (err: unknown) {
+      if (isForbiddenOrNotFoundError(err)) {
+        setDiscoverHidden(true);
+        setDiscovered(null);
+      } else {
+        setDiscoverError(plainError(err, t('ai.providers.discover.failed')));
+      }
+    } finally {
+      setDiscovering(false);
+    }
+  }, [isAdmin, discovering, t]);
+
+  const openAddWizard = useCallback((prefill: AddProviderPrefill | null = null) => {
+    setWizardPrefill(prefill);
+    setWizardOpen(true);
+  }, []);
+
   if (!enabled || hiddenBy404) return null;
 
   const { webHost, engineHost } = resolveScopeHosts(machines);
@@ -267,7 +346,7 @@ export function AiSurface() {
             <h2 id="ai-providers-heading" className="text-sm font-medium text-fg">
               {t('ai.providers.title')}
             </h2>
-            <div className="flex items-center gap-2 text-xs text-fg-subtle">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
               <span data-providers-checked>
                 {refreshing
                   ? t('ai.providers.refreshing')
@@ -288,8 +367,97 @@ export function AiSurface() {
               >
                 <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} />
               </Button>
+              {isAdmin && !discoverHidden && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={discovering}
+                  aria-busy={discovering}
+                  data-discover-btn
+                  onClick={() => void handleDiscover()}
+                >
+                  <Radar className={cn('size-3.5', discovering && 'animate-spin')} />
+                  <span>{t(discovering ? 'ai.providers.discover.busy' : 'ai.providers.discover.button')}</span>
+                </Button>
+              )}
+              {isAdmin && (
+                <Button
+                  type="button"
+                  size="sm"
+                  data-add-provider-btn
+                  onClick={() => openAddWizard(null)}
+                >
+                  <Plus className="size-3.5" />
+                  <span>{t('ai.providers.addButton')}</span>
+                </Button>
+              )}
             </div>
           </div>
+
+          {discoverError && (
+            <p role="alert" data-discover-error className="text-sm text-danger">
+              {discoverError}
+            </p>
+          )}
+
+          {discovered !== null && !discoverHidden && (
+            <div data-discover-results className="flex flex-col gap-2 rounded-lg bg-surface p-3">
+              <h3 className="text-xs font-medium text-fg-subtle">{t('ai.providers.discover.title')}</h3>
+              {discovered.length === 0 ? (
+                <p data-discover-empty className="text-sm text-fg-muted">
+                  {t('ai.providers.discover.empty')}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border rounded-md bg-field">
+                  {discovered.map((item, idx) => {
+                    const merged = machines ? mergeDuplicateMachines(machines) : null;
+                    const machineObj = merged?.machines.find((m) => m.id === (merged.idMap[item.machineId] ?? item.machineId));
+                    const machineLabel = machineObj
+                      ? machineDisplayName(machineObj, merged?.services ?? [], item.machineId)
+                      : item.machineId;
+                    const driverLabel = drivers.find((d) => d.id === item.driverGuess)?.label ?? item.driverGuess;
+                    const cleanAddr = `${item.address.replace(/\/+$/, '')}:${item.port}`;
+                    const countText = item.models.length === 1
+                      ? t('ai.providers.discover.modelCountOne')
+                      : t('ai.providers.discover.modelCount', { count: item.models.length });
+                    return (
+                      <li
+                        key={`${item.machineId}-${item.port}-${idx}`}
+                        data-discover-item={idx}
+                        className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm"
+                      >
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="font-medium text-fg">{machineLabel}</span>
+                            <span className="text-xs text-fg-subtle">{driverLabel}</span>
+                            <span className="text-xs tabular-nums text-fg-muted">{countText}</span>
+                          </div>
+                          <code className="text-xs text-fg-muted">{cleanAddr}</code>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          data-discover-add={idx}
+                          onClick={() =>
+                            openAddWizard({
+                              driverId: item.driverGuess,
+                              baseUrl: buildDiscoveredBaseUrl(item.address, item.port),
+                              machineId: item.machineId,
+                              label: driverLabel,
+                            })
+                          }
+                        >
+                          {t('ai.providers.discover.add')}
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
 
           {error && (
             <p role="alert" className="text-sm text-danger">
@@ -334,7 +502,10 @@ export function AiSurface() {
                           data-provider-row={provider.id}
                           aria-label={t('ai.providers.selectAria', { provider: provider.label })}
                           aria-pressed={selected}
-                          onClick={() => setSelectedId(provider.id)}
+                          onClick={() => {
+                            setSelectedId(provider.id);
+                            setToggleError(null);
+                          }}
                           className={cn(
                             'flex w-full cursor-pointer items-start gap-3 px-3 py-3 text-left transition-colors duration-instant outline-none hover:bg-hover focus-visible:bg-hover',
                             selected && 'bg-selected',
@@ -375,10 +546,30 @@ export function AiSurface() {
                             <p className="text-xs text-fg-subtle">{selectedDriver.label}</p>
                           </div>
                         </div>
-                        {selectedVersion && (
-                          <code className="shrink-0 text-xs text-fg-subtle">{selectedVersion}</code>
-                        )}
+                        <div className="flex items-center gap-3">
+                          {selectedVersion && (
+                            <code className="shrink-0 text-xs text-fg-subtle">{selectedVersion}</code>
+                          )}
+                          {isAdmin && !isDefaultEnvProvider(selectedProvider) && (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-fg-subtle">{t('ai.providers.enabledLabel')}</span>
+                              <Switch
+                                data-provider-toggle={selectedProvider.id}
+                                checked={isProviderEnabled(selectedProvider, selectedStatus)}
+                                disabled={togglingId === selectedProvider.id}
+                                aria-label={t('ai.providers.toggleAria', { provider: selectedProvider.label })}
+                                onCheckedChange={(checked) => void handleToggleEnabled(selectedProvider, checked)}
+                              />
+                            </div>
+                          )}
+                        </div>
                       </div>
+
+                      {toggleError && (
+                        <p role="alert" data-provider-toggle-error className="text-sm text-danger">
+                          {toggleError}
+                        </p>
+                      )}
 
                       <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-label-value sm:gap-x-6 sm:gap-y-3">
                         <dt className="text-xs font-medium text-fg-subtle">
@@ -456,6 +647,17 @@ export function AiSurface() {
           </div>
         </section>
       </Column>
+      <AddProviderDialog
+        open={wizardOpen}
+        onOpenChange={setWizardOpen}
+        drivers={drivers}
+        machines={machines}
+        prefill={wizardPrefill}
+        onCreated={async (created) => {
+          await reloadProvidersAndStatus(created.id);
+        }}
+        renderDriverIcon={(icon, className) => <DriverIcon icon={icon} className={className} />}
+      />
     </SurfaceLayout>
   );
 }

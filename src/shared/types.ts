@@ -321,9 +321,10 @@ export interface Provider {
   kind?: 'chatgpt-oauth';
   external?: boolean;
   connection?: ChatGptConnectionState;
-  /** S2a: registered driver id and assigned machine id when `aiProviders` is enabled. */
+  /** S2a/S2b: registered driver id, assigned machine id, and enabled state when `aiProviders` is enabled. */
   driver?: string;
   machineId?: string | null;
+  enabled?: boolean;
 }
 
 export type ChatGptConnectionState = 'connected' | 'reconnect' | 'disconnected';
