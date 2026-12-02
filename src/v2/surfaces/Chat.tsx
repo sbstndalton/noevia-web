@@ -15,6 +15,8 @@ import { RouteFallbackNote } from '../components/RouteFallbackNote';
 import { toolScopeText } from '../../shared/chat-labels';
 import { keyLeavesEnd, wheelLeavesEnd, touchLeavesEnd, TOUCH_SLOP, reconcileScroll } from '../../shared/scroll-away';
 import { t as sharedT } from '../../shared/i18n';
+import '../../shared/i18n/assistants';
+import { listSpaces, type Space } from '../../shared/spaces-api';
 import { statsLine } from '../lib/reply-stats';
 import { Later, lazyNamed } from '../shell/lazy';
 const TaskCard = lazyNamed(() => import('../components/TaskCard'), 'TaskCard');
@@ -117,38 +119,141 @@ function Stepper({ kind, index, count, onPick, disabled }: { kind: 'answer' | 'v
 
 const TOOL_STATUS = { running: 'chat.tool.running', pending: 'chat.tool.pending', done: 'chat.tool.done', denied: 'chat.tool.denied', stopped: 'chat.tool.stopped', error: 'chat.tool.error' } as const satisfies Record<NonNullable<ToolCallView['status']>, string>;
 
+function parsePageSaveArgs(args: string, target?: string): { spaceId: string; title: string; draft: string } {
+  try {
+    const parsed = JSON.parse(args || '{}') as Record<string, unknown>;
+    return {
+      spaceId: typeof parsed.spaceId === 'string' && parsed.spaceId ? parsed.spaceId : (target || ''),
+      title: typeof parsed.title === 'string' ? parsed.title : '',
+      draft: typeof parsed.content === 'string' ? parsed.content : (typeof parsed.draft === 'string' ? parsed.draft : ''),
+    };
+  } catch {
+    return { spaceId: target || '', title: '', draft: '' };
+  }
+}
+
+function ProvenanceNotes({ provenance }: { provenance: ToolCallView['provenance'] }) {
+  const t = useT();
+  if (!provenance?.length) return null;
+  return (
+    <>
+      {provenance.map((p, i) => (
+        <p key={i} role="note" data-testid="tool-approval-provenance" className="border-t border-border px-2.5 py-2 text-xs text-warning">
+          {p.unchecked ? t('chat.approval.provenanceUnchecked') : t('chat.approval.provenance', { source: showDirectionControls(p.source || ''), field: showDirectionControls(p.field || '') })}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** #190: pending `space_page_save` approval card; resolves Space name and adds Space id when another Space shares the name. */
+function PageSaveCard({ call, onDecide }: { call: ToolCallView; onDecide?: (approvalId: string, d: 'approve' | 'deny' | 'approve_all') => void }) {
+  const t = useT();
+  const { spaceId, title, draft } = parsePageSaveArgs(call.args, call.target);
+  const [spacesState, setSpacesState] = useState<'loading' | 'failed' | Space[]>(spaceId ? 'loading' : []);
+  useEffect(() => {
+    if (!spaceId) { setSpacesState([]); return; }
+    const controller = new AbortController();
+    setSpacesState('loading');
+    listSpaces(controller.signal)
+      .then((res) => { if (!controller.signal.aborted) setSpacesState(res.spaces); })
+      .catch(() => { if (!controller.signal.aborted) setSpacesState('failed'); });
+    return () => controller.abort();
+  }, [spaceId]);
+
+  let destination = '';
+  if (spaceId) {
+    if (spacesState === 'loading') {
+      destination = sharedT('pageSave.checking');
+    } else if (spacesState === 'failed') {
+      destination = sharedT('pageSave.unverified', { space: spaceId });
+    } else {
+      const match = spacesState.find((s) => s.id === spaceId);
+      if (!match) {
+        destination = sharedT('pageSave.unverified', { space: spaceId });
+      } else if (spacesState.some((s) => s.id !== match.id && s.name === match.name)) {
+        destination = sharedT('pageSave.askTwin', { space: match.name, id: match.id });
+      } else {
+        destination = sharedT('pageSave.ask', { space: match.name });
+      }
+    }
+  }
+
+  return (
+    <li className="rounded-md bg-surface text-sm">
+      <div className="flex items-center gap-2 px-2.5 py-1.5 text-fg-muted">
+        <Wrench className="size-3.5 shrink-0" strokeWidth={1.75} />
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-fg">{sharedT('pageSave.group')}</span>
+        <span className="shrink-0 text-xs text-warning">{t(TOOL_STATUS.pending)}</span>
+      </div>
+      <div className="flex flex-col gap-1.5 border-t border-border px-2.5 py-2 text-xs">
+        {destination && <p className="text-fg-muted">{destination}</p>}
+        {title && (
+          <p className="text-fg">
+            <span className="text-fg-subtle">{sharedT('pageSave.titleLabel')}: </span>
+            <span className="font-medium">{title}</span>
+          </p>
+        )}
+        {draft && (
+          <div className="flex flex-col gap-1">
+            <span className="text-fg-subtle">{sharedT('pageSave.draftLabel')}</span>
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-field px-2 py-1.5 font-mono text-xs text-fg-muted">{draft}</pre>
+          </div>
+        )}
+      </div>
+      <ProvenanceNotes provenance={call.provenance} />
+      {call.approvalId && onDecide && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-border px-2.5 py-2">
+          <Button size="sm" variant="brand" onClick={() => onDecide(call.approvalId!, 'approve')}>{sharedT('pageSave.approve')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => onDecide(call.approvalId!, 'deny')}>{sharedT('pageSave.decline')}</Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
 export function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide?: (approvalId: string, d: 'approve' | 'deny' | 'approve_all') => void }) {
   const t = useT();
   return (
     <ul aria-label={t('chat.toolsUsed')} className="flex flex-col gap-1">
-      {calls.map((c, i) => (
-        <li key={`${c.name}-${i}`} className="rounded-md bg-surface text-sm">
-          <Collapsible>
-            <CollapsibleTrigger className="group/tool flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-fg-muted hover:text-fg">
-              <Wrench className="size-3.5 shrink-0" strokeWidth={1.75} />
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">{c.name}{c.target ? ` · ${c.target}` : ''}</span>
-              <span className={cn('shrink-0 text-xs', c.status === 'pending' ? 'text-warning' : 'text-fg-subtle')}>{t(TOOL_STATUS[c.status ?? 'done'])}</span>
-              <ChevronRight className="size-3.5 shrink-0 transition-transform duration-fast group-data-[state=open]/tool:rotate-90" />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="border-t border-border px-2.5 py-2">
-              {c.args && <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{c.args}</pre>}
-              {c.result && <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg">{c.result}</pre>}
-            </CollapsibleContent>
-          </Collapsible>
-          {c.status === 'pending' && c.provenance?.map((p, i) => (
-            <p key={i} role="note" data-testid="tool-approval-provenance" className="border-t border-border px-2.5 py-2 text-xs text-warning">
-              {p.unchecked ? t('chat.approval.provenanceUnchecked') : t('chat.approval.provenance', { source: showDirectionControls(p.source || ''), field: showDirectionControls(p.field || '') })}
-            </p>
-          ))}
-          {c.status === 'pending' && c.approvalId && onDecide && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-border px-2.5 py-2">
-              <Button size="sm" variant="brand" onClick={() => onDecide(c.approvalId!, 'approve')}>{t('chat.approval.approve')}</Button>
-              {!c.once && <Button size="sm" variant="secondary" onClick={() => onDecide(c.approvalId!, 'approve_all')}>{t('chat.approval.allowChat')}</Button>}
-              <Button size="sm" variant="ghost" onClick={() => onDecide(c.approvalId!, 'deny')}>{t('chat.approval.deny')}</Button>
-            </div>
-          )}
-        </li>
-      ))}
+      {calls.map((c, i) => {
+        if (c.name === 'space_page_save' && c.status === 'pending') {
+          return <PageSaveCard key={`${c.name}-${i}`} call={c} onDecide={onDecide} />;
+        }
+        const stoppedInFlightPageSave = c.name === 'space_page_save' && c.status === 'stopped' && !c.notRun;
+        const spaceId = stoppedInFlightPageSave ? parsePageSaveArgs(c.args, c.target).spaceId : '';
+        const spaceHref = spaceId ? `#/spaces/${encodeURIComponent(spaceId)}` : '#/spaces';
+        return (
+          <li key={`${c.name}-${i}`} className="rounded-md bg-surface text-sm">
+            <Collapsible>
+              <CollapsibleTrigger className="group/tool flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-fg-muted hover:text-fg">
+                <Wrench className="size-3.5 shrink-0" strokeWidth={1.75} />
+                <span className="min-w-0 flex-1 truncate font-mono text-xs">{c.name}{c.target ? ` · ${c.target}` : ''}</span>
+                <span className={cn('shrink-0 text-xs', c.status === 'pending' ? 'text-warning' : 'text-fg-subtle')}>{t(TOOL_STATUS[c.status ?? 'done'])}</span>
+                <ChevronRight className="size-3.5 shrink-0 transition-transform duration-fast group-data-[state=open]/tool:rotate-90" />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="border-t border-border px-2.5 py-2">
+                {c.args && <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{c.args}</pre>}
+                {c.result && <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg">{c.result}</pre>}
+              </CollapsibleContent>
+            </Collapsible>
+            {stoppedInFlightPageSave && (
+              <p role="status" className="flex flex-wrap items-center gap-2 border-t border-border px-2.5 py-2 text-xs text-warning">
+                <span>{sharedT('pageSave.stoppedInFlight')}</span>
+                <a href={spaceHref} className="font-medium underline hover:text-fg">{sharedT('pageSave.openSpace')}</a>
+              </p>
+            )}
+            {c.status === 'pending' && <ProvenanceNotes provenance={c.provenance} />}
+            {c.status === 'pending' && c.approvalId && onDecide && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border px-2.5 py-2">
+                <Button size="sm" variant="brand" onClick={() => onDecide(c.approvalId!, 'approve')}>{t('chat.approval.approve')}</Button>
+                {!c.once && <Button size="sm" variant="secondary" onClick={() => onDecide(c.approvalId!, 'approve_all')}>{t('chat.approval.allowChat')}</Button>}
+                <Button size="sm" variant="ghost" onClick={() => onDecide(c.approvalId!, 'deny')}>{t('chat.approval.deny')}</Button>
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
