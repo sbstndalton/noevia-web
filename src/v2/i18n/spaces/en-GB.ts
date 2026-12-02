@@ -165,5 +165,13 @@ export const EN_GB_SPACES = {
   "spaces.asst.form.deleteTitle": "Delete “{name}”?",
   "spaces.asst.form.deleteBody": "The assistant and its conversation are deleted for good. Pages it saved to Spaces stay.",
   "spaces.asst.form.deleteAction": "Delete assistant",
+  "spaces.asst.run.reconnecting": "Reconnecting…",
+  "spaces.asst.run.savedPage": "Saved page",
+  "spaces.asst.run.approvalPendingTitle": "Waiting for approval",
+  "spaces.asst.run.approvalPendingBody": "“{tool}” needs approval before it can run. You can stop this run if you do not want to wait.",
+  "spaces.asst.run.errorFailed": "The assistant could not finish this reply. Try again.",
+  "spaces.asst.run.errorInterrupted": "The reply was interrupted before it finished.",
+  "spaces.asst.run.errorRateLimited": "Too many requests right now. Wait a moment and try again.",
+  "spaces.asst.run.errorConnection": "The connection dropped before the reply finished. Try again.",
 };
 export type SpacesKey = keyof typeof EN_GB_SPACES;

@@ -166,4 +166,12 @@ export const PT_BR_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.form.deleteTitle": "Excluir “{name}”?",
   "spaces.asst.form.deleteBody": "O assistente e sua conversa são excluídos definitivamente. As páginas que ele salvou em Espaços permanecem.",
   "spaces.asst.form.deleteAction": "Excluir assistente",
+  "spaces.asst.run.reconnecting": "Reconectando…",
+  "spaces.asst.run.savedPage": "Página salva",
+  "spaces.asst.run.approvalPendingTitle": "Aguardando aprovação",
+  "spaces.asst.run.approvalPendingBody": "“{tool}” precisa de aprovação antes de rodar. Você pode parar esta execução se não quiser esperar.",
+  "spaces.asst.run.errorFailed": "O assistente não conseguiu concluir esta resposta. Tente novamente.",
+  "spaces.asst.run.errorInterrupted": "A resposta foi interrompida antes de terminar.",
+  "spaces.asst.run.errorRateLimited": "Muitas solicitações agora. Aguarde um momento e tente novamente.",
+  "spaces.asst.run.errorConnection": "A conexão caiu antes de a resposta terminar. Tente novamente.",
 };

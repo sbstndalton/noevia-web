@@ -921,6 +921,8 @@ export const EN_GB_SETTINGS = {
   'features.item.enginePlacementApply.description': "Lets administrators change where a model runs, in the Engine view. The change is saved to the model’s settings. Needs the Engine view to be on. Off until you turn it on.",
   'features.item.perChatModel.label': "Model per chat",
   'features.item.perChatModel.description': "Lets people choose a model, or Auto, for a single chat, including free chats. The choice is saved with the chat. When this is off, a free chat follows your routing default.",
+  'features.item.specialistRuns.label': "Live assistant runs",
+  'features.item.specialistRuns.description': "Streams an assistant’s reply directly on the Assistants page with live steps, tool calls and saved Space pages, instead of opening a separate chat. Off until turned on.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inference machines",
   "settings.keywords.machines": "machines machine pi raspberry rock lan tailscale remote host embedding reranker decision",

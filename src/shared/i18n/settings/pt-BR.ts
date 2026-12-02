@@ -916,6 +916,8 @@ export const PT_BR_SETTINGS: SettingsCatalogue = {
   'features.item.enginePlacementApply.description': "Permite que administradores mudem onde um modelo roda, na Visão do motor. A mudança é salva nas configurações do modelo. Exige que a Visão do motor esteja ativada. Desativada até você ativá-la.",
   'features.item.perChatModel.label': "Modelo por chat",
   'features.item.perChatModel.description': "Permite escolher um modelo, ou Auto, para um único chat, inclusive chats livres. A escolha é salva com o chat. Quando está desativada, um chat livre usa seu roteamento padrão.",
+  'features.item.specialistRuns.label': "Execuções ao vivo de assistentes",
+  'features.item.specialistRuns.description': "Transmite a resposta de um assistente diretamente na página Assistentes com etapas ao vivo, chamadas de ferramentas e páginas de Space salvas, em vez de abrir um chat separado. Desativada até ser ativada.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Máquinas de inferência",
   "settings.keywords.machines": "máquinas máquina pi raspberry rock lan tailscale remoto host embedding reranker decisão",

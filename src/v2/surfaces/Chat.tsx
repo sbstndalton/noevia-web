@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Lightbulb, Pencil, PenLine, Play, RotateCcw, Server, UtensilsCrossed, Wifi, Wrench, type LucideIcon,
+  ArrowDown, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Lightbulb, Pencil, PenLine, Play, RotateCcw, Server, UtensilsCrossed, Wifi, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Composer } from '../components/Composer';
@@ -23,7 +23,7 @@ import { useTaskAccess } from '../data/task-access';
 import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, wireMode, type ChatMode } from '../../shared/chat-mode';
 import { senderLabelText } from '../lib/sender-label';
 import { modeName } from '../components/ModeSwitch';
-import { showDirectionControls } from '../../shared/visible-controls';
+import { ToolCalls, ThinkingPanel } from '../components/ChatParts';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { FrameChips } from '../components/FrameChips';
 import { useChatFrame } from '../data/chat-frame';
@@ -36,7 +36,6 @@ import { NoeviaMark } from '../components/NoeviaMark';
 import { Button } from '../components/ui/button';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { Textarea } from '../components/ui/textarea';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { go, useSubroute } from '../shell/routes';
 import { ShellContext, useShell } from '../shell/shell-context';
@@ -56,7 +55,7 @@ import { MarkdownPreview } from '../../shared/markdown-preview';
 import { Badge } from '../components/ui/badge';
 import { sourceChips } from '../../shared/source-chips';
 import { GenUi, type UiEvent } from '../genui/Renderer';
-import type { Message, Project, ToolCallView } from '../../shared/types';
+import type { Message, Project } from '../../shared/types';
 
 const SUGGESTION_ICON: Record<(typeof SUGGESTIONS)[number]['icon'] | 'explain' | 'write' | 'week', LucideIcon> = {
   lab: Server, plan: UtensilsCrossed, fix: Wifi, explain: Lightbulb, write: PenLine, week: CalendarDays,
@@ -115,44 +114,6 @@ function Stepper({ kind, index, count, onPick, disabled }: { kind: 'answer' | 'v
   );
 }
 
-const TOOL_STATUS = { running: 'chat.tool.running', pending: 'chat.tool.pending', done: 'chat.tool.done', denied: 'chat.tool.denied', stopped: 'chat.tool.stopped' } as const satisfies Record<NonNullable<ToolCallView['status']>, string>;
-
-function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (approvalId: string, d: 'approve' | 'deny' | 'approve_all') => void }) {
-  const t = useT();
-  return (
-    <ul aria-label={t('chat.toolsUsed')} className="flex flex-col gap-1">
-      {calls.map((c, i) => (
-        <li key={`${c.name}-${i}`} className="rounded-md bg-surface text-sm">
-          <Collapsible>
-            <CollapsibleTrigger className="group/tool flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-fg-muted hover:text-fg">
-              <Wrench className="size-3.5 shrink-0" strokeWidth={1.75} />
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">{c.name}{c.target ? ` · ${c.target}` : ''}</span>
-              <span className={cn('shrink-0 text-xs', c.status === 'pending' ? 'text-warning' : 'text-fg-subtle')}>{t(TOOL_STATUS[c.status ?? 'done'])}</span>
-              <ChevronRight className="size-3.5 shrink-0 transition-transform duration-fast group-data-[state=open]/tool:rotate-90" />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="border-t border-border px-2.5 py-2">
-              {c.args && <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{c.args}</pre>}
-              {c.result && <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg">{c.result}</pre>}
-            </CollapsibleContent>
-          </Collapsible>
-          {c.status === 'pending' && c.provenance?.map((p, i) => (
-            <p key={i} role="note" data-testid="tool-approval-provenance" className="border-t border-border px-2.5 py-2 text-xs text-warning">
-              {p.unchecked ? t('chat.approval.provenanceUnchecked') : t('chat.approval.provenance', { source: showDirectionControls(p.source || ''), field: showDirectionControls(p.field || '') })}
-            </p>
-          ))}
-          {c.status === 'pending' && c.approvalId && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-border px-2.5 py-2">
-              <Button size="sm" variant="brand" onClick={() => onDecide(c.approvalId!, 'approve')}>{t('chat.approval.approve')}</Button>
-              {!c.once && <Button size="sm" variant="secondary" onClick={() => onDecide(c.approvalId!, 'approve_all')}>{t('chat.approval.allowChat')}</Button>}
-              <Button size="sm" variant="ghost" onClick={() => onDecide(c.approvalId!, 'deny')}>{t('chat.approval.deny')}</Button>
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** C7: the chat is waiting for an answer that was asked before a reload, or in another tab or on another device. */
 function WaitingApproval({ chat }: { chat: ChatApi }) {
   const t = useT();
@@ -172,27 +133,6 @@ function WaitingApproval({ chat }: { chat: ChatApi }) {
 }
 
 type ChatApi = ReturnType<typeof useChat>;
-
-/** The model's reasoning: open while it thinks, folds itself away once the answer starts, and stays re-openable. */
-function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
-  const t = useT();
-  const thinking = live && !m.content;
-  // Open while thinking and whenever no answer text exists (a reply that ended mid-thought shows its thoughts);
-  // folded once the answer begins. The reader's own toggle wins from then on.
-  const noAnswer = !m.content;
-  const [open, setOpen] = useState(noAnswer);
-  const touched = useRef(false);
-  useEffect(() => { if (!touched.current) setOpen(noAnswer); }, [noAnswer]);
-  return (
-    <Collapsible open={open} onOpenChange={(v) => { touched.current = true; setOpen(v); }}>
-      <CollapsibleTrigger className="group/think flex min-h-8 phone:min-h-touch items-center gap-1 text-sm text-fg-subtle hover:text-fg-muted">
-        <ChevronRight className="size-3.5 transition-transform duration-fast group-data-[state=open]/think:rotate-90" />
-        {thinking ? t('chat.thinking') : m.reasoningMs ? t.plural('chat.thoughtFor', Math.max(1, Math.round(m.reasoningMs / 1000))) : t('chat.thoughts')}
-      </CollapsibleTrigger>
-      <CollapsibleContent className="mt-1 border-l border-border pl-3 text-sm text-fg-muted"><MarkdownPreview text={m.reasoning ?? ''} /></CollapsibleContent>
-    </Collapsible>
-  );
-}
 
 // Interactions will POST to /api/chat/ui-events once the backend exists; until then they are logged for QA only.
 const onUiEvent = (e: UiEvent) => { (window as unknown as { __uiEvents?: UiEvent[] }).__uiEvents?.push(e); };

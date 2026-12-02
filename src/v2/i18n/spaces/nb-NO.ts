@@ -166,4 +166,12 @@ export const NB_NO_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.form.deleteTitle": "Slette «{name}»?",
   "spaces.asst.form.deleteBody": "Assistenten og samtalen slettes for godt. Sider den har lagret i områder, blir værende.",
   "spaces.asst.form.deleteAction": "Slett assistent",
+  "spaces.asst.run.reconnecting": "Kobler til på nytt…",
+  "spaces.asst.run.savedPage": "Lagret side",
+  "spaces.asst.run.approvalPendingTitle": "Venter på godkjenning",
+  "spaces.asst.run.approvalPendingBody": "«{tool}» trenger godkjenning før det kan kjøre. Du kan stoppe denne kjøringen hvis du ikke vil vente.",
+  "spaces.asst.run.errorFailed": "Assistenten klarte ikke å fullføre dette svaret. Prøv igjen.",
+  "spaces.asst.run.errorInterrupted": "Svaret ble avbrutt før det ble ferdig.",
+  "spaces.asst.run.errorRateLimited": "For mange forespørsler akkurat nå. Vent et øyeblikk og prøv igjen.",
+  "spaces.asst.run.errorConnection": "Tilkoblingen ble brutt før svaret ble ferdig. Prøv igjen.",
 };

@@ -916,6 +916,8 @@ export const ES_ES_SETTINGS: SettingsCatalogue = {
   'features.item.enginePlacementApply.description': "Permite a los administradores cambiar dónde se ejecuta un modelo, en la Vista del motor. El cambio se guarda en los ajustes del modelo. Necesita que la Vista del motor esté activada. Desactivada hasta que la actives.",
   'features.item.perChatModel.label': "Modelo por chat",
   'features.item.perChatModel.description': "Permite elegir un modelo, o Auto, para un solo chat, también para los chats libres. La elección se guarda con el chat. Si está desactivada, un chat libre usa tu enrutamiento predeterminado.",
+  'features.item.specialistRuns.label': "Ejecuciones en vivo de asistentes",
+  'features.item.specialistRuns.description': "Transmite la respuesta de un asistente directamente en la página de Asistentes con pasos en vivo, llamadas a herramientas y páginas de Space guardadas, en lugar de abrir un chat aparte. Desactivada hasta que se active.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Máquinas de inferencia",
   "settings.keywords.machines": "máquinas máquina pi raspberry rock lan tailscale remoto host embedding reranker decisión",

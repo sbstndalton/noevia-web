@@ -916,6 +916,8 @@ export const DE_DE_SETTINGS: SettingsCatalogue = {
   'features.item.enginePlacementApply.description': "Erlaubt Administratoren, in der Engine-Ansicht zu ändern, wo ein Modell läuft. Die Änderung wird in den Einstellungen des Modells gespeichert. Setzt voraus, dass die Engine-Ansicht eingeschaltet ist. Aus, bis du es einschaltest.",
   'features.item.perChatModel.label': "Modell pro Chat",
   'features.item.perChatModel.description': "Erlaubt es, für einen einzelnen Chat ein Modell oder Auto zu wählen, auch für freie Chats. Die Auswahl wird mit dem Chat gespeichert. Ist die Funktion aus, folgt ein freier Chat deiner Standard-Weiterleitung.",
+  'features.item.specialistRuns.label': "Live-Läufe für Assistenten",
+  'features.item.specialistRuns.description': "Streamt die Antwort eines Assistenten direkt auf der Assistenten-Seite mit Live-Schritten, Werkzeugaufrufen und gespeicherten Space-Seiten, statt einen eigenen Chat zu öffnen. Aus, bis eingeschaltet.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inferenz-Rechner",
   "settings.keywords.machines": "rechner maschine pi raspberry rock lan tailscale entfernt host embedding reranker entscheidung",
