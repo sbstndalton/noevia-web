@@ -29,7 +29,7 @@ import {
 } from '../../shared/transcript-variants';
 import type { ChatMeta, Message, ReplyPause, ToolCallView } from '../../shared/types';
 import { metaFields, requestFields, type ChatModelChoice } from '../lib/chat-model-choice';
-import { markChatStreaming, resetStreamingState } from './streaming-state';
+import { markChatStreaming, registerChatStreamClearer, resetStreamingState } from './streaming-state';
 import type { ChatRow } from './workspace';
 
 export const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -47,6 +47,7 @@ export interface ChatStreamSnapshot {
 interface ChatStreamEntry {
   chatId: string;
   controller: AbortController | null;
+  runToken: symbol | null;
   messages: Message[];
   streaming: boolean;
   streamingReplyId: string | null;
@@ -76,6 +77,10 @@ function handlePageHide(): void {
   }
 }
 
+function handlePageShow(): void {
+  pageUnloading = false;
+}
+
 export function ensurePageHideListener(): void {
   if (typeof window === 'undefined') return;
   if (attachedWindows) {
@@ -84,6 +89,7 @@ export function ensurePageHideListener(): void {
     pageUnloading = false;
   }
   window.addEventListener('pagehide', handlePageHide);
+  window.addEventListener('pageshow', handlePageShow);
 }
 ensurePageHideListener();
 
@@ -106,7 +112,7 @@ function emitEntry(entry: ChatStreamEntry): void {
 function maybeDropEntry(chatId: string, expected?: ChatStreamEntry): void {
   const entry = entries.get(chatId);
   if (!entry || (expected && entry !== expected)) return;
-  if (entry.streaming || entry.pendingSaves > 0) return;
+  if (entry.streaming || entry.pendingSaves > 0 || entry.saveError !== null) return;
   if ((viewers.get(chatId) ?? 0) > 0) return;
   entries.delete(chatId);
   snapshots.delete(chatId);
@@ -134,10 +140,7 @@ export function hasChatStream(chatId: string): boolean {
 }
 
 export function isChatStreaming(chatId: string): boolean {
-  const entry = entries.get(chatId);
-  if (!entry) return false;
-  if (entry.controller) return !entry.controller.signal.aborted && entry.streaming;
-  return entry.streaming;
+  return entries.get(chatId)?.streaming ?? false;
 }
 
 export function getChatStreamMessages(chatId: string): Message[] | null {
@@ -156,6 +159,7 @@ export function releaseChatViewer(chatId: string): void {
 }
 
 function patchEntryReply(entry: ChatStreamEntry, id: string, patch: Partial<Message> | ((m: Message) => Message)): void {
+  if (entries.get(entry.chatId) !== entry) return;
   entry.messages = entry.messages.map((m) => (m.id === id ? (typeof patch === 'function' ? patch(m) : { ...m, ...patch }) : m));
   emitEntry(entry);
 }
@@ -189,10 +193,13 @@ export async function runTranscriptSave(opts: {
   setRevision: (rev: string | null) => void;
   onMerged: (msgs: Message[]) => void;
   onError: (err: string | null) => void;
+  isCancelled?: () => boolean;
 }): Promise<void> {
   let next = entriesFor(opts.messages);
   for (let attempt = 0; attempt < 3; attempt++) {
+    if (opts.isCancelled?.()) return;
     const result = await saveChatHistory(opts.chatId, next, opts.getRevision());
+    if (opts.isCancelled?.()) return;
     if (result.ok) { opts.setRevision(result.revision); opts.onError(null); return; }
     // Another device saved first: merge (nothing either side wrote is dropped) and save that.
     opts.setRevision(result.conflict.revision);
@@ -207,22 +214,33 @@ export async function runTranscriptSave(opts: {
 }
 
 function persistEntry(entry: ChatStreamEntry, msgs: Message[]): void {
+  if (entries.get(entry.chatId) !== entry) return;
   entry.pendingSaves += 1;
   entry.saveQueue = entry.saveQueue
-    .then(() => runTranscriptSave({
-      chatId: entry.chatId,
-      messages: msgs,
-      getRevision: () => entry.revision,
-      setRevision: (rev) => { entry.revision = rev; },
-      onMerged: (merged) => {
-        entry.messages = merged;
-        emitEntry(entry);
-      },
-      onError: (err) => {
-        if (entry.saveError !== err) { entry.saveError = err; emitEntry(entry); }
-      },
-    }))
+    .then(() => {
+      if (entries.get(entry.chatId) !== entry) return;
+      return runTranscriptSave({
+        chatId: entry.chatId,
+        messages: msgs,
+        getRevision: () => entry.revision,
+        setRevision: (rev) => { entry.revision = rev; },
+        onMerged: (merged) => {
+          if (entries.get(entry.chatId) !== entry) return;
+          const liveReply = entry.streaming && entry.streamingReplyId
+            ? entry.messages.find((m) => m.id === entry.streamingReplyId)
+            : undefined;
+          entry.messages = liveReply ? [...merged, liveReply] : merged;
+          emitEntry(entry);
+        },
+        onError: (err) => {
+          if (entries.get(entry.chatId) !== entry) return;
+          if (entry.saveError !== err) { entry.saveError = err; emitEntry(entry); }
+        },
+        isCancelled: () => entries.get(entry.chatId) !== entry,
+      });
+    })
     .catch(() => {
+      if (entries.get(entry.chatId) !== entry) return;
       entry.saveError = t('chat.saveFailed');
       emitEntry(entry);
     })
@@ -242,6 +260,7 @@ function acquireEntry(
   chatId: string,
   initialMessages: Message[],
   controller: AbortController | null,
+  runToken: symbol,
   streamingReplyId: string | null,
   initialRevision: string | null,
   initialSaveQueue: Promise<void>,
@@ -249,6 +268,7 @@ function acquireEntry(
   const existing = entries.get(chatId);
   if (existing) {
     existing.controller = controller;
+    existing.runToken = runToken;
     existing.messages = initialMessages;
     existing.streaming = true;
     existing.streamingReplyId = streamingReplyId;
@@ -258,6 +278,7 @@ function acquireEntry(
   const entry: ChatStreamEntry = {
     chatId,
     controller,
+    runToken,
     messages: initialMessages,
     streaming: true,
     streamingReplyId,
@@ -287,7 +308,7 @@ export async function startChatStream(opts: {
 }): Promise<void> {
   ensurePageHideListener();
   const { chatId, home, text, turn = {} } = opts;
-  // A stream in flight (its controller registered below, before any await) blocks a second send; the render-time `streaming` is stale here.
+  // A stream in flight (its entry registered below, before any await) blocks a second send; the render-time `streaming` is stale here.
   if (isChatStreaming(chatId)) return;
   const existingEntry = entries.get(chatId);
   const before = opts.base ?? existingEntry?.messages ?? opts.fallbackMessages;
@@ -300,15 +321,21 @@ export async function startChatStream(opts: {
   const history = modelHistory(before);
   const replyId = uid();
   const controller = new AbortController();
+  const runToken = Symbol('chat-stream');
   const initialMessages: Message[] = [...before, userMsg, { id: replyId, role: 'assistant', content: '', reasoning: '', toolCalls: [], ...(turn.notice ? { warning: turn.notice } : {}) }];
-  const entry = acquireEntry(chatId, initialMessages, controller, replyId, opts.initialRevision, opts.initialSaveQueue);
+  const entry = acquireEntry(chatId, initialMessages, controller, runToken, replyId, opts.initialRevision, opts.initialSaveQueue);
   if (!existingEntry && opts.getLatestInitialRevision) {
     const getRev = opts.getLatestInitialRevision;
-    entry.saveQueue = entry.saveQueue.then(() => { const r = getRev(); if (r !== null) entry.revision = r; });
+    entry.saveQueue = entry.saveQueue.then(() => {
+      if (entries.get(chatId) !== entry) return;
+      const r = getRev();
+      if (r !== null) entry.revision = r;
+    });
   }
   markChatStreaming(chatId, true);
   emitEntry(entry);
   persistEntry(entry, [...before, userMsg]);
+  const isCurrentRun = (): boolean => entries.get(chatId) === entry && entry.runToken === runToken;
   const sentAt = Date.now();
   const prior = entry.messages;
   // #223: the chat's own model choice, read now so a pick made while an earlier turn streams applies from this turn.
@@ -316,6 +343,7 @@ export async function startChatStream(opts: {
   await opts.upsertChat(home, chatId, (meta) => meta
     ? { ...meta, ...(modelPick ? metaFields(modelPick, meta) : {}), title: titleAfterSend(meta.title, prior, opts.base, text), preview: text.slice(0, 200), updatedAt: sentAt }
     : { id: chatId, title: deriveChatTitle(text), preview: text.slice(0, 200), updatedAt: sentAt, createdAt: sentAt, ...(modelPick ? metaFields(modelPick, undefined) : {}) }).catch(() => undefined);
+  if (!isCurrentRun() || controller.signal.aborted) return;
 
   const startedAt = Date.now();
   let acc = '';
@@ -323,12 +351,12 @@ export async function startChatStream(opts: {
   let settled = false;
   const tools: ToolCallView[] = [];
   const settle = () => {
-    if (settled) return;
+    if (settled || !isCurrentRun()) return;
     settled = true;
     entry.streaming = false;
     if (entry.controller === controller) entry.controller = null;
     if (entry.streamingReplyId === replyId) entry.streamingReplyId = null;
-    if (entries.get(chatId) === entry) markChatStreaming(chatId, false);
+    markChatStreaming(chatId, false);
     entry.messages = entry.messages.map((m) => (m.id === replyId ? settleReply({ ...m, processingStatus: undefined }) : m));
     emitEntry(entry);
     persistEntry(entry, entry.messages);
@@ -338,6 +366,7 @@ export async function startChatStream(opts: {
   const wanted = readPref('webSearch', false) ? ['web-search'] : [];
   if (wanted.length) {
     try { turnToolboxes = turnBoxesFor(text, (await fetchPermittedTools(home, 'chat')).boxes, wanted); } catch { /* the reply still goes out without them */ }
+    if (!isCurrentRun() || controller.signal.aborted) return;
   }
   try {
     for await (const ev of streamChat({ spaceId: home || 'free', message: text, history, projectId: home, chatId, mode: 'chat', turnImageIds: sentImages,
@@ -345,6 +374,7 @@ export async function startChatStream(opts: {
       ...(turn.skill ? { skill: turn.skill } : {}),
       ...requestFields(modelPick),
       ...(turn.resend ? { resend: turn.resend } : {}) }, controller.signal)) {
+      if (!isCurrentRun()) break;
       if (settled && ev.type !== 'title') continue;
       // #778: where this reply was served (this device or the cloud) and why. Its own check, since the same event also names the model.
       if (ev.type === 'meta' && isRouteTarget(ev.routing)) {
@@ -388,7 +418,7 @@ export async function startChatStream(opts: {
         const patch: Partial<ChatMeta> = {};
         if (typeof ev.forceLocal === 'boolean') patch.forceLocal = ev.forceLocal;
         if (typeof ev.allowCloud === 'boolean') patch.allowCloud = ev.allowCloud;
-        if (Object.keys(patch).length) {
+        if (Object.keys(patch).length && isCurrentRun()) {
           const row = opts.chat;
           if (row) void opts.patchChat(row, patch).catch(() => undefined);
           else void opts.upsertChat(home, chatId, (meta) => ({ ...(meta ?? { id: chatId, title: deriveChatTitle(text), updatedAt: sentAt }), ...patch })).catch(() => undefined);
@@ -411,6 +441,7 @@ export async function startChatStream(opts: {
           : ev.reason === 'sensitive-tool-result' ? { reason: 'sensitive', applied } : { reason: 'supervision', applied };
         patchEntryReply(entry, replyId, { paused: pause });
       } else if (ev.type === 'title' && typeof ev.title === 'string') {
+        if (!isCurrentRun()) continue;
         const first = before.find((m) => m.role === 'user')?.content ?? text;
         const generated = ev.title;
         const row = opts.chat;
@@ -427,11 +458,11 @@ export async function startChatStream(opts: {
         throw Object.assign(new Error(ev.text || t('chat.generationFailed')), typeof ev.code === 'string' ? { code: ev.code } : {});
       } else if (ev.type === 'done') {
         settle();
-        if (!controller.signal.aborted) notifyIfAway(t('chat.notify.readyTitle'), t('chat.notify.readyBody'), `reply-${chatId}`, 'replyFinished');
+        if (isCurrentRun() && !controller.signal.aborted) notifyIfAway(t('chat.notify.readyTitle'), t('chat.notify.readyBody'), `reply-${chatId}`, 'replyFinished');
       }
     }
   } catch (err) {
-    if (!settled) {
+    if (!settled && isCurrentRun()) {
       if (pageUnloading) {
         // The page is going away mid-reply: keep the partial text and mark it cut off (Continue / Retry), not a network error.
         patchEntryReply(entry, replyId, (m) => ({ ...m, interrupted: true }));
@@ -452,16 +483,31 @@ export async function startChatStream(opts: {
 }
 
 /** Stop: start a deny post for each approval card the streaming reply waits on (not for one whose answer is already on its way),
- *  mark those cards declined, then abort the stream. The posts are not waited for, and one that fails is ignored. */
+ *  mark those cards declined, abort the stream, and settle the stopped reply immediately so an immediate Send/Retry cannot race with it. */
 export function stopChatStream(chatId: string): void {
   const entry = entries.get(chatId);
-  if (!entry) return;
+  if (!entry || !entry.streaming) return;
   const replyId = entry.streamingReplyId;
   const declined = replyId ? declineOnStop(entry.messages.find((m) => m.id === replyId), (id) => decideToolApproval(id, 'deny')) : [];
   if (replyId && declined.length) {
     patchEntryReply(entry, replyId, (m) => ({ ...m, toolCalls: m.toolCalls?.map((c) => (c.approvalId && declined.includes(c.approvalId) ? { ...c, status: 'denied' as const } : c)) }));
   }
-  entry.controller?.abort();
+  const ctrl = entry.controller;
+  entry.runToken = null;
+  entry.controller = null;
+  entry.streamingReplyId = null;
+  entry.streaming = false;
+  markChatStreaming(chatId, false);
+  if (replyId) {
+    entry.messages = entry.messages.map((m) => {
+      if (m.id !== replyId) return m;
+      const stopped = m.content ? { ...m, stopped: true } : { ...m, stopped: true, senderLabel: STOPPED_SENDER };
+      return settleReply({ ...stopped, processingStatus: undefined });
+    });
+  }
+  emitEntry(entry);
+  persistEntry(entry, entry.messages);
+  ctrl?.abort();
 }
 
 /** C27: a Task turn. Starts a code task through /api/chat (the server guards administrator, harness switch and project) and shows it as a
@@ -475,6 +521,7 @@ export async function startTaskTurn(opts: {
   fallbackMessages: Message[];
   initialRevision: string | null;
   initialSaveQueue: Promise<void>;
+  getLatestInitialRevision?: () => string | null;
   upsertChat: UpsertChatFn;
 }): Promise<void> {
   ensurePageHideListener();
@@ -483,14 +530,25 @@ export async function startTaskTurn(opts: {
   const existingEntry = entries.get(chatId);
   const before = opts.base ?? existingEntry?.messages ?? opts.fallbackMessages;
   const replyId = uid();
+  const runToken = Symbol('task-turn');
   const initialMessages: Message[] = [...before, { id: uid(), role: 'user', content: text }, { id: replyId, role: 'assistant', content: '', senderLabel: CODE_TASK_SENDER, processingStatus: t('chat.taskStarting') }];
-  const entry = acquireEntry(chatId, initialMessages, null, null, opts.initialRevision, opts.initialSaveQueue);
+  const entry = acquireEntry(chatId, initialMessages, null, runToken, null, opts.initialRevision, opts.initialSaveQueue);
+  if (!existingEntry && opts.getLatestInitialRevision) {
+    const getRev = opts.getLatestInitialRevision;
+    entry.saveQueue = entry.saveQueue.then(() => {
+      if (entries.get(chatId) !== entry) return;
+      const r = getRev();
+      if (r !== null) entry.revision = r;
+    });
+  }
+  const isCurrentRun = (): boolean => entries.get(chatId) === entry && entry.runToken === runToken;
   markChatStreaming(chatId, true);
   emitEntry(entry);
   const sentAt = Date.now();
   await opts.upsertChat(projectId, chatId, (meta) => meta
     ? { ...meta, preview: text.slice(0, 200), updatedAt: sentAt, mode: WIRE_CODE_TASK_MODE }
     : { id: chatId, title: deriveChatTitle(text), preview: text.slice(0, 200), updatedAt: sentAt, createdAt: sentAt, mode: WIRE_CODE_TASK_MODE }).catch(() => undefined);
+  if (!isCurrentRun()) return;
   persistEntry(entry, entry.messages.slice(0, -1));
   let patch: Partial<Message>;
   try {
@@ -500,21 +558,59 @@ export async function startTaskTurn(opts: {
   } catch (err) {
     patch = codeTaskStartFailure(startFailureText(err), repository);
   }
+  if (!isCurrentRun()) return;
   entry.streaming = false;
-  if (entries.get(chatId) === entry) markChatStreaming(chatId, false);
+  markChatStreaming(chatId, false);
   patchEntryReply(entry, replyId, patch);
   persistEntry(entry, entry.messages);
 }
 
-/** For tests. */
-export function resetChatStreams(): void {
-  for (const entry of entries.values()) {
+/** Cancel and remove a single chat's stream/entry (used when a chat is deleted mid-stream). */
+export function cancelChatStream(chatId: string): void {
+  const entry = entries.get(chatId);
+  const hadSnapshot = snapshots.has(chatId);
+  if (entry) {
+    entry.runToken = null;
+    entry.streaming = false;
+    entries.delete(chatId);
+    snapshots.delete(chatId);
+    markChatStreaming(chatId, false);
     entry.controller?.abort();
+    notifyListeners(chatId);
+    return;
   }
+  if (hadSnapshot) {
+    snapshots.delete(chatId);
+    markChatStreaming(chatId, false);
+    notifyListeners(chatId);
+    return;
+  }
+  markChatStreaming(chatId, false);
+}
+
+/** Clear all entries and snapshots and abort all active streams (used on sign-out, 401 and account switch). */
+export function clearChatStreams(): void {
+  const active = [...entries.entries()];
+  const toNotify = new Set<string>([...entries.keys(), ...snapshots.keys()]);
   entries.clear();
   snapshots.clear();
+  for (const [chatId, entry] of active) {
+    entry.runToken = null;
+    entry.streaming = false;
+    entry.controller?.abort();
+    markChatStreaming(chatId, false);
+  }
+  resetStreamingState();
+  for (const chatId of toNotify) {
+    notifyListeners(chatId);
+  }
+}
+registerChatStreamClearer(clearChatStreams);
+
+/** For tests. */
+export function resetChatStreams(): void {
+  clearChatStreams();
   listeners.clear();
   viewers.clear();
   pageUnloading = false;
-  resetStreamingState();
 }

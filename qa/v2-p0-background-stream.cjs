@@ -61,7 +61,7 @@ async function signIn(p) {
   try {
     await waitUp();
     browser = await chromium.launch(process.env.QA_CHROME_PATH ? { executablePath: process.env.QA_CHROME_PATH } : { channel: 'chrome' });
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' });
     const p = await ctx.newPage();
     const errors = [];
     p.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
@@ -89,7 +89,8 @@ async function signIn(p) {
     await p.evaluate((h) => { window.location.hash = h; }, chatHash1);
     await p.waitForFunction((full) => document.body.innerText.includes(full), SLOW_REPLY, { timeout: 5000 });
     const stopAfterReturn1 = await p.locator('button[aria-label="Stop generating"]').count();
-    check(stopAfterReturn1 === 0 && (await p.evaluate((full) => document.body.innerText.includes(full), SLOW_REPLY)),
+    const hasUserPrompt1 = await p.evaluate(() => [...document.querySelectorAll('[data-role="user"]')].some((n) => n.textContent?.includes('slow background route test')));
+    check(stopAfterReturn1 === 0 && hasUserPrompt1 && (await p.evaluate((full) => document.body.innerText.includes(full), SLOW_REPLY)),
       'navigate away while streaming, wait, come back: full reply is shown');
     await shot(p, '03-route-returned-full');
 
@@ -117,12 +118,14 @@ async function signIn(p) {
     await p.locator('button[aria-label="Stop generating"]').waitFor({ state: 'visible', timeout: 5000 });
     const stopReattached = await p.locator('button[aria-label="Stop generating"]').count();
     const hasPartial = await p.evaluate(() => document.querySelector('[data-role="assistant"]')?.textContent?.includes('A slow synthetic') ?? false);
-    check(stopReattached > 0 && hasPartial, 'switching back mid-stream re-attaches to live partial reply and streaming state');
+    const hasUserPrompt2 = await p.evaluate(() => [...document.querySelectorAll('[data-role="user"]')].some((n) => n.textContent?.includes('slow switch reattach test')));
+    check(stopReattached > 0 && hasPartial && hasUserPrompt2, 'switching back mid-stream re-attaches to live partial reply and streaming state');
     await shot(p, '05-reattached-mid-stream');
 
     await p.waitForFunction((full) => document.body.innerText.includes(full), SLOW_REPLY, { timeout: 10000 });
     await p.locator('button[aria-label="Stop generating"]').waitFor({ state: 'detached', timeout: 5000 });
-    check(await p.evaluate((full) => document.body.innerText.includes(full), SLOW_REPLY),
+    const hasUserPrompt2Final = await p.evaluate(() => [...document.querySelectorAll('[data-role="user"]')].some((n) => n.textContent?.includes('slow switch reattach test')));
+    check(hasUserPrompt2Final && (await p.evaluate((full) => document.body.innerText.includes(full), SLOW_REPLY)),
       're-attached stream finishes and displays the full reply');
     await shot(p, '06-reattached-completed');
 

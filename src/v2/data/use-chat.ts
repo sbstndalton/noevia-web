@@ -177,6 +177,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
    *  task card in the reply. A refusal is a failed reply with Retry; it is never quietly run as a Chat turn. */
   const sendTask = useCallback(async (text: string, repository: string, projectId: string, base?: Message[]) => {
     if (isChatStreaming(chatId)) return;
+    if (historyFailedRef.current) { setSaveError(t('chat.loadFailed')); return; }
     loadedFor.current = chatId;
     const box = revBox.current;
     await startTaskTurn({
@@ -188,6 +189,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       fallbackMessages: ref.current,
       initialRevision: box.rev,
       initialSaveQueue: saves.current,
+      getLatestInitialRevision: () => (box.chatId === chatId ? box.rev : null),
       upsertChat,
     });
   }, [chatId, upsertChat]);

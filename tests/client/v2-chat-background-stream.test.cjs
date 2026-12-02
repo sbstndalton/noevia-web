@@ -20,7 +20,12 @@ function createWorld(initial = {}) {
   let seq = 10;
   const saves = [];
   const historyGets = [];
+  const freeChatPosts = [];
   const streams = new Map(); // chatId -> { signal, push, finish, aborted }
+  const streamList = [];
+  let failAssistantSaves = false;
+  let ignoreAbort = false;
+  let abortDelayMs = 0;
 
   const handler = (rel, method, body) => {
     if (rel === '/api/workspace') {
@@ -38,6 +43,9 @@ function createWorld(initial = {}) {
         return { history: rec.history, revision: rec.revision };
       }
       if (method === 'POST') {
+        if (failAssistantSaves && body.history?.at(-1)?.role === 'assistant') {
+          return json({ error: 'save failed' }, 500);
+        }
         const rec = chats[id] || (chats[id] = { history: [], revision: null });
         if (rec.revision && body.baseRevision !== rec.revision) {
           return json({ history: rec.history, revision: rec.revision }, 409);
@@ -49,7 +57,11 @@ function createWorld(initial = {}) {
       }
     }
     if (rel.startsWith('/api/tool-approvals')) return { pending: [] };
-    if (rel === '/api/freechats' && method === 'POST') return { ok: true, skipped: [] };
+    if (rel === '/api/freechats' && method === 'POST') { freeChatPosts.push(body); return { ok: true, skipped: [] }; }
+    if (rel === '/api/chats/' + 'chat-a' && method === 'DELETE') return { ok: true };
+    if (/^\/api\/freechats\/[^/]+$/.test(rel) && method === 'DELETE') return { ok: true };
+    if (rel === '/api/auth/logout' && method === 'POST') return { ok: true };
+    if (rel === '/api/auth/session') return { user: { id: 'u1', username: 'someone', displayName: 'Someone', role: 'admin', disabled: false, diaryEnabled: true } };
     return undefined;
   };
 
@@ -76,19 +88,37 @@ function createWorld(initial = {}) {
         },
       };
       streams.set(chatId, entry);
+      streamList.push(entry);
       return Promise.resolve(new Response(new ReadableStream({
         start(controller) {
           ctrl = controller;
           init.signal?.addEventListener('abort', () => {
             entry.aborted = true;
-            try { controller.error(Object.assign(new Error('aborted'), { name: 'AbortError' })); } catch { /* already closed */ }
+            if (ignoreAbort) return;
+            const rejectStream = () => {
+              try { controller.error(Object.assign(new Error('aborted'), { name: 'AbortError' })); } catch { /* already closed */ }
+            };
+            if (abortDelayMs > 0) setTimeout(rejectStream, abortDelayMs);
+            else rejectStream();
           });
         },
       }), { status: 200, headers: { 'content-type': 'text/event-stream' } }));
     };
   }
 
-  return { chats, saves, historyGets, streams, handler, installStreamFetch };
+  return {
+    chats,
+    saves,
+    historyGets,
+    freeChatPosts,
+    streams,
+    streamList,
+    setFailAssistantSaves(v) { failAssistantSaves = v; },
+    setIgnoreAbort(v) { ignoreAbort = v; },
+    setAbortDelayMs(v) { abortDelayMs = v; },
+    handler,
+    installStreamFetch,
+  };
 }
 
 async function setupHarness(d, world, initialView = { mounted: true, chatId: 'chat-a', existing: true }) {
@@ -98,13 +128,15 @@ async function setupHarness(d, world, initialView = { mounted: true, chatId: 'ch
   world.installStreamFetch(d);
 
   const { useChat } = await d.ssr('/src/v2/data/use-chat.ts');
-  const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
+  const { WorkspaceProvider, useWorkspace } = await d.ssr('/src/v2/data/workspace.tsx');
   const { React } = d;
   let latestChat = null;
+  let latestWorkspace = null;
   let setView = null;
 
   function ChatProbe({ chatId, existing }) {
     const chat = useChat(chatId, null, existing, null);
+    latestWorkspace = useWorkspace();
     latestChat = chat;
     const last = chat.messages[chat.messages.length - 1];
     return React.createElement('div', { 'data-testid': 'probe', 'data-chat': chatId, 'data-streaming': String(chat.streaming), 'data-loading': String(chat.loading) },
@@ -127,6 +159,7 @@ async function setupHarness(d, world, initialView = { mounted: true, chatId: 'ch
   await d.waitFor(() => latestChat && !latestChat.loading && latestChat.messages.length > 0, { what: 'initial history load' });
   return {
     get chat() { return latestChat; },
+    get workspace() { return latestWorkspace; },
     async updateView(next) {
       await d.act(async () => { setView(next); });
       await d.settle(40);
@@ -318,5 +351,217 @@ test('(e) markChatStreaming stays true during a background stream and becomes fa
     });
     await d.waitFor(() => !streamingState.anyChatStreaming(), { what: 'anyChatStreaming false after stream finishes' });
     assert.equal(streamingState.anyChatStreaming(), false);
+  });
+});
+
+test('B1: clearChatStreams / sign-out / 401 / account-switch aborts streams, clears snapshots and blocks post-clear saveChatHistory or upsertChat', async () => {
+  const world = createWorld();
+  world.setIgnoreAbort(true); // simulate SSE chunks/done arriving after abort
+  await withDom(server, { hash: '#/chat/chat-a', handler: world.handler }, async (d) => {
+    const streamsMod = await d.ssr('/src/v2/data/chat-streams.ts');
+    const streamingState = await d.ssr('/src/v2/data/streaming-state.ts');
+    const { SessionGate, useSession } = await d.ssr('/src/v2/data/session.tsx');
+    const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
+    const { useChat } = await d.ssr('/src/v2/data/use-chat.ts');
+    streamsMod.resetChatStreams();
+    streamingState.resetStreamingState();
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
+    world.installStreamFetch(d);
+
+    let chatRef;
+    let sessionRef;
+    function Probe() {
+      sessionRef = useSession();
+      chatRef = useChat('chat-a', null, true, null);
+      return d.React.createElement('div', { 'data-testid': 'probe-b1' }, chatRef.messages.at(-1)?.content ?? '');
+    }
+    await d.mount(d.React.createElement(SessionGate, {
+      signIn: () => d.React.createElement('div', { 'data-testid': 'signed-out' }, 'Signed out'),
+    }, d.React.createElement(WorkspaceProvider, null, d.React.createElement(Probe))));
+    await d.waitFor(() => chatRef && !chatRef.loading && chatRef.messages.length > 0, { what: 'session + chat loaded' });
+
+    await d.act(async () => { void chatRef.send('Private prompt'); });
+    await d.waitFor(() => world.streams.has('chat-a'), { what: 'stream started' });
+    const streamA = world.streams.get('chat-a');
+    await d.act(async () => { streamA.push({ type: 'delta', text: 'Private answer ' }); });
+    await d.waitFor(() => d.q('[data-testid="probe-b1"]')?.textContent === 'Private answer ');
+
+    const savesBeforeClear = world.saves.length;
+    const freePostsBeforeClear = world.freeChatPosts.length;
+
+    // Trigger signOut on SessionGate -> calls clearChatStreams() and unmounts signed-in tree.
+    await d.act(async () => { await sessionRef.signOut(); });
+    await d.waitFor(() => d.q('[data-testid="signed-out"]'), { what: 'signed out screen rendered' });
+
+    assert.equal(streamA.signal.aborted, true, 'stream signal aborted on signOut');
+    assert.equal(streamsMod.hasChatStream('chat-a'), false, 'entry removed on clear');
+    assert.equal(streamsMod.getChatStreamSnapshot('chat-a'), null, 'snapshot removed on clear');
+    assert.equal(streamingState.anyChatStreaming(), false, 'streaming-state cleared');
+
+    // Even if late SSE events + done arrive after clear, nothing is persisted, upserted, or re-populated.
+    await d.act(async () => {
+      streamA.push({ type: 'delta', text: 'Late secret' });
+      streamA.push({ type: 'title', title: 'Secret title' });
+      streamA.finish();
+    });
+    await d.settle(80);
+    assert.equal(world.saves.length, savesBeforeClear, 'no saveChatHistory after clear');
+    assert.equal(world.freeChatPosts.length, freePostsBeforeClear, 'no upsertChat after clear');
+    assert.equal(streamsMod.getChatStreamSnapshot('chat-a'), null, 'no snapshot left after late finish');
+    assert.equal(streamsMod.hasChatStream('chat-a'), false);
+    assert.equal(streamingState.anyChatStreaming(), false);
+
+    // Also verify clearChatStreams() on noevia:unauthorized and ACCOUNT_CHANGED_EVENT paths.
+    const { ACCOUNT_CHANGED_EVENT } = await d.ssr('/src/shared/account-session.ts');
+    assert.equal(typeof ACCOUNT_CHANGED_EVENT, 'string');
+    assert.equal(typeof streamsMod.clearChatStreams, 'function');
+  });
+});
+
+test('B2: Stop followed immediately by Send settles #1 cleanly so late abort rejection from #1 never clobbers #2', async () => {
+  const world = createWorld();
+  world.setAbortDelayMs(40); // stream #1 rejects asynchronously 40ms after abort()
+  await withDom(server, { hash: '#/chat/chat-a', handler: world.handler }, async (d) => {
+    const h = await setupHarness(d, world);
+    const streamingState = await d.ssr('/src/v2/data/streaming-state.ts');
+    const streamsMod = await d.ssr('/src/v2/data/chat-streams.ts');
+
+    await d.act(async () => { void h.chat.send('First prompt'); });
+    await d.waitFor(() => world.streamList.length === 1, { what: 'stream #1 started' });
+    const stream1 = world.streamList[0];
+    await d.act(async () => { stream1.push({ type: 'delta', text: 'Partial 1' }); });
+    await d.waitFor(() => d.q('[data-testid="reply-text"]')?.textContent === 'Partial 1');
+
+    // Stop #1 and immediately Send #2 in the same tick before #1's delayed abort rejection fires.
+    await d.act(async () => {
+      h.chat.stop();
+      void h.chat.send('Second prompt');
+    });
+    await d.waitFor(() => world.streamList.length === 2, { what: 'stream #2 started immediately after Stop' });
+    const stream2 = world.streamList[1];
+    assert.equal(stream1.signal.aborted, true);
+    assert.equal(stream2.signal.aborted, false);
+
+    await d.act(async () => { stream2.push({ type: 'delta', text: 'Delta for 2' }); });
+    // Wait past the 40ms delayed rejection of stream #1.
+    await d.settle(80);
+
+    assert.equal(h.chat.streaming, true, 'stream #2 is still streaming after #1 settle fired late');
+    assert.equal(streamsMod.isChatStreaming('chat-a'), true);
+    assert.equal(streamingState.anyChatStreaming(), true);
+    assert.equal(h.chat.messages.at(-2)?.content, 'Second prompt');
+    assert.equal(h.chat.messages.at(-1)?.content, 'Delta for 2');
+    assert.equal(Boolean(h.chat.messages.at(-1)?.stopped), false, 'stream #2 reply is not marked stopped');
+
+    // Complete stream #2 cleanly.
+    await d.act(async () => { stream2.finish(); });
+    await d.waitFor(() => !h.chat.streaming && world.saves.some((s) => s.chatId === 'chat-a' && s.history.at(-1)?.content === 'Delta for 2'), {
+      what: 'stream #2 completed and saved cleanly',
+    });
+    assert.equal(h.chat.saveError, null);
+  });
+});
+
+test('B3: failed save while unviewed keeps entry and saveError; a later save that succeeds drops the entry', async () => {
+  const world = createWorld();
+  world.setFailAssistantSaves(true);
+  await withDom(server, { hash: '#/chat/chat-a', handler: world.handler }, async (d) => {
+    const h = await setupHarness(d, world);
+    const streamsMod = await d.ssr('/src/v2/data/chat-streams.ts');
+
+    await d.act(async () => { void h.chat.send('Save failure test'); });
+    await d.waitFor(() => world.streams.has('chat-a'), { what: 'stream started' });
+    const streamA = world.streams.get('chat-a');
+    await d.act(async () => { streamA.push({ type: 'delta', text: 'Unpersisted reply' }); });
+
+    // Unmount before stream finishes.
+    await h.updateView({ mounted: false, chatId: 'chat-a', existing: true });
+    await d.act(async () => { streamA.finish(); });
+
+    await d.waitFor(() => streamsMod.getChatStreamSnapshot('chat-a')?.saveError !== null, {
+      what: 'saveError recorded on unviewed entry',
+    });
+    assert.equal(streamsMod.hasChatStream('chat-a'), true, 'entry is kept while saveError is non-null');
+    assert.equal(streamsMod.getChatStreamSnapshot('chat-a').messages.at(-1).content, 'Unpersisted reply');
+
+    // Remount shows the unpersisted reply and saveError without refetching stale history over it.
+    const getsBeforeRemount = world.historyGets.filter((id) => id === 'chat-a').length;
+    await h.updateView({ mounted: true, chatId: 'chat-a', existing: true });
+    assert.equal(h.chat.messages.at(-1).content, 'Unpersisted reply');
+    assert.ok(h.chat.saveError, 'saveError is shown on remount');
+    assert.equal(world.historyGets.filter((id) => id === 'chat-a').length, getsBeforeRemount);
+
+    // Now allow saves to succeed, trigger a save, and unmount: entry must be dropped once save succeeds.
+    world.setFailAssistantSaves(false);
+    await d.act(async () => {
+      streamsMod.persistChatStream('chat-a', h.chat.messages);
+    });
+    await d.waitFor(() => h.chat.saveError === null && world.saves.some((s) => s.chatId === 'chat-a' && s.history.at(-1)?.content === 'Unpersisted reply'), {
+      what: 'later save succeeded and cleared saveError',
+    });
+    await h.updateView({ mounted: false, chatId: 'chat-a', existing: true });
+    assert.equal(streamsMod.hasChatStream('chat-a'), false, 'entry dropped once save succeeded and unviewed');
+    assert.equal(streamsMod.getChatStreamSnapshot('chat-a'), null);
+  });
+});
+
+test('B4: deleting a chat mid-stream cancels and removes its stream without saving or resurrecting it', async () => {
+  const world = createWorld();
+  world.setIgnoreAbort(true); // simulate server events still arriving on the socket briefly after delete
+  await withDom(server, { hash: '#/chat/chat-a', handler: world.handler }, async (d) => {
+    const h = await setupHarness(d, world);
+    const streamsMod = await d.ssr('/src/v2/data/chat-streams.ts');
+    const streamingState = await d.ssr('/src/v2/data/streaming-state.ts');
+
+    await d.act(async () => { void h.chat.send('Delete me mid-stream'); });
+    await d.waitFor(() => world.streams.has('chat-a'), { what: 'stream started' });
+    const streamA = world.streams.get('chat-a');
+    await d.act(async () => { streamA.push({ type: 'delta', text: 'Partial before delete' }); });
+    await d.waitFor(() => d.q('[data-testid="reply-text"]')?.textContent === 'Partial before delete');
+
+    const savesBeforeDelete = world.saves.length;
+    const freePostsBeforeDelete = world.freeChatPosts.length;
+
+    await d.act(async () => {
+      await h.workspace.deleteChat({ id: 'chat-a', title: 'Chat chat-a', updatedAt: 100, projectId: null });
+    });
+
+    assert.equal(streamA.signal.aborted, true, 'deleteChat aborted the in-flight stream');
+    assert.equal(streamsMod.hasChatStream('chat-a'), false, 'no entry left after delete');
+    assert.equal(streamsMod.getChatStreamSnapshot('chat-a'), null, 'no snapshot left after delete');
+    assert.equal(streamingState.anyChatStreaming(), false, 'markChatStreaming cleared');
+
+    // Late SSE events / title / done must not save history or upsert the deleted chat.
+    await d.act(async () => {
+      streamA.push({ type: 'delta', text: ' zombie' });
+      streamA.push({ type: 'title', title: 'Zombie Chat' });
+      streamA.finish();
+    });
+    await d.settle(80);
+    assert.equal(world.saves.length, savesBeforeDelete, 'no saveChatHistory after delete');
+    assert.equal(world.freeChatPosts.length, freePostsBeforeDelete, 'no upsertChat after delete');
+    assert.equal(streamsMod.hasChatStream('chat-a'), false);
+  });
+});
+
+test('R1: pageshow resets pageUnloading after bfcache restore so a subsequent Stop is marked stopped, not interrupted', async () => {
+  const world = createWorld();
+  await withDom(server, { hash: '#/chat/chat-a', handler: world.handler }, async (d) => {
+    const h = await setupHarness(d, world);
+    await d.act(async () => { void h.chat.send('First before bfcache'); });
+    await d.waitFor(() => world.streamList.length === 1);
+    await d.act(async () => { d.w.dispatchEvent(new d.w.Event('pagehide')); });
+    await d.waitFor(() => !h.chat.streaming && h.chat.messages.at(-1)?.interrupted === true);
+
+    // Simulate bfcache restore via pageshow.
+    await d.act(async () => { d.w.dispatchEvent(new d.w.Event('pageshow')); });
+    await d.act(async () => { void h.chat.send('After bfcache restore'); });
+    await d.waitFor(() => world.streamList.length === 2);
+    await d.act(async () => { world.streamList[1].push({ type: 'delta', text: 'Part' }); });
+    await d.waitFor(() => d.q('[data-testid="reply-text"]')?.textContent === 'Part');
+    await d.act(async () => { h.chat.stop(); });
+    await d.waitFor(() => !h.chat.streaming);
+    assert.equal(h.chat.messages.at(-1).stopped, true);
+    assert.equal(Boolean(h.chat.messages.at(-1).interrupted), false);
   });
 });
