@@ -3,7 +3,7 @@ import { FileText, MessageCircle, Plus, Settings as SettingsIcon } from 'lucide-
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Composer } from '../components/Composer';
-import { ThinkingPanel, ToolCalls } from '../components/ChatParts';
+import { ThinkingPanel, ToolCalls } from './Chat';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { go, goPath, useHashParts } from '../shell/routes';
 import { useSpaceList } from '../data/spaces-data';
@@ -112,7 +112,7 @@ function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }
   const t = useT();
   if (run.status === 'idle') return null;
   return (
-    <div data-testid="specialist-run" className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface/60 p-4">
+    <div data-testid="specialist-run" className="flex min-w-0 flex-col gap-3 rounded-xl bg-surface/60 p-4">
       {run.userMessage && (
         <div className="self-end rounded-lg bg-elevated px-3 py-2 text-sm text-fg">
           {run.userMessage}
@@ -131,7 +131,7 @@ function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }
             key={p.interruptId}
             role="status"
             data-testid="specialist-run-interrupt"
-            className="flex flex-col gap-1 rounded-md border border-border bg-warning/10 px-3 py-2 text-sm text-fg"
+            className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-sm text-fg"
           >
             <span className="font-medium text-warning">{t('spaces.asst.run.approvalPendingTitle')}</span>
             <span className="text-fg-muted">{p.message || t('spaces.asst.run.approvalPendingBody', { tool: p.toolCallName })}</span>
@@ -146,7 +146,7 @@ function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }
                   <a
                     href={href}
                     onClick={(e) => { e.preventDefault(); goPath('spaces', p.spaceId, p.pageId); }}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-elevated px-2.5 py-1.5 text-sm text-fg hover:bg-hover"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2.5 py-1.5 text-sm text-fg hover:bg-hover"
                   >
                     <FileText className="size-3.5 shrink-0 text-fg-muted" />
                     <span>{t('spaces.asst.run.savedPage')}: {p.title || p.pageId}</span>

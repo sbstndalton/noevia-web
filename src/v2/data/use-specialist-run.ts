@@ -20,7 +20,7 @@ import {
   openSpecialistRunEvents,
   SpecialistRunHttpError,
   startSpecialistRun,
-} from '../../shared/specialists-api';
+} from '../../shared/specialist-runs-api';
 import type { ToolCallView } from '../../shared/types';
 
 export type SpecialistRunStatus =
@@ -303,6 +303,7 @@ export function useSpecialistRun(specialistId: string) {
   const [state, dispatch] = useReducer(reducer, INITIAL_RUN_STATE);
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef<string | null>(null);
+  const stopRequestedRef = useRef(false);
 
   useEffect(() => () => {
     abortRef.current?.abort();
@@ -313,6 +314,7 @@ export function useSpecialistRun(specialistId: string) {
     const ac = new AbortController();
     abortRef.current = ac;
     runIdRef.current = null;
+    stopRequestedRef.current = false;
     dispatch({ type: 'start', userMessage: message });
 
     let runId = '';
@@ -326,6 +328,9 @@ export function useSpecialistRun(specialistId: string) {
       runId = started.runId;
       runIdRef.current = runId;
       dispatch({ type: 'started', runId });
+      if (stopRequestedRef.current) {
+        void cancelSpecialistRun(specialistId, runId).catch(() => {});
+      }
     } catch (err) {
       if (ac.signal.aborted) return;
       const code = err instanceof SpecialistRunHttpError ? (err.code ?? null) : null;
@@ -381,9 +386,10 @@ export function useSpecialistRun(specialistId: string) {
   }, [specialistId]);
 
   const stop = useCallback(async () => {
+    stopRequestedRef.current = true;
+    dispatch({ type: 'stopping' });
     const runId = runIdRef.current;
     if (!runId) return;
-    dispatch({ type: 'stopping' });
     try {
       await cancelSpecialistRun(specialistId, runId);
     } catch {
