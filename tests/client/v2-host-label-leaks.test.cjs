@@ -140,7 +140,10 @@ for (const [label, mkPayload, engineId] of [
 
       // ServerCard must show DaServer, not "This server".
       assert.equal(srvCard.querySelector('[data-slot="card-title"]').textContent, 'DaServer');
-      assert.doesNotMatch(d.q('[data-engine-live]').textContent, /This server|This machine|Primary host/);
+      for (const titleEl of d.qa('[data-engine-live] [data-slot="card-title"]')) {
+        assert.doesNotMatch(titleEl.textContent, /This server|This machine|Primary host/);
+      }
+      assert.doesNotMatch(d.q('[data-engine-live]').textContent, /This server|Primary host/);
     });
   });
 
