@@ -40,7 +40,7 @@ async function mountAndSend(d, text) {
   await d.settle(300);
 }
 
-const retryButtons = (d) => [...d.document.querySelectorAll('button')].filter((b) => /^\s*Retry\s*$/.test(b.textContent));
+const retryButtons = (d) => d.qa('button').filter((b) => /^\s*Retry\s*$/.test(b.textContent));
 
 test('Retry on a reply that ended without answer text sends the same prompt again and shows the new answer', async () => {
   await withDom(server, { hash: '#/chat/c1', handler: world([[], [{ type: 'delta', text: 'Pasta tonight.' }]]) }, async (d) => {
@@ -50,7 +50,7 @@ test('Retry on a reply that ended without answer text sends the same prompt agai
     const buttons = retryButtons(d);
     assert.equal(buttons.length, 1, 'exactly one Retry');
     await d.click(buttons[0]);
-    await d.settle(300);
+    await d.waitFor(() => /Pasta tonight\./.test(d.text()), { timeout: 5000, what: 'the retried answer' }).catch(() => undefined);
     const posts = chatPosts(d);
     assert.equal(posts.length, 2, 'Retry sent a second /api/chat request');
     assert.equal(posts[1].body.message, posts[0].body.message, 'the same prompt is sent again');
