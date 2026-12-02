@@ -271,6 +271,7 @@ export function ModelPicker({ project = null, chatModel, className }: { project?
     <button
       type="button"
       aria-label={label}
+      onMouseDown={(e) => e.preventDefault()}
       className={cn('inline-flex h-8 min-w-0 max-w-36 @lg:max-w-48 items-center gap-1 rounded-md px-1.5 @lg:px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg', className)}
     >
       <span className="truncate">{name}</span>
