@@ -1060,4 +1060,6 @@ export const PT_BR_SETTINGS: SettingsCatalogue = {
   "machines.error.invalidModel": "Escolha o modelo que esta máquina oferece para a função.",
   "machines.error.unknownModel": "Essa máquina não oferece este modelo nessa porta. Busque os modelos de novo.",
   "machines.error.machineUnreachable": "A máquina não respondeu nessa porta. Verifique se está ligada e oferecendo modelos ali.",
+  "features.item.aiPane.label": "Painel de IA",
+  "features.item.aiPane.description": "Mostra a tela única de IA para provedores, modelos e roteamento de máquinas quando o status de provedores está ativado. Desativada até ser ativada.",
 };

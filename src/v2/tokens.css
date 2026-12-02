@@ -646,3 +646,34 @@
     @variant phone { min-height: 44px; }
   }
 }
+
+/* S3a AI Providers card: stacked below 48rem container width, 17rem list + detail beside it at >= 48rem (T3 pattern). */
+.ai-providers-container {
+  container-type: inline-size;
+  container-name: ai-providers;
+}
+@container ai-providers (min-width: 48rem) {
+  .ai-providers-grid {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    height: min(44rem, calc(100dvh - 11rem));
+    min-height: 32rem;
+  }
+  .ai-providers-list {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+  }
+  .ai-providers-scroll {
+    min-height: 0;
+    flex: 1 1 0%;
+  }
+  .ai-providers-detail {
+    min-height: 0;
+  }
+  .ai-providers-detail-scroll {
+    height: 100%;
+  }
+}

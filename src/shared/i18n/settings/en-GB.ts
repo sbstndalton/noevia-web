@@ -1065,6 +1065,8 @@ export const EN_GB_SETTINGS = {
   "machines.error.invalidModel": "Choose the model this machine serves for the role.",
   "machines.error.unknownModel": "That machine does not serve this model at that port. Find its models again.",
   "machines.error.machineUnreachable": "The machine did not answer at that port. Check it is on and serving models there.",
+  "features.item.aiPane.label": "AI pane",
+  "features.item.aiPane.description": "Shows the single-pane AI surface for providers, models and machine routing when provider status is enabled. Off until turned on.",
 } as const;
 
 export type SettingsKey = keyof typeof EN_GB_SETTINGS;

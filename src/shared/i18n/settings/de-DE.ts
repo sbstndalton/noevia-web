@@ -1060,4 +1060,6 @@ export const DE_DE_SETTINGS: SettingsCatalogue = {
   "machines.error.invalidModel": "Wähle das Modell, das dieser Rechner für die Rolle bereitstellt.",
   "machines.error.unknownModel": "Dieser Rechner stellt dieses Modell an diesem Port nicht bereit. Suche seine Modelle erneut.",
   "machines.error.machineUnreachable": "Der Rechner hat an diesem Port nicht geantwortet. Prüfe, ob er läuft und dort Modelle bereitstellt.",
+  "features.item.aiPane.label": "KI-Bereich",
+  "features.item.aiPane.description": "Zeigt die zentrale KI-Oberfläche für Anbieter, Modelle und Rechnerzuordnung, wenn Anbieterstatus aktiv ist. Aus, bis eingeschaltet.",
 };

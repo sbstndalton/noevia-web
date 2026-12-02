@@ -319,9 +319,10 @@ export const completeRecovery = (token: string, password: string) => postJson<{ 
 /** The longest wait (seconds) shown for a throttle, whatever the server or a proxy asks (#2255). */
 export const RETRY_AFTER_CAP_SECONDS = 86400;
 /** The error for a failed request: the server's message, and its stable `code` when it sent one (#1428). */
-async function failureFromResponse(res: Response, fallback: string): Promise<Error & { code?: string; retryAfter?: number }> {
+async function failureFromResponse(res: Response, fallback: string): Promise<Error & { code?: string; retryAfter?: number; status?: number }> {
   const payload = await res.clone().json().catch(() => null) as { error?: unknown; code?: unknown; retryAfter?: unknown } | null;
-  const err: Error & { code?: string; retryAfter?: number } = failureWithCode(typeof payload?.error === 'string' && payload.error ? payload.error : `${fallback}: ${res.status}`, payload?.code);
+  const err: Error & { code?: string; retryAfter?: number; status?: number } = failureWithCode(typeof payload?.error === 'string' && payload.error ? payload.error : `${fallback}: ${res.status}`, payload?.code);
+  err.status = res.status;
   // #2252: a throttle's wait in seconds (storageThrottled: body field, and the Retry-After header) so the screen can say how long.
   const raw = res.headers?.get?.('retry-after');
   // Plain decimal seconds only: Number() would also read '0x10', '1e3' and ' 5 ' (an HTTP date is not a wait here).
@@ -341,7 +342,7 @@ async function describeFailure(res: Response, fallback: string): Promise<string>
   return `${fallback}: ${res.status}`;
 }
 
-async function getJson<T>(url: string): Promise<T> {
+export async function getJson<T>(url: string): Promise<T> {
   const res = await apiFetch(url);
   // Keeps the server's stable `code` (#2232: `diaryUnavailable`) so the screen can word it itself.
   if (!res.ok) throw await failureFromResponse(res, `GET ${url} failed`);
