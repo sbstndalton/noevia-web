@@ -158,7 +158,7 @@ function MemoryBarView({ bar, machine }: { bar: MemoryBar; machine: string }) {
 
 function MachineCard({ card, bar, statsUp, devices, stale, placement }: { card: LiveCard; /** What the server says about where each resident model's layers run (administrators only; null when it says nothing). */ placement: PlacementReading | null; /** The device readings are older than the stale limit. */ stale: boolean; bar: MemoryBar | null; /** What the engine's own reading says (null: not read). */ statsUp: boolean | null; /** What the server listed under this machine's id (null: nothing to show). */ devices: DeviceMachine | null }) {
   const t = useT();
-  const name = card.name ?? t('engine.mach.thisMachine');
+  const name = card.name ?? t('engine.mach.primaryHost');
   // The machine this server runs on has no health from the machines route when the reader is not an administrator (the server refuses it): its state
   // is the engine's own reading, the same one the Engine tile above shows, so a card never says "Not measured" beside a "Running" tile.
   const own = card.builtIn && card.health === 'unknown' && statsUp != null;
@@ -168,7 +168,7 @@ function MachineCard({ card, bar, statsUp, devices, stale, placement }: { card: 
   return (
     <Card data-machine={card.id}>
       <CardHeader>
-        <CardTitle>{name}</CardTitle>
+        <CardTitle title={card.builtIn ? t('engine.mach.primaryTip') : undefined}>{name}</CardTitle>
         <span className="flex items-center gap-1.5 text-xs text-fg-muted">
           <span aria-hidden className="flex"><StatusDot state={dot} /></span>
           {own ? (statsUp ? t('engine.live.up') : t('engine.live.down')) : card.health === 'unknown' ? <NotMeasured /> : t(HEALTH_KEY[card.health])}
