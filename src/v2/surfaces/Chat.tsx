@@ -515,11 +515,11 @@ export function ChatSurface() {
         </div>
       ) : empty ? (
         <ScrollArea className="flex-1">
-          <div className="group/home relative flex flex-col items-center px-4 pt-greeting pb-8 max-md:focus-within:pt-3">
+          <div className="group/home relative flex flex-col items-center px-4 pt-greeting pb-8 max-md:has-[textarea:focus]:pt-3">
             <div aria-hidden className="pointer-events-none absolute inset-0 bg-ambient" />
             <Column width="composer" className="relative flex flex-col items-center gap-5 px-0">
-              <NoeviaMark className="size-9 text-fg max-md:group-focus-within/home:hidden" />
-              <h1 className="-mt-2 text-center max-md:group-focus-within/home:hidden text-balance font-display font-display-greeting text-display text-fg">{greeting(t, user.displayName || user.username)}</h1>
+              <NoeviaMark className="size-9 text-fg max-md:group-has-[textarea:focus]/home:hidden" />
+              <h1 className="-mt-2 text-center max-md:group-has-[textarea:focus]/home:hidden text-balance font-display font-display-greeting text-display text-fg">{greeting(t, user.displayName || user.username)}</h1>
               {noModel && (
                 <p role="status" className="-mt-2 text-center text-sm text-fg-muted">
                   {t('chat.noModel')}{' '}
