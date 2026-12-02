@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { MessageCircle, Plus, Settings as SettingsIcon } from 'lucide-react';
+import { FileText, MessageCircle, Plus, Settings as SettingsIcon } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Composer } from '../components/Composer';
+import { ThinkingPanel, ToolCalls } from './Chat';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { go, goPath, useHashParts } from '../shell/routes';
 import { useSpaceList } from '../data/spaces-data';
@@ -11,12 +12,16 @@ import { queueProjectChat } from '../data/new-chat';
 import { fetchProjectChats } from '../../shared/api';
 import type { ChatMeta } from '../../shared/types';
 import { uid } from '../data/use-chat';
+import { useFeature } from '../data/features';
+import { useSpecialistRun } from '../data/use-specialist-run';
 import { listSpecialists, readSpecialist, type Specialist, type SpecialistList } from '../../shared/specialists-api';
+import { MarkdownPreview } from '../../shared/markdown-preview';
 import { statusOf, validId } from '../lib/spaces-model';
 import { assistantLoadFailed, statusLine } from '../lib/assistants-model';
 import { useT } from '../i18n';
 import '../i18n/spaces';
 import '../i18n/common';
+import '../i18n/chat';
 import { BackLink, Notice } from './space-parts';
 import { AssistantForm, type AssistantRecord } from './AssistantForm';
 import { AssistantMark } from './AssistantMark';
@@ -96,8 +101,106 @@ const AssistantCard = memo(function AssistantCard({ assistant: c, spaces, onOpen
 
 // ── One assistant ──────────────────────────────────────────────────────────────────────────────
 
+function runErrorText(t: ReturnType<typeof useT>, code: string | null, message: string | null): string {
+  if (code === 'interrupted') return t('spaces.asst.run.errorInterrupted');
+  if (code === 'rate_limited') return t('spaces.asst.run.errorRateLimited');
+  if (code === 'connection_lost') return t('spaces.asst.run.errorConnection');
+  return message || t('spaces.asst.run.errorFailed');
+}
+
+function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }) {
+  const t = useT();
+  if (run.status === 'idle') return null;
+  return (
+    <div data-testid="specialist-run" className="flex min-w-0 flex-col gap-3 rounded-xl bg-surface/60 p-4">
+      {run.userMessage && (
+        <div className="self-end rounded-lg bg-elevated px-3 py-2 text-sm text-fg">
+          {run.userMessage}
+        </div>
+      )}
+      <div className="flex min-w-0 flex-col gap-2" data-role="assistant">
+        {run.thinking && (
+          <ThinkingPanel
+            m={{ content: run.text, reasoning: run.thinking, reasoningMs: run.thinkingMs }}
+            live={run.isActive}
+          />
+        )}
+        {run.toolCalls.length > 0 && <ToolCalls calls={run.toolCalls} />}
+        {run.pendingInterrupts.map((p) => (
+          <div
+            key={p.interruptId}
+            role="status"
+            data-testid="specialist-run-interrupt"
+            className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-sm text-fg"
+          >
+            <span className="font-medium text-warning">{t('spaces.asst.run.approvalPendingTitle')}</span>
+            <span className="text-fg-muted">{p.message || t('spaces.asst.run.approvalPendingBody', { tool: p.toolCallName })}</span>
+          </div>
+        ))}
+        {run.savedPages.length > 0 && (
+          <ul className="flex flex-wrap gap-2">
+            {run.savedPages.map((p, idx) => {
+              const hasRoute =
+                typeof p.spaceId === 'string' && p.spaceId.length > 0 &&
+                typeof p.pageId === 'string' && p.pageId.length > 0;
+              const label = `${t('spaces.asst.run.savedPage')}: ${p.title || p.pageId || ''}`;
+              if (!hasRoute) {
+                return (
+                  <li
+                    key={`${p.pageId || 'page'}-${idx}`}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2.5 py-1.5 text-sm text-fg"
+                  >
+                    <FileText className="size-3.5 shrink-0 text-fg-muted" />
+                    <span>{label}</span>
+                  </li>
+                );
+              }
+              const href = `#/spaces/${encodeURIComponent(p.spaceId)}/${encodeURIComponent(p.pageId)}`;
+              return (
+                <li key={p.pageId}>
+                  <a
+                    href={href}
+                    onClick={(e) => { e.preventDefault(); goPath('spaces', p.spaceId, p.pageId); }}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2.5 py-1.5 text-sm text-fg hover:bg-hover"
+                  >
+                    <FileText className="size-3.5 shrink-0 text-fg-muted" />
+                    <span>{label}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {run.isActive && !run.text && !run.thinking && run.toolCalls.length === 0 && (
+          <p className="text-sm text-fg-subtle animate-pulse">{t('chat.waitingModel')}</p>
+        )}
+        {run.reconnecting && (
+          <p role="status" className="text-xs text-fg-subtle">{t('spaces.asst.run.reconnecting')}</p>
+        )}
+        {run.text && (
+          <div dir="auto" className="break-words text-prose text-fg">
+            <MarkdownPreview text={run.text} autolink />
+          </div>
+        )}
+        {run.status === 'stopped' && (
+          <p role="status" data-testid="specialist-run-stopped" className="text-sm text-fg-muted">
+            {t('chat.stoppedByYou')}
+          </p>
+        )}
+        {run.status === 'error' && (
+          <div role="alert" data-testid="specialist-run-error" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
+            {runErrorText(t, run.errorCode, run.errorMessage)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AssistantPage({ id }: { id: string }) {
   const t = useT();
+  const { on: specialistRuns } = useFeature('specialistRuns');
+  const run = useSpecialistRun(id);
   const [record, setRecord] = useState<AssistantRecord | null>(null);
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -149,7 +252,21 @@ function AssistantPage({ id }: { id: string }) {
         <h2 className="text-sm font-medium text-fg">{t('spaces.asst.message', { name: c.name })}</h2>
         {projectId ? (
           <>
-            <Composer placeholder={t('spaces.asst.ask', { name: c.name })} onSend={(text) => { const chatId = uid(); queueProjectChat({ chatId, projectId, text }); go('chat', chatId); }} />
+            <Composer
+              placeholder={t('spaces.asst.ask', { name: c.name })}
+              streaming={specialistRuns ? run.isActive : false}
+              onStop={specialistRuns ? () => { void run.stop(); } : undefined}
+              onSend={(text) => {
+                if (specialistRuns) {
+                  void run.start(text, { chatId: c.chatId });
+                } else {
+                  const chatId = uid();
+                  queueProjectChat({ chatId, projectId, text });
+                  go('chat', chatId);
+                }
+              }}
+            />
+            {specialistRuns && <SpecialistRunView run={run} />}
             {c.chatId && <div><Button variant="outline" size="sm" onClick={() => go('chat', c.chatId!)}><MessageCircle /> {t('spaces.asst.openOngoing')}</Button></div>}
           </>
         ) : <Notice title={t('spaces.asst.notReadyTitle')}>{t('spaces.asst.notReadyBody')}</Notice>}

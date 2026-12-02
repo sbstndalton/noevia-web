@@ -166,4 +166,12 @@ export const NL_NL_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.form.deleteTitle": "“{name}” verwijderen?",
   "spaces.asst.form.deleteBody": "De assistent en zijn gesprek worden definitief verwijderd. Pagina’s die hij in Spaces heeft opgeslagen, blijven staan.",
   "spaces.asst.form.deleteAction": "Assistent verwijderen",
+  "spaces.asst.run.reconnecting": "Opnieuw verbinden…",
+  "spaces.asst.run.savedPage": "Opgeslagen pagina",
+  "spaces.asst.run.approvalPendingTitle": "Wacht op goedkeuring",
+  "spaces.asst.run.approvalPendingBody": "“{tool}” heeft goedkeuring nodig voordat het kan draaien. Je kunt deze uitvoering stoppen als je niet wilt wachten.",
+  "spaces.asst.run.errorFailed": "De assistent kon dit antwoord niet afmaken. Probeer het opnieuw.",
+  "spaces.asst.run.errorInterrupted": "Het antwoord werd onderbroken voordat het klaar was.",
+  "spaces.asst.run.errorRateLimited": "Te veel aanvragen op dit moment. Wacht even en probeer het opnieuw.",
+  "spaces.asst.run.errorConnection": "De verbinding viel weg voordat het antwoord klaar was. Probeer het opnieuw.",
 };

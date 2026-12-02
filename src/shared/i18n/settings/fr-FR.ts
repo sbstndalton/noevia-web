@@ -916,6 +916,8 @@ export const FR_FR_SETTINGS: SettingsCatalogue = {
   'features.item.enginePlacementApply.description': "Permet aux administrateurs de changer l’endroit où un modèle s’exécute, dans la Vue du moteur. Le changement est enregistré dans les réglages du modèle. Nécessite que la Vue du moteur soit activée. Désactivée tant que vous ne l’activez pas.",
   'features.item.perChatModel.label': "Modèle par discussion",
   'features.item.perChatModel.description': "Permet de choisir un modèle, ou Auto, pour une seule discussion, y compris une discussion libre. Le choix est enregistré avec la discussion. Lorsque cette option est désactivée, une discussion libre suit votre routage par défaut.",
+  'features.item.specialistRuns.label': "Exécutions en direct des assistants",
+  'features.item.specialistRuns.description': "Diffuse la réponse d’un assistant directement sur la page Assistants avec les étapes en direct, les appels d’outils et les pages d’Espace enregistrées, au lieu d’ouvrir une discussion séparée. Désactivé jusqu’à activation.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Machines d’inférence",
   "settings.keywords.machines": "machines machine pi raspberry rock lan tailscale distant hôte embedding reranker décision",

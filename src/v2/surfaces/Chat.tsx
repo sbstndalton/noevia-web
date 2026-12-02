@@ -115,9 +115,9 @@ function Stepper({ kind, index, count, onPick, disabled }: { kind: 'answer' | 'v
   );
 }
 
-const TOOL_STATUS = { running: 'chat.tool.running', pending: 'chat.tool.pending', done: 'chat.tool.done', denied: 'chat.tool.denied', stopped: 'chat.tool.stopped' } as const satisfies Record<NonNullable<ToolCallView['status']>, string>;
+const TOOL_STATUS = { running: 'chat.tool.running', pending: 'chat.tool.pending', done: 'chat.tool.done', denied: 'chat.tool.denied', stopped: 'chat.tool.stopped', error: 'chat.tool.error' } as const satisfies Record<NonNullable<ToolCallView['status']>, string>;
 
-function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (approvalId: string, d: 'approve' | 'deny' | 'approve_all') => void }) {
+export function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide?: (approvalId: string, d: 'approve' | 'deny' | 'approve_all') => void }) {
   const t = useT();
   return (
     <ul aria-label={t('chat.toolsUsed')} className="flex flex-col gap-1">
@@ -140,7 +140,7 @@ function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide: (appr
               {p.unchecked ? t('chat.approval.provenanceUnchecked') : t('chat.approval.provenance', { source: showDirectionControls(p.source || ''), field: showDirectionControls(p.field || '') })}
             </p>
           ))}
-          {c.status === 'pending' && c.approvalId && (
+          {c.status === 'pending' && c.approvalId && onDecide && (
             <div className="flex flex-wrap items-center gap-2 border-t border-border px-2.5 py-2">
               <Button size="sm" variant="brand" onClick={() => onDecide(c.approvalId!, 'approve')}>{t('chat.approval.approve')}</Button>
               {!c.once && <Button size="sm" variant="secondary" onClick={() => onDecide(c.approvalId!, 'approve_all')}>{t('chat.approval.allowChat')}</Button>}
@@ -174,7 +174,7 @@ function WaitingApproval({ chat }: { chat: ChatApi }) {
 type ChatApi = ReturnType<typeof useChat>;
 
 /** The model's reasoning: open while it thinks, folds itself away once the answer starts, and stays re-openable. */
-function ThinkingPanel({ m, live }: { m: Message; live: boolean }) {
+export function ThinkingPanel({ m, live }: { m: { content?: string; reasoning?: string; reasoningMs?: number }; live: boolean }) {
   const t = useT();
   const thinking = live && !m.content;
   // Open while thinking and whenever no answer text exists (a reply that ended mid-thought shows its thoughts);

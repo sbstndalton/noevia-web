@@ -170,7 +170,7 @@ export interface ToolCallView {
   /** Write tools wait for a human before they run (step 16). 'pending' means
    *  the model has asked and the user has not answered yet; the id is what the
    *  approval is posted against. Reads never enter this state. */
-  status?: 'running' | 'pending' | 'done' | 'denied' | 'stopped';
+  status?: 'running' | 'pending' | 'done' | 'denied' | 'stopped' | 'error';
   approvalId?: string;
   /** A pending project file edit: the full stored path of the file it would change (#648); for a
    *  Google Drive write, the Drive file's name and id (#659). Kept on the chip once it ran. */

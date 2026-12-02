@@ -166,4 +166,12 @@ export const IT_IT_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.form.deleteTitle": "Eliminare «{name}»?",
   "spaces.asst.form.deleteBody": "L’assistente e la sua conversazione vengono eliminati definitivamente. Le pagine che ha salvato negli Spazi restano.",
   "spaces.asst.form.deleteAction": "Elimina assistente",
+  "spaces.asst.run.reconnecting": "Riconnessione…",
+  "spaces.asst.run.savedPage": "Pagina salvata",
+  "spaces.asst.run.approvalPendingTitle": "In attesa di approvazione",
+  "spaces.asst.run.approvalPendingBody": "“{tool}” richiede approvazione prima di poter essere eseguito. Puoi fermare questa esecuzione se non vuoi aspettare.",
+  "spaces.asst.run.errorFailed": "L’assistente non è riuscito a completare questa risposta. Riprova.",
+  "spaces.asst.run.errorInterrupted": "La risposta è stata interrotta prima di terminare.",
+  "spaces.asst.run.errorRateLimited": "Troppe richieste in questo momento. Attendi un attimo e riprova.",
+  "spaces.asst.run.errorConnection": "La connessione si è interrotta prima della fine della risposta. Riprova.",
 };

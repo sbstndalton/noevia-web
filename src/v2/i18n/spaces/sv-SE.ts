@@ -166,4 +166,12 @@ export const SV_SE_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.form.deleteTitle": "Radera ”{name}”?",
   "spaces.asst.form.deleteBody": "Assistenten och dess konversation raderas för gott. Sidor den sparat i Utrymmen finns kvar.",
   "spaces.asst.form.deleteAction": "Radera assistent",
+  "spaces.asst.run.reconnecting": "Återansluter…",
+  "spaces.asst.run.savedPage": "Sparad sida",
+  "spaces.asst.run.approvalPendingTitle": "Väntar på godkännande",
+  "spaces.asst.run.approvalPendingBody": "”{tool}” behöver godkännande innan det kan köras. Du kan stoppa den här körningen om du inte vill vänta.",
+  "spaces.asst.run.errorFailed": "Assistenten kunde inte slutföra svaret. Försök igen.",
+  "spaces.asst.run.errorInterrupted": "Svaret avbröts innan det blev klart.",
+  "spaces.asst.run.errorRateLimited": "För många förfrågningar just nu. Vänta en stund och försök igen.",
+  "spaces.asst.run.errorConnection": "Anslutningen bröts innan svaret blev klart. Försök igen.",
 };

@@ -166,4 +166,12 @@ export const DE_DE_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.form.deleteTitle": "„{name}“ löschen?",
   "spaces.asst.form.deleteBody": "Der Assistent und sein Gespräch werden endgültig gelöscht. Seiten, die er in Spaces gespeichert hat, bleiben.",
   "spaces.asst.form.deleteAction": "Assistenten löschen",
+  "spaces.asst.run.reconnecting": "Verbindung wird wiederhergestellt…",
+  "spaces.asst.run.savedPage": "Gespeicherte Seite",
+  "spaces.asst.run.approvalPendingTitle": "Wartet auf Freigabe",
+  "spaces.asst.run.approvalPendingBody": "„{tool}“ braucht eine Freigabe, bevor es ausgeführt werden kann. Du kannst diesen Lauf anhalten, wenn du nicht warten möchtest.",
+  "spaces.asst.run.errorFailed": "Der Assistent konnte diese Antwort nicht fertigstellen. Versuch es noch einmal.",
+  "spaces.asst.run.errorInterrupted": "Die Antwort wurde unterbrochen, bevor sie fertig war.",
+  "spaces.asst.run.errorRateLimited": "Gerade zu viele Anfragen. Warte kurz und versuch es noch einmal.",
+  "spaces.asst.run.errorConnection": "Die Verbindung ist abgebrochen, bevor die Antwort fertig war. Versuch es noch einmal.",
 };
