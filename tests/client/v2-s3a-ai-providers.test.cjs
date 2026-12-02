@@ -95,6 +95,7 @@ function baseHandler(flags, extra = {}) {
 test('flag gating: aiPane off or aiProviders off hides #/ai and sends no requests to /drivers or /status', async () => {
   for (const flags of [{ aiPane: false, aiProviders: true }, { aiPane: true, aiProviders: false }]) {
     await withDom(server, { role: 'admin', hash: '#/ai', handler: baseHandler(flags) }, async ({ React, ssr, mount, settle, requests, q, text }) => {
+      (await ssr('/src/shared/request-cache.ts')).clearRequestCache();
       const { AiAvailabilityProvider, useAiAvailable } = await ssr('/src/v2/data/ai-availability.tsx');
       const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
 
@@ -120,6 +121,7 @@ test('flag gating: aiPane off or aiProviders off hides #/ai and sends no request
 
 test('member role: #/ai is not shown and sends no requests to /drivers or /status', async () => {
   await withDom(server, { role: 'member', hash: '#/ai', handler: baseHandler({ aiPane: true, aiProviders: true }) }, async ({ React, ssr, mount, settle, requests, q }) => {
+    (await ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const { AiAvailabilityProvider, useAiAvailable } = await ssr('/src/v2/data/ai-availability.tsx');
     const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
 
@@ -148,6 +150,7 @@ test('404 from /api/providers/status hides the AI surface', async () => {
   });
 
   await withDom(server, { role: 'admin', hash: '#/ai', handler }, async ({ React, ssr, mount, settle, q }) => {
+    (await ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const { AiAvailabilityProvider, useAiAvailable } = await ssr('/src/v2/data/ai-availability.tsx');
     const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
 
@@ -177,6 +180,7 @@ test('status precedence, coloured dots only on warning/error, detail machine/mod
   });
 
   await withDom(server, { role: 'admin', hash: '#/ai', handler }, async ({ React, ssr, mount, waitFor, click, q, qa }) => {
+    (await ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const { TooltipProvider } = await ssr('/src/v2/components/ui/tooltip.tsx');
     const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
 

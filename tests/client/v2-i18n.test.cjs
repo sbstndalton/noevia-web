@@ -568,7 +568,7 @@ test('converted files hold no English sentence in JSX text, text attributes, sta
 });
 
 test('a converted file imports every catalogue area whose keys it writes (a key from an area nobody imported shows nothing)', () => {
-  const AREA_OF = { settingsPage: 'shell', rail: 'shell', age: 'shell' };
+  const AREA_OF = { settingsPage: 'shell', rail: 'shell', age: 'shell', ai: 'engine' };
   const missing = [];
   for (const c of CONVERTED) {
     const full = read('src', 'v2', c.file);
