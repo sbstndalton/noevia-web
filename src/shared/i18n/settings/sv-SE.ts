@@ -918,6 +918,8 @@ export const SV_SE_SETTINGS: SettingsCatalogue = {
   'features.item.perChatModel.description': "Låter dig välja en modell, eller Auto, för en enskild chatt, även fria chattar. Valet sparas med chatten. När funktionen är avstängd följer en fri chatt din standardroutning.",
   'features.item.specialistRuns.label': "Direktkörningar för assistenter",
   'features.item.specialistRuns.description': "Strömmar en assistents svar direkt på Assistent-sidan med pågående steg, verktygsanrop och sparade Space-sidor, i stället för att öppna en separat chatt. Av tills den slås på.",
+  'features.item.agents.label': 'Agenter',
+  'features.item.agents.description': "Visar området Agenter när servern kör agenter för det här kontot. Av tills servern slår på det.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inferensmaskiner",
   "settings.keywords.machines": "maskiner maskin pi raspberry rock lan tailscale fjärr värd embedding reranker beslut",

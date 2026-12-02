@@ -918,6 +918,8 @@ export const PT_BR_SETTINGS: SettingsCatalogue = {
   'features.item.perChatModel.description': "Permite escolher um modelo, ou Auto, para um único chat, inclusive chats livres. A escolha é salva com o chat. Quando está desativada, um chat livre usa seu roteamento padrão.",
   'features.item.specialistRuns.label': "Execuções ao vivo de assistentes",
   'features.item.specialistRuns.description': "Transmite a resposta de um assistente diretamente na página Assistentes com etapas ao vivo, chamadas de ferramentas e páginas de Space salvas, em vez de abrir um chat separado. Desativada até ser ativada.",
+  'features.item.agents.label': 'Agentes',
+  'features.item.agents.description': "Mostra a área Agentes quando o servidor executa agentes para esta conta. Desativado até o servidor ativá-lo.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Máquinas de inferência",
   "settings.keywords.machines": "máquinas máquina pi raspberry rock lan tailscale remoto host embedding reranker decisão",
