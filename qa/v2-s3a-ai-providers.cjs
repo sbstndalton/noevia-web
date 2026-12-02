@@ -86,12 +86,13 @@ const PROVIDERS = {
     const p = await ctx.newPage();
 
     let statusCount = 0;
+    let afterRefresh = false;
     await p.route('**/api/features', (route) => route.fulfill({ json: { flags: { aiPane: true, aiProviders: true, engineView: true } } }));
     await p.route('**/api/providers', (route) => route.fulfill({ json: PROVIDERS }));
     await p.route('**/api/providers/drivers', (route) => route.fulfill({ json: DRIVERS }));
     await p.route('**/api/providers/status', (route) => {
       statusCount += 1;
-      const checkedAt = Date.now() - (statusCount === 1 ? 120_000 : 2_000);
+      const checkedAt = Date.now() - (afterRefresh ? 2_000 : 120_000);
       return route.fulfill({
         json: {
           providers: [
@@ -144,6 +145,7 @@ const PROVIDERS = {
 
     // Refresh refetches status
     const beforeRefresh = statusCount;
+    afterRefresh = true;
     await p.locator('button[aria-label="Refresh provider status"]').click();
     await p.waitForTimeout(300);
     check(statusCount > beforeRefresh, `refresh refetches /api/providers/status (${beforeRefresh} -> ${statusCount})`);
