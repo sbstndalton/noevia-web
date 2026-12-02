@@ -239,7 +239,7 @@ test('status precedence, coloured dots only on warning/error, detail machine/mod
     assert.equal(q('[data-provider-machine]').textContent, 'DaServer');
 
     // Checked relative time and Refresh button refetches /api/providers/status
-    assert.match(q('[data-providers-checked]').textContent, /Checked 2m ago/);
+    assert.match(q('[data-providers-checked]').textContent, /Checked 2 minutes ago/);
     const callsBefore = statusCalls;
     await click(q('button[aria-label="Refresh provider status"]'));
     await waitFor(() => statusCalls > callsBefore && /Checked just now/.test(q('[data-providers-checked]').textContent), { what: 'status refresh' });

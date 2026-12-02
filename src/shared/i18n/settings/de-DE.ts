@@ -920,6 +920,8 @@ export const DE_DE_SETTINGS: SettingsCatalogue = {
   'features.item.specialistRuns.description': "Streamt die Antwort eines Assistenten direkt auf der Assistenten-Seite mit Live-Schritten, Werkzeugaufrufen und gespeicherten Space-Seiten, statt einen eigenen Chat zu öffnen. Aus, bis eingeschaltet.",
   'features.item.agents.label': 'Agenten',
   'features.item.agents.description': "Zeigt den Bereich Agenten, wenn der Server Agenten für dieses Konto ausführt. Aus, bis der Server ihn einschaltet.",
+  'features.item.aiProviders.label': 'KI-Anbieter',
+  'features.item.aiProviders.description': "Zeigt für Administratoren den Bereich Anbieter auf der KI-Seite. Aus, bis der Server ihn einschaltet.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inferenz-Rechner",
   "settings.keywords.machines": "rechner maschine pi raspberry rock lan tailscale entfernt host embedding reranker entscheidung",

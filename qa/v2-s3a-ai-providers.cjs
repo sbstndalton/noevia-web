@@ -140,7 +140,7 @@ const PROVIDERS = {
     check(layout1280.sideBySide && layout1280.listW >= 268 && layout1280.listW <= 276, `1280px side-by-side 17rem list (${layout1280.listW}px)`);
     check(!layout1280.overflow, '1280px no horizontal overflow');
     check(layout1280.machine === 'MS02', `detail shows MS02 (${layout1280.machine})`);
-    check(/Checked 2m ago/.test(layout1280.checked || ''), `shows Checked 2m ago (${layout1280.checked})`);
+    check(/Checked 2 minutes ago/.test(layout1280.checked || ''), `shows Checked 2 minutes ago (${layout1280.checked})`);
     await shot(p, 's3a-ai-providers-1280');
 
     // Refresh refetches status

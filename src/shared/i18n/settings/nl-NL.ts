@@ -920,6 +920,8 @@ export const NL_NL_SETTINGS: SettingsCatalogue = {
   'features.item.specialistRuns.description': "Streamt het antwoord van een assistent rechtstreeks op de Assistenten-pagina met live stappen, toolaanroepen en opgeslagen Space-pagina’s, in plaats van een aparte chat te openen. Uit totdat dit wordt aangezet.",
   'features.item.agents.label': 'Agents',
   'features.item.agents.description': "Toont het onderdeel Agents wanneer de server agents voor dit account uitvoert. Uit tot de server het aanzet.",
+  'features.item.aiProviders.label': 'AI-providers',
+  'features.item.aiProviders.description': "Toont de sectie Providers op de AI-pagina voor beheerders. Uit tot de server het aanzet.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inferentiemachines",
   "settings.keywords.machines": "machines machine pi raspberry rock lan tailscale extern host embedding reranker beslissing",

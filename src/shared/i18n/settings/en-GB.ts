@@ -925,6 +925,8 @@ export const EN_GB_SETTINGS = {
   'features.item.specialistRuns.description': "Streams an assistant’s reply directly on the Assistants page with live steps, tool calls and saved Space pages, instead of opening a separate chat. Off until turned on.",
   'features.item.agents.label': 'Agents',
   'features.item.agents.description': "Shows the Agents area when the server runs agents for this account. Off until the server turns it on.",
+  'features.item.aiProviders.label': 'AI providers',
+  'features.item.aiProviders.description': "Shows the Providers section on the AI page for administrators. Off until the server turns it on.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inference machines",
   "settings.keywords.machines": "machines machine pi raspberry rock lan tailscale remote host embedding reranker decision",

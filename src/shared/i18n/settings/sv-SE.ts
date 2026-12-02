@@ -920,6 +920,8 @@ export const SV_SE_SETTINGS: SettingsCatalogue = {
   'features.item.specialistRuns.description': "Strömmar en assistents svar direkt på Assistent-sidan med pågående steg, verktygsanrop och sparade Space-sidor, i stället för att öppna en separat chatt. Av tills den slås på.",
   'features.item.agents.label': 'Agenter',
   'features.item.agents.description': "Visar området Agenter när servern kör agenter för det här kontot. Av tills servern slår på det.",
+  'features.item.aiProviders.label': 'AI-leverantörer',
+  'features.item.aiProviders.description': "Visar avsnittet Leverantörer på AI-sidan för administratörer. Av tills servern slår på det.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inferensmaskiner",
   "settings.keywords.machines": "maskiner maskin pi raspberry rock lan tailscale fjärr värd embedding reranker beslut",
