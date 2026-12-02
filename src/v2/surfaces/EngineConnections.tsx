@@ -349,7 +349,7 @@ function WhoAnswers({ machines, roles, models, routing, providers }: { machines:
       model: localModel,
       where: localWhere,
       cloud: false,
-      missing: !!localModel && !!models && isEngineLocal(sv) && !models.some((m) => m.name === localModel && !m.missingFile),
+      missing: !!role && !!localModel && !!models && isEngineLocal(sv) && !models.some((m) => m.name === localModel && !m.missingFile),
       notOffered: false,
       fallback: null as string | null,
     };

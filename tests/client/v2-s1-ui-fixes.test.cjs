@@ -170,10 +170,14 @@ test('1.3 (#249): deleted strings absent from all 9 languages, no false T3 comme
     if (p === '/api/features') return { flags: { chatgptOAuth: false } };
     return undefined;
   };
+  const installed = [
+    { name: 'alpha-9b', sizeGB: 5.4, loaded: false, labels: [], maxContext: 65536, suggested: false },
+    { name: 'alpha-27b', sizeGB: 15.2, loaded: true, labels: [], maxContext: 131072, suggested: false },
+  ];
   await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: handlerDup }, async (d) => {
     await resetCaches(d);
     const { Connections } = await d.ssr('/src/v2/surfaces/EngineConnections.tsx');
-    await d.mount(d.React.createElement(Connections, { isAdmin: true, models: [], roles: { fast: 'alpha-9b', smart: 'alpha-27b' } }));
+    await d.mount(d.React.createElement(Connections, { isAdmin: true, models: installed, roles: { fast: 'alpha-9b', smart: 'alpha-27b' } }));
     await d.settle(150);
 
     const machSec = d.q('section[aria-labelledby="v2-conn-machines"]');
@@ -215,7 +219,7 @@ test('1.3 (#249): deleted strings absent from all 9 languages, no false T3 comme
   await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: handlerNew }, async (d) => {
     await resetCaches(d);
     const { Connections } = await d.ssr('/src/v2/surfaces/EngineConnections.tsx');
-    await d.mount(d.React.createElement(Connections, { isAdmin: true, models: [], roles: { fast: 'alpha-9b', smart: 'alpha-27b' } }));
+    await d.mount(d.React.createElement(Connections, { isAdmin: true, models: installed, roles: { fast: 'alpha-9b', smart: 'alpha-27b' } }));
     await d.settle(150);
     const machSec = d.q('section[aria-labelledby="v2-conn-machines"]');
     const whoSec = d.q('section[aria-labelledby="v2-conn-who"]');

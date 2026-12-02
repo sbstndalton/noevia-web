@@ -58,9 +58,10 @@ async function measureToolbar(p) {
   return p.evaluate(() => {
     const attach = document.querySelector('button[aria-label*="Attach"]');
     const composer = attach ? attach.closest('.rounded-xl') : null;
+    const seg = document.querySelector('[data-mode="chat"]')?.closest('[role="radiogroup"]');
     const candidates = [
       document.querySelector('button[data-mode-trigger]'),
-      document.querySelector('[role="radiogroup"][aria-label*="Mode"], [role="radiogroup"][aria-label*="mode"]'),
+      seg,
     ].filter(Boolean);
     const visibleToggle = candidates.find((el) => {
       const r = el.getBoundingClientRect();
@@ -212,6 +213,8 @@ async function measureToolbar(p) {
     // Expand Helper models
     await p.locator('button[aria-controls="v2-models-helpers-list"]').click();
     await p.waitForTimeout(250);
+    await p.locator('#v2-models-helpers-list').scrollIntoViewIfNeeded();
+    await p.waitForTimeout(150);
     const expandedText = await p.locator('#v2-models-helpers-list').textContent();
     check(/Speeds up alpha-27b-q4/.test(expandedText) && /Search index/.test(expandedText) && /Reranker/.test(expandedText) && /Decisions/.test(expandedText), '1.2 expanded Helper models show plain badges');
     await shot(p, 'after-models-helpers-expanded');
