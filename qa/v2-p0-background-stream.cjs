@@ -75,12 +75,12 @@ async function signIn(p) {
     await p.locator('textarea[aria-label="Message"]').fill('slow background route test');
     await p.locator('button[aria-label="Send"]').click();
     await p.locator('button[aria-label="Stop generating"]').waitFor({ state: 'visible', timeout: 5000 });
-    await p.waitForFunction(() => document.body.innerText.includes('A slow synthetic'), { timeout: 5000 });
+    await p.waitForFunction(() => document.body.innerText.includes('A slow synthetic'), null, { timeout: 5000 });
     const chatHash1 = await p.evaluate(() => window.location.hash);
     await shot(p, '01-route-streaming');
 
     await p.getByRole('button', { name: 'Projects' }).first().click();
-    await p.waitForFunction(() => window.location.hash.startsWith('#/projects'), { timeout: 5000 });
+    await p.waitForFunction(() => window.location.hash.startsWith('#/projects'), null, { timeout: 5000 });
     await p.getByRole('heading', { name: 'Projects' }).waitFor({ state: 'visible', timeout: 5000 });
     await shot(p, '02-away-on-projects');
 
@@ -95,27 +95,28 @@ async function signIn(p) {
 
     // 2. Send slow message, switch to another chat and back mid-stream: re-attaches live and completes.
     await p.getByRole('button', { name: 'New chat' }).first().click();
-    await p.waitForFunction(() => (window.location.hash === '#/chat' || window.location.hash === '#/chat/') && !document.body.innerText.includes('slow background route test'), { timeout: 5000 });
+    await p.waitForFunction(() => (window.location.hash === '#/chat' || window.location.hash === '#/chat/') && !document.querySelector('[data-role="user"]'), null, { timeout: 5000 });
     await p.waitForTimeout(300);
     await p.locator('textarea[aria-label="Message"]').fill('slow switch reattach test');
     await p.locator('button[aria-label="Send"]').waitFor({ state: 'visible', timeout: 5000 });
     await p.locator('button[aria-label="Send"]').click();
     await p.locator('button[aria-label="Stop generating"]').waitFor({ state: 'visible', timeout: 5000 });
-    await p.waitForFunction(() => document.body.innerText.includes('A slow synthetic'), { timeout: 5000 });
+    await p.waitForFunction(() => document.body.innerText.includes('A slow synthetic'), null, { timeout: 5000 });
     const chatHash2 = await p.evaluate(() => window.location.hash);
 
     // Switch to existing chat qa-c1 mid-stream.
     await p.getByRole('button', { name: /QA V2 KV offload notes/ }).first().click();
-    await p.waitForFunction(() => document.body.innerText.includes('how should I offload KV'), { timeout: 5000 });
+    await p.waitForFunction(() => document.body.innerText.includes('how should I offload KV'), null, { timeout: 5000 });
     const stopOnOtherChat = await p.locator('button[aria-label="Stop generating"]').count();
     check(stopOnOtherChat === 0, 'other chat shows its own history and is not marked streaming');
     await shot(p, '04-switched-to-other-chat');
 
     // Switch back mid-stream.
     await p.evaluate((h) => { window.location.hash = h; }, chatHash2);
-    await p.waitForFunction((h) => window.location.hash === h, chatHash2, { timeout: 5000 });
+    await p.waitForFunction((h) => window.location.hash === h && !!document.querySelector('[data-role="assistant"]'), chatHash2, { timeout: 5000 });
+    await p.locator('button[aria-label="Stop generating"]').waitFor({ state: 'visible', timeout: 5000 });
     const stopReattached = await p.locator('button[aria-label="Stop generating"]').count();
-    const hasPartial = await p.evaluate(() => document.body.innerText.includes('A slow synthetic'));
+    const hasPartial = await p.evaluate(() => document.querySelector('[data-role="assistant"]')?.textContent?.includes('A slow synthetic') ?? false);
     check(stopReattached > 0 && hasPartial, 'switching back mid-stream re-attaches to live partial reply and streaming state');
     await shot(p, '05-reattached-mid-stream');
 
