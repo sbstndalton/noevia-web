@@ -7,7 +7,7 @@ export const EN_GB_CHAT = {
   "chat.tool.running": "Running",
   "chat.tool.done": "Done",
   "chat.tool.stopped": "Stopped",
-  \"chat.tool.error\": \"Failed\",
+  "chat.tool.error": "Failed",
   "chat.approval.provenanceUnchecked": "Where this call’s arguments came from could not be checked, so it is asked about on its own.",
   "chat.approval.provenance": "Contains text from {source} in “{field}”. Check it before allowing: this call is asked about even if you allowed this chat.",
   "chat.approval.elsewhere": "Waiting for your approval in another tab or window. This chat updates once you answer there.",
