@@ -61,6 +61,16 @@ export class AccountChangedError extends Error {
   }
 }
 
+export async function readApiJson<T>(response: Response): Promise<T> {
+  let body: unknown = null;
+  try { body = await response.json(); } catch { /* empty */ }
+  if (!response.ok) throw Object.assign(new Error((body as { error?: string } | null)?.error || `Request failed (${response.status})`), { status: response.status });
+  return body as T;
+}
+
+export const postApiJson = (url: string, body?: unknown) =>
+  apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+
 export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   // The cookie every request carries is already the new account's; this tab's state and drafts are not.
   if (accountChangedElsewhere()) throw new AccountChangedError();
