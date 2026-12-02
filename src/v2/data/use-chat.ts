@@ -41,7 +41,20 @@ import { useWorkspace } from './workspace';
 // Retry, saved-change records and failure copy. In-flight streams and saves run in chat-streams.ts
 // so navigating away or switching chats never aborts or drops a reply.
 
+<<<<<<< HEAD
 export { uid };
+=======
+export const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const TOOL_RESULT_LIMIT = 4000;
+
+/** `files` and `turnImageIds` are the message's attachments (shown on it, and the pictures the model looks at). */
+interface Turn { resend?: ResendOutcome; variantOf?: VariantSource; files?: string[]; turnImageIds?: string[]; /** C27: a one-line note shown with the reply (a Task that fell back to Chat). */ notice?: string | null; /** C28: one reviewed skill version for this message (`skill_<id>@<sha256>`); Retry, Regenerate and Edit send the same one again. */ skill?: SkillPin }
+
+/** `chatId` is the open chat (a fresh id for a new one); `existing` says the server already has it. */
+// A reload or tab close aborts the in-flight request; that is not a network failure and must not be written into the chat as one.
+let pageUnloading = false;
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { pageUnloading = true; });
+>>>>>>> origin/main
 
 /** The pin a sent message carried, in the shape `send` takes. */
 const pinOf = (m: Message): { skill?: SkillPin } => { const pin = storablePin(m.skill); return pin ? { skill: pin as SkillPin } : {}; };
