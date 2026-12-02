@@ -168,6 +168,7 @@ export function applyAguiEvent(state: SpecialistRunState, event: AguiEvent): Spe
           result: typeof e.content === 'string' ? e.content : String(e.content ?? ''),
           status: 'done',
         })),
+        pendingInterrupts: state.pendingInterrupts.filter((p) => p.toolCallId !== e.toolCallId),
       };
     }
     case 'INTERRUPT': {
@@ -183,18 +184,20 @@ export function applyAguiEvent(state: SpecialistRunState, event: AguiEvent): Spe
         status: mappedStatus,
       }));
       const pendingInterrupts =
-        e.reason === 'approval_pending' && !state.pendingInterrupts.some((p) => p.interruptId === e.interruptId)
-          ? [
-              ...state.pendingInterrupts,
-              {
-                interruptId: e.interruptId,
-                toolCallId: e.toolCallId,
-                toolCallName: typeof e.toolCallName === 'string' ? e.toolCallName : '',
-                reason: e.reason,
-                message: typeof e.message === 'string' ? e.message : undefined,
-              },
-            ]
-          : state.pendingInterrupts;
+        e.reason === 'approval_pending'
+          ? (!state.pendingInterrupts.some((p) => p.interruptId === e.interruptId)
+              ? [
+                  ...state.pendingInterrupts,
+                  {
+                    interruptId: e.interruptId,
+                    toolCallId: e.toolCallId,
+                    toolCallName: typeof e.toolCallName === 'string' ? e.toolCallName : '',
+                    reason: e.reason,
+                    message: typeof e.message === 'string' ? e.message : undefined,
+                  },
+                ]
+              : state.pendingInterrupts)
+          : state.pendingInterrupts.filter((p) => p.toolCallId !== e.toolCallId);
       return { ...state, toolCalls, pendingInterrupts, reconnecting: false };
     }
     case 'CUSTOM': {
@@ -249,6 +252,9 @@ export function applyAguiEvent(state: SpecialistRunState, event: AguiEvent): Spe
         reconnecting: false,
         errorCode: typeof e.code === 'string' ? e.code : null,
         errorMessage: typeof e.message === 'string' && e.message ? e.message : null,
+        toolCalls: state.toolCalls.map((c) =>
+          c.status === 'running' ? { ...c, status: 'error' } : c,
+        ),
       };
     }
     default:
@@ -350,10 +356,12 @@ export function useSpecialistRun(specialistId: string) {
           lastEventId,
           signal: ac.signal,
         });
+        if (ac.signal.aborted) break;
         dispatch({ type: 'reconnecting', value: false });
         await streamSseFrames(
           res.body!,
           (frame) => {
+            if (ac.signal.aborted) return;
             if (frame.id) {
               if (seenIds.has(frame.id)) return;
               seenIds.add(frame.id);
@@ -361,21 +369,26 @@ export function useSpecialistRun(specialistId: string) {
             }
             const ev = parseAguiEvent(frame);
             if (!ev) return;
-            if (ev.type === 'RUN_FINISHED' || ev.type === 'RUN_ERROR') terminal = true;
+            if (ev.type === 'RUN_FINISHED' || ev.type === 'RUN_ERROR') {
+              terminal = true;
+              runIdRef.current = null;
+            }
             dispatch({ type: 'event', event: ev });
           },
           ac.signal,
         );
         if (ac.signal.aborted || terminal) break;
       } catch (err) {
-        if (ac.signal.aborted) break;
+        if (ac.signal.aborted || terminal) break;
         if (err instanceof SpecialistRunHttpError && [400, 401, 403, 404, 409].includes(err.status)) {
+          runIdRef.current = null;
           dispatch({ type: 'fail', code: err.code ?? null, message: err.message });
           return;
         }
       }
 
       if (reconnects >= BACKOFF_MS.length) {
+        runIdRef.current = null;
         dispatch({ type: 'fail', code: 'connection_lost', message: null });
         return;
       }

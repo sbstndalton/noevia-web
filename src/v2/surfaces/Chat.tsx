@@ -115,7 +115,7 @@ function Stepper({ kind, index, count, onPick, disabled }: { kind: 'answer' | 'v
   );
 }
 
-const TOOL_STATUS = { running: 'chat.tool.running', pending: 'chat.tool.pending', done: 'chat.tool.done', denied: 'chat.tool.denied', stopped: 'chat.tool.stopped' } as const satisfies Record<NonNullable<ToolCallView['status']>, string>;
+const TOOL_STATUS = { running: 'chat.tool.running', pending: 'chat.tool.pending', done: 'chat.tool.done', denied: 'chat.tool.denied', stopped: 'chat.tool.stopped', error: 'chat.tool.error' } as const satisfies Record<NonNullable<ToolCallView['status']>, string>;
 
 export function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide?: (approvalId: string, d: 'approve' | 'deny' | 'approve_all') => void }) {
   const t = useT();

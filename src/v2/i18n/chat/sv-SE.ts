@@ -8,6 +8,7 @@ export const SV_SE_CHAT: Record<ChatKey, string> = {
   "chat.tool.running": "Körs",
   "chat.tool.done": "Klar",
   "chat.tool.stopped": "Stoppad",
+  \"chat.tool.error\": \"Misslyckades\",
   "chat.approval.provenanceUnchecked": "Det gick inte att kontrollera var anropets argument kom ifrån, så det frågas om separat.",
   "chat.approval.provenance": "Innehåller text från {source} i ”{field}”. Kontrollera den innan du tillåter: det här anropet frågas om även om du har tillåtit den här chatten.",
   "chat.approval.elsewhere": "Väntar på ditt godkännande i en annan flik eller ett annat fönster. Den här chatten uppdateras när du svarar där.",

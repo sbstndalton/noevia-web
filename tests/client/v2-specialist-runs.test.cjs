@@ -283,3 +283,294 @@ test('drop mid-stream reconnects with Last-Event-ID and does not duplicate rende
     }
   });
 });
+
+test('B1: savedPage ignores malicious link, normalizes /spaces/... to #/spaces/..., and omits <a> when spaceId/pageId empty', async () => {
+  const w = makeWorld();
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-b1' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-b1/events' && method === 'GET') {
+      return sseResponse([
+        frame('run-b1:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-b1' }),
+        frame('run-b1:1', { type: 'CUSTOM', name: 'noevia.space_page_saved', value: { pageId: 'pg1', spaceId: 'sp1', title: 'XSS Page', link: 'javascript:alert(1)' } }),
+        frame('run-b1:2', { type: 'CUSTOM', name: 'noevia.space_page_saved', value: { pageId: 'pg2', spaceId: 'sp1', title: 'Evil Page', link: 'https://evil.example/phish' } }),
+        frame('run-b1:3', { type: 'CUSTOM', name: 'noevia.space_page_saved', value: { pageId: 'pg9', spaceId: 'sp1', title: 'Normal Page', link: '/spaces/sp1/pg9' } }),
+        frame('run-b1:4', { type: 'CUSTOM', name: 'noevia.space_page_saved', value: { pageId: '', spaceId: 'sp1', title: 'No Page Id', link: '/spaces/sp1/' } }),
+        frame('run-b1:5', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-b1' }),
+      ]);
+    }
+    return w.handler(rel, method, body);
+  };
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Save pages');
+    await d.waitFor(() => d.text().includes('Normal Page'), { what: 'saved pages rendered' });
+    const links = d.qa('a');
+    for (const a of links) {
+      const href = a.getAttribute('href') || '';
+      assert.doesNotMatch(href, /^javascript:/i);
+      assert.doesNotMatch(href, /^https?:\/\/evil\.example/i);
+    }
+    assert.ok(d.q('a[href="#/spaces/sp1/pg1"]'), 'javascript: link replaced with hash route');
+    assert.ok(d.q('a[href="#/spaces/sp1/pg2"]'), 'https://evil link replaced with hash route');
+    assert.ok(d.q('a[href="#/spaces/sp1/pg9"]'), 'server /spaces/... normalized to #/spaces/...');
+    assert.match(d.text(), /No Page Id/);
+    assert.equal(links.filter((a) => a.textContent.includes('No Page Id')).length, 0, 'empty pageId renders plain title without <a>');
+  });
+});
+
+test('B2: streamSseFrames stops on abort after reader.read() and unmount/new send aborts mid-stream without further updates', async () => {
+  const { streamSseFrames } = await server.ssrLoadModule('/src/shared/agui-sse.ts');
+  const ac = new AbortController();
+  const enc = new TextEncoder();
+  let readCount = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      readCount += 1;
+      if (readCount === 1) {
+        controller.enqueue(enc.encode(frame('u:0', { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: 'ok' })));
+      } else {
+        // Abort right before delivering second chunk
+        ac.abort();
+        controller.enqueue(enc.encode(frame('u:1', { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: 'should-not-emit' })));
+        controller.close();
+      }
+    },
+  });
+  const frames = [];
+  await streamSseFrames(body, (f) => frames.push(f), ac.signal);
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].id, 'u:0');
+
+  // DOM test: starting a new send aborts the first run's stream so late frames never render
+  const w = makeWorld();
+  let pushLateToRun1;
+  const handler = (rel, method, bodyReq) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') {
+      const parsed = JSON.parse(bodyReq || '{}');
+      return json({ run: { id: parsed.message === 'First' ? 'run-old' : 'run-new' } }, 201);
+    }
+    if (rel === '/api/specialists/cw1/runs/run-old/events' && method === 'GET') {
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(enc.encode(frame('old:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-old' })));
+          controller.enqueue(enc.encode(frame('old:1', { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: 'Old partial ' })));
+          pushLateToRun1 = () => {
+            try {
+              controller.enqueue(enc.encode(frame('old:2', { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: 'STALE_LEAK' })));
+              controller.close();
+            } catch { /* closed on cancel */ }
+          };
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    if (rel === '/api/specialists/cw1/runs/run-new/events' && method === 'GET') {
+      return sseResponse([
+        frame('new:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-new' }),
+        frame('new:1', { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm2', delta: 'Fresh reply.' }),
+        frame('new:2', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-new' }),
+      ]);
+    }
+    return w.handler(rel, method, bodyReq);
+  };
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'First');
+    await d.waitFor(() => d.text().includes('Old partial '), { what: 'first run partial' });
+    await sendMsg(d, 'Second');
+    await d.waitFor(() => d.text().includes('Fresh reply.'), { what: 'second run finished' });
+    pushLateToRun1?.();
+    await d.settle(50);
+    assert.doesNotMatch(d.text(), /STALE_LEAK/);
+  });
+});
+
+test('B3: stream error after RUN_FINISHED does not trigger reconnect or leave Reconnecting… visible', async () => {
+  const w = makeWorld();
+  let eventCalls = 0;
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-b3' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-b3/events' && method === 'GET') {
+      eventCalls += 1;
+      const enc = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          controller.enqueue(enc.encode(frame('b3:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-b3' })));
+          controller.enqueue(enc.encode(frame('b3:1', { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: 'Done!' })));
+          controller.enqueue(enc.encode(frame('b3:2', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-b3' })));
+          await new Promise((r) => setTimeout(r, 10));
+          controller.error(new Error('network reset after terminal'));
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    return w.handler(rel, method, body);
+  };
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Finish then reset');
+    await d.waitFor(() => d.text().includes('Done!'), { what: 'terminal text' });
+    await d.settle(200);
+    assert.equal(eventCalls, 1, 'no reconnect attempted after RUN_FINISHED');
+    assert.doesNotMatch(d.text(), /Reconnecting/);
+    assert.equal(d.q('[data-testid="specialist-run-error"]'), null);
+  });
+});
+
+for (const [code, expected] of [
+  ['failed', 'The assistant could not finish this reply. Try again.'],
+  ['interrupted', 'The reply was interrupted before it finished.'],
+  ['rate_limited', 'Too many requests right now. Wait a moment and try again.'],
+]) {
+  test(`B4: RUN_ERROR code=${code} renders error styling, not stopped notice`, async () => {
+    const w = makeWorld();
+    const handler = (rel, method, body) => {
+      if (rel === '/api/features') return { flags: { specialistRuns: true } };
+      if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: `run-err-${code}` } }, 201);
+      if (rel === `/api/specialists/cw1/runs/run-err-${code}/events` && method === 'GET') {
+        return sseResponse([
+          frame('e:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: `run-err-${code}` }),
+          frame('e:1', { type: 'RUN_ERROR', code, message: '' }),
+        ]);
+      }
+      return w.handler(rel, method, body);
+    };
+    await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+      await mountAssistant(d);
+      await sendMsg(d, `Trigger ${code}`);
+      const errEl = await d.waitFor(() => d.q('[data-testid="specialist-run-error"]'), { what: `error element for ${code}` });
+      assert.ok(errEl.textContent.includes(expected));
+      assert.equal(d.q('[data-testid="specialist-run-stopped"]'), null);
+    });
+  });
+}
+
+test('B4: POST /runs HTTP failure shows error and opens no /events stream', async () => {
+  const w = makeWorld();
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') {
+      return json({ error: 'Another run is already active.', code: 'run_conflict' }, 409);
+    }
+    return w.handler(rel, method, body);
+  };
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Conflict');
+    const errEl = await d.waitFor(() => d.q('[data-testid="specialist-run-error"]'), { what: 'POST /runs error' });
+    assert.match(errEl.textContent, /Another run is already active/);
+    assert.equal(d.requests.filter((r) => r.url.includes('/events')).length, 0);
+  });
+});
+
+for (const [status, bodyObj] of [
+  [404, { error: 'Run not found.', code: 'not_found' }],
+  [400, { error: 'Invalid after cursor.', code: 'invalid_after' }],
+]) {
+  test(`B4: fatal GET /events ${status} (${bodyObj.code}) fails immediately without retry`, async () => {
+    const w = makeWorld();
+    let eventCalls = 0;
+    const handler = (rel, method, body) => {
+      if (rel === '/api/features') return { flags: { specialistRuns: true } };
+      if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: `run-${status}` } }, 201);
+      if (rel === `/api/specialists/cw1/runs/run-${status}/events` && method === 'GET') {
+        eventCalls += 1;
+        return json(bodyObj, status);
+      }
+      return w.handler(rel, method, body);
+    };
+    await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+      await mountAssistant(d);
+      await sendMsg(d, `Fatal ${status}`);
+      const errEl = await d.waitFor(() => d.q('[data-testid="specialist-run-error"]'), { what: `fatal ${status} error` });
+      assert.ok(errEl.textContent.includes(bodyObj.error));
+      await d.settle(150);
+      assert.equal(eventCalls, 1, 'no retry on fatal 4xx');
+    });
+  });
+}
+
+test('B4: exhausted reconnect retries show connection_lost error', async () => {
+  const w = makeWorld();
+  let eventCalls = 0;
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-drop' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-drop/events' && method === 'GET') {
+      eventCalls += 1;
+      return sseResponse([]);
+    }
+    return w.handler(rel, method, body);
+  };
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Drop forever');
+    const errEl = await d.waitFor(() => d.q('[data-testid="specialist-run-error"]'), { what: 'connection_lost error', timeoutMs: 5000 });
+    assert.match(errEl.textContent, /The connection dropped before the reply finished/);
+    assert.equal(eventCalls, 5, '1 initial + 4 retries');
+  });
+});
+
+test('Polish: TOOL_CALL_RESULT and non-approval_pending INTERRUPT clear pendingInterrupts; non-cancelled RUN_ERROR marks running tools failed; terminal event clears runIdRef', async () => {
+  const w = makeWorld();
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-pol' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-pol/events' && method === 'GET') {
+      return sseResponse([
+        frame('p:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-pol' }),
+        frame('p:1', { type: 'TOOL_CALL_START', toolCallId: 'tc-a', toolCallName: 'tool_a' }),
+        frame('p:2', { type: 'INTERRUPT', interruptId: 'i-a', toolCallId: 'tc-a', toolCallName: 'tool_a', reason: 'approval_pending' }),
+        frame('p:3', { type: 'TOOL_CALL_START', toolCallId: 'tc-b', toolCallName: 'tool_b' }),
+        frame('p:4', { type: 'INTERRUPT', interruptId: 'i-b', toolCallId: 'tc-b', toolCallName: 'tool_b', reason: 'approval_pending' }),
+        // Resolve tc-a via TOOL_CALL_RESULT, resolve tc-b via declined INTERRUPT
+        frame('p:5', { type: 'TOOL_CALL_RESULT', messageId: 'mr-a', toolCallId: 'tc-a', content: 'ok', role: 'tool' }),
+        frame('p:6', { type: 'INTERRUPT', interruptId: 'i-b', toolCallId: 'tc-b', toolCallName: 'tool_b', reason: 'declined' }),
+        // Start tc-c and leave it running when RUN_ERROR (failed) arrives
+        frame('p:7', { type: 'TOOL_CALL_START', toolCallId: 'tc-c', toolCallName: 'tool_c' }),
+        frame('p:8', { type: 'RUN_ERROR', code: 'failed', message: 'Boom' }),
+      ]);
+    }
+    return w.handler(rel, method, body);
+  };
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Polish test');
+    const errEl = await d.waitFor(() => d.q('[data-testid="specialist-run-error"]'), { what: 'polish RUN_ERROR' });
+    assert.match(errEl.textContent, /Boom/);
+    assert.equal(d.qa('[data-testid="specialist-run-interrupt"]').length, 0, 'all pendingInterrupts cleared');
+    assert.match(d.text(), /Failed/, 'still-running tool_c marked Failed');
+    assert.doesNotMatch(d.text(), /Running/, 'no tool left in Running state');
+  });
+
+  // Also verify runIdRef is cleared on terminal event via hook directly
+  const { useSpecialistRun } = await server.ssrLoadModule('/src/v2/data/use-specialist-run.ts');
+  let hookApi;
+  await withDom(server, {
+    hash: '#/assistants/cw1',
+    handler: (rel, method, body) => {
+      if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-ref' } }, 201);
+      if (rel === '/api/specialists/cw1/runs/run-ref/events' && method === 'GET') {
+        return sseResponse([
+          frame('r:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-ref' }),
+          frame('r:1', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-ref' }),
+        ]);
+      }
+      return w.handler(rel, method, body);
+    },
+  }, async (d) => {
+    function Harness() {
+      hookApi = useSpecialistRun('cw1');
+      return d.React.createElement('div', { 'data-status': hookApi.status });
+    }
+    await d.mount(d.React.createElement(Harness));
+    await hookApi.start('hi');
+    await d.waitFor(() => hookApi.status === 'finished', { what: 'hook finished' });
+    await hookApi.stop();
+    await d.settle(50);
+    assert.equal(d.requests.filter((r) => r.url.includes('/cancel')).length, 0, 'stop() after terminal event does not POST /cancel');
+  });
+});

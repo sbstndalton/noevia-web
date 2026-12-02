@@ -225,12 +225,19 @@ export async function streamSseFrames(
     for (;;) {
       if (signal?.aborted) break;
       const { done, value } = await reader.read();
+      if (signal?.aborted) break;
       if (done) {
-        for (const frame of parser.finish()) onFrame(frame);
+        for (const frame of parser.finish()) {
+          if (signal?.aborted) break;
+          onFrame(frame);
+        }
         break;
       }
       if (value) {
-        for (const frame of parser.push(value)) onFrame(frame);
+        for (const frame of parser.push(value)) {
+          if (signal?.aborted) break;
+          onFrame(frame);
+        }
       }
     }
   } finally {

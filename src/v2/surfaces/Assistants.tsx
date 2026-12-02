@@ -139,8 +139,23 @@ function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }
         ))}
         {run.savedPages.length > 0 && (
           <ul className="flex flex-wrap gap-2">
-            {run.savedPages.map((p) => {
-              const href = p.link || `#/spaces/${encodeURIComponent(p.spaceId)}/${encodeURIComponent(p.pageId)}`;
+            {run.savedPages.map((p, idx) => {
+              const hasRoute =
+                typeof p.spaceId === 'string' && p.spaceId.length > 0 &&
+                typeof p.pageId === 'string' && p.pageId.length > 0;
+              const label = `${t('spaces.asst.run.savedPage')}: ${p.title || p.pageId || ''}`;
+              if (!hasRoute) {
+                return (
+                  <li
+                    key={`${p.pageId || 'page'}-${idx}`}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2.5 py-1.5 text-sm text-fg"
+                  >
+                    <FileText className="size-3.5 shrink-0 text-fg-muted" />
+                    <span>{label}</span>
+                  </li>
+                );
+              }
+              const href = `#/spaces/${encodeURIComponent(p.spaceId)}/${encodeURIComponent(p.pageId)}`;
               return (
                 <li key={p.pageId}>
                   <a
@@ -149,7 +164,7 @@ function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }
                     className="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2.5 py-1.5 text-sm text-fg hover:bg-hover"
                   >
                     <FileText className="size-3.5 shrink-0 text-fg-muted" />
-                    <span>{t('spaces.asst.run.savedPage')}: {p.title || p.pageId}</span>
+                    <span>{label}</span>
                   </a>
                 </li>
               );
