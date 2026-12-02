@@ -223,6 +223,11 @@ function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }
             <MarkdownPreview text={run.text} autolink />
           </div>
         )}
+        {run.status === 'paused' && run.pausedNote && (
+          <p role="status" data-testid="specialist-run-paused" className="text-sm text-fg-muted">
+            {run.pausedNote}
+          </p>
+        )}
         {run.status === 'stopped' && (
           <p role="status" data-testid="specialist-run-stopped" className="text-sm text-fg-muted">
             {t('chat.stoppedByYou')}

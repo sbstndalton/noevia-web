@@ -1075,3 +1075,53 @@ test('Polish: TOOL_CALL_RESULT and non-approval_pending INTERRUPT clear pendingI
     assert.equal(d.requests.filter((r) => r.url.includes('/cancel')).length, 0, 'stop() after terminal event does not POST /cancel');
   });
 });
+
+test('RUN_FINISHED with result.paused sets status paused (not finished), keeps pending interrupts, and renders pausedNoteText', async () => {
+  const { applyAguiEvent, INITIAL_RUN_STATE } = await server.ssrLoadModule('/src/v2/data/use-specialist-run.ts');
+  let state = applyAguiEvent(INITIAL_RUN_STATE, { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-p1' });
+  state = applyAguiEvent(state, {
+    type: 'INTERRUPT',
+    interruptId: 'int-p1',
+    toolCallId: 'tc-p1',
+    toolCallName: 'space_page_save',
+    reason: 'approval_pending',
+  });
+  state = applyAguiEvent(state, {
+    type: 'RUN_FINISHED',
+    threadId: 'cw1',
+    runId: 'run-p1',
+    result: { paused: { reason: 'supervision', applied: 2 } },
+  });
+  assert.equal(state.status, 'paused');
+  assert.notEqual(state.status, 'finished');
+  assert.equal(state.pendingInterrupts.length, 1);
+
+  const plain = applyAguiEvent(
+    applyAguiEvent(INITIAL_RUN_STATE, { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-p0' }),
+    { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-p0' },
+  );
+  assert.equal(plain.status, 'finished');
+  assert.equal(plain.paused, null);
+
+  const w = makeWorld();
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-paused' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-paused/events' && method === 'GET') {
+      return sseResponse([
+        frame('p:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-paused' }),
+        frame('p:1', { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: 'Partial answer.' }),
+        frame('p:2', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-paused', result: { paused: { reason: 'supervision', applied: 2 } } }),
+      ]);
+    }
+    return w.handler(rel, method, body);
+  };
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Paused run test');
+    const pausedEl = await d.waitFor(() => d.q('[data-testid="specialist-run-paused"]'), { what: 'paused note' });
+    assert.match(pausedEl.textContent, /2 changes were saved\. Step checks paused this reply before any further steps\./);
+    assert.equal(d.q('[data-testid="specialist-run-stopped"]'), null);
+    assert.equal(d.q('[data-testid="specialist-run-error"]'), null);
+  });
+});

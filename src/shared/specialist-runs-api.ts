@@ -36,7 +36,7 @@ const enc = encodeURIComponent;
 
 export async function startSpecialistRun(
   specialistId: string,
-  body: { message: string; runId?: string; chatId?: string; model?: string; spaceIds?: string[] },
+  body: { message: string; runId?: string; chatId?: string; model?: string },
   signal?: AbortSignal,
 ): Promise<{ run: SpecialistRun; runId: string }> {
   const res = await apiFetch(`/api/specialists/${enc(specialistId)}/runs`, {
