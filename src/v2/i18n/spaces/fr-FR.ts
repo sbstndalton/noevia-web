@@ -116,6 +116,8 @@ export const FR_FR_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.openOngoing": "Ouvrir la conversation en cours",
   "spaces.asst.notReadyTitle": "La conversation n’est pas encore prête",
   "spaces.asst.notReadyBody": "La conversation avec cet assistant est créée par le serveur. Ses réglages sont enregistrés et seront utilisés à ce moment-là.",
+  "spaces.asst.chatsFailedTitle": "Impossible de charger les discussions",
+  "spaces.asst.chatsFailedBody": "Vos discussions avec cet assistant sont toujours là. Vérifiez la connexion et réessayez.",
   "spaces.asst.chatsWith": "Discussions avec {name}",
   "spaces.asst.untitledChat": "Discussion sans titre",
   "spaces.asst.mayWrite": "Espaces dans lesquels il peut écrire",

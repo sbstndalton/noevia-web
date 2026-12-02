@@ -116,6 +116,8 @@ export const NL_NL_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.openOngoing": "Het lopende gesprek openen",
   "spaces.asst.notReadyTitle": "Het gesprek is nog niet klaar",
   "spaces.asst.notReadyBody": "Het gesprek met deze assistent wordt door de server gemaakt. De instellingen zijn opgeslagen en worden dan gebruikt.",
+  "spaces.asst.chatsFailedTitle": "Kan chats niet laden",
+  "spaces.asst.chatsFailedBody": "Je chats met deze assistent zijn er nog steeds. Controleer de verbinding en probeer het opnieuw.",
   "spaces.asst.chatsWith": "Chats met {name}",
   "spaces.asst.untitledChat": "Chat zonder titel",
   "spaces.asst.mayWrite": "Spaces waarin hij mag schrijven",
