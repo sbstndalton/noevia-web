@@ -137,11 +137,11 @@ function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }
             <span className="text-fg-muted">{p.message || t('spaces.asst.run.approvalPendingBody', { tool: p.toolCallName })}</span>
             {run.interruptSupported && (
               p.conflict ? (
-                <p role="status" data-testid="specialist-run-interrupt-conflict" className="text-xs text-fg-muted">
+                <p data-testid="specialist-run-interrupt-conflict" className="text-xs text-fg-muted">
                   {t('spaces.asst.run.approvalConflict')}
                 </p>
               ) : p.decision ? (
-                <p role="status" data-testid="specialist-run-interrupt-decision" className="text-xs font-medium text-fg">
+                <p data-testid="specialist-run-interrupt-decision" className="text-xs font-medium text-fg">
                   {p.decision === 'approved' ? t('spaces.asst.run.approvalApproved') : t('spaces.asst.run.approvalDeclined')}
                 </p>
               ) : (

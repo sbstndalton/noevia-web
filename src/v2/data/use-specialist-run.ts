@@ -207,7 +207,7 @@ export function applyAguiEvent(state: SpecialistRunState, event: AguiEvent): Spe
     }
     case 'INTERRUPT': {
       const e = event as AguiInterrupt;
-      if (typeof e.interruptId !== 'string' || typeof e.toolCallId !== 'string') return state;
+      if (typeof e.interruptId !== 'string' || !e.interruptId || typeof e.toolCallId !== 'string' || !e.toolCallId) return state;
       const mappedStatus: ToolCallView['status'] =
         e.reason === 'approval_pending' ? 'pending'
           : e.reason === 'declined' ? 'denied'
@@ -286,8 +286,9 @@ export function applyAguiEvent(state: SpecialistRunState, event: AguiEvent): Spe
         reconnecting: false,
         errorCode: typeof e.code === 'string' ? e.code : null,
         errorMessage: typeof e.message === 'string' && e.message ? e.message : null,
+        pendingInterrupts: [],
         toolCalls: state.toolCalls.map((c) =>
-          c.status === 'running' ? { ...c, status: 'error' } : c,
+          c.status === 'running' || c.status === 'pending' ? { ...c, status: 'error' } : c,
         ),
       };
     }
@@ -398,12 +399,17 @@ export function useSpecialistRun(specialistId: string) {
   const stopRequestedRef = useRef(false);
   const pendingInterruptsRef = useRef<SpecialistInterrupt[]>(state.pendingInterrupts);
   const interruptSupportedRef = useRef<boolean>(state.interruptSupported);
+  const inFlightInterruptsRef = useRef<Set<string>>(new Set());
   stateRunIdRef.current = state.runId;
   pendingInterruptsRef.current = state.pendingInterrupts;
   interruptSupportedRef.current = state.interruptSupported;
 
   useEffect(() => () => {
     abortRef.current?.abort();
+    inFlightInterruptsRef.current.clear();
+    runIdRef.current = null;
+    stateRunIdRef.current = null;
+    pendingInterruptsRef.current = [];
   }, [specialistId]);
 
   const start = useCallback(async (message: string, opts?: { chatId?: string | null }) => {
@@ -411,6 +417,9 @@ export function useSpecialistRun(specialistId: string) {
     const ac = new AbortController();
     abortRef.current = ac;
     runIdRef.current = null;
+    stateRunIdRef.current = null;
+    pendingInterruptsRef.current = [];
+    inFlightInterruptsRef.current.clear();
     stopRequestedRef.current = false;
     interruptSupportedRef.current = true;
     dispatch({ type: 'start', userMessage: message });
@@ -503,11 +512,23 @@ export function useSpecialistRun(specialistId: string) {
   }, [specialistId]);
 
   const respondInterrupt = useCallback(async (interruptId: string, approved: boolean, answer?: unknown) => {
-    const runId = runIdRef.current ?? stateRunIdRef.current;
-    const interrupt = pendingInterruptsRef.current.find((item) => item.interruptId === interruptId);
-    if (!runId || !interrupt || interrupt.submitting || interrupt.decision || interrupt.conflict || !interruptSupportedRef.current) {
+    if (!interruptId || inFlightInterruptsRef.current.has(interruptId)) {
       return;
     }
+    const runId = runIdRef.current ?? stateRunIdRef.current;
+    const interrupt = pendingInterruptsRef.current.find((item) => item.interruptId === interruptId);
+    if (
+      !runId ||
+      !interrupt ||
+      !interrupt.toolCallId ||
+      interrupt.submitting ||
+      interrupt.decision ||
+      interrupt.conflict ||
+      !interruptSupportedRef.current
+    ) {
+      return;
+    }
+    inFlightInterruptsRef.current.add(interruptId);
     const signal = abortRef.current?.signal;
     dispatch({ type: 'interrupt_submitting', interruptId });
     try {
@@ -521,7 +542,10 @@ export function useSpecialistRun(specialistId: string) {
       dispatch({ type: 'interrupt_decided', interruptId, approved });
     } catch (err) {
       if (signal?.aborted) return;
-      if (err instanceof SpecialistRunHttpError && (err.status === 404 || err.status === 405)) {
+      if (
+        err instanceof SpecialistRunHttpError &&
+        (err.status === 404 || err.status === 405 || (err.status === 503 && err.code !== 'busy'))
+      ) {
         interruptSupportedRef.current = false;
         dispatch({ type: 'interrupt_unsupported' });
         return;
@@ -535,14 +559,20 @@ export function useSpecialistRun(specialistId: string) {
           // Run lookup is best-effort when resolving a 409 conflict.
         }
         if (signal?.aborted) return;
-        if (terminalStatusFromRun(runStatus)) {
+        const isTerminal = Boolean(terminalStatusFromRun(runStatus));
+        if (isTerminal) {
           runIdRef.current = null;
         }
         dispatch({ type: 'interrupt_conflict', interruptId, runStatus });
+        if (isTerminal) {
+          abortRef.current?.abort();
+        }
         return;
       }
-      const message = err instanceof Error && err.message ? err.message : null;
+      const message = err instanceof SpecialistRunHttpError && err.message ? err.message : '';
       dispatch({ type: 'interrupt_error', interruptId, error: message });
+    } finally {
+      inFlightInterruptsRef.current.delete(interruptId);
     }
   }, [specialistId]);
 

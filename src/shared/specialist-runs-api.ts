@@ -1,11 +1,17 @@
 import { apiFetch } from './api';
 
+export type SpecialistRunSummaryStatus = 'running' | 'finished' | 'error' | 'cancelled';
+
 export interface SpecialistRun {
-  id: string;
-  runId?: string;
+  runId: string;
+  id?: string;
   specialistId?: string;
   chatId?: string | null;
-  status?: string;
+  status?: SpecialistRunSummaryStatus;
+  createdAt?: string;
+  finishedAt?: string | null;
+  error?: string | null;
+  result?: unknown;
 }
 
 export class SpecialistRunHttpError extends Error {
@@ -87,9 +93,17 @@ export async function getSpecialistRun(
     signal,
   });
   if (!res.ok) throw await readRunError(res, `Run lookup failed (${res.status})`);
-  const data = await res.json() as { run?: SpecialistRun };
-  if (!data?.run) throw new SpecialistRunHttpError('Run response was invalid.', res.status);
-  return { run: data.run };
+  const data = await res.json() as { run?: unknown };
+  const run = data?.run;
+  if (
+    !run ||
+    typeof run !== 'object' ||
+    typeof (run as SpecialistRun).runId !== 'string' ||
+    !(run as SpecialistRun).runId
+  ) {
+    throw new SpecialistRunHttpError('Run response was invalid.', res.status);
+  }
+  return { run: run as SpecialistRun };
 }
 
 export async function resumeSpecialistInterrupt(
@@ -110,6 +124,6 @@ export async function resumeSpecialistInterrupt(
     }),
     signal,
   });
-  if (!res.ok) throw await readRunError(res, `Interrupt response failed (${res.status})`);
+  if (!res.ok) throw await readRunError(res, '');
   return await res.json() as { ok: boolean; runId?: string; status?: string };
 }
