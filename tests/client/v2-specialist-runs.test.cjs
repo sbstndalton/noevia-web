@@ -228,7 +228,7 @@ test('Cancel posts /cancel and RUN_ERROR cancelled shows normal stop, not error 
     await mountAssistant(d);
     await sendMsg(d, 'Long task');
     await d.waitFor(() => d.text().includes('Partial '), { what: 'partial streamed text' });
-    const stopBtn = await d.waitFor(() => d.q('button[aria-label="Stop"]'), { what: 'Stop button' });
+    const stopBtn = await d.waitFor(() => d.q('button[aria-label="Stop generating"]'), { what: 'Stop button' });
     await d.click(stopBtn);
     const stopped = await d.waitFor(() => d.q('[data-testid="specialist-run-stopped"]'), { what: 'stopped notice' });
     assert.match(stopped.textContent, /You stopped this reply/);
