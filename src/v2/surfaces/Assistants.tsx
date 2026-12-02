@@ -131,10 +131,51 @@ function SpecialistRunView({ run }: { run: ReturnType<typeof useSpecialistRun> }
             key={p.interruptId}
             role="status"
             data-testid="specialist-run-interrupt"
-            className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-sm text-fg"
+            className="flex flex-col gap-2 rounded-md bg-warning/10 px-3 py-2 text-sm text-fg"
           >
             <span className="font-medium text-warning">{t('spaces.asst.run.approvalPendingTitle')}</span>
             <span className="text-fg-muted">{p.message || t('spaces.asst.run.approvalPendingBody', { tool: p.toolCallName })}</span>
+            {run.interruptSupported && (
+              p.conflict ? (
+                <p role="status" data-testid="specialist-run-interrupt-conflict" className="text-xs text-fg-muted">
+                  {t('spaces.asst.run.approvalConflict')}
+                </p>
+              ) : p.decision ? (
+                <p role="status" data-testid="specialist-run-interrupt-decision" className="text-xs font-medium text-fg">
+                  {p.decision === 'approved' ? t('spaces.asst.run.approvalApproved') : t('spaces.asst.run.approvalDeclined')}
+                </p>
+              ) : (
+                <>
+                  {p.error !== undefined && p.error !== null && (
+                    <p role="alert" data-testid="specialist-run-interrupt-error" className="text-xs text-danger">
+                      {p.error || t('spaces.asst.run.approvalError')}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="brand"
+                      disabled={Boolean(p.submitting)}
+                      aria-label={t('spaces.asst.run.approveAria', { tool: p.toolCallName })}
+                      onClick={() => { void run.respondInterrupt(p.interruptId, true); }}
+                    >
+                      {t('spaces.asst.run.approve')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={Boolean(p.submitting)}
+                      aria-label={t('spaces.asst.run.declineAria', { tool: p.toolCallName })}
+                      onClick={() => { void run.respondInterrupt(p.interruptId, false); }}
+                    >
+                      {t('spaces.asst.run.decline')}
+                    </Button>
+                  </div>
+                </>
+              )
+            )}
           </div>
         ))}
         {run.savedPages.length > 0 && (

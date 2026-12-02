@@ -174,4 +174,12 @@ export const DE_DE_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.run.errorInterrupted": "Die Antwort wurde unterbrochen, bevor sie fertig war.",
   "spaces.asst.run.errorRateLimited": "Gerade zu viele Anfragen. Warte kurz und versuch es noch einmal.",
   "spaces.asst.run.errorConnection": "Die Verbindung ist abgebrochen, bevor die Antwort fertig war. Versuch es noch einmal.",
+  "spaces.asst.run.approve": "Freigeben",
+  "spaces.asst.run.decline": "Ablehnen",
+  "spaces.asst.run.approveAria": "{tool} freigeben",
+  "spaces.asst.run.declineAria": "{tool} ablehnen",
+  "spaces.asst.run.approvalApproved": "Freigegeben. Wird fortgesetzt…",
+  "spaces.asst.run.approvalDeclined": "Abgelehnt.",
+  "spaces.asst.run.approvalConflict": "Diese Freigabe wurde bereits bearbeitet.",
+  "spaces.asst.run.approvalError": "Deine Antwort konnte nicht gesendet werden. Versuch es noch einmal.",
 };

@@ -173,28 +173,261 @@ test('tool call + result, space_page_saved link, and unknown event type ignored'
   });
 });
 
-test('INTERRUPT approval_pending renders pending card without approve or decline buttons', async () => {
+test('INTERRUPT approval_pending: approve posts exact body, disables while in-flight, updates card, and TOOL_CALL_RESULT on same stream clears card', async () => {
   const w = makeWorld();
-  const handler = (rel, method, body) => {
+  const enc = new TextEncoder();
+  let streamController;
+  let resolvePost;
+  let postPromise = new Promise((r) => { resolvePost = r; });
+  const interruptPosts = [];
+  const capturedHeaders = [];
+
+  const handler = async (rel, method, body) => {
     if (rel === '/api/features') return { flags: { specialistRuns: true } };
     if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-3' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-3/interrupt' && method === 'POST') {
+      interruptPosts.push(typeof body === 'string' ? JSON.parse(body) : body);
+      await postPromise;
+      return json({ ok: true, runId: 'run-3', status: 'running' }, 200);
+    }
     if (rel === '/api/specialists/cw1/runs/run-3/events' && method === 'GET') {
+      const stream = new ReadableStream({
+        start(controller) {
+          streamController = controller;
+          controller.enqueue(enc.encode(frame('run-3:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-3' })));
+          controller.enqueue(enc.encode(frame('run-3:1', { type: 'TOOL_CALL_START', toolCallId: 'tc2', toolCallName: 'space_page_save' })));
+          controller.enqueue(enc.encode(frame('run-3:2', { type: 'TOOL_CALL_END', toolCallId: 'tc2' })));
+          controller.enqueue(enc.encode(frame('run-3:3', { type: 'INTERRUPT', interruptId: 'int-1', toolCallId: 'tc2', toolCallName: 'space_page_save', reason: 'approval_pending' })));
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    return w.handler(rel, method, body);
+  };
+
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    d.w.document.cookie = 'cowork_csrf=csrf-int-1';
+    const origFetch = global.fetch;
+    global.fetch = (input, init = {}) => {
+      capturedHeaders.push({ url: String(input), method: init.method || 'GET', headers: Object.fromEntries(new Headers(init.headers).entries()) });
+      return origFetch(input, init);
+    };
+    try {
+      await mountAssistant(d);
+      await sendMsg(d, 'Save something');
+      const card = await d.waitFor(() => d.q('[data-testid="specialist-run-interrupt"]'), { what: 'interrupt pending card' });
+      assert.match(card.textContent, /Waiting for approval/);
+
+      const approveBtn = d.q('button[aria-label="Approve space_page_save"]');
+      const declineBtn = d.q('button[aria-label="Decline space_page_save"]');
+      assert.ok(approveBtn && declineBtn, 'Approve and Decline buttons rendered');
+      assert.equal(approveBtn.disabled, false);
+      assert.equal(declineBtn.disabled, false);
+
+      await d.click(approveBtn);
+      await d.waitFor(() => approveBtn.disabled && declineBtn.disabled, { what: 'buttons disabled while POST in flight' });
+      assert.deepEqual(interruptPosts, [{
+        action: 'resume',
+        interruptId: 'int-1',
+        toolCallId: 'tc2',
+        approved: true,
+      }]);
+      const intReq = capturedHeaders.find((r) => r.url.endsWith('/api/specialists/cw1/runs/run-3/interrupt') && r.method === 'POST');
+      assert.equal(intReq.headers['x-csrf-token'], 'csrf-int-1');
+
+      resolvePost();
+      const decision = await d.waitFor(() => d.q('[data-testid="specialist-run-interrupt-decision"]'), { what: 'approved decision text' });
+      assert.match(decision.textContent, /Approved/);
+
+      // Same stream continues with TOOL_CALL_RESULT and TEXT_MESSAGE_CONTENT
+      streamController.enqueue(enc.encode(frame('run-3:4', { type: 'TOOL_CALL_RESULT', messageId: 'm1-res', toolCallId: 'tc2', content: 'Saved', role: 'tool' })));
+      streamController.enqueue(enc.encode(frame('run-3:5', { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: 'Done saving.' })));
+      streamController.enqueue(enc.encode(frame('run-3:6', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-3' })));
+      streamController.close();
+
+      await d.waitFor(() => d.text().includes('Done saving.'), { what: 'resumed stream text' });
+      assert.equal(d.qa('[data-testid="specialist-run-interrupt"]').length, 0, 'pending interrupt card cleared after TOOL_CALL_RESULT');
+      assert.equal(d.requests.filter((r) => r.url.includes('/events')).length, 1, 'same SSE stream used, no second /events request');
+    } finally {
+      global.fetch = origFetch;
+    }
+  });
+});
+
+test('INTERRUPT approval_pending: decline posts approved:false and INTERRUPT declined on same stream clears card', async () => {
+  const w = makeWorld();
+  const enc = new TextEncoder();
+  let streamController;
+  const interruptPosts = [];
+
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-dec' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-dec/interrupt' && method === 'POST') {
+      interruptPosts.push(typeof body === 'string' ? JSON.parse(body) : body);
+      return json({ ok: true, runId: 'run-dec', status: 'running' }, 200);
+    }
+    if (rel === '/api/specialists/cw1/runs/run-dec/events' && method === 'GET') {
+      const stream = new ReadableStream({
+        start(controller) {
+          streamController = controller;
+          controller.enqueue(enc.encode(frame('dec:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-dec' })));
+          controller.enqueue(enc.encode(frame('dec:1', { type: 'TOOL_CALL_START', toolCallId: 'tc-d', toolCallName: 'space_page_save' })));
+          controller.enqueue(enc.encode(frame('dec:2', { type: 'INTERRUPT', interruptId: 'int-d', toolCallId: 'tc-d', toolCallName: 'space_page_save', reason: 'approval_pending' })));
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    return w.handler(rel, method, body);
+  };
+
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Decline test');
+    const declineBtn = await d.waitFor(() => d.q('button[aria-label="Decline space_page_save"]'), { what: 'Decline button' });
+    await d.click(declineBtn);
+
+    const decision = await d.waitFor(() => d.q('[data-testid="specialist-run-interrupt-decision"]'), { what: 'declined decision text' });
+    assert.match(decision.textContent, /Declined/);
+    assert.deepEqual(interruptPosts, [{
+      action: 'resume',
+      interruptId: 'int-d',
+      toolCallId: 'tc-d',
+      approved: false,
+    }]);
+
+    streamController.enqueue(enc.encode(frame('dec:3', { type: 'INTERRUPT', interruptId: 'int-d', toolCallId: 'tc-d', toolCallName: 'space_page_save', reason: 'declined' })));
+    streamController.enqueue(enc.encode(frame('dec:4', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-dec' })));
+    streamController.close();
+
+    await d.waitFor(() => d.qa('[data-testid="specialist-run-interrupt"]').length === 0, { what: 'pending interrupt cleared after declined INTERRUPT' });
+  });
+});
+
+test('INTERRUPT approval_pending: HTTP error re-enables buttons and shows plain-words error', async () => {
+  const w = makeWorld();
+  const enc = new TextEncoder();
+  let streamController;
+  let attempts = 0;
+
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-ierr' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-ierr/interrupt' && method === 'POST') {
+      attempts += 1;
+      if (attempts === 1) return json({ error: 'Temporary server error.' }, 500);
+      return json({ ok: true, runId: 'run-ierr', status: 'running' }, 200);
+    }
+    if (rel === '/api/specialists/cw1/runs/run-ierr/events' && method === 'GET') {
+      const stream = new ReadableStream({
+        start(controller) {
+          streamController = controller;
+          controller.enqueue(enc.encode(frame('ie:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-ierr' })));
+          controller.enqueue(enc.encode(frame('ie:1', { type: 'TOOL_CALL_START', toolCallId: 'tc-e', toolCallName: 'space_page_save' })));
+          controller.enqueue(enc.encode(frame('ie:2', { type: 'INTERRUPT', interruptId: 'int-e', toolCallId: 'tc-e', toolCallName: 'space_page_save', reason: 'approval_pending' })));
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    return w.handler(rel, method, body);
+  };
+
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Error retry test');
+    const approveBtn = await d.waitFor(() => d.q('button[aria-label="Approve space_page_save"]'), { what: 'Approve button' });
+    const declineBtn = d.q('button[aria-label="Decline space_page_save"]');
+    await d.click(approveBtn);
+
+    const errEl = await d.waitFor(() => d.q('[data-testid="specialist-run-interrupt-error"]'), { what: 'interrupt error message' });
+    assert.match(errEl.textContent, /Temporary server error/);
+    assert.equal(approveBtn.disabled, false, 'Approve re-enabled on error');
+    assert.equal(declineBtn.disabled, false, 'Decline re-enabled on error');
+
+    await d.click(approveBtn);
+    const decision = await d.waitFor(() => d.q('[data-testid="specialist-run-interrupt-decision"]'), { what: 'retry succeeds' });
+    assert.match(decision.textContent, /Approved/);
+    streamController.enqueue(enc.encode(frame('ie:3', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-ierr' })));
+    streamController.close();
+  });
+});
+
+test('INTERRUPT approval_pending: 409 run_conflict refreshes state and shows plain-words note', async () => {
+  const w = makeWorld();
+  let runGetCalls = 0;
+
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-409' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-409' && method === 'GET') {
+      runGetCalls += 1;
+      return json({ run: { id: 'run-409', status: 'finished' } }, 200);
+    }
+    if (rel === '/api/specialists/cw1/runs/run-409/interrupt' && method === 'POST') {
+      return json({ error: 'Already resolved.', code: 'run_conflict' }, 409);
+    }
+    if (rel === '/api/specialists/cw1/runs/run-409/events' && method === 'GET') {
       return sseResponse([
-        frame('run-3:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-3' }),
-        frame('run-3:1', { type: 'TOOL_CALL_START', toolCallId: 'tc2', toolCallName: 'space_page_save' }),
-        frame('run-3:2', { type: 'TOOL_CALL_END', toolCallId: 'tc2' }),
-        frame('run-3:3', { type: 'INTERRUPT', interruptId: 'int-1', toolCallId: 'tc2', toolCallName: 'space_page_save', reason: 'approval_pending' }),
-        frame('run-3:4', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-3', result: { paused: { reason: 'approval_pending' } } }),
+        frame('c:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-409' }),
+        frame('c:1', { type: 'TOOL_CALL_START', toolCallId: 'tc-c', toolCallName: 'space_page_save' }),
+        frame('c:2', { type: 'INTERRUPT', interruptId: 'int-c', toolCallId: 'tc-c', toolCallName: 'space_page_save', reason: 'approval_pending' }),
+        frame('c:3', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-409', result: { paused: { reason: 'approval_pending' } } }),
       ]);
     }
     return w.handler(rel, method, body);
   };
+
   await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
     await mountAssistant(d);
-    await sendMsg(d, 'Save something');
-    const card = await d.waitFor(() => d.q('[data-testid="specialist-run-interrupt"]'), { what: 'interrupt pending card' });
+    await sendMsg(d, 'Conflict test');
+    const approveBtn = await d.waitFor(() => d.q('button[aria-label="Approve space_page_save"]'), { what: 'Approve button' });
+    await d.click(approveBtn);
+
+    const note = await d.waitFor(() => d.q('[data-testid="specialist-run-interrupt-conflict"]'), { what: '409 conflict note' });
+    assert.match(note.textContent, /This approval was already handled/);
+    assert.equal(runGetCalls, 1, 'refreshed run state via GET /runs/{runId}');
+    assert.equal(d.qa('button').filter((b) => /Approve|Decline/i.test(b.textContent)).length, 0, 'buttons hidden after 409');
+  });
+});
+
+test('INTERRUPT approval_pending: 404 fallback hides buttons and keeps PR A no-button pending text with no retry loop', async () => {
+  const w = makeWorld();
+  let interruptCalls = 0;
+
+  const handler = (rel, method, body) => {
+    if (rel === '/api/features') return { flags: { specialistRuns: true } };
+    if (rel === '/api/specialists/cw1/runs' && method === 'POST') return json({ run: { id: 'run-404' } }, 201);
+    if (rel === '/api/specialists/cw1/runs/run-404/interrupt' && method === 'POST') {
+      interruptCalls += 1;
+      return json({ error: 'Not found', code: 'not_found' }, 404);
+    }
+    if (rel === '/api/specialists/cw1/runs/run-404/events' && method === 'GET') {
+      return sseResponse([
+        frame('f:0', { type: 'RUN_STARTED', threadId: 'cw1', runId: 'run-404' }),
+        frame('f:1', { type: 'TOOL_CALL_START', toolCallId: 'tc-f', toolCallName: 'space_page_save' }),
+        frame('f:2', { type: 'INTERRUPT', interruptId: 'int-f', toolCallId: 'tc-f', toolCallName: 'space_page_save', reason: 'approval_pending' }),
+        frame('f:3', { type: 'RUN_FINISHED', threadId: 'cw1', runId: 'run-404', result: { paused: { reason: 'approval_pending' } } }),
+      ]);
+    }
+    return w.handler(rel, method, body);
+  };
+
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    await mountAssistant(d);
+    await sendMsg(d, 'Fallback test');
+    const approveBtn = await d.waitFor(() => d.q('button[aria-label="Approve space_page_save"]'), { what: 'Approve button' });
+    await d.click(approveBtn);
+
+    await d.waitFor(
+      () => d.qa('button').filter((b) => /Approve|Decline/i.test(b.textContent)).length === 0,
+      { what: 'buttons hidden after 404 fallback' },
+    );
+    await d.settle(100);
+    assert.equal(interruptCalls, 1, 'no retry loop on 404');
+    const card = d.q('[data-testid="specialist-run-interrupt"]');
     assert.match(card.textContent, /Waiting for approval/);
-    assert.equal(d.qa('button').filter((b) => /Approve|Deny|Decline/i.test(b.textContent)).length, 0);
+    assert.match(card.textContent, /needs approval before it can run/);
+    assert.equal(d.q('[data-testid="specialist-run-interrupt-error"]'), null, 'no error shown on 404 fallback');
   });
 });
 

@@ -17,7 +17,9 @@ import {
 } from '../../shared/agui-sse';
 import {
   cancelSpecialistRun,
+  getSpecialistRun,
   openSpecialistRunEvents,
+  resumeSpecialistInterrupt,
   SpecialistRunHttpError,
   startSpecialistRun,
 } from '../../shared/specialist-runs-api';
@@ -42,6 +44,10 @@ export interface SpecialistInterrupt {
   toolCallName: string;
   reason: string;
   message?: string;
+  submitting?: boolean;
+  decision?: 'approved' | 'declined';
+  conflict?: boolean;
+  error?: string | null;
 }
 
 export interface SpecialistRunState {
@@ -56,6 +62,7 @@ export interface SpecialistRunState {
   toolCalls: SpecialistToolCall[];
   savedPages: AguiSpacePageSavedValue[];
   pendingInterrupts: SpecialistInterrupt[];
+  interruptSupported: boolean;
   errorCode: string | null;
   errorMessage: string | null;
   reconnecting: boolean;
@@ -73,6 +80,7 @@ export const INITIAL_RUN_STATE: SpecialistRunState = {
   toolCalls: [],
   savedPages: [],
   pendingInterrupts: [],
+  interruptSupported: true,
   errorCode: null,
   errorMessage: null,
   reconnecting: false,
@@ -84,7 +92,33 @@ type Action =
   | { type: 'reconnecting'; value: boolean }
   | { type: 'stopping' }
   | { type: 'event'; event: AguiEvent }
-  | { type: 'fail'; code: string | null; message: string | null };
+  | { type: 'fail'; code: string | null; message: string | null }
+  | { type: 'interrupt_submitting'; interruptId: string }
+  | { type: 'interrupt_decided'; interruptId: string; approved: boolean }
+  | { type: 'interrupt_error'; interruptId: string; error: string | null }
+  | { type: 'interrupt_conflict'; interruptId: string; runStatus?: string }
+  | { type: 'interrupt_unsupported' };
+
+function updateInterrupt(
+  list: SpecialistInterrupt[],
+  interruptId: string,
+  updater: (p: SpecialistInterrupt) => SpecialistInterrupt,
+): SpecialistInterrupt[] {
+  let changed = false;
+  const next = list.map((item) => {
+    if (item.interruptId !== interruptId) return item;
+    changed = true;
+    return updater(item);
+  });
+  return changed ? next : list;
+}
+
+function terminalStatusFromRun(runStatus?: string): SpecialistRunStatus | undefined {
+  if (runStatus === 'finished' || runStatus === 'completed') return 'finished';
+  if (runStatus === 'cancelled' || runStatus === 'stopped') return 'stopped';
+  if (runStatus === 'failed' || runStatus === 'error') return 'error';
+  return undefined;
+}
 
 function updateToolCall(
   calls: SpecialistToolCall[],
@@ -285,6 +319,57 @@ function reducer(state: SpecialistRunState, action: Action): SpecialistRunState 
         errorCode: action.code,
         errorMessage: action.message,
       };
+    case 'interrupt_submitting':
+      return {
+        ...state,
+        pendingInterrupts: updateInterrupt(state.pendingInterrupts, action.interruptId, (item) => ({
+          ...item,
+          submitting: true,
+          error: null,
+        })),
+      };
+    case 'interrupt_decided':
+      return {
+        ...state,
+        pendingInterrupts: updateInterrupt(state.pendingInterrupts, action.interruptId, (item) => ({
+          ...item,
+          submitting: false,
+          decision: action.approved ? 'approved' : 'declined',
+          error: null,
+        })),
+      };
+    case 'interrupt_error':
+      return {
+        ...state,
+        pendingInterrupts: updateInterrupt(state.pendingInterrupts, action.interruptId, (item) => ({
+          ...item,
+          submitting: false,
+          error: action.error,
+        })),
+      };
+    case 'interrupt_conflict': {
+      const nextStatus = terminalStatusFromRun(action.runStatus);
+      return {
+        ...state,
+        ...(nextStatus ? { status: nextStatus, thinkingActive: false, reconnecting: false } : {}),
+        pendingInterrupts: updateInterrupt(state.pendingInterrupts, action.interruptId, (item) => ({
+          ...item,
+          submitting: false,
+          conflict: true,
+          error: null,
+        })),
+      };
+    }
+    case 'interrupt_unsupported':
+      return {
+        ...state,
+        interruptSupported: false,
+        pendingInterrupts: state.pendingInterrupts.map((item) => ({
+          ...item,
+          submitting: false,
+          error: null,
+        })),
+      };
     default:
       return state;
   }
@@ -309,7 +394,13 @@ export function useSpecialistRun(specialistId: string) {
   const [state, dispatch] = useReducer(reducer, INITIAL_RUN_STATE);
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef<string | null>(null);
+  const stateRunIdRef = useRef<string | null>(null);
   const stopRequestedRef = useRef(false);
+  const pendingInterruptsRef = useRef<SpecialistInterrupt[]>(state.pendingInterrupts);
+  const interruptSupportedRef = useRef<boolean>(state.interruptSupported);
+  stateRunIdRef.current = state.runId;
+  pendingInterruptsRef.current = state.pendingInterrupts;
+  interruptSupportedRef.current = state.interruptSupported;
 
   useEffect(() => () => {
     abortRef.current?.abort();
@@ -321,6 +412,7 @@ export function useSpecialistRun(specialistId: string) {
     abortRef.current = ac;
     runIdRef.current = null;
     stopRequestedRef.current = false;
+    interruptSupportedRef.current = true;
     dispatch({ type: 'start', userMessage: message });
 
     let runId = '';
@@ -410,6 +502,50 @@ export function useSpecialistRun(specialistId: string) {
     }
   }, [specialistId]);
 
+  const respondInterrupt = useCallback(async (interruptId: string, approved: boolean, answer?: unknown) => {
+    const runId = runIdRef.current ?? stateRunIdRef.current;
+    const interrupt = pendingInterruptsRef.current.find((item) => item.interruptId === interruptId);
+    if (!runId || !interrupt || interrupt.submitting || interrupt.decision || interrupt.conflict || !interruptSupportedRef.current) {
+      return;
+    }
+    const signal = abortRef.current?.signal;
+    dispatch({ type: 'interrupt_submitting', interruptId });
+    try {
+      await resumeSpecialistInterrupt(
+        specialistId,
+        runId,
+        { interruptId, toolCallId: interrupt.toolCallId, approved, answer },
+        signal,
+      );
+      if (signal?.aborted) return;
+      dispatch({ type: 'interrupt_decided', interruptId, approved });
+    } catch (err) {
+      if (signal?.aborted) return;
+      if (err instanceof SpecialistRunHttpError && (err.status === 404 || err.status === 405)) {
+        interruptSupportedRef.current = false;
+        dispatch({ type: 'interrupt_unsupported' });
+        return;
+      }
+      if (err instanceof SpecialistRunHttpError && err.status === 409) {
+        let runStatus: string | undefined;
+        try {
+          const refreshed = await getSpecialistRun(specialistId, runId, signal);
+          runStatus = refreshed.run.status;
+        } catch {
+          // Run lookup is best-effort when resolving a 409 conflict.
+        }
+        if (signal?.aborted) return;
+        if (terminalStatusFromRun(runStatus)) {
+          runIdRef.current = null;
+        }
+        dispatch({ type: 'interrupt_conflict', interruptId, runStatus });
+        return;
+      }
+      const message = err instanceof Error && err.message ? err.message : null;
+      dispatch({ type: 'interrupt_error', interruptId, error: message });
+    }
+  }, [specialistId]);
+
   const isActive = state.status === 'starting' || state.status === 'running' || state.status === 'stopping';
 
   return {
@@ -417,5 +553,6 @@ export function useSpecialistRun(specialistId: string) {
     isActive,
     start,
     stop,
+    respondInterrupt,
   };
 }

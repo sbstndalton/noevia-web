@@ -174,4 +174,12 @@ export const SV_SE_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.run.errorInterrupted": "Svaret avbröts innan det blev klart.",
   "spaces.asst.run.errorRateLimited": "För många förfrågningar just nu. Vänta en stund och försök igen.",
   "spaces.asst.run.errorConnection": "Anslutningen bröts innan svaret blev klart. Försök igen.",
+  "spaces.asst.run.approve": "Godkänn",
+  "spaces.asst.run.decline": "Avböj",
+  "spaces.asst.run.approveAria": "Godkänn {tool}",
+  "spaces.asst.run.declineAria": "Avböj {tool}",
+  "spaces.asst.run.approvalApproved": "Godkänd. Fortsätter…",
+  "spaces.asst.run.approvalDeclined": "Avböjd.",
+  "spaces.asst.run.approvalConflict": "Det här godkännandet har redan hanterats.",
+  "spaces.asst.run.approvalError": "Kunde inte skicka ditt svar. Försök igen.",
 };

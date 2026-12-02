@@ -174,4 +174,12 @@ export const PT_BR_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.run.errorInterrupted": "A resposta foi interrompida antes de terminar.",
   "spaces.asst.run.errorRateLimited": "Muitas solicitações agora. Aguarde um momento e tente novamente.",
   "spaces.asst.run.errorConnection": "A conexão caiu antes de a resposta terminar. Tente novamente.",
+  "spaces.asst.run.approve": "Aprovar",
+  "spaces.asst.run.decline": "Recusar",
+  "spaces.asst.run.approveAria": "Aprovar {tool}",
+  "spaces.asst.run.declineAria": "Recusar {tool}",
+  "spaces.asst.run.approvalApproved": "Aprovado. Continuando…",
+  "spaces.asst.run.approvalDeclined": "Recusado.",
+  "spaces.asst.run.approvalConflict": "Esta aprovação já foi tratada.",
+  "spaces.asst.run.approvalError": "Não foi possível enviar sua resposta. Tente novamente.",
 };
