@@ -1060,4 +1060,6 @@ export const NB_NO_SETTINGS: SettingsCatalogue = {
   "machines.error.invalidModel": "Velg modellen denne maskinen tilbyr for rollen.",
   "machines.error.unknownModel": "Den maskinen tilbyr ikke denne modellen på den porten. Finn modellene igjen.",
   "machines.error.machineUnreachable": "Maskinen svarte ikke på den porten. Sjekk at den er på og tilbyr modeller der.",
+  "features.item.aiPane.label": "KI-panel",
+  "features.item.aiPane.description": "Viser den samlede KI-flaten for leverandører, modeller og maskinruting når leverandørstatus er slått på. Av til den slås på.",
 };

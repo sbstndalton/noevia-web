@@ -88,13 +88,13 @@ test('the classic client is gone: no classic entry, config or page is left, and 
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'src')).sort(), ['global.d.ts', 'shared', 'v2']);
 });
 
-test('the five core surfaces, the two the server may add (Spaces, Assistants), and the mobile tab bar are fixed', () => {
+test('the five core surfaces, the server-gated ones (Spaces, Assistants, AI), and the mobile tab bar are fixed', () => {
   const routes = fs.readFileSync(path.join(V2, 'shell', 'routes.ts'), 'utf8');
-  assert.match(routes, /\['chat', 'agents', 'projects', 'diary', 'engine', 'spaces', 'assistants'\]/);
+  assert.match(routes, /\['chat', 'agents', 'projects', 'diary', 'engine', 'spaces', 'assistants', 'ai'\]/);
   const shell = fs.readFileSync(path.join(V2, 'shell', 'AppShell.tsx'), 'utf8');
   // Mobile bottom bar (owner, 2026-11-30): Chat, Agents, Diary and More; Projects sits under More with the other surfaces.
   assert.match(shell, /const TABS: Surface\[\] = \['chat', 'agents', 'diary'\]/);
-  assert.match(shell, /const MORE_SURFACES: Surface\[\] = \['projects', 'engine', 'spaces', 'assistants'\]/);
+  assert.match(shell, /const MORE_SURFACES: Surface\[\] = \['projects', 'engine', 'spaces', 'assistants', 'ai'\]/);
   assert.match(shell, /More/);
 });
 

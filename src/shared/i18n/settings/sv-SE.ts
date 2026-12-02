@@ -1060,4 +1060,6 @@ export const SV_SE_SETTINGS: SettingsCatalogue = {
   "machines.error.invalidModel": "Välj modellen som den här maskinen erbjuder för rollen.",
   "machines.error.unknownModel": "Den maskinen erbjuder inte den här modellen på den porten. Hitta modellerna igen.",
   "machines.error.machineUnreachable": "Maskinen svarade inte på den porten. Kontrollera att den är på och erbjuder modeller där.",
+  "features.item.aiPane.label": "AI-panel",
+  "features.item.aiPane.description": "Visar den samlade AI-ytan för leverantörer, modeller och maskinrouting när leverantörsstatus är aktiverad. Av tills den slås på.",
 };

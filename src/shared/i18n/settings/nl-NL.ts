@@ -1060,4 +1060,6 @@ export const NL_NL_SETTINGS: SettingsCatalogue = {
   "machines.error.invalidModel": "Kies het model dat deze machine voor de rol aanbiedt.",
   "machines.error.unknownModel": "Die machine biedt dit model niet aan op die poort. Zoek de modellen opnieuw.",
   "machines.error.machineUnreachable": "De machine reageerde niet op die poort. Controleer of hij aanstaat en daar modellen aanbiedt.",
+  "features.item.aiPane.label": "AI-paneel",
+  "features.item.aiPane.description": "Toont het centrale AI-overzicht voor providers, modellen en machineroutering wanneer providerstatus is ingeschakeld. Uit totdat dit wordt aangezet.",
 };

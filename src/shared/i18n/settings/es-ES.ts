@@ -1060,4 +1060,6 @@ export const ES_ES_SETTINGS: SettingsCatalogue = {
   "machines.error.invalidModel": "Elige el modelo que esta máquina ofrece para el rol.",
   "machines.error.unknownModel": "Esa máquina no ofrece este modelo en ese puerto. Vuelve a buscar sus modelos.",
   "machines.error.machineUnreachable": "La máquina no ha respondido en ese puerto. Comprueba que esté encendida y ofreciendo modelos allí.",
+  "features.item.aiPane.label": "Panel de IA",
+  "features.item.aiPane.description": "Muestra la vista única de IA para proveedores, modelos y enrutamiento de máquinas cuando el estado de proveedores está activado. Desactivada hasta que se active.",
 };

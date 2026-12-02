@@ -1060,4 +1060,6 @@ export const FR_FR_SETTINGS: SettingsCatalogue = {
   "machines.error.invalidModel": "Choisissez le modèle que cette machine sert pour ce rôle.",
   "machines.error.unknownModel": "Cette machine ne sert pas ce modèle sur ce port. Cherchez à nouveau ses modèles.",
   "machines.error.machineUnreachable": "La machine n’a pas répondu sur ce port. Vérifiez qu’elle est allumée et qu’elle y sert des modèles.",
+  "features.item.aiPane.label": "Panneau IA",
+  "features.item.aiPane.description": "Affiche l’interface unique IA pour les fournisseurs, modèles et le routage machine lorsque l’état des fournisseurs est activé. Désactivé jusqu’à activation.",
 };

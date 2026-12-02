@@ -553,6 +553,7 @@ const CONVERTED = [
   { file: 'surfaces/Spaces.tsx' }, { file: 'surfaces/SpacePageEditor.tsx' }, { file: 'surfaces/space-parts.tsx' }, { file: 'lib/spaces-model.ts' },
   { file: 'surfaces/Assistants.tsx' }, { file: 'surfaces/AssistantForm.tsx' }, { file: 'lib/assistants-model.ts' },
   { file: 'data/open-approvals.ts' }, { file: 'genui/Renderer.tsx' },
+  { file: 'surfaces/Ai.tsx' }, { file: 'lib/provider-status.ts', registeredBy: 'surfaces/Ai.tsx' },
 ];
 
 test('converted files hold no English sentence in JSX text, text attributes, status setters or plainError fallbacks (the rule behind phases B and C)', () => {
@@ -567,7 +568,7 @@ test('converted files hold no English sentence in JSX text, text attributes, sta
 });
 
 test('a converted file imports every catalogue area whose keys it writes (a key from an area nobody imported shows nothing)', () => {
-  const AREA_OF = { settingsPage: 'shell', rail: 'shell', age: 'shell' };
+  const AREA_OF = { settingsPage: 'shell', rail: 'shell', age: 'shell', ai: 'engine' };
   const missing = [];
   for (const c of CONVERTED) {
     const full = read('src', 'v2', c.file);
