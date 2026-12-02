@@ -503,6 +503,8 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.st.failedLoadTitle": "Laden fehlgeschlagen",
   "engine.st.failedReasonExit": "Beendet mit Code {code}.",
   "engine.st.failedReasonGeneric": "Die Engine konnte dieses Modell nicht laden.",
+  "engine.st.loadProblemUnsupported": "Dieses Modell wird von der aktuellen Engine noch nicht unterstützt.",
+  "engine.st.loadProblemProjector": "Der Bildprojektor dieses Modells passt nicht zur Modelldatei.",
   "engine.grp.chat": "Chat-Modelle",
   "engine.grp.helpers": "Hilfsmodelle",
   "engine.grp.helpersExplain": "Unterstützende Modelle für Suche, Neusortierung, Routing oder Beschleunigung. Sie beantworten Chats nicht direkt.",

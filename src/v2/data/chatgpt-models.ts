@@ -44,8 +44,8 @@ export function useChatGptAccountModels(enabled = true): ChatGptAccountState {
     if (!enabled || status?.state !== 'connected') { setModels(null); return; }
     let live = true;
     fetchChatGptModels()
-      .then((r) => { if (live) setModels(Array.isArray(r.models) ? r.models : []); })
-      .catch(() => { if (live) setModels([]); });
+      .then((r) => { if (live) setModels(Array.isArray(r.models) ? r.models : null); })
+      .catch(() => { if (live) setModels(null); });
     return () => { live = false; };
   }, [enabled, status?.state]);
 

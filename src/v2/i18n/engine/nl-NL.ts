@@ -503,6 +503,8 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.st.failedLoadTitle": "Laden mislukt",
   "engine.st.failedReasonExit": "Afgesloten met code {code}.",
   "engine.st.failedReasonGeneric": "De engine kon dit model niet laden.",
+  "engine.st.loadProblemUnsupported": "Dit model wordt nog niet ondersteund door de huidige engine.",
+  "engine.st.loadProblemProjector": "De beeldprojector van dit model komt niet overeen met het modelbestand.",
   "engine.grp.chat": "Chatmodellen",
   "engine.grp.helpers": "Hulpmodellen",
   "engine.grp.helpersExplain": "Ondersteunende modellen die automatisch worden gebruikt voor zoeken, herschikken, routeren of versnellen. Ze beantwoorden chats niet rechtstreeks.",

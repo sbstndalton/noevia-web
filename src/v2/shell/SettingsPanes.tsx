@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { plainError } from '../lib/errors';
@@ -21,7 +21,7 @@ import {
 import { invalidateReasoningSettings } from '../../shared/model-reads';
 import { modelDisplayName } from '../../shared/model-display-name';
 import type { InstalledModel, Provider } from '../../shared/types';
-import { useSession } from '../data/session';
+import { SessionContext, useSession } from '../data/session';
 import { useChatGptAccountModels } from '../data/chatgpt-models';
 import { addPasskey } from '../data/passkeys';
 import { cleanPasskeyName, currentPasskeySupport, defaultPasskeyName, passkeyIpNote, PASSKEY_NAME_MAX } from '../lib/get-in-model';
@@ -280,6 +280,8 @@ function AiServicesMoved() {
 
 export function PrivacyPane({ onOpenData }: { onOpenData?: () => void } = {}) {
   const t = useT();
+  const session = useContext(SessionContext);
+  const isAdmin = session ? session.user.role === 'admin' : false;
   const [routing, setRouting, routingError] = useLoad<RoutingModeSettings>(fetchRoutingMode);
   const [framing, setFraming, framingError] = useLoad<FramingPreferences>(fetchFramingPreferences);
   const [mirror, setMirror, mirrorError] = useLoad(fetchVaultMirrorPreferences);
@@ -288,14 +290,14 @@ export function PrivacyPane({ onOpenData }: { onOpenData?: () => void } = {}) {
   const fail = (e: unknown) => setStatus(plainError(e, t('common.didNotSave')));
   const mode = (routing?.storedMode ?? routing?.mode ?? 'local') as 'local' | 'cloud' | 'hybrid';
   const allowed = routing?.allowed ?? ['local'];
-  const cloudProviderId = routing?.enabled && (mode === 'cloud' || mode === 'hybrid') ? routing.cloud?.providerId ?? '' : '';
+  const cloudProviderId = isAdmin && routing?.enabled && (mode === 'cloud' || mode === 'hybrid') ? routing.cloud?.providerId ?? '' : '';
   useEffect(() => {
-    if (!cloudProviderId) { setProviders(null); return; }
+    if (!isAdmin || !cloudProviderId) { setProviders(null); return; }
     let live = true;
     fetchProviders().then((v) => { if (live) setProviders(v.providers ?? []); }).catch(() => { if (live) setProviders([]); });
     return () => { live = false; };
-  }, [cloudProviderId]);
-  const cloudIsChatGpt = !!cloudProviderId && (cloudProviderId === 'chatgpt-oauth' || providers?.some((p) => p.id === cloudProviderId && p.kind === 'chatgpt-oauth') === true);
+  }, [isAdmin, cloudProviderId]);
+  const cloudIsChatGpt = isAdmin && !!cloudProviderId && (cloudProviderId === 'chatgpt-oauth' || providers?.some((p) => p.id === cloudProviderId && p.kind === 'chatgpt-oauth') === true);
   const { models: offeredModels } = useChatGptAccountModels(cloudIsChatGpt);
   const unofferedCloud = cloudIsChatGpt && offeredModels !== null && routing?.cloud
     ? (['fast', 'smart', 'code'] as const)

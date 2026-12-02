@@ -23,7 +23,7 @@ import { fetchMachines, type MachineServiceId, type MachinesView } from '../../s
 import type { InstalledModel, UsageSummary } from '../../shared/types';
 import type { AutoRoles } from '../../shared/api';
 import { isResident, isSleeping } from '../../shared/model-residency';
-import { drafterTargetOf, helperKindOf, isChatModelRow } from '../../shared/model-kind';
+import { drafterTargetOf, helperKindOf, isChatKindRow, isChatModelRow } from '../../shared/model-kind';
 import { engineHostName, machineDisplayName, mergeDuplicateMachines, servicesOnMachine } from '../lib/machines-view';
 import { useShowUnfinished } from '../lib/unfinished';
 import { t, useT } from '../i18n';
@@ -51,14 +51,20 @@ const EngineLive = lazyNamed(() => import('./EngineLive'), 'EngineLive');
 
 type EngineModel = InstalledModel;
 const gb = (v: number | null) => (v == null ? '—' : formatSizeGB(v));
-/** Whether a model row represents a failed load (router exit_code != 0 or failed flag) while its file exists. */
+/** Whether a model row represents a failed load or load problem (e.g. engine_unsupported, projector_mismatch, router exit_code != 0, or failed flag) while its file exists. */
+const hasLoadProblem = (m: EngineModel): boolean => typeof m.loadProblem === 'string' && m.loadProblem.trim().length > 0;
 const isModelLoadFailed = (m: EngineModel): boolean => !m.missingFile && (
   m.failed === true
   || m.status === 'failed'
+  || hasLoadProblem(m)
   || (typeof m.exitCode === 'number' && m.exitCode !== 0)
   || (typeof m.exit_code === 'number' && m.exit_code !== 0)
 );
 const failedReasonText = (m: EngineModel, tr: ReturnType<typeof useT>): string => {
+  if (typeof m.loadProblemReason === 'string' && m.loadProblemReason.trim()) return m.loadProblemReason.trim();
+  const problem = typeof m.loadProblem === 'string' ? m.loadProblem.trim() : '';
+  if (problem === 'engine_unsupported') return tr('engine.st.loadProblemUnsupported');
+  if (problem === 'projector_mismatch') return tr('engine.st.loadProblemProjector');
   if (typeof m.failedReason === 'string' && m.failedReason.trim()) return m.failedReason.trim();
   if (typeof m.error === 'string' && m.error.trim()) return m.error.trim();
   const code = typeof m.exitCode === 'number' && m.exitCode !== 0 ? m.exitCode : (typeof m.exit_code === 'number' && m.exit_code !== 0 ? m.exit_code : null);
@@ -239,8 +245,8 @@ function Models({ models, error, roles, admin, onChanged, onNotice }: { models: 
   if (error) return <p role="alert" className="rounded-lg px-3 py-4 text-sm text-danger bg-danger/10">{error}</p>;
   if (!models) return <p className="px-1 py-4 text-sm text-fg-subtle">{t('engine.loadingModels')}</p>;
   if (models.length === 0) return <p className="px-1 py-4 text-sm text-fg-subtle">{admin ? t('engine.grp.emptyAdmin') : t('engine.noModels')}</p>;
-  const chatModels = models.filter((m) => !m.missingFile && isChatModelRow(m));
-  const helpers = models.filter((m) => !m.missingFile && !isChatModelRow(m));
+  const chatModels = models.filter((m) => !m.missingFile && isChatKindRow(m));
+  const helpers = models.filter((m) => !m.missingFile && !isChatKindRow(m));
   const missing = models.filter((m) => m.missingFile);
   const by = (g: Exclude<ModelGroup, 'notFound'>) => chatModels.filter((m) => groupOf(m) === g);
   const row = (m: EngineModel, helper = false) => <ModelRow key={m.name} model={m} roles={roles} admin={admin} open={open === m.name} helper={helper} onToggle={() => setOpen(open === m.name ? null : m.name)} onChanged={onChanged} onNotice={onNotice} />;

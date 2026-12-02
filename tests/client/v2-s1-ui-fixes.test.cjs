@@ -52,35 +52,55 @@ test('1.1 (#247): Composer uses @container, flex-nowrap left cluster, ModelPicke
 
 // ── 1.2 Models tab split, picker filter & failed models (#248) ──────────────────────────────
 
-test('1.2 (#248): model classification uses kind / chatCapable / servable first and falls back to name regex only on old servers', async () => {
+test('1.2 (#248): model classification separates chat-kind (isChatKindRow) from runtime servable (isChatModelRow), and keeps auto-roles aligned', async () => {
   const mk = await server.ssrLoadModule('/src/shared/model-kind.ts');
+  const ar = await server.ssrLoadModule('/src/v2/lib/auto-roles.ts');
+  assert.equal(typeof mk.isChatKindRow, 'function', 'isChatKindRow helper exported');
   assert.equal(typeof mk.isChatModelRow, 'function', 'isChatModelRow helper exported');
   assert.equal(typeof mk.helperKindOf, 'function', 'helperKindOf helper exported');
 
   // New server: explicit kind wins
+  assert.equal(mk.isChatKindRow({ name: 'alpha-27b', kind: 'chat', chatCapable: true, servable: true, labels: [] }), true);
   assert.equal(mk.isChatModelRow({ name: 'alpha-27b', kind: 'chat', chatCapable: true, servable: true, labels: [] }), true);
   assert.equal(mk.isChatModelRow({ name: 'vision-12b', kind: 'vision', chatCapable: true, servable: true, labels: ['vision'] }), true);
   assert.equal(mk.isChatModelRow({ name: 'embed-named-chat', kind: 'chat', chatCapable: true, servable: true, labels: [] }), true, 'explicit kind=chat overrides name regex');
   for (const kind of ['drafter', 'embedding', 'reranker', 'decision', 'projector', 'control', 'system']) {
-    assert.equal(mk.isChatModelRow({ name: `model-${kind}`, kind, labels: [] }), false, `kind=${kind} is not a chat model`);
+    assert.equal(mk.isChatKindRow({ name: `model-${kind}`, kind, labels: [] }), false, `kind=${kind} is not a chat-kind model`);
+    assert.equal(mk.isChatModelRow({ name: `model-${kind}`, kind, labels: [] }), false, `kind=${kind} is not a listable chat model`);
     assert.equal(mk.helperKindOf({ name: `model-${kind}`, kind, labels: [] }), kind);
   }
 
+  // Real server shape for failed / unsupported chat models: chatCapable:true, servable:false
+  const failedChat = { name: 'broken-mini', sizeGB: 4.1, loaded: false, failed: true, chatCapable: true, servable: false, kind: 'chat', labels: [], maxContext: 32768, suggested: false };
+  const unsupportedChat = { name: 'unsupported-mamba', sizeGB: 6.2, loaded: false, failed: false, loadProblem: 'engine_unsupported', loadProblemReason: "This model's type ('mamba2') isn't supported by the current engine yet.", chatCapable: true, servable: false, kind: 'chat', labels: [], maxContext: 65536, suggested: false };
+  const failedNoKind = { name: 'failed-no-kind', sizeGB: 4.1, loaded: false, failed: true, chatCapable: true, servable: false, labels: [], maxContext: 32768, suggested: false };
+  for (const row of [failedChat, unsupportedChat, failedNoKind]) {
+    assert.equal(mk.isChatKindRow(row), true, `${row.name} stays classified as chat kind despite servable:false`);
+    assert.equal(mk.isChatModelRow(row), false, `${row.name} is excluded from chat pickers because servable:false`);
+    assert.equal(ar.isChatModel(row), true, `${row.name} remains a chat model in auto-roles`);
+    assert.equal(ar.canHoldRole(row), true, `${row.name} canHoldRole remains true`);
+    assert.equal(ar.offeredForRole(row), false, `${row.name} is not offeredForRole while servable:false`);
+  }
+
   // Server without kind, with chatCapable/servable flags
+  assert.equal(mk.isChatKindRow({ name: 'dspark-alpha', chatCapable: false, servable: false, labels: [] }), false);
   assert.equal(mk.isChatModelRow({ name: 'dspark-alpha', chatCapable: false, servable: false, labels: [] }), false);
   assert.equal(mk.isChatModelRow({ name: 'sidecar-only', chatCapable: true, servable: false, labels: [] }), false);
   assert.equal(mk.isChatModelRow({ name: 'embed-flagged-chat', chatCapable: true, servable: true, labels: [] }), true, 'explicit flags present: regex not applied');
 
-  // Old server without kind, chatCapable or servable: fallback to name/label regex
-  assert.equal(mk.isChatModelRow({ name: 'text-embed-v2', labels: [] }), false);
-  assert.equal(mk.isChatModelRow({ name: 'bge-rerank-v2', labels: [] }), false);
-  assert.equal(mk.isChatModelRow({ name: 'plain-chat-9b', labels: [] }), true);
+  // Old server without kind or chatCapable: fallback to name/label regex
+  assert.equal(mk.isChatKindRow({ name: 'text-embed-v2', labels: [] }), false);
+  assert.equal(mk.isChatKindRow({ name: 'bge-rerank-v2', labels: [] }), false);
+  assert.equal(mk.isChatKindRow({ name: 'plain-chat-9b', labels: [] }), true);
+  assert.equal(mk.isChatModelRow({ name: 'plain-chat-9b', servable: false, labels: [] }), false);
 });
 
-test('1.2 (#248): Models tab splits Chat models and collapsed Helper models with plain badges, no StatusDot/RolePicker on helpers, and renders Failed to load with reason', async () => {
+test('1.2 (#248): Models tab keeps failed & unsupported (servable:false) chat models in Chat models with failure shown, excludes them from ModelPicker/tunableModels, and keeps helpers collapsed', async () => {
   const models = [
     { name: 'alpha-27b', sizeGB: 15.2, loaded: true, labels: ['vision'], maxContext: 131072, suggested: false, kind: 'chat', chatCapable: true, servable: true },
-    { name: 'broken-mini', sizeGB: 4.1, loaded: false, failed: true, exitCode: 1, failedReason: 'router exit_code 1: out of memory', labels: [], maxContext: 32768, suggested: false, kind: 'chat', chatCapable: true, servable: true },
+    { name: 'broken-mini', sizeGB: 4.1, loaded: false, failed: true, exitCode: 1, failedReason: 'router exit_code 1: out of memory', labels: [], maxContext: 32768, suggested: false, kind: 'chat', chatCapable: true, servable: false },
+    { name: 'unsupported-chat', sizeGB: 6.2, loaded: false, failed: false, loadProblem: 'engine_unsupported', loadProblemReason: "This model's type ('mamba2') isn't supported by the current engine yet.", labels: [], maxContext: 65536, suggested: false, kind: 'chat', chatCapable: true, servable: false },
+    { name: 'projector-mismatch-chat', sizeGB: 8.0, loaded: false, failed: false, loadProblem: 'projector_mismatch', loadProblemReason: null, labels: ['vision'], maxContext: 32768, suggested: false, kind: 'vision', chatCapable: true, servable: false },
     { name: 'dspark-alpha-27b', sizeGB: 0.9, loaded: false, labels: [], maxContext: 8192, suggested: false, kind: 'drafter', targetModel: 'alpha-27b', chatCapable: false, servable: false },
     { name: 'vec-index-v2', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, kind: 'embedding', chatCapable: false, servable: false, sidecarProtected: true },
     { name: 'bge-reranker-v2', sizeGB: 0.5, loaded: true, labels: ['reranker'], maxContext: 4096, suggested: false, kind: 'reranker', chatCapable: false, servable: false },
@@ -97,20 +117,28 @@ test('1.2 (#248): Models tab splits Chat models and collapsed Helper models with
   await withDom(server, { role: 'admin', hash: '#/engine', handler }, async (d) => {
     await resetCaches(d);
     const { EngineSurface, tunableModels } = await d.ssr('/src/v2/surfaces/Engine.tsx');
-    assert.deepEqual(tunableModels(models).map((m) => m.name), ['alpha-27b', 'broken-mini'], 'tunableModels excludes helpers');
+    assert.deepEqual(tunableModels(models).map((m) => m.name), ['alpha-27b'], 'tunableModels excludes helpers and unservable/failed/unsupported chat models');
     await d.mount(d.React.createElement(EngineSurface));
     await d.settle(150);
 
-    // Chat models section shows chat models and NOT helpers
+    // Chat models section shows healthy, failed, and unsupported chat models (and NOT helpers)
     assert.ok(d.q('[data-model="alpha-27b"]'), 'chat model visible');
-    assert.ok(d.q('[data-model="broken-mini"]'), 'failed chat model visible');
+    const brokenEl = d.q('[data-model="broken-mini"]');
+    const unsupEl = d.q('[data-model="unsupported-chat"]');
+    const projEl = d.q('[data-model="projector-mismatch-chat"]');
+    assert.ok(brokenEl && brokenEl.getAttribute('data-helper') === null, 'failed chat model (servable:false) stays in Chat models');
+    assert.ok(unsupEl && unsupEl.getAttribute('data-helper') === null, 'engine_unsupported chat model (servable:false) stays in Chat models');
+    assert.ok(projEl && projEl.getAttribute('data-helper') === null, 'projector_mismatch vision model (servable:false) stays in Chat models');
     assert.equal(d.q('[data-model="dspark-alpha-27b"]'), null, 'helpers collapsed by default');
     assert.equal(d.q('[data-model="vec-index-v2"]'), null, 'embedding helper collapsed by default');
 
-    // Failed model shows "Failed to load" and reason on the row itself
-    const failedRow = d.q('[data-model="broken-mini"]').textContent;
-    assert.match(failedRow, /Failed to load/i);
-    assert.match(failedRow, /out of memory/i);
+    // Failed and unsupported chat models show "Failed to load" and reason on the row itself
+    assert.match(brokenEl.textContent, /Failed to load/i);
+    assert.match(brokenEl.textContent, /out of memory/i);
+    assert.match(unsupEl.textContent, /Failed to load/i);
+    assert.match(unsupEl.textContent, /isn't supported by the current engine yet/i);
+    assert.match(projEl.textContent, /Failed to load/i);
+    assert.match(projEl.textContent, /vision projector does not match/i);
 
     // Expand Helper models group
     const toggle = d.q('button[aria-controls="v2-models-helpers-list"]');
@@ -132,6 +160,17 @@ test('1.2 (#248): Models tab splits Chat models and collapsed Helper models with
       await d.settle(50);
       assert.doesNotMatch(li.textContent, /Use it for|Set role/, `${hName} has no RolePicker`);
     }
+  });
+
+  // ModelPicker (useChatModels) still excludes unservable failed/unsupported chat models and helpers
+  await withDom(server, { role: 'admin', hash: '#/chat', handler }, async (d) => {
+    await resetCaches(d);
+    const { useChatModels } = await d.ssr('/src/v2/components/ModelPicker.tsx');
+    let seen = null;
+    const Probe = () => { seen = useChatModels(); return null; };
+    await d.mount(d.React.createElement(Probe));
+    await d.settle(150);
+    assert.deepEqual(seen.models.map((m) => m.name), ['alpha-27b'], 'ModelPicker lists only servable chat models');
   });
 });
 
@@ -340,5 +379,119 @@ test('Nextcloud (#252): legacy Nextcloud card is removed from ConnectorsSection 
     assert.ok(d.q('[data-connector="gdrive"]'), 'Google Drive card remains');
     assert.equal(d.q('[data-connector="nextcloud"]'), null, 'legacy Nextcloud card is gone');
     assert.doesNotMatch(d.text(), /Nextcloud/);
+  });
+});
+
+// ── R1: ChatGPT transient fetch failure & non-admin PrivacyPane guard ───────────────────────
+
+test('R1 (#251): transient /api/providers/chatgpt/models failure leaves models unknown (no false warning) and non-admin PrivacyPane never probes ChatGPT routes', async () => {
+  const providers = [{ id: 'p-gpt', label: 'ChatGPT', baseUrl: 'https://chatgpt.invalid', kind: 'chatgpt-oauth' }];
+  const routing = { enabled: true, mode: 'hybrid', storedMode: 'hybrid', whenSensitive: 'ask', allowed: ['local', 'hybrid', 'cloud'], cloud: { providerId: 'p-gpt', fast: 'qa-gpt-a', smart: 'qa-gpt-b', code: '' } };
+  const machines = {
+    machines: [{ id: 'engine', builtIn: true, name: 'NodeBeta', address: '10.69.0.133', roles: ['engine'], services: ['chatFast', 'chatSmart'] }],
+    services: [
+      { id: 'chatFast', mode: 'chat', machine: 'engine', host: 'engine', model: 'alpha-9b' },
+      { id: 'chatSmart', mode: 'chat', machine: 'engine', host: 'engine', model: 'alpha-27b' },
+    ],
+    health: { services: {}, machines: { engine: 'up' } },
+  };
+  const failingModelsHandler = (rel) => {
+    const p = rel.split('?')[0];
+    if (p === '/api/features') return { flags: { chatgptOAuth: true } };
+    if (p === '/api/providers') return { providers };
+    if (p === '/api/providers/chatgpt') return { state: 'connected', account: { email: 'tester@example.com', plan: 'Plus' } };
+    if (p === '/api/providers/chatgpt/models') return json({ error: 'transient upstream failure' }, 500);
+    if (p === '/api/routing-mode') return routing;
+    if (p === '/api/models/machines') return machines;
+    if (p === '/api/chat-framing/preferences') return { autoAccept: false, keepReasoningTraces: false };
+    if (p === '/api/chat-vault-mirror') return { available: false, enabled: false };
+    return undefined;
+  };
+
+  // Admin: transient 500 on /api/providers/chatgpt/models -> models stays null (no false warning in WhoAnswers or PrivacyPane)
+  await withDom(server, { role: 'admin', hash: '#/engine/connections', handler: failingModelsHandler }, async (d) => {
+    await resetCaches(d);
+    const { Connections } = await d.ssr('/src/v2/surfaces/EngineConnections.tsx');
+    await d.mount(d.React.createElement(Connections, { isAdmin: true, models: [], roles: { fast: 'alpha-9b', smart: 'alpha-27b' } }));
+    await d.settle(150);
+    assert.doesNotMatch(d.text(), /Not offered on this account/, 'WhoAnswers shows no false warning on transient fetch error');
+  });
+
+  await withDom(server, { role: 'admin', hash: '#/chat', handler: failingModelsHandler }, async (d) => {
+    await resetCaches(d);
+    const { PrivacyPane } = await d.ssr('/src/v2/shell/SettingsPanes.tsx');
+    await d.mount(d.React.createElement(PrivacyPane));
+    await d.settle(150);
+    assert.doesNotMatch(d.text(), /Not offered on this account/, 'PrivacyPane shows no false warning on transient fetch error');
+  });
+
+  // Member: PrivacyPane never calls /api/providers or /api/providers/chatgpt*
+  await withDom(server, { role: 'member', hash: '#/chat', handler: failingModelsHandler }, async (d) => {
+    await resetCaches(d);
+    const { PrivacyPane } = await d.ssr('/src/v2/shell/SettingsPanes.tsx');
+    await d.mount(d.React.createElement(PrivacyPane));
+    await d.settle(150);
+    const paths = d.requests.map((r) => r.url.split('?')[0]);
+    assert.equal(paths.some((p) => p.startsWith('/api/providers')), false, `member PrivacyPane must not probe provider/chatgpt routes (got ${paths.join(', ')})`);
+  });
+});
+
+// ── R2: EngineLive merges duplicate machines and uses machineDisplayName ────────────────────
+
+test('R2 (#249): EngineLive merges duplicate built-in/added machines and names cards with machineDisplayName', async () => {
+  const models = [
+    { name: 'alpha-27b', sizeGB: 15.2, loaded: true, labels: [], maxContext: 131072, suggested: false },
+  ];
+  const dupMachines = {
+    machines: [
+      { id: 'local', builtIn: true, name: null, address: '10.69.0.133', services: ['chatSmart'] },
+      { id: 'm-gpu', name: 'GpuNode', address: '10.69.0.133', services: ['embedding'] },
+    ],
+    services: [
+      { id: 'chatSmart', mode: 'chat', machine: 'local', model: 'alpha-27b' },
+      { id: 'embedding', mode: 'reindex', machine: 'm-gpu', model: 'vec-index-v2' },
+    ],
+    health: { services: {}, machines: { local: 'up', 'm-gpu': 'up' } },
+  };
+  const mkHandler = (mach) => (rel) => {
+    const p = rel.split('?')[0];
+    if (p === '/api/models/installed') return models;
+    if (p === '/api/auto-roles') return { configured: true, roles: { fast: 'alpha-27b', smart: 'alpha-27b' } };
+    if (p === '/api/stats') return { up: true, tokensPerSecond: null, requestCount: 1, gpuPercent: null, vramGb: 16.0, memoryGb: 18.0 };
+    if (p === '/api/models/machines') return mach;
+    if (p === '/api/models/inference-budget') return { budgetGib: 24, source: 'deployment', defaultGib: 24, minGib: 4, maxGib: 96 };
+    if (p === '/api/models/assignments') return { admin: true, services: [] };
+    return undefined;
+  };
+
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: mkHandler(dupMachines) }, async (d) => {
+    await resetCaches(d);
+    const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
+    await d.mount(d.React.createElement(EngineLive, { isAdmin: true, models }));
+    await d.settle(150);
+
+    const cards = d.qa('[data-machine]');
+    assert.equal(cards.length, 1, 'EngineLive merges duplicate built-in and added machines sharing an address into 1 card');
+    assert.match(cards[0].textContent, /GpuNode/, 'merged card uses the named machine display name');
+    assert.match(cards[0].textContent, /alpha-27b/);
+    assert.match(cards[0].textContent, /vec-index-v2/);
+    assert.ok(cards[0].querySelector('[role="img"][aria-label^="Memory on GpuNode"]'), 'merged built-in card retains memory bar under GpuNode');
+  });
+
+  // Unnamed built-in machine with an address uses host from address via machineDisplayName
+  const addrOnly = {
+    machines: [{ id: 'local', builtIn: true, name: null, address: '10.69.0.133', services: ['chatSmart'] }],
+    services: [{ id: 'chatSmart', mode: 'chat', machine: 'local', model: 'alpha-27b' }],
+    health: { services: {}, machines: { local: 'up' } },
+  };
+  await withDom(server, { role: 'admin', hash: '#/engine/live', handler: mkHandler(addrOnly) }, async (d) => {
+    await resetCaches(d);
+    const { EngineLive } = await d.ssr('/src/v2/surfaces/EngineLive.tsx');
+    await d.mount(d.React.createElement(EngineLive, { isAdmin: true, models }));
+    await d.settle(150);
+
+    const cards = d.qa('[data-machine]');
+    assert.equal(cards.length, 1);
+    assert.match(cards[0].textContent, /10\.69\.0\.133/, 'MachineCard falls back to host from address via machineDisplayName');
   });
 });

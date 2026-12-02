@@ -503,6 +503,8 @@ export const IT_IT_ENGINE: Record<EngineKey, string> = {
   "engine.st.failedLoadTitle": "Caricamento non riuscito",
   "engine.st.failedReasonExit": "Terminato con codice {code}.",
   "engine.st.failedReasonGeneric": "Il motore non è riuscito a caricare questo modello.",
+  "engine.st.loadProblemUnsupported": "Questo modello non è ancora supportato dal motore attuale.",
+  "engine.st.loadProblemProjector": "Il proiettore di visione di questo modello non corrisponde al file del modello.",
   "engine.grp.chat": "Modelli di chat",
   "engine.grp.helpers": "Modelli di supporto",
   "engine.grp.helpersExplain": "Modelli di supporto usati automaticamente per ricerca, riordino, instradamento o accelerazione. Non rispondono direttamente alle chat.",

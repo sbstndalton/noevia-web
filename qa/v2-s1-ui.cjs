@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Playwright verification for S1-UI (#247, #248, #249, #250, #251, #252):
-// - 1.1: Composer toolbar single-row check (mode toggle/menu top == paperclip top) at 360, 480, 640, 1024 px (sidebar closed and open)
+// - 1.1: Composer toolbar single-row check (mode toggle/menu top == paperclip top) at 360, 480, 640, 768, 1024 px (sidebar closed and open)
 // - 1.2 + 1.4: Models tab with fixture Chat models, Failed to load row, collapsed->expanded Helper models, and TelemetryStrip (null gpuPercent)
 // - 1.3 + 1.5: Connections (merged single machine card, real host names, plain status labels, cloud unoffered warning + local fallback)
 'use strict';
@@ -108,9 +108,9 @@ async function measureToolbar(p) {
     await signIn(p);
     await p.waitForSelector('button[aria-label*="Attach"]', { timeout: 10000 });
 
-    // ── 1.1 Composer toolbar across 360/480/640/1024 (sidebar closed & open) ────────────
+    // ── 1.1 Composer toolbar across 360/480/640/768/1024 (sidebar closed & open) ────────
     const measurements = [];
-    for (const w of [360, 480, 640, 1024]) {
+    for (const w of [360, 480, 640, 768, 1024]) {
       await p.setViewportSize({ width: w, height: 800 });
       await p.waitForTimeout(250);
       for (const sidebar of ['closed', 'open']) {
@@ -152,7 +152,8 @@ async function measureToolbar(p) {
       body: JSON.stringify([
         { name: 'alpha-27b-q4', sizeGB: 15.2, loaded: true, labels: ['vision'], maxContext: 131072, suggested: false, kind: 'chat', chatCapable: true, servable: true },
         { name: 'beta-9b-q4', sizeGB: 5.4, loaded: false, labels: [], maxContext: 65536, suggested: false, kind: 'chat', chatCapable: true, servable: true },
-        { name: 'broken-mini-q4', sizeGB: 4.1, loaded: false, failed: true, exitCode: 1, failedReason: 'Router exit_code 1: out of memory', labels: [], maxContext: 32768, suggested: false, kind: 'chat', chatCapable: true, servable: true },
+        { name: 'broken-mini-q4', sizeGB: 4.1, loaded: false, failed: true, exitCode: 1, failedReason: 'Router exit_code 1: out of memory', labels: [], maxContext: 32768, suggested: false, kind: 'chat', chatCapable: true, servable: false },
+        { name: 'unsupported-chat-q4', sizeGB: 6.2, loaded: false, failed: false, loadProblem: 'engine_unsupported', loadProblemReason: "This model's type ('mamba2') isn't supported by the current engine yet.", labels: [], maxContext: 65536, suggested: false, kind: 'chat', chatCapable: true, servable: false },
         { name: 'dspark-alpha-27b', sizeGB: 0.9, loaded: false, labels: [], maxContext: 8192, suggested: false, kind: 'drafter', targetModel: 'alpha-27b-q4', chatCapable: false, servable: false },
         { name: 'vec-index-v2', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, kind: 'embedding', chatCapable: false, servable: false, sidecarProtected: true },
         { name: 'bge-reranker-v2', sizeGB: 0.5, loaded: true, labels: ['reranker'], maxContext: 4096, suggested: false, kind: 'reranker', chatCapable: false, servable: false },
@@ -206,7 +207,12 @@ async function measureToolbar(p) {
     check(/No active reply/.test(modelsText), '1.3/1.4 telemetry strip replaces bare idle with No active reply');
     check(/GPU: not measured yet/.test(modelsText), '1.4 telemetry strip replaces bare dash with GPU: not measured yet');
     check(/Engine process memory/.test(modelsText), '1.4 telemetry strip renames Memory to Engine process memory');
-    check(/Failed to load/.test(modelsText) && /out of memory/.test(modelsText), '1.2 failed model shows Failed to load and reason');
+    const brokenRow = p.locator('[data-model="broken-mini-q4"]');
+    const unsupRow = p.locator('[data-model="unsupported-chat-q4"]');
+    const brokenText = await brokenRow.count() ? await brokenRow.textContent() : '';
+    const unsupText = await unsupRow.count() ? await unsupRow.textContent() : '';
+    check(await brokenRow.count() === 1 && (await brokenRow.getAttribute('data-helper')) === null && /Failed to load/.test(brokenText) && /out of memory/.test(brokenText), '1.2 failed chat model (servable:false) stays in Chat models with Failed to load and reason');
+    check(await unsupRow.count() === 1 && (await unsupRow.getAttribute('data-helper')) === null && /Failed to load/.test(unsupText) && /isn't supported by the current engine yet/.test(unsupText), '1.2 engine_unsupported chat model (servable:false) stays in Chat models with Failed to load and reason');
     check(await p.locator('[data-model="dspark-alpha-27b"]').count() === 0, '1.2 Helper models collapsed by default');
     await shot(p, 'after-models-telemetry');
 

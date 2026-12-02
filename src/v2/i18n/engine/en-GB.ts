@@ -502,6 +502,8 @@ export const EN_GB_ENGINE = {
   "engine.st.failedLoadTitle": "Failed to load",
   "engine.st.failedReasonExit": "Exited with code {code}.",
   "engine.st.failedReasonGeneric": "The engine could not load this model.",
+  "engine.st.loadProblemUnsupported": "This model is not supported by the current engine yet.",
+  "engine.st.loadProblemProjector": "This model’s vision projector does not match the model file.",
   "engine.grp.chat": "Chat models",
   "engine.grp.helpers": "Helper models",
   "engine.grp.helpersExplain": "Supporting models used automatically for search, reranking, routing or speed-up. They do not answer chats directly.",

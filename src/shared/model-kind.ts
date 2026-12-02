@@ -32,18 +32,25 @@ export interface ChatKindRow {
   shape?: { arch?: string; label?: string } | null;
 }
 
-/** #228 / #248: whether a model row can be listed as a chat model.
- *  Uses the server's explicit `kind` when present, otherwise `chatCapable !== false && servable !== false`.
- *  Falls back to the name/label regex ONLY when all three fields (`kind`, `chatCapable`, `servable`) are absent on an old server. */
-export function isChatModelRow(row: ChatKindRow): boolean {
+/** #248: whether a model row is a chat-kind model, independent of current runtime `servable`.
+ *  Failed-load, `engine_unsupported`, and `projector_mismatch` chat models have `chatCapable: true` and
+ *  `servable: false` on the live server; keeping kind separate from `servable` ensures they stay in Chat models
+ *  (with their error state) instead of being misclassified as helpers, and stays aligned with server role rules.
+ *  Falls back to the name/label regex ONLY when both `kind` and `chatCapable` are absent on an older server. */
+export function isChatKindRow(row: ChatKindRow): boolean {
   if (row.system === true) return false;
   if (typeof row.kind === 'string' && ALL_KINDS.has(row.kind)) {
-    return CHAT_KINDS.has(row.kind) && row.chatCapable !== false && row.servable !== false;
+    return CHAT_KINDS.has(row.kind) && row.chatCapable !== false;
   }
-  if (row.chatCapable !== undefined || row.servable !== undefined) {
-    return row.chatCapable !== false && row.servable !== false;
+  if (row.chatCapable !== undefined) {
+    return row.chatCapable !== false;
   }
   return isChatGenerationModel(row.name, row.labels ?? []);
+}
+
+/** #228 / #248: whether a model row can be offered/listed as a servable chat model right now. */
+export function isChatModelRow(row: ChatKindRow): boolean {
+  return isChatKindRow(row) && row.servable !== false;
 }
 
 /** #228: whether the picker lists a row. Kept as an alias/helper for callers that only have flag fields. */

@@ -503,6 +503,8 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.st.failedLoadTitle": "Kunde inte läsas in",
   "engine.st.failedReasonExit": "Avslutades med kod {code}.",
   "engine.st.failedReasonGeneric": "Motorn kunde inte läsa in den här modellen.",
+  "engine.st.loadProblemUnsupported": "Den här modellen stöds inte av den nuvarande motorn ännu.",
+  "engine.st.loadProblemProjector": "Den här modellens synprojektor matchar inte modellfilen.",
   "engine.grp.chat": "Chattmodeller",
   "engine.grp.helpers": "Hjälpmodeller",
   "engine.grp.helpersExplain": "Stödmodeller som används automatiskt för sökning, omrankning, dirigering eller uppsnabbning. De svarar inte direkt på chattar.",

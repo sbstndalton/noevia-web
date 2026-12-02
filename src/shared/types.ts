@@ -447,6 +447,10 @@ export interface InstalledModel {
   failed?: boolean;
   /** Optional load-failure detail when the router exited non-zero or failed to load. */
   failedReason?: string | null;
+  /** Optional server-reported load problem code (e.g. 'engine_unsupported', 'projector_mismatch'). */
+  loadProblem?: string | null;
+  /** Optional human-readable explanation accompanying `loadProblem`. */
+  loadProblemReason?: string | null;
   error?: string | null;
   exitCode?: number | null;
   exit_code?: number | null;

@@ -503,6 +503,8 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.st.failedLoadTitle": "Kunne ikke lastes",
   "engine.st.failedReasonExit": "Avsluttet med kode {code}.",
   "engine.st.failedReasonGeneric": "Motoren kunne ikke laste denne modellen.",
+  "engine.st.loadProblemUnsupported": "Denne modellen støttes ikke av den nåværende motoren ennå.",
+  "engine.st.loadProblemProjector": "Bildeprojektoren til denne modellen samsvarer ikke med modellfilen.",
   "engine.grp.chat": "Chatmodeller",
   "engine.grp.helpers": "Hjelpemodeller",
   "engine.grp.helpersExplain": "Støttemodeller som brukes automatisk til søk, omrangering, ruting eller akselerasjon. De svarer ikke direkte på chatter.",
