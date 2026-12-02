@@ -6,8 +6,10 @@ import { Composer } from '../components/Composer';
 import { Column, SurfaceLayout } from '../shell/SurfaceLayout';
 import { go, goPath, useHashParts } from '../shell/routes';
 import { useSpaceList } from '../data/spaces-data';
-import { shortAge, useWorkspace } from '../data/workspace';
+import { shortAge } from '../data/workspace';
 import { queueProjectChat } from '../data/new-chat';
+import { fetchProjectChats } from '../../shared/api';
+import type { ChatMeta } from '../../shared/types';
 import { uid } from '../data/use-chat';
 import { listSpecialists, readSpecialist, type Specialist, type SpecialistList } from '../../shared/specialists-api';
 import { statusOf, validId } from '../lib/spaces-model';
@@ -99,9 +101,11 @@ function AssistantPage({ id }: { id: string }) {
   const [record, setRecord] = useState<AssistantRecord | null>(null);
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [chatsAttempt, setChatsAttempt] = useState(0);
+  const [projectChats, setProjectChats] = useState<ChatMeta[]>([]);
+  const [chatsFailed, setChatsFailed] = useState(false);
   const [editing, setEditing] = useState(false);
   const spaces = useSpaceList();
-  const { projects } = useWorkspace();
   useEffect(() => {
     const c = new AbortController();
     setProblem(null);
@@ -110,15 +114,24 @@ function AssistantPage({ id }: { id: string }) {
   }, [id, attempt]);
 
   const c = record?.specialist ?? null;
-  const project = useMemo(() => (c?.projectId ? projects.find((p) => p.id === c.projectId) ?? null : null), [c?.projectId, projects]);
-  const chats = useMemo(() => [...(project?.chats ?? [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 12), [project]);
+  const projectId = c?.projectId ?? null;
+  useEffect(() => {
+    if (!projectId) { setProjectChats([]); setChatsFailed(false); return; }
+    const ac = new AbortController();
+    setChatsFailed(false);
+    fetchProjectChats(projectId, ac.signal)
+      .then((list) => { if (!ac.signal.aborted) setProjectChats(list); })
+      .catch(() => { if (!ac.signal.aborted) { setProjectChats([]); setChatsFailed(true); } });
+    return () => ac.abort();
+  }, [projectId, chatsAttempt]);
+
+  const chats = useMemo(() => [...projectChats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 12), [projectChats]);
   const grants = useMemo(() => (c ? c.spaces.map((sid) => ({ id: sid, name: spaces.list?.spaces.find((s) => s.id === sid)?.name })) : []), [c, spaces.list]);
 
   if (problem === 'missing') return <Missing />;
   if (problem === 'failed') return <><BackLink label={t('spaces.asst.all')} onClick={() => goPath('assistants')} /><Notice alert title={assistantLoadFailed()} action={<Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>{t('common.tryAgain')}</Button>}>{t('spaces.asst.pageFailedBody')}</Notice></>;
   if (!c || !record) return <p role="status" className="py-6 text-sm text-fg-subtle">{t('spaces.asst.loadingOne')}</p>;
 
-  const projectId = c.projectId;
   return (
     <>
       <BackLink label={t('spaces.asst.all')} onClick={() => goPath('assistants')} />
@@ -136,12 +149,15 @@ function AssistantPage({ id }: { id: string }) {
         <h2 className="text-sm font-medium text-fg">{t('spaces.asst.message', { name: c.name })}</h2>
         {projectId ? (
           <>
-            <Composer placeholder={t('spaces.asst.ask', { name: c.name })} project={project} onSend={(text) => { const chatId = uid(); queueProjectChat({ chatId, projectId, text }); go('chat', chatId); }} />
+            <Composer placeholder={t('spaces.asst.ask', { name: c.name })} onSend={(text) => { const chatId = uid(); queueProjectChat({ chatId, projectId, text }); go('chat', chatId); }} />
             {c.chatId && <div><Button variant="outline" size="sm" onClick={() => go('chat', c.chatId!)}><MessageCircle /> {t('spaces.asst.openOngoing')}</Button></div>}
           </>
         ) : <Notice title={t('spaces.asst.notReadyTitle')}>{t('spaces.asst.notReadyBody')}</Notice>}
       </section>
 
+      {chatsFailed && (
+        <Notice alert title={t('spaces.asst.chatsFailedTitle')} action={<Button variant="outline" onClick={() => setChatsAttempt((n) => n + 1)}>{t('common.tryAgain')}</Button>}>{t('spaces.asst.chatsFailedBody')}</Notice>
+      )}
       {chats.length > 0 && (
         <section aria-label={t('spaces.asst.chatsWith', { name: c.name })} className="flex min-w-0 flex-col gap-2">
           <h2 className="text-sm font-medium text-fg">{t('spaces.asst.chatsWith', { name: c.name })}</h2>

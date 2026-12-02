@@ -116,6 +116,8 @@ export const NB_NO_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.openOngoing": "Åpne den pågående samtalen",
   "spaces.asst.notReadyTitle": "Samtalen er ikke klar ennå",
   "spaces.asst.notReadyBody": "Samtalen med denne assistenten opprettes av serveren. Innstillingene er lagret og brukes da.",
+  "spaces.asst.chatsFailedTitle": "Kunne ikke laste inn chatter",
+  "spaces.asst.chatsFailedBody": "Chattene dine med denne assistenten er fortsatt der. Sjekk tilkoblingen og prøv igjen.",
   "spaces.asst.chatsWith": "Chatter med {name}",
   "spaces.asst.untitledChat": "Chat uten tittel",
   "spaces.asst.mayWrite": "Områder den kan skrive i",

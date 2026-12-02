@@ -116,6 +116,8 @@ export const PT_BR_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.openOngoing": "Abrir a conversa em andamento",
   "spaces.asst.notReadyTitle": "A conversa ainda não está pronta",
   "spaces.asst.notReadyBody": "A conversa com este assistente é criada pelo servidor. As configurações estão salvas e serão usadas então.",
+  "spaces.asst.chatsFailedTitle": "Não foi possível carregar os chats",
+  "spaces.asst.chatsFailedBody": "Seus chats com este assistente ainda estão lá. Verifique a conexão e tente novamente.",
   "spaces.asst.chatsWith": "Chats com {name}",
   "spaces.asst.untitledChat": "Chat sem título",
   "spaces.asst.mayWrite": "Espaços em que pode escrever",

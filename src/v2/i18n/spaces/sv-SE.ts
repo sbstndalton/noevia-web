@@ -116,6 +116,8 @@ export const SV_SE_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.openOngoing": "Öppna den pågående konversationen",
   "spaces.asst.notReadyTitle": "Konversationen är inte klar ännu",
   "spaces.asst.notReadyBody": "Konversationen med den här assistenten skapas av servern. Inställningarna är sparade och används då.",
+  "spaces.asst.chatsFailedTitle": "Det gick inte att läsa in chattar",
+  "spaces.asst.chatsFailedBody": "Dina chattar med den här assistenten finns kvar. Kontrollera anslutningen och försök igen.",
   "spaces.asst.chatsWith": "Chattar med {name}",
   "spaces.asst.untitledChat": "Chatt utan titel",
   "spaces.asst.mayWrite": "Utrymmen den får skriva i",
