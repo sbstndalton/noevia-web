@@ -163,7 +163,7 @@ test('enable/disable switch sends PUT {enabled}, re-reads list + status, is hidd
     if (rel === '/api/providers/p-custom' && method === 'PUT') {
       const putBody = body ?? {};
       putBodies.push(putBody);
-      if (failPut) return json({ error: 'write blocked' }, 400);
+      if (failPut) return json({ error: 'Default provider cannot be disabled.' }, 400);
       providersList = providersList.map((p) => (p.id === 'p-custom' ? { ...p, enabled: putBody.enabled } : p));
       statusList = statusList.map((s) => (s.id === 'p-custom' ? { ...s, status: putBody.enabled ? 'ready' : 'disabled', reason: putBody.enabled ? undefined : 'disabled' } : s));
       return providersList.find((p) => p.id === 'p-custom');
@@ -207,7 +207,7 @@ test('enable/disable switch sends PUT {enabled}, re-reads list + status, is hidd
     failPut = true;
     await click(q('[data-provider-toggle="p-custom"]'));
     const errEl = await waitFor(() => q('[data-provider-toggle-error]'), { what: 'inline toggle error' });
-    assert.match(errEl.textContent, /write blocked/);
+    assert.match(errEl.textContent, /Default provider cannot be disabled/);
   });
 
   // Member sees no switch (getProviderStatusSummary/AiSurface)
