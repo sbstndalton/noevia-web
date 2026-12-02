@@ -173,5 +173,13 @@ export const EN_GB_SPACES = {
   "spaces.asst.run.errorInterrupted": "The reply was interrupted before it finished.",
   "spaces.asst.run.errorRateLimited": "Too many requests right now. Wait a moment and try again.",
   "spaces.asst.run.errorConnection": "The connection dropped before the reply finished. Try again.",
+  "spaces.asst.run.approve": "Approve",
+  "spaces.asst.run.decline": "Decline",
+  "spaces.asst.run.approveAria": "Approve {tool}",
+  "spaces.asst.run.declineAria": "Decline {tool}",
+  "spaces.asst.run.approvalApproved": "Approved. Continuing…",
+  "spaces.asst.run.approvalDeclined": "Declined.",
+  "spaces.asst.run.approvalConflict": "This approval was already handled.",
+  "spaces.asst.run.approvalError": "Could not send your response. Try again.",
 };
 export type SpacesKey = keyof typeof EN_GB_SPACES;

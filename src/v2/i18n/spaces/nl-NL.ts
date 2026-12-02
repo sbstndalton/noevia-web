@@ -174,4 +174,12 @@ export const NL_NL_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.run.errorInterrupted": "Het antwoord werd onderbroken voordat het klaar was.",
   "spaces.asst.run.errorRateLimited": "Te veel aanvragen op dit moment. Wacht even en probeer het opnieuw.",
   "spaces.asst.run.errorConnection": "De verbinding viel weg voordat het antwoord klaar was. Probeer het opnieuw.",
+  "spaces.asst.run.approve": "Goedkeuren",
+  "spaces.asst.run.decline": "Weigeren",
+  "spaces.asst.run.approveAria": "{tool} goedkeuren",
+  "spaces.asst.run.declineAria": "{tool} weigeren",
+  "spaces.asst.run.approvalApproved": "Goedgekeurd. Gaat verder…",
+  "spaces.asst.run.approvalDeclined": "Geweigerd.",
+  "spaces.asst.run.approvalConflict": "Deze goedkeuring is al verwerkt.",
+  "spaces.asst.run.approvalError": "Kon je antwoord niet verzenden. Probeer het opnieuw.",
 };

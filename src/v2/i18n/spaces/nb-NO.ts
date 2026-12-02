@@ -174,4 +174,12 @@ export const NB_NO_SPACES: Record<SpacesKey, string> = {
   "spaces.asst.run.errorInterrupted": "Svaret ble avbrutt før det ble ferdig.",
   "spaces.asst.run.errorRateLimited": "For mange forespørsler akkurat nå. Vent et øyeblikk og prøv igjen.",
   "spaces.asst.run.errorConnection": "Tilkoblingen ble brutt før svaret ble ferdig. Prøv igjen.",
+  "spaces.asst.run.approve": "Godkjenn",
+  "spaces.asst.run.decline": "Avslå",
+  "spaces.asst.run.approveAria": "Godkjenn {tool}",
+  "spaces.asst.run.declineAria": "Avslå {tool}",
+  "spaces.asst.run.approvalApproved": "Godkjent. Fortsetter…",
+  "spaces.asst.run.approvalDeclined": "Avslått.",
+  "spaces.asst.run.approvalConflict": "Denne godkjenningen er allerede håndtert.",
+  "spaces.asst.run.approvalError": "Kunne ikke sende svaret ditt. Prøv igjen.",
 };

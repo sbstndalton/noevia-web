@@ -1,11 +1,17 @@
 import { apiFetch } from './api';
 
+export type SpecialistRunSummaryStatus = 'running' | 'finished' | 'error' | 'cancelled';
+
 export interface SpecialistRun {
-  id: string;
-  runId?: string;
+  runId: string;
+  id?: string;
   specialistId?: string;
   chatId?: string | null;
-  status?: string;
+  status?: SpecialistRunSummaryStatus;
+  createdAt?: string;
+  finishedAt?: string | null;
+  error?: string | null;
+  result?: unknown;
 }
 
 export class SpecialistRunHttpError extends Error {
@@ -76,4 +82,48 @@ export async function cancelSpecialistRun(specialistId: string, runId: string, r
     body: JSON.stringify({ reason }),
   });
   if (!res.ok) throw await readRunError(res, `Cancel failed (${res.status})`);
+}
+export async function getSpecialistRun(
+  specialistId: string,
+  runId: string,
+  signal?: AbortSignal,
+): Promise<{ run: SpecialistRun }> {
+  const res = await apiFetch(`/api/specialists/${enc(specialistId)}/runs/${enc(runId)}`, {
+    method: 'GET',
+    signal,
+  });
+  if (!res.ok) throw await readRunError(res, `Run lookup failed (${res.status})`);
+  const data = await res.json() as { run?: unknown };
+  const run = data?.run;
+  if (
+    !run ||
+    typeof run !== 'object' ||
+    typeof (run as SpecialistRun).runId !== 'string' ||
+    !(run as SpecialistRun).runId
+  ) {
+    throw new SpecialistRunHttpError('Run response was invalid.', res.status);
+  }
+  return { run: run as SpecialistRun };
+}
+
+export async function resumeSpecialistInterrupt(
+  specialistId: string,
+  runId: string,
+  body: { interruptId: string; toolCallId: string; approved: boolean; answer?: unknown },
+  signal?: AbortSignal,
+): Promise<{ ok: boolean; runId?: string; status?: string }> {
+  const res = await apiFetch(`/api/specialists/${enc(specialistId)}/runs/${enc(runId)}/interrupt`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'resume',
+      interruptId: body.interruptId,
+      toolCallId: body.toolCallId,
+      approved: body.approved,
+      ...(body.answer !== undefined ? { answer: body.answer } : {}),
+    }),
+    signal,
+  });
+  if (!res.ok) throw await readRunError(res, '');
+  return await res.json() as { ok: boolean; runId?: string; status?: string };
 }
