@@ -12,6 +12,7 @@ import { STOPPED_SENDER, CODE_TASK_SENDER } from '../../shared/chat-labels';
 import { WIRE_CODE_TASK_MODE } from '../../shared/legacy-wire-names';
 import { codeTaskStartFailure, failedReply, failureCopy, isChatModelRefusal } from '../../shared/failure-copy';
 import { startFailureText } from '../lib/task-start-failure';
+import { canRetry } from '../lib/reply-retry';
 import { t as sharedT } from '../../shared/i18n';
 import '../i18n/chat';
 import { t } from '../i18n';
@@ -284,7 +285,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
         } else if (controller.signal.aborted) {
           // Stop: keep what streamed in, marked stopped, never an error (#1784).
           // The stored sender stays the language-neutral token; the sender line words it when drawn (senderLabelText).
-          patchReply(replyId, (m) => (m.content ? { ...m, stopped: true } : { ...m, senderLabel: STOPPED_SENDER }));
+          patchReply(replyId, (m) => (m.content ? { ...m, stopped: true } : { ...m, stopped: true, senderLabel: STOPPED_SENDER }));
         } else {
           // #3505: the 409 `auto_roles_stale` (every Automatic role names a model that is gone) is worded here, in the interface language, with a way to the roles.
           const stale = staleRolesOf(err);
@@ -333,10 +334,10 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     persist(chatId, ref.current);
   }, [chatId, patchReply, persist, setMessages, streaming, upsertChat]);
 
-  /** Retry a failed or interrupted last reply: re-run the same user turn. */
+  /** Retry a failed, cut-off or empty last reply: re-run the same user turn. */
   const retry = useCallback((messageId: string) => {
     const msgs = ref.current;
-    const index = msgs.findIndex((m) => m.id === messageId && (m.error || m.interrupted || m.stopped));
+    const index = msgs.findIndex((m) => m.id === messageId && canRetry(m));
     if (streaming || index !== msgs.length - 1 || index < 1 || msgs[index - 1].role !== 'user') return;
     const prompt = msgs[index - 1];
     // A task that did not start is retried as a task, never as a chat turn.
