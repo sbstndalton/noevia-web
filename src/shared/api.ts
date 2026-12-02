@@ -10,7 +10,6 @@ import type {
   ChatMeta,
   ContextMeter,
   DiaryCorpus,
-  HealthState,
   HistoryEntry,
   InstalledModel,
   LiveStats,
@@ -182,8 +181,6 @@ export const startNextcloud = (baseUrl: string) => nextcloudCall<{ flowId: strin
 export const cancelNextcloud = (flowId: string) => nextcloudCall<{ cancelled: boolean }>('/api/integrations/storage/nextcloud/cancel', { flowId });
 /** An empty corpusRoot keeps the folder already saved (the server falls back to it, then to the default Diary folder). */
 export const pollNextcloud = (flowId: string, corpusRoot: string) => nextcloudCall<StorageSaveResult & { pending?: boolean }>('/api/integrations/storage/nextcloud/poll', { flowId, corpusRoot });
-export interface StorageEntry { name: string; path: string; isDir: boolean; size: number | null; ext: string }
-export const browseStorage = (path: string) => getJson<{ entries: StorageEntry[] }>(`/api/integrations/storage/files${path ? `/${path.split('/').map(encodeURIComponent).join('/')}` : ''}`);
 export const deleteProjectImage = (id: string, assetId: string) =>
   apiFetch(`/api/projects/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}`, { method: 'DELETE' })
     .then((r) => { if (!r.ok) throw new Error('could not remove that image'); });
@@ -304,10 +301,6 @@ export const syncProjectSources = (id: string, options: { storageRetry?: boolean
   postJson<{ files: { name: string; source: string | null; bytes: number }[]; skipped: { folder: string; file?: string; reason: string; code?: string; retained?: boolean }[] }>(
     `/api/projects/${encodeURIComponent(id)}/sources/sync?background=1`, {},
     options.storageRetry ? { [STORAGE_RETRY_HEADER]: '1' } : {});
-/** Create one directory in connected storage. */
-export const createStorageFolder = (path: string) =>
-  postJson<{ path: string; existed: boolean }>('/api/integrations/storage/folder', { path });
-export const readStorageFile = (path: string) => postJson<{ name: string; content: string; truncated: boolean }>('/api/integrations/storage/file', { path });
 export const completeRecovery = (token: string, password: string) => postJson<{ ok: true }>('/api/auth/recovery/complete', { token, password });
 
 /** Prefer the server's own {error} message over a bare status code — the
@@ -518,24 +511,6 @@ export type RoutingModeId = 'local' | 'cloud' | 'hybrid';
 /** #1007: a chat's or project's own routing mode (the cloud provider and models stay the account's). */
 export interface ProjectRoutingMode { mode: RoutingModeId; whenSensitive: 'ask' | 'local' }
 
-/** #1009: a stored provider's model ids, fetched and cached by the server with the stored key.
- *  `refresh` skips the server's cache. The key itself never reaches the browser. */
-export async function fetchProviderModels(providerId: string, refresh = false): Promise<{ models: string[]; cached?: boolean; fetchedAt?: number; throttled?: boolean }> {
-  // #1862: the ChatGPT connection's plain list is the one shared read above, not a second request for the same data.
-  if (!refresh && providerId === 'chatgpt-oauth') { const r = await fetchChatGptModels(); return { models: Array.isArray(r.models) ? r.models.filter((m): m is string => typeof m === 'string') : [], cached: r.cached, fetchedAt: r.fetchedAt }; }
-  if (refresh && providerId === 'chatgpt-oauth') invalidateCached(CHATGPT_MODELS_KEY);
-  const r = await apiFetch(`/api/providers/${encodeURIComponent(providerId)}/models${refresh ? '?refresh=1' : ''}`);
-  const body = await r.json().catch(() => ({})) as { models?: unknown; cached?: boolean; fetchedAt?: number; error?: string; throttled?: unknown };
-  // #1857: a refresh pressed again within the server's window is "wait", not a failure (as for the model popup, #1306).
-  if (refresh && r.status === 429) return { models: [], throttled: true };
-  if (!r.ok) throw new Error(body.error || `provider models ${r.status}`);
-  return { models: Array.isArray(body.models) ? body.models.filter((m): m is string => typeof m === 'string') : [], cached: body.cached, fetchedAt: body.fetchedAt, ...(body.throttled === true ? { throttled: true } : {}) };
-}
-
-export async function saveAllowedRoutingModes(allowed: ('local' | 'cloud' | 'hybrid')[]): Promise<{ allowed: ('local' | 'cloud' | 'hybrid')[] }> {
-  return putJson('/api/routing-mode/allowed', { allowed });
-}
-
 export interface McpServerStatus {
   checkedAt?: number | null;
   missingCurated?: number;
@@ -626,13 +601,6 @@ export function deleteChat(projectId: string, chatId: string): Promise<{ ok: tru
 
 export function fetchStats(): Promise<LiveStats> {
   return getJson('/api/stats');
-}
-
-export function fetchHealth(): Promise<HealthState> {
-  return getJson<HealthState>('/api/health').then((health) => ({
-    ...health,
-    inferenceUp: health.inferenceUp ?? health.lemonadeUp ?? null,
-  }));
 }
 
 export function fetchInstalledModels(): Promise<InstalledModel[]> {
