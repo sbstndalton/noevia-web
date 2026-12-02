@@ -43,7 +43,7 @@ export const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)
 const TOOL_RESULT_LIMIT = 4000;
 
 /** `files` and `turnImageIds` are the message's attachments (shown on it, and the pictures the model looks at). */
-interface Turn { /** C11: toolsets added for this message only, from the composer's Tools list. */ toolboxes?: string[]; resend?: ResendOutcome; variantOf?: VariantSource; files?: string[]; turnImageIds?: string[]; /** C27: a one-line note shown with the reply (a Task that fell back to Chat). */ notice?: string | null; /** C28: one reviewed skill version for this message (`skill_<id>@<sha256>`); Retry, Regenerate and Edit send the same one again. */ skill?: SkillPin }
+interface Turn { resend?: ResendOutcome; variantOf?: VariantSource; files?: string[]; turnImageIds?: string[]; /** C27: a one-line note shown with the reply (a Task that fell back to Chat). */ notice?: string | null; /** C28: one reviewed skill version for this message (`skill_<id>@<sha256>`); Retry, Regenerate and Edit send the same one again. */ skill?: SkillPin }
 
 /** `chatId` is the open chat (a fresh id for a new one); `existing` says the server already has it. */
 // A reload or tab close aborts the in-flight request; that is not a network failure and must not be written into the chat as one.
@@ -179,9 +179,8 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       persist(chatId, ref.current);
     };
     // The composer's Web chip adds the web-search toolbox for this turn, when the server offers it to this account.
-    // The Tools list (C11) adds more for this message only. The list is read only when one of them is wanted, and the server filters it again.
     let turnToolboxes: string[] = [];
-    const wanted = [...(readPref('webSearch', false) ? ['web-search'] : []), ...(turn.toolboxes ?? [])];
+    const wanted = readPref('webSearch', false) ? ['web-search'] : [];
     if (wanted.length) {
       try { turnToolboxes = turnBoxesFor(text, (await fetchPermittedTools(home, 'chat')).boxes, wanted); } catch { /* the reply still goes out without them */ }
     }
