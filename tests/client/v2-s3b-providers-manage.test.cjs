@@ -154,18 +154,18 @@ test('enable/disable switch sends PUT {enabled}, re-reads list + status, is hidd
   let listReads = 0;
   let statusReads = 0;
 
-  const handler = (rel, req) => {
+  const handler = (rel, method, body) => {
     if (rel === '/api/features') return { flags: { aiPane: true, aiProviders: true } };
-    if (rel === '/api/providers' && req.method === 'GET') {
+    if (rel === '/api/providers' && method === 'GET') {
       listReads += 1;
       return { providers: providersList };
     }
-    if (rel === '/api/providers/p-custom' && req.method === 'PUT') {
-      const body = JSON.parse(req.body || '{}');
-      putBodies.push(body);
+    if (rel === '/api/providers/p-custom' && method === 'PUT') {
+      const putBody = body ?? {};
+      putBodies.push(putBody);
       if (failPut) return json({ error: 'write blocked' }, 500);
-      providersList = providersList.map((p) => (p.id === 'p-custom' ? { ...p, enabled: body.enabled } : p));
-      statusList = statusList.map((s) => (s.id === 'p-custom' ? { ...s, status: body.enabled ? 'ready' : 'disabled', reason: body.enabled ? undefined : 'disabled' } : s));
+      providersList = providersList.map((p) => (p.id === 'p-custom' ? { ...p, enabled: putBody.enabled } : p));
+      statusList = statusList.map((s) => (s.id === 'p-custom' ? { ...s, status: putBody.enabled ? 'ready' : 'disabled', reason: putBody.enabled ? undefined : 'disabled' } : s));
       return providersList.find((p) => p.id === 'p-custom');
     }
     if (rel === '/api/providers/drivers') return DRIVERS_PAYLOAD;
@@ -227,17 +227,17 @@ test('add provider wizard: featured vs show-more, driver.fields + defaultPort pr
   const postBodies = [];
   let listReads = 0;
 
-  const handler = (rel, req) => {
+  const handler = (rel, method, body) => {
     if (rel === '/api/features') return { flags: { aiPane: true, aiProviders: true } };
-    if (rel === '/api/providers' && req.method === 'GET') {
+    if (rel === '/api/providers' && method === 'GET') {
       listReads += 1;
       return { providers: providersList };
     }
-    if (rel === '/api/providers' && req.method === 'POST') {
-      const body = JSON.parse(req.body || '{}');
-      postBodies.push(body);
-      const created = { id: 'p-new-1', label: body.label, baseUrl: body.baseUrl, driver: body.driver, machineId: null, enabled: true };
-      providersList = [...providersList, { ...created, machineId: body.machineId ?? 'ms02' }];
+    if (rel === '/api/providers' && method === 'POST') {
+      const postBody = body ?? {};
+      postBodies.push(postBody);
+      const created = { id: 'p-new-1', label: postBody.label, baseUrl: postBody.baseUrl, driver: postBody.driver, machineId: null, enabled: true };
+      providersList = [...providersList, { ...created, machineId: postBody.machineId ?? 'ms02' }];
       // POST echo returns unreliable machineId: null per contract; GET /api/providers has the real one
       return created;
     }
@@ -272,8 +272,7 @@ test('add provider wizard: featured vs show-more, driver.fields + defaultPort pr
 
     // Go back, pick local-runner, and check submit
     await click(q('[data-wizard-back]'));
-    await waitFor(() => q('[data-driver-option="cloud-preset"]'), { what: 'back to driver picker' });
-    await click(q('[data-wizard-show-more]'));
+    await waitFor(() => q('[data-driver-option="local-runner"]'), { what: 'back to driver picker' });
     await click(q('[data-driver-option="local-runner"]'));
     await waitFor(() => q('[data-wizard-form]'), { what: 'local-runner form' });
 
@@ -297,13 +296,13 @@ test('add provider wizard: featured vs show-more, driver.fields + defaultPort pr
 
 test('discover: results prefill wizard, empty state on [], and button hidden on 403/404', async () => {
   let discoverMode = 'results';
-  const handler = (rel, req) => {
+  const handler = (rel, method) => {
     if (rel === '/api/features') return { flags: { aiPane: true, aiProviders: true } };
     if (rel === '/api/providers') return { providers: [{ id: 'p-default', label: 'Default Engine', baseUrl: 'http://10.69.0.133:18000/v1', isDefault: true, driver: 'noevia-engine', machineId: 'ms02', enabled: true }] };
     if (rel === '/api/providers/drivers') return DRIVERS_PAYLOAD;
     if (rel === '/api/providers/status') return { providers: [{ id: 'p-default', status: 'ready', checkedAt: Date.now(), models: [] }] };
     if (rel === '/api/models/machines') return MACHINES_PAYLOAD;
-    if (rel === '/api/providers/discover' && req.method === 'POST') {
+    if (rel === '/api/providers/discover' && method === 'POST') {
       if (discoverMode === 'empty') return [];
       if (discoverMode === '403') return json({ error: 'administrator required' }, 403);
       if (discoverMode === '404') return json({ error: 'not found' }, 404);

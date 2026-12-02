@@ -169,7 +169,7 @@ export function AddProviderDialog({
   const handleMachineChange = (nextId: string) => {
     const cleanId = nextId === NONE_MACHINE ? '' : nextId;
     setValues((prev) => {
-      const next = { ...prev, machineId: cleanId };
+      const next: Record<string, string> = { ...prev, machineId: cleanId };
       if (pickedDriver && pickedDriver.defaultPort !== null && (baseUrlAuto || !prev.baseUrl?.trim())) {
         const machine = machineList.find((m) => m.id === cleanId);
         if (machine) {
@@ -230,7 +230,7 @@ export function AddProviderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-add-provider-dialog className="max-h-[85vh] overflow-y-auto">
+      <DialogContent data-add-provider-dialog className="max-h-sheet overflow-y-auto">
         {!pickedDriver ? (
           <>
             <DialogHeader>
