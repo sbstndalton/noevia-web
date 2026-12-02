@@ -439,7 +439,7 @@ export async function startChatStream(opts: {
       } else if (controller.signal.aborted) {
         // Stop: keep what streamed in, marked stopped, never an error (#1784).
         // The stored sender stays the language-neutral token; the sender line words it when drawn (senderLabelText).
-        patchEntryReply(entry, replyId, (m) => (m.content ? { ...m, stopped: true } : { ...m, senderLabel: STOPPED_SENDER }));
+        patchEntryReply(entry, replyId, (m) => (m.content ? { ...m, stopped: true } : { ...m, stopped: true, senderLabel: STOPPED_SENDER }));
       } else {
         // #3505: the 409 `auto_roles_stale` (every Automatic role names a model that is gone) is worded here, in the interface language, with a way to the roles.
         const stale = staleRolesOf(err);

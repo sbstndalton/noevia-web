@@ -3,6 +3,7 @@ import { decideRoute, decideToolApproval, fetchChatHistoryRevision } from '../..
 import { storablePin } from '../../shared/skill-pin-store';
 import type { SkillPin } from '../../shared/api-contract';
 import { editBase, rerunBase } from '../../shared/applied-writes';
+import { canRetry } from '../lib/reply-retry';
 import { t as sharedT } from '../../shared/i18n';
 import '../i18n/chat';
 import { t } from '../i18n';
@@ -191,10 +192,10 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     });
   }, [chatId, upsertChat]);
 
-  /** Retry a failed or interrupted last reply: re-run the same user turn. */
+  /** Retry a failed, cut-off or empty last reply: re-run the same user turn. */
   const retry = useCallback((messageId: string) => {
     const msgs = currentMessages();
-    const index = msgs.findIndex((m) => m.id === messageId && (m.error || m.interrupted || m.stopped));
+    const index = msgs.findIndex((m) => m.id === messageId && canRetry(m));
     if (isChatStreaming(chatId) || index !== msgs.length - 1 || index < 1 || msgs[index - 1].role !== 'user') return;
     const prompt = msgs[index - 1];
     // A task that did not start is retried as a task, never as a chat turn.

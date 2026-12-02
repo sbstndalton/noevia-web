@@ -24,6 +24,7 @@ import { ModeCaption, ModeToggle } from '../components/ModeSwitch';
 import { useTaskAccess } from '../data/task-access';
 import { decideDispatch, modeWithAccess, sessionMode, switchNeedsNewSession, wireMode, type ChatMode } from '../../shared/chat-mode';
 import { senderLabelText } from '../lib/sender-label';
+import { isEmptyAnswer } from '../lib/reply-retry';
 import { modeName } from '../components/ModeSwitch';
 import { showDirectionControls } from '../../shared/visible-controls';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
@@ -248,7 +249,7 @@ function AssistantMessage({ m, prev, last, chat, project, resetModel }: { m: Mes
           </span>
         </div>
       )}
-      {!live && !m.content && !m.error && !cutOff && !(m.toolCalls && m.toolCalls.length > 0) && !m.routePending && !m.paused && !m.ui && (
+      {!live && !cutOff && isEmptyAnswer(m) && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
           <span className="flex-1">{m.reasoning ? t('chat.noAnswerThinking') : t('chat.noAnswer')}</span>
           {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.retry')}</Button>}
