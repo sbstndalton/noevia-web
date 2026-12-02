@@ -21,11 +21,17 @@ export interface AguiRunStarted extends AguiBaseEvent {
   runId: string;
 }
 
+export interface AguiPausedResult {
+  reason: 'supervision' | 'stopped' | 'declined' | 'sensitive' | string;
+  applied: number;
+  declined?: string[];
+}
+
 export interface AguiRunFinished extends AguiBaseEvent {
   type: 'RUN_FINISHED';
   threadId: string;
   runId: string;
-  result?: { stopped?: boolean; paused?: unknown; awaitingReply?: boolean };
+  result?: { stopped?: boolean; paused?: AguiPausedResult; awaitingReply?: boolean };
 }
 
 export interface AguiRunError extends AguiBaseEvent {

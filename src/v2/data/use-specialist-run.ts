@@ -5,6 +5,7 @@ import {
   type AguiCustom,
   type AguiEvent,
   type AguiInterrupt,
+  type AguiPausedResult,
   type AguiRunError,
   type AguiRunFinished,
   type AguiRunStarted,
@@ -23,6 +24,8 @@ import {
   SpecialistRunHttpError,
   startSpecialistRun,
 } from '../../shared/specialist-runs-api';
+import { pausedNoteText } from '../../shared/chat-labels';
+import { useT as useSharedT } from '../../shared/i18n';
 import type { ToolCallView } from '../../shared/types';
 
 export type SpecialistRunStatus =
@@ -31,6 +34,7 @@ export type SpecialistRunStatus =
   | 'running'
   | 'stopping'
   | 'finished'
+  | 'paused'
   | 'stopped'
   | 'error';
 
@@ -61,6 +65,7 @@ export interface SpecialistRunState {
   thinkingMs: number | undefined;
   toolCalls: SpecialistToolCall[];
   savedPages: AguiSpacePageSavedValue[];
+  paused: AguiPausedResult | null;
   pendingInterrupts: SpecialistInterrupt[];
   interruptSupported: boolean;
   errorCode: string | null;
@@ -79,6 +84,7 @@ export const INITIAL_RUN_STATE: SpecialistRunState = {
   thinkingMs: undefined,
   toolCalls: [],
   savedPages: [],
+  paused: null,
   pendingInterrupts: [],
   interruptSupported: true,
   errorCode: null,
@@ -115,6 +121,7 @@ function updateInterrupt(
 
 function terminalStatusFromRun(runStatus?: string): SpecialistRunStatus | undefined {
   if (runStatus === 'finished' || runStatus === 'completed') return 'finished';
+  if (runStatus === 'paused') return 'paused';
   if (runStatus === 'cancelled' || runStatus === 'stopped') return 'stopped';
   if (runStatus === 'failed' || runStatus === 'error') return 'error';
   return undefined;
@@ -256,9 +263,19 @@ export function applyAguiEvent(state: SpecialistRunState, event: AguiEvent): Spe
     case 'RUN_FINISHED': {
       const e = event as AguiRunFinished;
       const stopped = Boolean(e.result?.stopped);
+      const rawPaused = e.result?.paused;
+      const paused: AguiPausedResult | null =
+        rawPaused && typeof rawPaused === 'object' && typeof rawPaused.reason === 'string'
+          ? {
+              reason: rawPaused.reason,
+              applied: typeof rawPaused.applied === 'number' && Number.isFinite(rawPaused.applied) ? rawPaused.applied : 0,
+              ...(Array.isArray(rawPaused.declined) ? { declined: rawPaused.declined.filter((d): d is string => typeof d === 'string') } : {}),
+            }
+          : null;
       return {
         ...state,
-        status: stopped ? 'stopped' : 'finished',
+        status: stopped ? 'stopped' : paused ? 'paused' : 'finished',
+        paused,
         thinkingActive: false,
         reconnecting: false,
       };
@@ -392,6 +409,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export function useSpecialistRun(specialistId: string) {
+  const sharedT = useSharedT();
   const [state, dispatch] = useReducer(reducer, INITIAL_RUN_STATE);
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef<string | null>(null);
@@ -577,10 +595,14 @@ export function useSpecialistRun(specialistId: string) {
   }, [specialistId]);
 
   const isActive = state.status === 'starting' || state.status === 'running' || state.status === 'stopping';
+  const pausedNote = state.status === 'paused' && state.paused
+    ? pausedNoteText(sharedT, state.paused as Parameters<typeof pausedNoteText>[1])
+    : null;
 
   return {
     ...state,
     isActive,
+    pausedNote,
     start,
     stop,
     respondInterrupt,
