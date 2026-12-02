@@ -518,6 +518,7 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "engine.helper.generic": "Hjelper",
   "engine.mach.primaryHost": "Hovedvert",
   "engine.mach.primaryTip": "Primær — denne appen kjører her",
+  "engine.mach.engineTip": "Vert for inferensmotor",
   "engine.tel.hostUp": "{host} · Motor oppe",
   "engine.tel.hostDown": "{host} · Motor nede",
   "engine.tel.gpuNotMeasured": "GPU: ikke målt ennå",

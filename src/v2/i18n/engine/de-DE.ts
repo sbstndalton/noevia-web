@@ -518,6 +518,7 @@ export const DE_DE_ENGINE: Record<EngineKey, string> = {
   "engine.helper.generic": "Helfer",
   "engine.mach.primaryHost": "Primärhost",
   "engine.mach.primaryTip": "Primär — diese App läuft hier",
+  "engine.mach.engineTip": "Inferenz-Engine-Host",
   "engine.tel.hostUp": "{host} · Engine aktiv",
   "engine.tel.hostDown": "{host} · Engine aus",
   "engine.tel.gpuNotMeasured": "GPU: noch nicht gemessen",

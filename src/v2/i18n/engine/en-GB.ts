@@ -517,6 +517,7 @@ export const EN_GB_ENGINE = {
   "engine.helper.generic": "Helper",
   "engine.mach.primaryHost": "Primary host",
   "engine.mach.primaryTip": "Primary — this app runs here",
+  "engine.mach.engineTip": "Inference engine host",
   "engine.tel.hostUp": "{host} · Engine up",
   "engine.tel.hostDown": "{host} · Engine down",
   "engine.tel.gpuNotMeasured": "GPU: not measured yet",

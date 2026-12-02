@@ -518,6 +518,7 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "engine.helper.generic": "Hulp",
   "engine.mach.primaryHost": "Hoofdhost",
   "engine.mach.primaryTip": "Primair — deze app draait hier",
+  "engine.mach.engineTip": "Host van inferentie-engine",
   "engine.tel.hostUp": "{host} · Engine actief",
   "engine.tel.hostDown": "{host} · Engine uit",
   "engine.tel.gpuNotMeasured": "GPU: nog niet gemeten",
