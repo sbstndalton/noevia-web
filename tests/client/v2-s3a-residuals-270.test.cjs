@@ -291,7 +291,7 @@ test('R5: AiSurface updates relative checked time on a 30s interval and clears i
       return undefined;
     };
 
-    await withDom(server, { role: 'admin', hash: '#/ai', handler }, async ({ React, ssr, mount, unmount, waitFor, q }) => {
+    await withDom(server, { role: 'admin', hash: '#/ai', handler }, async ({ React, ssr, mount, waitFor, q, act }) => {
       (await ssr('/src/shared/request-cache.ts')).clearRequestCache();
       const { TooltipProvider } = await ssr('/src/v2/components/ui/tooltip.tsx');
       const { AiSurface } = await ssr('/src/v2/surfaces/Ai.tsx');
@@ -304,10 +304,10 @@ test('R5: AiSurface updates relative checked time on a 30s interval and clears i
       assert.ok(tick, 'expected 30_000ms interval to be registered');
 
       fakeNow += 70_000;
-      tick.fn(...tick.args);
+      await act(async () => { tick.fn(...tick.args); });
       await waitFor(() => /Checked 2 minutes ago/.test(q('[data-providers-checked]').textContent), { what: 'ticked to 2 minutes ago' });
 
-      unmount();
+      await mount(null);
       assert.ok(cleared.includes(tick), 'expected 30_000ms interval to be cleared on unmount');
     });
   } finally {
