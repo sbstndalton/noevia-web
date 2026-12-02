@@ -342,14 +342,14 @@ test('B2: streamSseFrames stops on abort after reader.read() and unmount/new sen
   assert.equal(frames.length, 1);
   assert.equal(frames[0].id, 'u:0');
 
-  // DOM test: starting a new send aborts the first run's stream so late frames never render
+  // DOM test: unmount mid-stream aborts without further updates
   const w = makeWorld();
   let pushLateToRun1;
   const handler = (rel, method, bodyReq) => {
     if (rel === '/api/features') return { flags: { specialistRuns: true } };
     if (rel === '/api/specialists/cw1/runs' && method === 'POST') {
-      const parsed = JSON.parse(bodyReq || '{}');
-      return json({ run: { id: parsed.message === 'First' ? 'run-old' : 'run-new' } }, 201);
+      const msg = typeof bodyReq === 'string' ? JSON.parse(bodyReq || '{}').message : bodyReq?.message;
+      return json({ run: { id: msg === 'First' ? 'run-old' : 'run-new' } }, 201);
     }
     if (rel === '/api/specialists/cw1/runs/run-old/events' && method === 'GET') {
       const stream = new ReadableStream({
@@ -379,11 +379,29 @@ test('B2: streamSseFrames stops on abort after reader.read() and unmount/new sen
     await mountAssistant(d);
     await sendMsg(d, 'First');
     await d.waitFor(() => d.text().includes('Old partial '), { what: 'first run partial' });
-    await sendMsg(d, 'Second');
-    await d.waitFor(() => d.text().includes('Fresh reply.'), { what: 'second run finished' });
+    // Unmount mid-stream
+    await d.mount(d.React.createElement('div', null, 'unmounted'));
     pushLateToRun1?.();
     await d.settle(50);
     assert.doesNotMatch(d.text(), /STALE_LEAK/);
+  });
+
+  // Hook test: starting a new send aborts the previous run mid-stream
+  const { useSpecialistRun } = await server.ssrLoadModule('/src/v2/data/use-specialist-run.ts');
+  let hookApi;
+  await withDom(server, { hash: '#/assistants/cw1', handler }, async (d) => {
+    function Harness() {
+      hookApi = useSpecialistRun('cw1');
+      return d.React.createElement('div', { 'data-testid': 'hook-text' }, hookApi.text);
+    }
+    await d.mount(d.React.createElement(Harness));
+    void hookApi.start('First');
+    await d.waitFor(() => d.text().includes('Old partial '), { what: 'hook first run partial' });
+    void hookApi.start('Second');
+    await d.waitFor(() => d.text().includes('Fresh reply.'), { what: 'hook second run finished' });
+    pushLateToRun1?.();
+    await d.settle(50);
+    assert.equal(d.q('[data-testid="hook-text"]').textContent, 'Fresh reply.');
   });
 });
 
