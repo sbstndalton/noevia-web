@@ -518,6 +518,7 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "engine.helper.generic": "Hjälp",
   "engine.mach.primaryHost": "Huvudvärd",
   "engine.mach.primaryTip": "Primär — den här appen körs här",
+  "engine.mach.engineTip": "Värd för inferensmotorn",
   "engine.tel.hostUp": "{host} · Motor igång",
   "engine.tel.hostDown": "{host} · Motor nere",
   "engine.tel.gpuNotMeasured": "GPU: inte mätt ännu",

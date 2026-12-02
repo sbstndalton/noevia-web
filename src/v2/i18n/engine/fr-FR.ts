@@ -518,6 +518,7 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "engine.helper.generic": "Auxiliaire",
   "engine.mach.primaryHost": "Hôte principal",
   "engine.mach.primaryTip": "Principal — cette application tourne ici",
+  "engine.mach.engineTip": "Hôte du moteur d'inférence",
   "engine.tel.hostUp": "{host} · Moteur actif",
   "engine.tel.hostDown": "{host} · Moteur arrêté",
   "engine.tel.gpuNotMeasured": "GPU : pas encore mesuré",

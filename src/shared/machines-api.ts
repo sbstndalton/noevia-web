@@ -11,6 +11,12 @@ export type MachineHealthState = 'up' | 'down' | 'unreachable' | 'idle';
 export interface Machine {
   id: string;
   builtIn?: boolean;
+  /** S1-BE: 'server' for the web app host, 'engine' for inference hosts. */
+  kind?: 'server' | 'engine';
+  /** S1-BE: true on the active inference engine host (standalone 'engine' or merged added record). */
+  engineHost?: boolean;
+  /** S1-BE: model-loader self-reported hostname when available. */
+  hostname?: string | null;
   /** Real machine name when reported by the server; may be null on older servers for the built-in entry. */
   name: string | null;
   address: string | null;
