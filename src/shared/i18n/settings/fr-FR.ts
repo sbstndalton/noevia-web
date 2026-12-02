@@ -918,6 +918,8 @@ export const FR_FR_SETTINGS: SettingsCatalogue = {
   'features.item.perChatModel.description': "Permet de choisir un modèle, ou Auto, pour une seule discussion, y compris une discussion libre. Le choix est enregistré avec la discussion. Lorsque cette option est désactivée, une discussion libre suit votre routage par défaut.",
   'features.item.specialistRuns.label': "Exécutions en direct des assistants",
   'features.item.specialistRuns.description': "Diffuse la réponse d’un assistant directement sur la page Assistants avec les étapes en direct, les appels d’outils et les pages d’Espace enregistrées, au lieu d’ouvrir une discussion séparée. Désactivé jusqu’à activation.",
+  'features.item.agents.label': 'Agents',
+  'features.item.agents.description': "Affiche l’espace Agents lorsque le serveur exécute des agents pour ce compte. Désactivé jusqu’à ce que le serveur l’active.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Machines d’inférence",
   "settings.keywords.machines": "machines machine pi raspberry rock lan tailscale distant hôte embedding reranker décision",

@@ -918,6 +918,8 @@ export const NB_NO_SETTINGS: SettingsCatalogue = {
   'features.item.perChatModel.description': "Lar folk velge en modell, eller Auto, for én enkelt chat, også for frie chatter. Valget lagres sammen med chatten. Når funksjonen er av, bruker en fri chat standardrutingen din.",
   'features.item.specialistRuns.label': "Direktekjøringer for assistenter",
   'features.item.specialistRuns.description': "Strømmer svaret fra en assistent direkte på Assistenter-siden med fortløpende steg, verktøykall og lagrede Space-sider, i stedet for å åpne en egen chat. Av til den slås på.",
+  'features.item.agents.label': 'Agenter',
+  'features.item.agents.description': "Viser Agenter-området når serveren kjører agenter for denne kontoen. Av til serveren slår det på.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inferensmaskiner",
   "settings.keywords.machines": "maskiner maskin pi raspberry rock lan tailscale ekstern vert embedding reranker beslutning",

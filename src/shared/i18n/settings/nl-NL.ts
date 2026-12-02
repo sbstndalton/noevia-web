@@ -918,6 +918,8 @@ export const NL_NL_SETTINGS: SettingsCatalogue = {
   'features.item.perChatModel.description': "Laat je een model, of Auto, kiezen voor één chat, ook voor losse chats. De keuze wordt bij de chat bewaard. Als dit uit staat, volgt een losse chat je standaardroutering.",
   'features.item.specialistRuns.label': "Live-uitvoeringen voor assistenten",
   'features.item.specialistRuns.description': "Streamt het antwoord van een assistent rechtstreeks op de Assistenten-pagina met live stappen, toolaanroepen en opgeslagen Space-pagina’s, in plaats van een aparte chat te openen. Uit totdat dit wordt aangezet.",
+  'features.item.agents.label': 'Agents',
+  'features.item.agents.description': "Toont het onderdeel Agents wanneer de server agents voor dit account uitvoert. Uit tot de server het aanzet.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Inferentiemachines",
   "settings.keywords.machines": "machines machine pi raspberry rock lan tailscale extern host embedding reranker beslissing",

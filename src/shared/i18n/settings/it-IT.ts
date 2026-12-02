@@ -918,6 +918,8 @@ export const IT_IT_SETTINGS: SettingsCatalogue = {
   'features.item.perChatModel.description': "Permette di scegliere un modello, o Auto, per una sola chat, comprese le chat libere. La scelta viene salvata con la chat. Se è disattivata, una chat libera usa il tuo instradamento predefinito.",
   'features.item.specialistRuns.label': "Esecuzioni live degli assistenti",
   'features.item.specialistRuns.description': "Trasmette la risposta di un assistente direttamente nella pagina Assistenti con passaggi live, chiamate agli strumenti e pagine Space salvate, invece di aprire una chat separata. Disattivata finché non viene attivata.",
+  'features.item.agents.label': 'Agenti',
+  'features.item.agents.description': "Mostra l’area Agenti quando il server esegue agenti per questo account. Disattivato finché il server non lo attiva.",
   // #1638: Settings → Inference machines
   "settings.section.machines": "Macchine di inferenza",
   "settings.keywords.machines": "macchine macchina pi raspberry rock lan tailscale remoto host embedding reranker decisione",
