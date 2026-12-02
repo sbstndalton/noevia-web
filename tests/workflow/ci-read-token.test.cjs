@@ -5,7 +5,10 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 
-const dir = path.join(__dirname, '../../.github/workflows');
+// The checkout itself, or (in the laid-out workspace, where this runs from ws/apps/web) the `self` checkout beside it.
+const web = path.resolve(__dirname, '../..');
+const self = fs.existsSync(path.join(web, '.github/workflows/ci.yml')) ? web : path.resolve(web, '../../../self');
+const dir = path.join(self, '.github/workflows');
 
 /** Every `uses: actions/checkout` step of a workflow: its first line number and its own lines. */
 function checkouts(text) {
