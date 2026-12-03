@@ -18,6 +18,9 @@
 //   Settings > Automatic roles: QA_ROLE_GONE=code,vision starts those roles on a model that is gone; QA_ROLE_MACHINE=smart starts them on a model another machine serves (a save naming it is refused 400); QA_FAILED_LOAD=1 adds an installed model whose last load failed (offered, saveable); QA_ROLE_SYSTEM=creative starts those roles on the system model (flagged `system`: installed, but not a chat model, so the row says so and a save clears it or blocks); POST /api/qa-roles {moveToMachine:{model,roles:['smart']}} moves a model to another machine while the page is open.
 //   Chat and gone roles (#3505): QA_ROLE_FALLBACK=1 makes every reply say Smart's gone model was replaced (meta `fallbacks` and `routingDecision.fallbacks`; =bare sends only the meta list); QA_ROLES_STALE=1 makes every chat send answer the 409 `auto_roles_stale` with `missing` (=old: the English sentence only, no code).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
+//   QA_HARNESSES=1 (UI PR4, plan 2026-12-03-9slot-autorouter §3) turns codeHarness on and serves GET /api/code/harnesses (neutral labels, one unavailable with `cannot_pin`,
+//   one signed out with a CLI login) and GET/PUT /api/code/policy (the §3.3 profile; Always for a write answers 400). A chat message containing 'cloud-answer' streams
+//   `answered_by` (kind cloud) and one containing 'busy-lane' streams an `overflow` event, so the chip and the notice can be seen.
 //   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409).
 'use strict';
 const http = require('node:http');
@@ -108,6 +111,15 @@ function slotRows() {
     return { slot, source: stored ? 'stored' : r.providerId ? 'seeded' : 'unset', enabled: stored ? stored.enabled : !!r.providerId, providerId: r.providerId, driver: prov ? prov.driver || null : null, modelId: r.modelId, modelKnown: r.modelId && catalogue ? catalogue.includes(r.modelId) : null, policy: r.policy, problems };
   });
 }
+const HARNESSES_ON = process.env.QA_HARNESSES === '1';
+const QA_HARNESSES = [
+  { id: 'qa-harness-a', label: 'QA harness A', available: true, reason: null, authModes: ['local', 'api_key'], signedIn: false, localEndpoint: true, version: '1.4.0' },
+  { id: 'qa-harness-b', label: 'QA harness B', available: true, reason: null, authModes: ['api_key', 'cli_login'], signedIn: false, localEndpoint: false, version: '0.9.2' },
+  { id: 'qa-harness-c', label: 'QA harness C', available: true, reason: null, authModes: ['cli_login'], signedIn: true, localEndpoint: true, version: '2.1.0' },
+  { id: 'qa-harness-d', label: 'QA harness D', available: false, reason: 'cannot_pin', authModes: ['cli_login'], signedIn: false, localEndpoint: true, version: '0.3.1' },
+];
+const POLICY_CATS = ['read_workspace', 'edit_workspace', 'shell', 'network', 'read_outside_workspace', 'mcp_tools', 'os_actions'];
+const POLICY_WRITES = new Set(['edit_workspace', 'shell', 'os_actions']);
 const slotsBody = () => ({ generation: state.slots.generation, routingActive: SLOTS === 'routing', slots: slotRows() });
 const slotState = (r) => (!r.providerId ? 'unset' : r.driver === 'openai' ? 'cloud' : r.problems.includes('device_unavailable') ? 'unavailable' : r.policy.residency === 'resident' ? 'resident' : 'idle_unloaded');
 
@@ -335,6 +347,8 @@ function streamReply(res, text, opts = {}) {
   const fallbacks = fb ? [{ role: 'smart', was: 'Synthetic-Gone-Smart', now: 'Synthetic-27B', why: 'model_gone' }] : null;
   const decision = fallbacks && fb !== 'bare' ? { offered: [{ id: 'fast', label: 'Fast' }, { id: 'smart', label: 'Smart' }], scores: { fast: 0.2, smart: 0.8 }, selectedRole: 'smart', effectiveRole: 'smart', backend: 'decision-service', model: null, calibrated: false, latencyMs: 40, status: 'accepted', fallbackReason: null, fallbacks } : null;
   send({ type: 'meta', model: opts.model || 'Synthetic-27B', ...(opts.review ? { routing: { route: 'local', reason: 'force-local' } } : {}), ...(decision ? { routingDecision: decision } : {}), ...(fallbacks ? { fallbacks } : {}) });
+  if (opts.answeredBy) send({ type: 'answered_by', answeredBy: opts.answeredBy });
+  if (opts.overflow) send({ type: 'overflow', ...opts.overflow });
   if (opts.review) {
     // Review B2: what the model was given, the routing flags the server saved, and the wait for the first word.
     send({ type: 'tools_scope', text: 'Diary, Web search', boxes: [{ id: 'diary', label: 'Diary', inApp: true }, { id: 'web-search', label: 'Web search', inApp: true }] });
@@ -444,7 +458,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: qaSessions(now) });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON || HARNESSES_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
@@ -614,6 +628,8 @@ http.createServer(async (req, res) => {
     const msg = String(b.message || '');
     const uiKind = /^\/ui (\w+)/.exec(msg);
     if (uiKind && UI_FIXTURES[uiKind[1]]) return streamReply(res, `Here is the ${uiKind[1]} preview.`, { ui: { uiId: `ui-${state.chatCalls}-${uiKind[1]}`, spec: UI_FIXTURES[uiKind[1]] } });
+    if (HARNESSES_ON && msg.includes('cloud-answer')) return streamReply(res, 'A synthetic reply that a cloud account answered.', { answeredBy: { kind: 'cloud', label: 'QA cloud account' } });
+    if (HARNESSES_ON && msg.includes('busy-lane')) return streamReply(res, 'A synthetic reply from the quick lane while the usual one was busy.', { overflow: { busyWith: 'image_gen', label: 'QA quick lane' } });
     if (msg.includes('review-events')) return streamReply(res, 'A reply with its routing and scope lines.', { review: true });
     if (msg.includes('markdown')) return streamReply(res, MD_REPLY, { md: true, slow: true });
     if (msg.includes('cut')) return streamReply(res, 'This synthetic reply is cut off before', { cut: true });
@@ -989,6 +1005,18 @@ http.createServer(async (req, res) => {
   }
   if (p === '/api/integrations/storage/nextcloud/cancel' && req.method === 'POST') return json({ cancelled: true });
   if (p === '/api/integrations/storage') return json(state.storage);
+  // UI PR4 harness registry and Always / Ask / Never profile (QA_HARNESSES=1; plan 2026-12-03-9slot-autorouter §3.1 and §3.3).
+  if (HARNESSES_ON && p === '/api/code/harnesses' && req.method === 'GET') return json({ harnesses: QA_HARNESSES });
+  if (HARNESSES_ON && p === '/api/code/policy') {
+    state.policy = state.policy || Object.fromEntries(POLICY_CATS.map((c) => [c, 'ask']));
+    if (req.method === 'PUT') {
+      const next = b && b.policy;
+      const bad = !next || typeof next !== 'object' || POLICY_CATS.some((c) => !['always', 'ask', 'never'].includes(next[c])) || POLICY_CATS.some((c) => POLICY_WRITES.has(c) && next[c] === 'always');
+      if (bad) return json({ error: 'invalid policy', code: 'policy_invalid' }, 400);
+      state.policy = Object.fromEntries(POLICY_CATS.map((c) => [c, next[c]]));
+    }
+    return json({ policy: state.policy });
+  }
   // "Who answers what" slots (QA_SLOTS=1|routing; plan 2026-12-03-9slot-autorouter §1). Synthetic models model-a… only. POST /api/qa-slots-bump makes an edit "elsewhere" (generation + 1) so the 409 can be seen.
   if (SLOTS && p === '/api/qa-slots-bump' && req.method === 'POST') { state.slots.generation += 1; return json({ generation: state.slots.generation }); }
   if (SLOTS && p === '/api/providers/drivers') return json({ drivers: [{ id: 'noevia-engine', label: 'Noevia engine', icon: 'cpu', featured: true, defaultBaseUrl: null, defaultPort: null, fields: [], keyRequired: false }, { id: 'openai', label: 'OpenAI-compatible cloud', icon: 'cloud', featured: true, defaultBaseUrl: null, defaultPort: null, fields: [], keyRequired: true }] });
