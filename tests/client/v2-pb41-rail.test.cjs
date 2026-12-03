@@ -108,7 +108,7 @@ test('R4-2: Unarchive in the archived list returns to the main list with the cha
     await menu(d, 'Old trip', 'Unarchive');
     await d.waitFor(() => w.freeChats.find((c) => c.id === 'c3').archived === false, { what: 'the unarchive to be saved' });
     await d.settle(120);
-    assert.equal(d.byText('button', 'Back to chats'), undefined, 'back in the main list without pressing Back to chats');
+    assert.equal(!!d.byText('button', 'Back to chats'), false, 'back in the main list without pressing Back to chats');
     assert.ok(d.q('button[aria-label="Harbour notes actions"]'), 'the other chats are listed too');
     const row = d.q('[data-chat-row="c3"]');
     assert.ok(row && row.hasAttribute('data-restored'), 'the restored chat is in the main list, marked');

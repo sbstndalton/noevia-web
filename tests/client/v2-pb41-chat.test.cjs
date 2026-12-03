@@ -145,7 +145,7 @@ test('Round 1 bug 5: Stop before any text says "Stopped before answering." and t
     const reply = d.qa('[data-role="assistant"]').pop();
     assert.match(reply.textContent, /Stopped before answering\./);
     assert.doesNotMatch(reply.textContent, /You stopped this reply/);
-    assert.equal(d.q('section[aria-label="Suggested project and tags"]'), null, 'no filing card for an empty reply');
+    assert.equal(!!d.q('section[aria-label="Suggested project and tags"]'), false, 'no filing card for an empty reply');
   });
 });
 

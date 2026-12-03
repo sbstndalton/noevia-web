@@ -360,18 +360,18 @@ test('provider_missing with providerId and modelId null (noevia-rs#902): one cle
     assert.equal(notices.length, 1, 'one notice');
     assert.equal(row.querySelectorAll('[data-slot-problem="provider_missing"]').length, 1, 'the sentence once');
     assert.match(notices[0].textContent, /The provider for this slot was removed or isn't available to you\. Choose another\./);
-    assert.equal(row.querySelector('[data-slot-problems]'), null, 'not repeated in the other-problems box');
+    assert.equal(!!row.querySelector('[data-slot-problems]'), false, 'not repeated in the other-problems box');
     const choose = row.querySelector('[data-slot-choose-provider="creative"]');
     assert.ok(choose, 'the choose action');
     assert.equal(choose.textContent, 'Choose a provider');
     await d.click(choose);
-    assert.equal(d.w.document.activeElement, d.q('[data-slot-provider="creative"]'), 'it moves to the provider picker');
+    assert.ok(d.w.document.activeElement === d.q('[data-slot-provider="creative"]'), 'it moves to the provider picker');
     // provider_disabled is unchanged: ids kept, its line in the problems box, no provider-missing notice.
     const off = d.q('[data-slot-row="fast_worker"]');
     assert.equal(d.q('[data-slot-provider="fast_worker"]').value, 'default');
     assert.equal(d.q('[data-slot-model="fast_worker"]').value, 'model-b');
     assert.ok(off.querySelector('[data-slot-problems] [data-slot-problem="provider_disabled"]'));
-    assert.equal(off.querySelector('[data-slot-provider-missing]'), null);
+    assert.equal(!!off.querySelector('[data-slot-provider-missing]'), false);
   });
 });
 
