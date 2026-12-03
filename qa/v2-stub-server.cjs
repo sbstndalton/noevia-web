@@ -467,7 +467,7 @@ const state = {
   },
   specialists: {
     revision: 1,
-    list: [{ id: 'asst-writer', name: 'Writer', glyph: '✎', tint: 'primary', brief: 'You help me draft and tidy notes. Keep a calm, plain tone.', projectId: 'proj-asst-writer', chatId: 'qa-asst-chat', spaces: ['sp-notes'], defaultSpace: 'sp-notes', toolboxes: ['web-search'], createdAt: now - 3 * 86400000, updatedAt: now - 3 * 86400000 }],
+    list: [{ id: 'asst-writer', name: 'Writer', glyph: '✎', tint: 'primary', brief: 'You help me draft and tidy notes. Keep a calm, plain tone.', projectId: 'specialist-asst-writer', chatId: 'specialist-chat-asst-writer', spaces: ['sp-notes'], defaultSpace: 'sp-notes', toolboxes: ['web-search'], createdAt: now - 3 * 86400000, updatedAt: now - 3 * 86400000 }],
   },
   diaryConnectors: [{ id: 'dc-phone', name: 'Diary on my phone', createdAt: now - 12 * 86400000 }], diaryConnectorSeq: 1,
   diaryExtras: null,
@@ -481,9 +481,9 @@ const state = {
     ...Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`Archive/note-${String(i + 1).padStart(3, '0')}.md`, { content: `# Archive note ${i + 1}\n\nSynthetic.\n`, version: 'v1' }])),
     'Entries/2026-11-20.md': { content: '# 2026-11-20\n\nSynthetic entry about a walk by the river.\n', version: 'v1' }, 'Entries/2026-10-31.md': { content: '# 2026-10-31\n\nSynthetic entry from the end of October.\n', version: 'v1' } }, counter: 1, failNext: null },
 };
-// The assistant's backing project (the server makes one per assistant); added last so the projects the other QA scripts count come first.
-state.projects.push({ id: 'proj-asst-writer', name: 'Writer (assistant)', goal: '', instructions: 'You help me draft and tidy notes.', memories: [], files: [], routing: 'auto', chats: [{ id: 'qa-asst-chat', title: 'Notes tidy-up', preview: 'notes', updatedAt: now - 7200000 }] });
-state.history['qa-asst-chat'] = [{ role: 'user', content: 'QA: please tidy my notes.' }, { role: 'assistant', content: 'Synthetic answer: done, the notes are tidier now.', model: 'Synthetic-27B' }];
+// The assistant's ongoing conversation. Like noevia-rs (sbstndalton/noevia#2446), its backing project `specialist-<id>` is hidden: it is in no project list
+// and every /api/projects/specialist-* route answers 404 (see the check before the project routes), so the stub keeps no project for it.
+state.history['specialist-chat-asst-writer'] = [{ role: 'user', content: 'QA: please tidy my notes.' }, { role: 'assistant', content: 'Synthetic answer: done, the notes are tidier now.', model: 'Synthetic-27B' }];
 
 // QA_HARNESSES=1 (#291): a saved chat whose replies keep who answered and the busy notice, as Backend PR2 saves them.
 if (HARNESSES_ON) {
@@ -681,6 +681,8 @@ http.createServer(async (req, res) => {
   if (p === '/api/auth/devices' && req.method === 'GET') return process.env.QA_NATIVE === '1' ? json({ devices: state.nativeDevices }) : json({ error: 'Not found.' }, 404);
   { const m = /^\/api\/auth\/devices\/([^/]+)$/.exec(p); if (m && req.method === 'DELETE') { if (process.env.QA_FAIL_DEVICES === '1') return json({ error: 'boom' }, 500); state.nativeDevices = state.nativeDevices.filter((x) => x.id !== m[1]); return json({ ok: true }); } }
   if (p === '/api/profile/features') { USER.diaryEnabled = !!b.diaryEnabled; return json({ diaryEnabled: USER.diaryEnabled }); }
+  // noevia-rs lib.rs `hidden_project_path` (sbstndalton/noevia#2446, noevia-rs#896): no /api/projects/<id> route may name an assistant's backing project.
+  if (/^\/api\/projects\/specialist-/.test((() => { try { return decodeURIComponent(p); } catch { return p; } })())) return json({ error: 'no such project' }, 404);
   if (p === '/api/workspace') return json({ projects: state.projects, freeChats: state.freeChats });
   if (p === '/api/projects' && req.method === 'POST') { const pr = { id: `proj-${Date.now()}`, name: b.name, goal: b.goal || '', instructions: '', memories: [], files: [], routing: 'auto', chats: [] }; state.projects.push(pr); return json(pr); }
   const delProject = /^\/api\/projects\/([^/]+)$/.exec(p);
@@ -1348,9 +1350,9 @@ http.createServer(async (req, res) => {
       const name = String(b.name || '').trim();
       if (!name) return json({ error: 'bad name', code: 'bad_name' }, 400);
       CW.revision += 1; SP.counter += 1;
-      const id = `asst-${SP.counter}`, projectId = `proj-${id}`;
-      state.projects.push({ id: projectId, name: `${name} (assistant)`, goal: '', instructions: String(b.brief || ''), memories: [], files: [], routing: 'auto', chats: [] });
-      const specialist = { id, name, glyph: String(b.glyph || ''), tint: String(b.tint || ''), brief: String(b.brief || ''), projectId, chatId: null, spaces: b.spaces || [], defaultSpace: b.defaultSpace || null, toolboxes: [], createdAt: Date.now(), updatedAt: Date.now() };
+      // Like noevia-rs: the server makes the hidden backing project and the conversation with the record, and names them after its id.
+      const id = `asst-${SP.counter}`, projectId = `specialist-${id}`, chatId = `specialist-chat-${id}`;
+      const specialist = { id, name, glyph: String(b.glyph || ''), tint: String(b.tint || ''), brief: String(b.brief || ''), projectId, chatId, spaces: b.spaces || [], defaultSpace: b.defaultSpace || null, toolboxes: [], createdAt: Date.now(), updatedAt: Date.now() };
       CW.list.push(specialist); return json({ revision: CW.revision, specialist }, 201);
     }
     const cm = /^\/api\/specialists\/([^/]+)$/.exec(p);
