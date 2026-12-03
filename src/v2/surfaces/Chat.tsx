@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Lightbulb, Pencil, PenLine, Play, RotateCcw, Server, UtensilsCrossed, Wifi, Wrench, type LucideIcon,
+  ArrowDown, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Lightbulb, Pencil, PenLine, Play, RotateCcw, Server, Square, UtensilsCrossed, Wifi, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Composer } from '../components/Composer';
@@ -278,12 +278,20 @@ function AssistantMessage({ m, prev, last, chat, project, resetModel }: { m: Mes
           {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.retry')}</Button>}
         </div>
       )}
-      {cutOff && (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-          <span className="flex-1">{m.stopped ? t('chat.stoppedByYou') : t('chat.interrupted.note')}</span>
+      {cutOff ? (
+        <div data-stopped={m.stopped ? 'true' : undefined} className="flex flex-wrap items-center gap-2 rounded-md bg-field px-3 py-2 text-sm text-fg-muted">
+          <span className="flex flex-1 items-center gap-1.5">
+            {m.stopped && <Square aria-hidden className="size-3 shrink-0 fill-current text-fg-subtle" />}
+            {m.stopped ? t('chat.stoppedByYou') : t('chat.interrupted.note')}
+          </span>
           <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.interrupted.retry')}</Button>
           {m.content && <Button size="sm" variant="secondary" onClick={chat.continueReply}><Play /> {t('chat.interrupted.continue')}</Button>}
         </div>
+      ) : !live && m.stopped && (
+        <p data-stopped="true" className="flex items-center gap-1.5 text-xs text-fg-muted">
+          <Square aria-hidden className="size-3 shrink-0 fill-current text-fg-subtle" />
+          <span>{t('chat.stoppedByYou')}</span>
+        </p>
       )}
       {!live && !m.error && <RouteFallbackNote reply={m} />}
       {m.routingDecision && !live && !m.error && <RouteWhy decision={m.routingDecision} noteShownBelow />}

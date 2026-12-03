@@ -111,7 +111,7 @@ export function Composer({ placeholder, onSend, topBar, chips, inline, showModel
           aria-label={t('chat.composer.message')}
           title={sendHint(t, sendKey, typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent))}
           rows={1}
-          className="max-h-96 px-0.5"
+          className="max-h-96 max-md:max-h-composer-mobile max-md:overflow-y-auto px-0.5"
         />
         <div className="flex items-center gap-0.5 @lg:gap-1.5">
           <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-0 @lg:gap-1.5">
