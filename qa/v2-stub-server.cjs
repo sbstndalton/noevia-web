@@ -18,6 +18,7 @@
 //   Settings > Automatic roles: QA_ROLE_GONE=code,vision starts those roles on a model that is gone; QA_ROLE_MACHINE=smart starts them on a model another machine serves (a save naming it is refused 400); QA_FAILED_LOAD=1 adds an installed model whose last load failed (offered, saveable); QA_ROLE_SYSTEM=creative starts those roles on the system model (flagged `system`: installed, but not a chat model, so the row says so and a save clears it or blocks); POST /api/qa-roles {moveToMachine:{model,roles:['smart']}} moves a model to another machine while the page is open.
 //   Chat and gone roles (#3505): QA_ROLE_FALLBACK=1 makes every reply say Smart's gone model was replaced (meta `fallbacks` and `routingDecision.fallbacks`; =bare sends only the meta list); QA_ROLES_STALE=1 makes every chat send answer the 409 `auto_roles_stale` with `missing` (=old: the English sentence only, no code).
 //   QA_ENGINE=http://127.0.0.1:18000/v1 QA_ENGINE_MODEL=<model> routes chat to a live llama.cpp engine (via ssh -L); QA_DIST=<dir> serves another build. Sign in as qa-v2 / qa-v2-password.
+//   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409).
 'use strict';
 const http = require('node:http');
 const fs = require('node:fs');
@@ -76,6 +77,40 @@ const PLACEMENT = process.env.QA_ENGINE_PLACEMENT || 'measured';
 const PLACEMENT_NAMED = ENGINE_VIEW && ['measured', 'estimated', 'wide'].includes(process.env.QA_ENGINE_PLACEMENT || '');
 const STUB_STARTED = Date.now();
 const now = Date.now();
+// QA_SLOTS=1|routing: the "Who answers what" slots routes (plan 2026-12-03-9slot-autorouter §1) with aiPane + aiProviders on; routing also turns aiSlots on
+// (routingActive true, no "Not used for chat yet" banner). Seeds follow §1.6; lanes gpu0/gpu1/npu/cpu are advertised, so sota_local's `both` shows device_unavailable.
+const SLOTS = ['1', 'routing'].includes(process.env.QA_SLOTS || '') ? process.env.QA_SLOTS : '';
+const SLOT_MODELS = [{ id: 'model-a', kind: 'chat' }, { id: 'model-b', kind: 'chat' }, { id: 'model-c', kind: 'chat' }, { id: 'model-embed', kind: 'embedding' }];
+const SLOT_DEVICES = [{ lane: 'gpu0', label: 'GPU0 · PCIe 5 x8', vramUsedMiB: 13810, vramCapMiB: 15500, lease: null }, { lane: 'gpu1', label: 'GPU1 · PCIe 4 x4', vramUsedMiB: 6200, vramCapMiB: 15500, lease: null }, { lane: 'npu', label: 'NPU', vramUsedMiB: null, vramCapMiB: null, lease: null }, { lane: 'cpu', label: 'CPU', vramUsedMiB: null, vramCapMiB: null, lease: null }];
+const SLOT_RULE = { system_one: { residency: ['resident'], pin: ['npu', 'cpu', 'gpu1'] }, retrieval: { residency: ['resident'], pin: ['cpu', 'npu', 'gpu1'] }, fast_worker: { residency: ['resident'], pin: ['gpu1', 'gpu0'] }, code_rag: { residency: ['resident'], pin: ['gpu0', 'gpu1'] }, creative: { residency: ['on_demand'], pin: ['gpu0', 'gpu1', 'cloud'] }, sota_local: { residency: ['on_demand'], pin: ['both', 'gpu0'] }, image_gen: { residency: ['job_only'], pin: ['gpu1', 'gpu0', 'cloud'] }, design_3d: { residency: ['job_only'], pin: ['gpu1', 'gpu0', 'cloud'] }, cloud_frontier: { residency: ['on_demand'], pin: ['cloud'] } };
+const slotPolicy = (residency, devicePin, extra = {}) => ({ residency, devicePin, minComplexityThreshold: 0, minPromptTokens: 0, idleTtlSeconds: residency === 'resident' ? null : 600, overflowOrder: [], plannerDelegateSlot: null, allowUserOverride: true, maxSwapWaitMs: 20000, ...extra });
+const SLOT_SEED = {
+  system_one: { providerId: 'qa-prov-default', modelId: 'model-a', policy: slotPolicy('resident', 'npu') },
+  retrieval: { providerId: 'qa-prov-default', modelId: 'model-embed', policy: slotPolicy('resident', 'cpu') },
+  fast_worker: { providerId: 'qa-prov-default', modelId: 'model-b', policy: slotPolicy('resident', 'gpu1') },
+  code_rag: { providerId: 'qa-prov-default', modelId: 'model-c', policy: slotPolicy('resident', 'gpu0', { overflowOrder: ['fast_worker'] }) },
+  creative: { providerId: 'qa-prov-default', modelId: 'model-c', policy: slotPolicy('on_demand', 'gpu1', { minComplexityThreshold: 40, overflowOrder: ['fast_worker'] }) },
+  sota_local: { providerId: 'qa-prov-default', modelId: 'model-a', policy: slotPolicy('on_demand', 'both', { minComplexityThreshold: 70, plannerDelegateSlot: 'fast_worker', overflowOrder: ['fast_worker'] }) },
+  image_gen: { providerId: null, modelId: null, policy: slotPolicy('job_only', 'gpu1') },
+  design_3d: { providerId: null, modelId: null, policy: slotPolicy('job_only', 'gpu1') },
+  cloud_frontier: { providerId: null, modelId: null, policy: slotPolicy('on_demand', 'cloud', { plannerDelegateSlot: 'fast_worker' }) },
+};
+function slotRows() {
+  return Object.keys(SLOT_SEED).map((slot) => {
+    const stored = state.slots.stored[slot];
+    const r = stored || SLOT_SEED[slot];
+    const prov = r.providerId ? state.providers.find((x) => x.id === r.providerId) : null;
+    const catalogue = prov ? (prov.id === 'qa-prov-default' ? SLOT_MODELS : [{ id: 'cloud-model-a' }]).map((x) => x.id) : null;
+    const problems = [];
+    if (r.providerId && !prov) problems.push('provider_missing');
+    if (r.modelId && catalogue && !catalogue.includes(r.modelId)) problems.push('model_missing');
+    if (r.providerId && r.policy.devicePin === 'both') problems.push('device_unavailable'); // the box lane is not advertised yet
+    return { slot, source: stored ? 'stored' : r.providerId ? 'seeded' : 'unset', enabled: stored ? stored.enabled : !!r.providerId, providerId: r.providerId, driver: prov ? prov.driver || null : null, modelId: r.modelId, modelKnown: r.modelId && catalogue ? catalogue.includes(r.modelId) : null, policy: r.policy, problems };
+  });
+}
+const slotsBody = () => ({ generation: state.slots.generation, routingActive: SLOTS === 'routing', slots: slotRows() });
+const slotState = (r) => (!r.providerId ? 'unset' : r.driver === 'openai' ? 'cloud' : r.problems.includes('device_unavailable') ? 'unavailable' : r.policy.residency === 'resident' ? 'resident' : 'idle_unloaded');
+
 const state = {
   signedIn: false,
   freeChats: [
@@ -165,11 +200,12 @@ const state = {
   storage: { kind: process.env.QA_STORAGE === 'legacy' ? 'local' : 'nextcloud', baseUrl: 'https://cloud.qa.invalid/remote.php/dav', username: 'qa', corpusRoot: 'Noevia/Diary', secretConfigured: true, secretNeedsReauth: process.env.QA_CONNECT !== 'drive' },
   ncPolls: 0,
   providers: [
-    { id: 'qa-prov-default', label: 'Local engine', baseUrl: 'http://engine.qa.invalid:8080/v1', isDefault: true },
-    { id: 'qa-prov', label: 'QA OpenAI', baseUrl: 'https://api.openai.com/v1', apiKeyMasked: 'sk-…qa42', defaultModel: 'qa-model' },
+    { id: 'qa-prov-default', label: 'Local engine', baseUrl: 'http://engine.qa.invalid:8080/v1', isDefault: true, ...(SLOTS ? { driver: 'noevia-engine', enabled: true } : {}) },
+    { id: 'qa-prov', label: 'QA OpenAI', baseUrl: 'https://api.openai.com/v1', apiKeyMasked: 'sk-…qa42', defaultModel: 'qa-model', ...(SLOTS ? { driver: 'openai', enabled: true } : {}) },
     { id: 'qa-prov-shared', label: 'House service', baseUrl: 'http://house.qa.invalid:9/v1', shared: true },
   ],
   chatgpt: { state: 'disconnected', polls: 0 },
+  slots: { generation: 1, stored: {} },
   routingDefault: 'auto',
   sampling: true,
   chatCalls: 0,
@@ -408,7 +444,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: qaSessions(now) });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
@@ -953,6 +989,49 @@ http.createServer(async (req, res) => {
   }
   if (p === '/api/integrations/storage/nextcloud/cancel' && req.method === 'POST') return json({ cancelled: true });
   if (p === '/api/integrations/storage') return json(state.storage);
+  // "Who answers what" slots (QA_SLOTS=1|routing; plan 2026-12-03-9slot-autorouter §1). Synthetic models model-a… only. POST /api/qa-slots-bump makes an edit "elsewhere" (generation + 1) so the 409 can be seen.
+  if (SLOTS && p === '/api/qa-slots-bump' && req.method === 'POST') { state.slots.generation += 1; return json({ generation: state.slots.generation }); }
+  if (SLOTS && p === '/api/providers/drivers') return json({ drivers: [{ id: 'noevia-engine', label: 'Noevia engine', icon: 'cpu', featured: true, defaultBaseUrl: null, defaultPort: null, fields: [], keyRequired: false }, { id: 'openai', label: 'OpenAI-compatible cloud', icon: 'cloud', featured: true, defaultBaseUrl: null, defaultPort: null, fields: [], keyRequired: true }] });
+  if (SLOTS && p === '/api/providers/status') return json({ providers: [{ id: 'qa-prov-default', status: 'ready', checkedAt: now, models: SLOT_MODELS }, { id: 'qa-prov', status: 'ready', checkedAt: now, models: [{ id: 'cloud-model-a', kind: 'chat' }] }] });
+  if (SLOTS && p === '/api/providers/slots/status' && req.method === 'GET') {
+    const rows = slotRows();
+    if (USER.role !== 'admin') return json({ slots: rows.map((r) => ({ slot: r.slot, state: slotState(r) })) });
+    return json({ checkedAt: now, slots: rows.map((r) => ({ slot: r.slot, state: slotState(r), lane: r.providerId ? r.policy.devicePin : null, since: now - 600000, lastServedAt: now - 5000, busyWith: null })), devices: SLOT_DEVICES.map((d) => ({ ...d, loadedSlot: rows.find((r) => r.policy.devicePin === d.lane && r.policy.residency === 'resident' && r.providerId)?.slot ?? null })) });
+  }
+  if (SLOTS && (p === '/api/providers/slots' || /^\/api\/providers\/slots\/[^/]+$/.test(p))) {
+    const one = p === '/api/providers/slots' ? null : decodeURIComponent(p.split('/').pop());
+    if (req.method === 'GET' && !one) {
+      if (USER.role === 'admin') return json(slotsBody());
+      return json({ slots: slotRows().map((r) => ({ slot: r.slot, enabled: r.enabled, answeredBy: { kind: r.driver === 'openai' ? 'cloud' : 'local', label: r.driver === 'openai' ? 'OpenAI-compatible cloud' : 'Noevia engine' }, modelId: r.modelId, residency: r.policy.residency })) });
+    }
+    if (!['PUT', 'DELETE'].includes(req.method)) return json({ error: 'method not allowed' }, 405);
+    if (USER.role !== 'admin') return json({ error: 'administrator required' }, 403);
+    const gen = req.method === 'DELETE' ? (url.searchParams.has('generation') ? Number(url.searchParams.get('generation')) : undefined) : b.generation;
+    if (typeof gen !== 'number' || Number.isNaN(gen)) return json({ error: 'generation required', code: 'generation_required' }, 400);
+    if (gen !== state.slots.generation) return json({ error: 'slots changed', code: 'stale_generation', generation: state.slots.generation }, 409);
+    if (req.method === 'DELETE') {
+      if (!one) { if (url.searchParams.get('confirm') !== 'all') return json({ error: 'confirm required', code: 'confirm_required' }, 400); state.slots.stored = {}; }
+      else { if (!SLOT_SEED[one]) return json({ error: 'unknown slot', code: 'unknown_slot', slot: one }, 400); delete state.slots.stored[one]; }
+      state.slots.generation += 1; return json(slotsBody());
+    }
+    const patches = one ? { [one]: (({ generation, ...rest }) => rest)(b) } : (b.slots || {});
+    const next = { ...state.slots.stored };
+    for (const [slot, patch] of Object.entries(patches)) {
+      if (!SLOT_SEED[slot]) return json({ error: 'unknown slot', code: 'unknown_slot', slot }, 400);
+      const cur = slotRows().find((r) => r.slot === slot);
+      const merged = { enabled: patch.enabled ?? cur.enabled, providerId: patch.providerId === undefined ? cur.providerId : patch.providerId, modelId: patch.modelId === undefined ? cur.modelId : patch.modelId, policy: { ...cur.policy, ...(patch.policy || {}) } };
+      const rule = SLOT_RULE[slot];
+      if (!rule.residency.includes(merged.policy.residency)) return json({ error: 'residency not allowed', code: 'residency_not_allowed', slot, field: 'policy.residency' }, 400);
+      if (!rule.pin.includes(merged.policy.devicePin)) return json({ error: 'device not allowed', code: 'device_not_allowed', slot, field: 'policy.devicePin' }, 400);
+      const ttl = merged.policy.idleTtlSeconds;
+      if (merged.policy.residency === 'resident' ? ttl !== null : !(Number.isInteger(ttl) && ttl >= 60 && ttl <= 86400)) return json({ error: 'ttl out of range', code: 'ttl_range', slot, field: 'policy.idleTtlSeconds' }, 400);
+      if (merged.providerId && !state.providers.some((x) => x.id === merged.providerId)) return json({ error: 'unknown provider', code: 'unknown_provider', slot, field: 'providerId' }, 400);
+      if (merged.providerId === null) { merged.modelId = null; merged.enabled = false; }
+      next[slot] = merged;
+    }
+    state.slots.stored = next; state.slots.generation += 1;
+    return json(slotsBody());
+  }
   if (p === '/api/providers/test' && req.method === 'POST') return failWrite ? json({ error: 'boom' }, 400) : json({ ok: true, models: ['qa-model'] });
   if (p === '/api/providers/chatgpt/models') return json({ models: ['qa-gpt-a', 'qa-gpt-b'] });
   if (p === '/api/providers/chatgpt/device' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 502); state.chatgpt.polls = 0; return json({ loginId: 'qa-login-1', userCode: 'QA-CHATGPT-1234', verificationUrl: 'https://auth.openai.com/codex/device', interval: 1, expiresAt: Date.now() + 600000 }); }
