@@ -23,11 +23,19 @@ export const SLOT_RULES: Record<SlotId, { residency: readonly SlotResidency[]; d
   cloud_frontier: { residency: ['on_demand'], devicePin: ['cloud'], delegate: true },
 };
 
-/** §1.5 `kind_mismatch`: the provider status `models[].kind` values a slot accepts (server metadata only, never names). */
-export type SlotModelKind = 'chat' | 'embedding' | 'tool';
-export const SLOT_KIND: Record<SlotId, SlotModelKind> = {
-  system_one: 'chat', retrieval: 'embedding', fast_worker: 'chat', code_rag: 'chat', creative: 'chat',
-  sota_local: 'chat', image_gen: 'tool', design_3d: 'tool', cloud_frontier: 'chat',
+/** §1.5 `kind_mismatch`: the provider status `models[].kind` values each slot accepts, as the server checks them (provider-slots `Need::accepts`).
+ *  Quick decisions also takes `decision`, the kind of its default model. The server lets either tool slot take an image or a 3D model; the editor
+ *  offers each only its own kind. Server metadata only, never names. */
+export const SLOT_MODEL_KINDS: Record<SlotId, readonly string[]> = {
+  system_one: ['chat', 'vision', 'decision'],
+  retrieval: ['embedding', 'reranker'],
+  fast_worker: ['chat', 'vision'],
+  code_rag: ['chat', 'vision'],
+  creative: ['chat', 'vision'],
+  sota_local: ['chat', 'vision'],
+  image_gen: ['image'],
+  design_3d: ['3d'],
+  cloud_frontier: ['chat', 'vision'],
 };
 
 export interface SlotPolicy {
@@ -44,8 +52,8 @@ export interface SlotPolicy {
 }
 
 export type SlotSource = 'stored' | 'seeded' | 'unset';
-/** §1.4 problem codes (§2.2 adds `preset_mismatch` when the slots file and the engine pin disagree). */
-export type SlotProblem = 'provider_missing' | 'provider_disabled' | 'model_missing' | 'device_unavailable' | 'cloud_hold' | 'preset_mismatch';
+/** §1.4 problem codes (contract provider-slots v1). */
+export type SlotProblem = 'provider_missing' | 'provider_disabled' | 'model_missing' | 'device_unavailable' | 'cloud_hold';
 
 /** §1.4 admin row. */
 export interface AdminSlotRow {
@@ -60,11 +68,12 @@ export interface AdminSlotRow {
   problems: SlotProblem[];
 }
 
-/** §1.4 member row (redacted). */
+/** §1.4 member row (redacted). `answeredBy` is null, even with `enabled` true, when the slot's provider is not in this person's view
+ *  (another administrator's own provider, or one that was deleted). */
 export interface MemberSlotRow {
   slot: SlotId;
   enabled: boolean;
-  answeredBy: { kind: 'local' | 'cloud'; label: string };
+  answeredBy: { kind: 'local' | 'cloud'; label: string } | null;
   modelId: string | null;
   residency: SlotResidency;
 }
@@ -118,11 +127,12 @@ export interface SlotsStatus {
   devices?: SlotDevice[];
 }
 
-/** §1.5 / §1.6 error codes. */
+/** §1.5 / §1.6 error codes, as contract provider-slots v1 lists them. `invalid_body` (400) is a body the server cannot read; `slots_damaged`
+ *  (500) is a stored file it cannot read, which only a confirmed reset of every slot replaces. */
 export type SlotErrorCode =
   | 'generation_required' | 'stale_generation' | 'unknown_slot' | 'unknown_provider' | 'provider_disabled' | 'model_missing'
   | 'kind_mismatch' | 'residency_not_allowed' | 'device_not_allowed' | 'device_conflict' | 'device_unavailable' | 'ttl_range'
-  | 'threshold_range' | 'overflow_invalid' | 'delegate_invalid' | 'body_too_large' | 'confirm_required';
+  | 'threshold_range' | 'overflow_invalid' | 'delegate_invalid' | 'body_too_large' | 'confirm_required' | 'invalid_body' | 'slots_damaged';
 
 /** A refused slots request: the HTTP status plus the contract's `code`, `slot`, `field` and (on 409) the current `generation`. */
 export class SlotsRequestError extends Error {
@@ -147,6 +157,11 @@ export function isStaleGeneration(err: unknown): boolean {
   return err instanceof SlotsRequestError && err.status === 409 && err.code === 'stale_generation';
 }
 
+/** True when the stored slots file cannot be read (500 `slots_damaged`): only Reset all puts it right. */
+export function isSlotsDamaged(err: unknown): boolean {
+  return err instanceof SlotsRequestError && err.code === 'slots_damaged';
+}
+
 /** True when the routes are not there (`aiProviders` off answers 404 for every method). */
 export function isSlotsMissing(err: unknown): boolean {
   return err instanceof SlotsRequestError && (err.status === 404 || err.status === 405);
@@ -168,14 +183,10 @@ export function fetchSlots(): Promise<SlotsView> {
   return request<SlotsView>(BASE);
 }
 
-/** PUT /api/providers/slots (§1.5, whole set or partial). Answers the full admin body. */
-export function saveSlots(generation: number, slots: Partial<Record<SlotId, SlotPatch>>): Promise<AdminSlotsView> {
-  return request<AdminSlotsView>(BASE, { method: 'PUT', body: JSON.stringify({ generation, slots }) });
-}
-
-/** PUT /api/providers/slots/{slot} (§1.5, one slot). Answers the full admin body. */
-export function saveSlot(slot: SlotId, generation: number, patch: SlotPatch): Promise<AdminSlotsView> {
-  return request<AdminSlotsView>(`${BASE}/${encodeURIComponent(slot)}`, { method: 'PUT', body: JSON.stringify({ generation, ...patch }) });
+/** PUT /api/providers/slots/{slot} (§1.5, one slot). Answers the full admin body. `force` (`?force=1`) accepts a device pin the engine does
+ *  not offer yet (set up ahead of time; it then reads as the `device_unavailable` problem). */
+export function saveSlot(slot: SlotId, generation: number, patch: SlotPatch, { force = false }: { force?: boolean } = {}): Promise<AdminSlotsView> {
+  return request<AdminSlotsView>(`${BASE}/${encodeURIComponent(slot)}${force ? '?force=1' : ''}`, { method: 'PUT', body: JSON.stringify({ generation, ...patch }) });
 }
 
 /** DELETE /api/providers/slots/{slot}?generation=N (§1.6): back to the seed. */
@@ -183,7 +194,8 @@ export function resetSlot(slot: SlotId, generation: number): Promise<AdminSlotsV
   return request<AdminSlotsView>(`${BASE}/${encodeURIComponent(slot)}?generation=${generation}`, { method: 'DELETE' });
 }
 
-/** DELETE /api/providers/slots?generation=N&confirm=all (§1.6): every slot back to its seed. */
+/** DELETE /api/providers/slots?generation=N&confirm=all (§1.6): every slot back to its seed; the generation starts again at 0. It is also the
+ *  only write a damaged file accepts (any generation). */
 export function resetAllSlots(generation: number): Promise<AdminSlotsView> {
   return request<AdminSlotsView>(`${BASE}?generation=${generation}&confirm=all`, { method: 'DELETE' });
 }

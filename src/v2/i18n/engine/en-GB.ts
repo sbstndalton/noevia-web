@@ -663,7 +663,6 @@ export const EN_GB_ENGINE = {
   "ai.slots.problem.model_missing": "The chosen model is no longer on that provider.",
   "ai.slots.problem.device_unavailable": "The engine does not offer that placement right now.",
   "ai.slots.problem.cloud_hold": "Cloud is not allowed on this server, so this is skipped.",
-  "ai.slots.problem.preset_mismatch": "The engine has something else loaded there than this setting says.",
   "ai.slots.error.unknown_provider": "That provider is not available.",
   "ai.slots.error.provider_disabled": "That provider is turned off. Turn it on under Providers first.",
   "ai.slots.error.model_missing": "That model is not on the provider.",
@@ -676,5 +675,15 @@ export const EN_GB_ENGINE = {
   "ai.slots.error.threshold_range": "A number is out of range.",
   "ai.slots.error.overflow_invalid": "The hand-over list is not valid: at most 4, no repeats, no loops.",
   "ai.slots.error.delegate_invalid": "That hand-off is not allowed: choose an always-loaded slot.",
+  "ai.slots.answeredUnavailable": "Not available to you",
+  "ai.slots.error.invalid_body": "The server could not read that change. Reload and try again.",
+  "ai.slots.error.slots_damaged": "The saved settings for who answers what cannot be read, so nothing can be saved. Reset all restores the defaults for every slot.",
+  "ai.slots.damagedMember": "The saved settings for who answers what cannot be read. An administrator can reset them.",
+  "ai.slots.resetAll": "Reset all",
+  "ai.slots.resetAllConfirm": "Put every slot back to its default?",
+  "ai.slots.cancel": "Cancel",
+  "ai.slots.deviceUnavailableHint": "Choose another place under Runs on, or save anyway to set it up ahead of time. Chat skips this slot until the engine offers that place.",
+  "ai.slots.saveAnyway": "Save anyway",
+  "ai.slots.chooseLane": "Choose where it runs",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;
