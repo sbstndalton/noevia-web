@@ -75,6 +75,28 @@ async function runViewport(browser, opts) {
     await tap(p.getByRole('menuitem', { name: item, exact: true }));
   };
 
+  // These checks are about chat replies: a composer left in Task mode (the phone keeps the last mode) is put back to Chat first.
+  const chatMode = async (pg) => {
+    const trigger = pg.locator('[data-mode-trigger="codeTask"]:visible');
+    if (await trigger.count()) {
+      await tap(trigger.first());
+      await tap(pg.getByRole('menuitem', { name: 'Chat' }));
+      await pg.locator('[data-mode-trigger="chat"]:visible').waitFor({ timeout: 10000 });
+    }
+    const radio = pg.locator('[role="radio"][data-mode="chat"][aria-checked="false"]:visible');
+    if (await radio.count()) { await tap(radio.first()); await pg.locator('[role="radio"][data-mode="chat"][aria-checked="true"]:visible').waitFor({ timeout: 10000 }); }
+  };
+
+  // Send, and wait for the message to show as sent (a fresh phone page can swallow the first tap while it settles).
+  const send = async (pg) => {
+    const before = await pg.locator('[data-role="user"]').count();
+    for (let i = 0; i < 3; i++) {
+      await pg.locator('button[aria-label="Send"]:not([disabled])').click();
+      try { await pg.waitForFunction((n) => document.querySelectorAll('[data-role="user"]').length > n, before, { timeout: 5000 }); return; } catch { /* try again */ }
+    }
+    throw new Error('the message was not sent');
+  };
+
   const { ctx, p } = await newPage(browser, opts, 'qa-v2');
 
   // ── R4-1: delete the open chat; the app leaves it only after the DELETE settles, and a reload logs no aborted DELETE ──
@@ -157,10 +179,15 @@ async function runViewport(browser, opts) {
     await p.goto(`${BASE}/ui-v2.html#/chat`);
     await p.reload({ waitUntil: 'domcontentloaded' }); // a hash-only goto keeps the old page; a fresh composer takes the text
     await p.locator('textarea[aria-label="Message"]').waitFor({ state: 'visible', timeout: 15000 });
+    await chatMode(p);
     await p.locator('textarea[aria-label="Message"]').fill('QA polish: which Node line is current?');
-    await tap(p.locator('button[aria-label="Send"]:not([disabled])'));
+    await send(p);
     const notice = p.locator('[data-role="assistant"] [role="note"]').last();
-    await notice.waitFor({ state: 'visible', timeout: 15000 });
+    await notice.waitFor({ state: 'visible', timeout: 15000 }).catch(async (e) => {
+      await shot(p, `diag-r5-${tag}`);
+      console.log(`DIAG ${tag}: calls=${calls} url=${p.url()} assistants=${await p.locator('[data-role="assistant"]').count()} notes=${await p.locator('[role="note"]').count()} text=${JSON.stringify((await p.locator('body').innerText()).slice(0, 600))}`);
+      throw e;
+    });
     check((await notice.innerText()).includes('Thinking reached its budget'), `${tag}: R5-1 the budget line is a notice`);
     const fontPx = await notice.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     check(fontPx <= 12.5, `${tag}: R5-1 the notice is small (${fontPx}px)`);
@@ -195,8 +222,9 @@ async function runViewport(browser, opts) {
     await p.goto(`${BASE}/ui-v2.html#/chat`);
     await p.reload({ waitUntil: 'domcontentloaded' }); // a hash-only goto keeps the old page; a fresh composer takes the text
     await p.locator('textarea[aria-label="Message"]').waitFor({ state: 'visible', timeout: 15000 });
+    await chatMode(p);
     await p.locator('textarea[aria-label="Message"]').fill('QA polish: plan dinners for the week');
-    await tap(p.locator('button[aria-label="Send"]:not([disabled])'));
+    await send(p);
     await tap(p.locator('button[aria-label="Stop generating"]'));
     const stopped = p.locator('[data-role="assistant"] [data-stopped="true"]').last();
     await stopped.waitFor({ state: 'visible', timeout: 15000 });
@@ -212,12 +240,18 @@ async function runViewport(browser, opts) {
       await p.goto(`${BASE}/ui-v2.html#/settings/${page}`);
       const sw = p.locator('[role="dialog"] [role="switch"]');
       await sw.first().waitFor({ state: 'visible', timeout: 10000 });
-      const res = await sw.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).map((e) => {
-        const r = e.getBoundingClientRect();
-        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        const hits = [cy - 21, cy, cy + 21].map((y) => { const at = document.elementFromPoint(cx, y); return !!at && (at === e || e.contains(at)); });
-        return { h: Math.round(r.height), ok: hits.every(Boolean), name: e.getAttribute('aria-label') || e.id || '' };
-      }));
+      await p.waitForTimeout(300); // the page's settings finish loading (a control shows once its value is read)
+      const res = [];
+      for (const el of await sw.all()) {
+        if (!(await el.isVisible()) || (await el.isDisabled())) continue; // a switch the browser cannot use (notifications in a headless browser) takes no tap
+        await el.evaluate((e) => e.scrollIntoView({ block: 'center' })); // the whole 44 px band in view, not just the track
+        res.push(await el.evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const misses = [cy - 21, cy, cy + 21].map((y) => { const at = document.elementFromPoint(cx, y); return !!at && (at === e || e.contains(at) || !!at.closest('label')?.contains(e)) ? '' : `${Math.round(y - cy)}:${at ? at.tagName.toLowerCase() + (at.getAttribute('aria-label') ? `[${at.getAttribute('aria-label')}]` : '') : 'none'}`; }).filter(Boolean);
+          return { h: Math.round(r.height), ok: misses.length === 0, name: `${e.getAttribute('aria-label') || e.id || ''} (${misses.join(' ')})` };
+        }));
+      }
       const bad = res.filter((r) => !r.ok);
       check(res.length > 0 && bad.length === 0, `${tag}: R4-3 ${page}: ${res.length} switches, each answers a tap 21 px above and below its centre (track ${res.map((r) => r.h).join('/')} px)${bad.length ? `; misses: ${bad.map((b) => b.name).join(', ')}` : ''}`);
       await shot(p, `r4-3-settings-${page}-${tag}`);
