@@ -173,7 +173,7 @@ test('Edit then Accept sends the edited tags; removing the project keeps the cha
     await firstMessage(d);
     await d.click(d.q('button[aria-label="Remove project Kitchen"]'));
     await d.click(d.q('button[aria-label="Remove tag food"]'));
-    await d.click(d.byText('button', 'Edit'));
+    await d.click(d.qa('section[aria-label="Suggested project and tags"] button').find((b) => b.textContent.trim() === 'Edit'));
     const tags = d.q('input[placeholder^="#tag"]');
     assert.equal(tags.value, '#weekly');
     await d.setValue(tags, '#weekly #dinner');
