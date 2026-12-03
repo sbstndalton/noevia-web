@@ -123,9 +123,9 @@ async function runViewport(browser, opts) {
 
   // ── R4-5: the rail search finds a Space by its name ──
   {
-    await openList(p);
-    const search = p.locator('button[aria-label="Search chats"]').first();
-    if (await search.isVisible().catch(() => false)) await tap(search);
+    // The phone's chat sheet has no search button; Ctrl+K (the shell's shortcut) opens the sheet with its search field, as on a hardware keyboard.
+    if (phone) await p.keyboard.press('Control+k');
+    else await tap(p.locator('button[aria-label="Search chats"]:visible').first());
     const box = p.locator('input[aria-label^="Search chats by title"]').first();
     await box.waitFor({ state: 'visible', timeout: 10000 });
     await box.fill('meeting');
