@@ -360,5 +360,6 @@ export const EN_GB_CHAT = {
   "chat.failure.rolesStale": "Auto can’t answer: {roles} use models that are no longer installed.",
   "chat.failure.rolesStaleUnnamed": "Auto can’t answer: its saved models are no longer installed.",
   "chat.modeSwitch.menuAria": "Mode: {mode}",
+  "chat.replyInfo": "Reply details",
 };
 export type ChatKey = keyof typeof EN_GB_CHAT;

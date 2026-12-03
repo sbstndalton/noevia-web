@@ -361,4 +361,5 @@ export const PT_BR_CHAT: Record<ChatKey, string> = {
   "chat.failure.rolesStale": "O Auto não pode responder: {roles} usam modelos que não estão mais instalados.",
   "chat.failure.rolesStaleUnnamed": "O Auto não pode responder: os modelos salvos não estão mais instalados.",
   "chat.modeSwitch.menuAria": "Modo: {mode}",
+  "chat.replyInfo": "Detalhes da resposta",
 };

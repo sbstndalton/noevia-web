@@ -173,7 +173,7 @@ function PickerList({ project, chatModel, onDone }: { project: Project | null; c
   };
   const canEffort = !!project || !!effort?.admin;
   const labelFor = displayNamer(models?.map((m) => m.name) ?? []);
-  const projectName = project && project.routing === 'manual' && project.model ? modelDisplayName(project.model) : t('chat.model.auto');
+  const projectName = project && project.routing === 'manual' && project.model ? labelFor(project.model) : t('chat.model.auto');
 
   // The project's own controls: what is saved to the project. In a project chat with its own choice they sit under "Project default".
   const controls = (

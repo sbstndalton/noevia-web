@@ -565,7 +565,10 @@ export function Rail({
       <ScrollArea className="flex-1 px-2">
         <RailSections surface={surface} collapsed={collapsed} rail={rail} />
       </ScrollArea>
-      <div className="border-t border-border p-2"><AccountRow collapsed={collapsed} onSettings={onSettings} /></div>
+      <div className="flex flex-col gap-1 border-t border-border p-2">
+        <RailRow icon={Settings} label={t('common.settings')} collapsed={collapsed} onClick={onSettings} />
+        <AccountRow collapsed={collapsed} onSettings={onSettings} />
+      </div>
     </nav>
   );
 }

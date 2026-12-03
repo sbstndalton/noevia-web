@@ -361,4 +361,5 @@ export const NB_NO_CHAT: Record<ChatKey, string> = {
   "chat.failure.rolesStale": "Auto kan ikke svare: {roles} bruker modeller som ikke lenger er installert.",
   "chat.failure.rolesStaleUnnamed": "Auto kan ikke svare: de lagrede modellene er ikke lenger installert.",
   "chat.modeSwitch.menuAria": "Modus: {mode}",
+  "chat.replyInfo": "Svardetaljer",
 };
