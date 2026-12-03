@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Info, Lightbulb, Pencil, PenLine, Play, RotateCcw, Server, Square, UtensilsCrossed, Wifi, Wrench, type LucideIcon,
+  ArrowDown, ArrowUpRight, CalendarDays, Check, Cloud, ChevronLeft, ChevronRight, Copy, Info, Lightbulb, Pencil, PenLine, Play, RotateCcw, Server, Square, UtensilsCrossed, Wifi, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Composer } from '../components/Composer';
@@ -297,6 +297,17 @@ function AssistantMessage({ m, prev, last, chat, project, resetModel }: { m: Mes
       {!live && !m.error && <RouteFallbackNote reply={m} />}
       {m.routingDecision && !live && !m.error && <RouteWhy decision={m.routingDecision} noteShownBelow />}
       {m.routeTarget && !m.error && <RouteBadge target={m.routeTarget} />}
+      {/* Plan 2026-12-03 §2.3: a cloud answer and a busy-lane overflow are always visible, never silent. */}
+      {m.answeredBy?.kind === 'cloud' && !m.error && (
+        <small data-testid="answered-by-cloud" title={t('chat.answeredBy.cloudTitle', { label: m.answeredBy.label })}
+          className="flex w-fit max-w-full items-center gap-1 rounded-full bg-field px-2 py-0.5 text-xs text-fg-muted">
+          <Cloud aria-hidden className="size-3 shrink-0" />
+          <span className="truncate">{t('chat.answeredBy.cloud')} · {m.answeredBy.label}</span>
+        </small>
+      )}
+      {m.overflow && !m.error && (
+        <small data-testid="overflow-notice" className="text-xs text-fg-muted">{t('chat.overflow.busyUsing', { label: m.overflow.label })}</small>
+      )}
       {(m.toolScope || m.skillScope) && !m.error && (
         <small data-testid="tool-scope" title={t('chat.scope.title')} className="text-xs text-fg-subtle">
           {m.toolScope && t('chat.scope.using', { tools: m.toolScope === 'all tools' ? t('chat.scope.allTools') : m.toolScopeBoxes?.length ? toolScopeText(sharedT, m.toolScopeBoxes) : m.toolScope })}
