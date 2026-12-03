@@ -145,7 +145,7 @@ test('agents run chooser: buttons and visible copy come from keys', () => {
   for (const literal of ['Run this with…', '>Cancel<', 'Start ↵', 'Sign in in terminal', 'Writes always ask']) {
     assert.ok(!chooser.includes(literal), `English copy still in HarnessChooser: ${literal}`);
   }
-  for (const key of ['agents.harness.runWith', 'agents.harness.start', 'agents.harness.missing', 'agents.harness.signInTerminal', 'agents.policy.writesAsk', 'common.cancel']) {
+  for (const key of ['agents.harness.runWith', 'agents.harness.start', 'agents.harness.missing', 'agents.harness.signInTerminal', 'agents.policy.writesAsk', 'agents.policy.commandsAsk', 'common.cancel']) {
     assert.ok(chooser.includes(`t('${key}')`), `chooser uses ${key}`);
     assert.ok(EN_GB[key], `en-GB has ${key}`);
   }

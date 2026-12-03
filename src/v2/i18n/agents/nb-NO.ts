@@ -155,6 +155,7 @@ export const NB_NO_AGENTS: Record<AgentsKey, string> = {
   "agents.policy.ask": "Spør",
   "agents.policy.never": "Aldri",
   "agents.policy.writesAsk": "Skriving spør alltid",
+  "agents.policy.commandsAsk": "Kommandoer spør alltid",
   "agents.policy.groupLabel": "{category}: når det tillates",
   "agents.policy.cat.readWorkspace": "Lese prosjektfiler",
   "agents.policy.cat.editWorkspace": "Redigere prosjektfiler",

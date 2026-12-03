@@ -155,6 +155,7 @@ export const IT_IT_AGENTS: Record<AgentsKey, string> = {
   "agents.policy.ask": "Chiedi",
   "agents.policy.never": "Mai",
   "agents.policy.writesAsk": "Le scritture chiedono sempre",
+  "agents.policy.commandsAsk": "I comandi chiedono sempre",
   "agents.policy.groupLabel": "{category}: quando consentire",
   "agents.policy.cat.readWorkspace": "Leggere i file del progetto",
   "agents.policy.cat.editWorkspace": "Modificare i file del progetto",

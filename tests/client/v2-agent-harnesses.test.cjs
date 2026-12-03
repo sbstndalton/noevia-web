@@ -127,9 +127,11 @@ test('policy: "Always" is off for every write category, with "Writes always ask"
     await d.waitFor(() => d.qa('[data-policy-row]').length === 7, { what: 'seven policy rows' });
     assert.deepEqual(d.qa('[data-policy-row]').map((r) => r.getAttribute('data-policy-row')), ['read_workspace', 'edit_workspace', 'shell', 'network', 'read_outside_workspace', 'mcp_tools', 'os_actions']);
     const always = (c) => d.qa(`[data-policy-row="${c}"] [data-policy-mode="always"]`)[0];
-    for (const c of ['edit_workspace', 'shell', 'os_actions']) {
+    // #291: the shell row says "Commands always ask"; edit and OS actions keep the write wording, on the row and on the off Always button.
+    for (const [c, why] of [['edit_workspace', 'Writes always ask'], ['shell', 'Commands always ask'], ['os_actions', 'Writes always ask']]) {
       assert.equal(always(c).disabled, true, `${c}: Always is off`);
-      assert.match(d.qa(`[data-policy-row="${c}"] [data-policy-writes]`)[0].textContent, /^Writes always ask$/, `${c}: says why`);
+      assert.equal(d.qa(`[data-policy-row="${c}"] [data-policy-writes]`)[0].textContent, why, `${c}: says why`);
+      assert.equal(always(c).getAttribute('title'), why, `${c}: the off Always button says why`);
       assert.equal(d.qa(`[data-policy-row="${c}"] [data-policy-mode="ask"]`)[0].disabled, false);
       assert.equal(d.qa(`[data-policy-row="${c}"] [data-policy-mode="never"]`)[0].disabled, false);
     }

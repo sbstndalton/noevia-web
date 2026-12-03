@@ -21,6 +21,7 @@
 //   QA_HARNESSES=1 (UI PR4, plan 2026-12-03-9slot-autorouter §3) turns codeHarness on and serves GET /api/code/harnesses (neutral labels, one unavailable with `cannot_pin`,
 //   one signed out with a CLI login) and GET/PUT /api/code/policy (the §3.3 profile; Always for a write answers 400). A chat message containing 'cloud-answer' streams
 //   `answered_by` (kind cloud) and one containing 'busy-lane' streams an `overflow` event, so the chip and the notice can be seen.
+//   It also adds the free chat 'qa-disclosure' whose saved replies carry `answeredBy` and `overflow` (#291), so both show after a reload.
 //   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409).
 'use strict';
 const http = require('node:http');
@@ -300,6 +301,17 @@ const state = {
 // The assistant's backing project (the server makes one per assistant); added last so the projects the other QA scripts count come first.
 state.projects.push({ id: 'proj-asst-writer', name: 'Writer (assistant)', goal: '', instructions: 'You help me draft and tidy notes.', memories: [], files: [], routing: 'auto', chats: [{ id: 'qa-asst-chat', title: 'Notes tidy-up', preview: 'notes', updatedAt: now - 7200000 }] });
 state.history['qa-asst-chat'] = [{ role: 'user', content: 'QA: please tidy my notes.' }, { role: 'assistant', content: 'Synthetic answer: done, the notes are tidier now.', model: 'Synthetic-27B' }];
+
+// QA_HARNESSES=1 (#291): a saved chat whose replies keep who answered and the busy notice, as Backend PR2 saves them.
+if (HARNESSES_ON) {
+  state.freeChats.push({ id: 'qa-disclosure', title: 'QA V2 saved cloud answer', preview: 'cloud', updatedAt: now - 30 * 60000 });
+  state.history['qa-disclosure'] = [
+    { role: 'user', content: 'QA: summarise the backup plan.' },
+    { role: 'assistant', content: 'Synthetic answer: a cloud account summarised the backup plan.', model: 'Synthetic-27B', answeredBy: { kind: 'cloud', label: 'QA cloud account' } },
+    { role: 'user', content: 'QA: and the restore steps?' },
+    { role: 'assistant', content: 'Synthetic answer: the quick lane listed the restore steps.', model: 'Synthetic-27B', overflow: { label: 'QA quick lane', busyWith: 'image_gen' } },
+  ];
+}
 
 // QA_FRAMING=1: two chats carry tags and one links to the other, so the Tags tree, the #tag filter and the Links panel have something to show.
 if (process.env.QA_FRAMING === '1') {
