@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, RotateCcw, TriangleAlert, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import {
   SLOT_IDS,
   SLOT_KIND,
@@ -60,11 +60,12 @@ const DOT: Record<SlotState, string> = {
   unavailable: 'bg-danger',
 };
 
-/** True when the routes answer for this person: off (`aiProviders`) or a server without them answers 404 and nothing new is shown. */
-export function useSlotsAvailable(enabled: boolean): boolean {
-  const [on, setOn] = useState(false);
+/** True when the routes answer for this person, false when they are off (`aiProviders`) or missing (404), null while the first read is out. */
+export function useSlotsAvailable(enabled: boolean): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
     if (!enabled) { setOn(false); return undefined; }
+    setOn(null);
     let live = true;
     fetchSlots().then(() => { if (live) setOn(true); }).catch((err: unknown) => { if (live) setOn(!isSlotsMissing(err)); });
     return () => { live = false; };
@@ -385,7 +386,8 @@ function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devic
       )}
 
       <details data-slot-advanced className="group min-w-0">
-        <summary className="w-fit cursor-pointer rounded-md text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ring">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <ChevronRight aria-hidden className="size-3.5 transition-transform duration-fast group-open:rotate-90" strokeWidth={2} />
           {t('ai.slots.advanced')}
         </summary>
         <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 @xl:grid-cols-2">
@@ -524,7 +526,7 @@ function MemberList({ rows, stateOf }: { rows: MemberSlotRow[]; stateOf: Partial
               {row.enabled && row.modelId && <code className="max-w-full truncate text-xs text-fg-muted">{row.modelId}</code>}
               <span className="flex items-center gap-2 text-xs text-fg-subtle">
                 <span>{t(`ai.slots.residency.${row.residency}` as const)}</span>
-                <ResidencyDot state={stateOf[row.slot]} />
+                {row.enabled && <ResidencyDot state={stateOf[row.slot]} />}
               </span>
             </div>
           </li>

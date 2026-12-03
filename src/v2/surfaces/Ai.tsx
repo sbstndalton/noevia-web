@@ -128,7 +128,8 @@ export function AiSurface() {
   // "Who answers what" opens the slot editor here when the server has the slots routes; otherwise the tab keeps its old link.
   const slotsOn = useSlotsAvailable(enabled);
   const sub = useSubroute();
-  const showWho = slotsOn && sub === 'who';
+  // While the first read is out, #/ai/who shows neither tab's content, so a direct link does not flash the providers list.
+  const showWho = slotsOn !== false && sub === 'who';
 
   useEffect(() => {
     if (!enabled) return;
@@ -354,7 +355,7 @@ export function AiSurface() {
           </span>
         </nav>
 
-        {showWho ? <SlotEditor admin /> : (
+        {showWho ? slotsOn && <SlotEditor admin /> : (
         <section aria-labelledby="ai-providers-heading" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="ai-providers-heading" className="text-sm font-medium text-fg">
