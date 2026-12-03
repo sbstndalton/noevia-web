@@ -92,7 +92,7 @@ test('admin: #/ai/who shows nine slot rows with the server\'s placement text, pl
     assert.equal(d.q('[data-slot-row="code_rag"] [data-slot-placement]').textContent, 'GPU0 · PCIe 5 x8');
     assert.equal(d.q('[data-slot-row="fast_worker"] [data-slot-placement]').textContent, 'GPU1 · PCIe 4 x4');
     assert.equal(d.q('[data-slot-row="code_rag"] [data-slot-state]').getAttribute('data-slot-state'), 'resident');
-    assert.match(d.q('[data-slot-row="sota_local"] [data-slot-problems]').textContent, /The engine does not offer that placement right now\./);
+    assert.match(d.q('[data-slot-row="sota_local"] [data-slot-unavailable]').textContent, /The engine does not offer that placement right now, so chat skips this slot/);
     assert.ok(!/device_unavailable/.test(d.text()), 'problem codes are never shown raw');
     // The model picker offers only models whose kind fits the slot (server metadata, not names).
     const models = (slot) => [...d.q(`[data-slot-model="${slot}"]`).options].map((o) => o.value).filter(Boolean);
@@ -199,7 +199,7 @@ test('W3: device_unavailable offers Save anyway (PUT ?force=1, same body) and a 
     await choose(d, d.q('[data-slot-model="system_one"]'), 'model-decide');
     await d.click(d.q('[data-slot-save="system_one"]'));
     await d.waitFor(() => d.q('[data-slot-unavailable="system_one"]'), { what: 'the device_unavailable choices' });
-    assert.match(d.q('[data-slot-error="system_one"]').textContent, /The engine does not offer that placement\./);
+    assert.equal(d.q('[data-slot-error="system_one"]'), null, 'no separate error line for the same problem');
     assert.match(d.q('[data-slot-unavailable="system_one"]').textContent, /save anyway/i);
     // Moving to another lane: Advanced opens on the "Runs on" choice.
     assert.equal(d.q('[data-slot-row="system_one"] [data-slot-advanced]').open, false);
@@ -215,6 +215,77 @@ test('W3: device_unavailable offers Save anyway (PUT ?force=1, same body) and a 
     assert.deepEqual(sent[1].body, { generation: 7, modelId: 'model-decide' });
     await d.waitFor(() => !d.q('[data-slot-unavailable="system_one"]'), { what: 'the choices to go once saved' });
     assert.equal(d.q('[data-slot-error="system_one"]'), null);
+  });
+});
+
+/** The regions on a row that speak for the placement problem: live regions plus the plain problem box, so a second copy of it cannot hide. */
+function placementNotices(d, slot) {
+  const row = d.q(`[data-slot-row="${slot}"]`);
+  const regions = [...row.querySelectorAll('[role="alert"], [role="status"], [data-slot-problems], [data-slot-error]')];
+  return regions.filter((el) => /placement/i.test(el.textContent));
+}
+const PLACEMENT_SENTENCE = 'The engine does not offer that placement right now, so chat skips this slot and uses the hand-over list instead.';
+
+test('device_unavailable refused on save: one notice on the card, with both ways out and the sentence once', async () => {
+  const body = adminBody();
+  body.slots.find((r) => r.slot === 'system_one').problems = ['device_unavailable'];
+  const handler = makeHandler({ slots: () => body, put: () => json({ error: 'x', code: 'device_unavailable', slot: 'system_one', field: 'policy.devicePin' }, 400) });
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slot-model="system_one"]'), { what: 'the quick decisions row' });
+    await choose(d, d.q('[data-slot-model="system_one"]'), 'model-decide');
+    await d.click(d.q('[data-slot-save="system_one"]'));
+    await d.waitFor(() => d.q('[data-slot-force="system_one"]'), { what: 'Save anyway' });
+    const row = d.q('[data-slot-row="system_one"]');
+    const notices = placementNotices(d, 'system_one');
+    assert.equal(notices.length, 1, `one notice, not ${notices.length}`);
+    assert.equal(notices[0], d.q('[data-slot-unavailable="system_one"]'));
+    assert.equal(notices[0].getAttribute('role'), 'alert', 'a refused save is announced');
+    assert.ok(notices[0].querySelector('[data-slot-choose-lane="system_one"]'), '"Choose where it runs" is inside the notice');
+    assert.ok(notices[0].querySelector('[data-slot-force="system_one"]'), '"Save anyway" is inside the notice');
+    assert.ok(notices[0].querySelector('svg'), 'the warning icon');
+    assert.equal(row.textContent.split(PLACEMENT_SENTENCE).length - 1, 1, 'the sentence appears once');
+    assert.equal(d.qa('[data-slot-row="system_one"] [data-slot-problem="device_unavailable"]').length, 1);
+    assert.equal(d.q('[data-slot-row="system_one"] [data-slot-problems]'), null, 'no separate problem box');
+    assert.equal(d.q('[data-slot-error="system_one"]'), null, 'no red error line');
+    assert.ok(!/does not offer that placement\./.test(row.textContent), 'the old short error copy is gone');
+  });
+});
+
+test('a stored device_unavailable problem with no refused save: one notice, "Choose where it runs" only; other problems keep their box', async () => {
+  const body = adminBody();
+  body.slots.find((r) => r.slot === 'sota_local').problems = ['device_unavailable', 'model_missing'];
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler: makeHandler({ slots: () => body }) }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slot-row="sota_local"]'), { what: 'the sota row' });
+    const notice = d.q('[data-slot-unavailable="sota_local"]');
+    assert.ok(notice, 'the notice');
+    assert.equal(notice.getAttribute('role'), 'status');
+    assert.equal(placementNotices(d, 'sota_local').length, 1, 'one notice for the placement');
+    assert.equal(d.q('[data-slot-row="sota_local"]').textContent.split(PLACEMENT_SENTENCE).length - 1, 1, 'the sentence appears once');
+    assert.ok(notice.querySelector('[data-slot-choose-lane="sota_local"]'));
+    assert.equal(d.q('[data-slot-force="sota_local"]'), null, 'nothing to save anyway');
+    const box = d.q('[data-slot-row="sota_local"] [data-slot-problems]');
+    assert.ok(box.querySelector('[data-slot-problem="model_missing"]'), 'another problem keeps its own box');
+    assert.equal(box.querySelector('[data-slot-problem="device_unavailable"]'), null);
+    assert.match(box.textContent, /Chat skips this until it is put right/);
+    await d.click(d.q('[data-slot-choose-lane="sota_local"]'));
+    assert.equal(d.q('[data-slot-row="sota_local"] [data-slot-advanced]').open, true);
+    assert.equal(d.w.document.activeElement, d.q('[data-slot-pin="sota_local"]'));
+  });
+});
+
+test('another refused save (400 kind_mismatch) still shows its own error line and no placement notice', async () => {
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler: makeHandler({ put: () => json({ error: 'x', code: 'kind_mismatch', slot: 'code_rag', field: 'modelId' }, 400) }) }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slot-model="code_rag"]'), { what: 'the code row' });
+    await choose(d, d.q('[data-slot-model="code_rag"]'), 'model-b');
+    await d.click(d.q('[data-slot-save="code_rag"]'));
+    await d.waitFor(() => d.q('[data-slot-error="code_rag"]'), { what: 'the row error' });
+    assert.equal(d.q('[data-slot-error="code_rag"]').getAttribute('role'), 'alert');
+    assert.match(d.q('[data-slot-error="code_rag"]').textContent, /That model cannot do this kind of work\./);
+    assert.equal(d.q('[data-slot-unavailable="code_rag"]'), null);
+    assert.equal(d.q('[data-slot-force="code_rag"]'), null);
   });
 });
 

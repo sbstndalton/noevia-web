@@ -84,6 +84,11 @@ async function runViewport(browser, opts) {
     check(await p.locator('[data-slot-row="creative"] [data-slot-problem="provider_missing"]').isVisible(), `${tag}: a gone provider shows as a problem`);
     await shot(p, `who-${tag}`);
     await shot(p, `who-full-${tag}`, true);
+    // The stored placement problem (one notice, no Save anyway) and another problem in its own box, for comparison.
+    await p.locator('[data-slot-row="system_one"]').scrollIntoViewIfNeeded();
+    await shot(p, `device-unavailable-stored-${tag}`);
+    await p.locator('[data-slot-row="creative"]').scrollIntoViewIfNeeded();
+    await shot(p, `other-problem-${tag}`);
 
     // Edit + Advanced.
     await p.locator('[data-slot-model="code_rag"]').selectOption('model-b');
@@ -129,7 +134,9 @@ async function runViewport(browser, opts) {
     await p.locator('[data-slot-model="system_one"]').selectOption('model-a');
     await tap(p.locator('[data-slot-save="system_one"]'));
     await p.locator('[data-slot-unavailable="system_one"]').waitFor({ state: 'visible', timeout: 10000 });
-    check((await p.locator('[data-slot-error="system_one"]').textContent()).includes('does not offer that placement'), `${tag}: device_unavailable in plain words`);
+    const notice = p.locator('[data-slot-unavailable="system_one"]');
+    check((await notice.textContent()).includes('does not offer that placement right now, so chat skips this slot'), `${tag}: device_unavailable in plain words`);
+    check((await p.locator('[data-slot-row="system_one"] [data-slot-error], [data-slot-row="system_one"] [data-slot-problems]').count()) === 0 && (await notice.locator('[data-slot-choose-lane], [data-slot-force]').count()) === 2, `${tag}: one notice holds both choices, no second message`);
     await p.locator('[data-slot-row="system_one"]').scrollIntoViewIfNeeded();
     await shot(p, `device-unavailable-${tag}`);
     await touchTargets(p, 'device_unavailable');
