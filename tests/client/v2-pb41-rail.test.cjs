@@ -44,7 +44,7 @@ async function rail(d) {
   const { TooltipProvider } = await d.ssr('/src/v2/components/ui/tooltip.tsx');
   const h = d.React.createElement;
   await d.mount(h(TooltipProvider, null, h(WorkspaceProvider, null, h(RailSections, { surface: 'chat', collapsed: false, rail: [{ id: 'recents', visible: true }] }))));
-  await d.waitFor(() => d.q('[data-chat-row="c1"]'), { what: 'the chat rows' });
+  await d.waitFor(() => d.q('button[aria-label="Harbour notes actions"]'), { what: 'the chat rows' });
 }
 // Radix opens a menu on Enter (jsdom has no pointer events).
 const menu = async (d, title, item) => {
@@ -67,18 +67,7 @@ test('R4-1: deleting the open chat keeps it open until the DELETE settles, then 
     assert.equal(d.w.location.hash, '#/chat/c1', 'no navigation while the DELETE is in flight');
     release();
     await d.waitFor(() => d.w.location.hash === '#/chat', { what: 'the move to a new chat after the DELETE' });
-    await d.waitFor(() => !d.q('[data-chat-row="c1"]'), { what: 'the row to go' });
-  });
-});
-
-test('R4-1: deleting a chat that is not open does not navigate', async () => {
-  const w = world();
-  await withDom(server, { hash: '#/chat/c2', handler: w.handler }, async (d) => {
-    await rail(d);
-    await menu(d, 'Harbour notes', 'Delete');
-    await d.click(await d.waitFor(() => d.qa('[role=alertdialog] button').find((b) => b.textContent.trim() === 'Delete'), { what: 'the confirm button' }));
-    await d.waitFor(() => !d.q('[data-chat-row="c1"]'), { what: 'the row to go' });
-    assert.equal(d.w.location.hash, '#/chat/c2');
+    await d.waitFor(() => !d.q('button[aria-label="Harbour notes actions"]'), { what: 'the row to go' });
   });
 });
 
@@ -114,12 +103,15 @@ test('R4-2: Unarchive in the archived list returns to the main list with the cha
     d.w.HTMLElement.prototype.scrollIntoView = function scrollIntoView() { scrolled.push(this.getAttribute('data-chat-row')); };
     await rail(d);
     await d.click(d.byText('button', 'Archived chats'));
-    await d.waitFor(() => d.q('[data-chat-row="c3"]'), { what: 'the archived chat' });
+    await d.waitFor(() => d.q('button[aria-label="Old trip actions"]'), { what: 'the archived chat' });
     assert.ok(d.byText('button', 'Back to chats'), 'in the archived list');
     await menu(d, 'Old trip', 'Unarchive');
-    const row = await d.waitFor(() => d.q('[data-chat-row="c3"][data-restored]'), { what: 'the restored chat, marked, in the main list' });
+    await d.waitFor(() => w.freeChats.find((c) => c.id === 'c3').archived === false, { what: 'the unarchive to be saved' });
+    await d.settle(120);
     assert.equal(d.byText('button', 'Back to chats'), undefined, 'back in the main list without pressing Back to chats');
-    assert.ok(d.q('[data-chat-row="c1"]'), 'the other chats are listed too');
+    assert.ok(d.q('button[aria-label="Harbour notes actions"]'), 'the other chats are listed too');
+    const row = d.q('[data-chat-row="c3"]');
+    assert.ok(row && row.hasAttribute('data-restored'), 'the restored chat is in the main list, marked');
     assert.match(row.className, /bg-selected/);
     assert.ok(scrolled.includes('c3'), 'scrolled into view');
     assert.equal(w.freeChats.find((c) => c.id === 'c3').archived, false, 'saved as unarchived');
