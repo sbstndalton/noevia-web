@@ -111,7 +111,8 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
   const [loadError, setLoadError] = useState('');
   const [damaged, setDamaged] = useState(false);
   const [stale, setStale] = useState(false);
-  // The row whose last save the server refused with device_unavailable: it may be saved anyway (?force=1) or moved to another lane.
+  // The row whose last save the server refused with device_unavailable: it may be saved anyway (?force=1) or moved to another lane. That refusal shows
+  // only as the row's placement notice (never also as a row error), so one problem reads as one message.
   const [forceSlot, setForceSlot] = useState<SlotId | null>(null);
   const [drafts, setDrafts] = useState<Partial<Record<SlotId, Draft>>>({});
   const [busySlot, setBusySlot] = useState<SlotId | null>(null);
@@ -208,10 +209,8 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
     } catch (err: unknown) {
       if (isStaleGeneration(err)) setStale(true);
       else if (isSlotsDamaged(err)) setDamaged(true);
-      else {
-        setRowErrors((e) => ({ ...e, [slot]: saveErrorText(err) }));
-        if (err instanceof SlotsRequestError && err.code === 'device_unavailable') setForceSlot(slot);
-      }
+      else if (err instanceof SlotsRequestError && err.code === 'device_unavailable') setForceSlot(slot);
+      else setRowErrors((e) => ({ ...e, [slot]: saveErrorText(err) }));
     } finally {
       setBusySlot(null);
     }
@@ -227,7 +226,6 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
       case 'residency_not_allowed': return t('ai.slots.error.residency_not_allowed');
       case 'device_not_allowed': return t('ai.slots.error.device_not_allowed');
       case 'device_conflict': return t('ai.slots.error.device_conflict');
-      case 'device_unavailable': return t('ai.slots.error.device_unavailable');
       case 'ttl_range': return t('ai.slots.error.ttl_range');
       case 'threshold_range': return t('ai.slots.error.threshold_range');
       case 'overflow_invalid': return t('ai.slots.error.overflow_invalid');
@@ -279,7 +277,7 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
             saved={savedSlot === row.slot && !drafts[row.slot]}
             onDraft={(next) => {
               setSavedSlot(null);
-              if (forceSlot === row.slot) { setForceSlot(null); setRowErrors((e) => ({ ...e, [row.slot]: undefined })); }
+              if (forceSlot === row.slot) setForceSlot(null);
               setDrafts((d) => ({ ...d, [row.slot]: next }));
             }}
             onSave={(force) => { const d = drafts[row.slot]; if (d) void run(row.slot, () => saveSlot(row.slot, adminView.generation, patchOf(row, d), { force })); }}
@@ -323,7 +321,7 @@ interface AdminRowProps {
   busy: boolean;
   locked: boolean;
   error: string | undefined;
-  /** The last save was refused with device_unavailable: offer Save anyway and a way to another lane. */
+  /** The last save was refused with device_unavailable: the placement notice also offers Save anyway. */
   canForce: boolean;
   saved: boolean;
   onDraft: (d: Draft) => void;
@@ -362,6 +360,9 @@ function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devic
   };
   const num = (v: string): number => (v.trim() === '' ? 0 : Number(v));
   const disabled = busy || locked;
+  // device_unavailable, from the stored row or from a refused save, is one notice with its ways out; other problems keep their own box.
+  const unavailable = canForce || row.problems.includes('device_unavailable');
+  const otherProblems = row.problems.filter((p) => p !== 'device_unavailable');
 
   return (
     <li data-slot-row={slot} className="flex min-w-0 flex-col gap-3 rounded-lg bg-surface p-4">
@@ -404,9 +405,32 @@ function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devic
         </div>
       </div>
 
-      {row.problems.length > 0 && (
+      {unavailable && (
+        <div data-slot-unavailable={slot} role={canForce ? 'alert' : 'status'} className="flex min-w-0 flex-col gap-2 rounded-md bg-warning/10 p-2.5 text-sm text-fg">
+          <p data-slot-problem="device_unavailable" className="flex min-w-0 items-start gap-2">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={2} />
+            <span className="min-w-0 break-words">{t('ai.slots.problem.device_unavailable')}</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pl-6">
+            <Button type="button" size="sm" variant="secondary" data-slot-choose-lane={slot} disabled={disabled}
+              onClick={() => {
+                if (advancedRef.current) advancedRef.current.open = true;
+                document.getElementById(`${id}-pin`)?.focus();
+              }}>
+              {t('ai.slots.chooseLane')}
+            </Button>
+            {canForce && (
+              <Button type="button" size="sm" data-slot-force={slot} disabled={disabled} aria-busy={busy} onClick={() => onSave(true)}>
+                {t('ai.slots.saveAnyway')}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {otherProblems.length > 0 && (
         <div data-slot-problems className="flex min-w-0 flex-col gap-1 rounded-md bg-warning/10 p-2.5 text-sm text-fg">
-          {row.problems.map((p) => (
+          {otherProblems.map((p) => (
             <p key={p} data-slot-problem={p} className="flex min-w-0 items-start gap-2">
               <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={2} />
               <span className="min-w-0 break-words">{t(`ai.slots.problem.${p as SlotProblem}` as const)}</span>
@@ -498,23 +522,6 @@ function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devic
       </details>
 
       {error && <p role="alert" data-slot-error={slot} className="text-sm text-danger">{error}</p>}
-      {error && canForce && (
-        <div data-slot-unavailable={slot} className="flex min-w-0 flex-col gap-2 rounded-md bg-warning/10 p-2.5 text-sm text-fg">
-          <p className="min-w-0 break-words">{t('ai.slots.deviceUnavailableHint')}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="secondary" data-slot-choose-lane={slot} disabled={disabled}
-              onClick={() => {
-                if (advancedRef.current) advancedRef.current.open = true;
-                document.getElementById(`${id}-pin`)?.focus();
-              }}>
-              {t('ai.slots.chooseLane')}
-            </Button>
-            <Button type="button" size="sm" data-slot-force={slot} disabled={disabled} aria-busy={busy} onClick={() => onSave(true)}>
-              {t('ai.slots.saveAnyway')}
-            </Button>
-          </div>
-        </div>
-      )}
 
       {(dirty || row.source === 'stored' || saved) && (
         <div className="flex flex-wrap items-center justify-end gap-2">
