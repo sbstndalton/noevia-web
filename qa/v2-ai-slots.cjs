@@ -111,9 +111,10 @@ async function runViewport(browser, opts) {
     await p.locator('[data-slot-row="code_rag"]').scrollIntoViewIfNeeded();
     await shot(p, `reset-${tag}`);
 
-    // Touch targets on the phone: every control in the editor is at least 44 px tall.
+    // Touch targets on the phone: every control in the editor is at least 44 px tall. Switches keep their 24 px track and grow the hit area
+    // with phone:tap (::after), which the box does not show, so they are left out here (pinned by tests/client/v2-touch-targets-230.test.cjs).
     if (touch) {
-      const small = await p.locator('[data-slots-editor] button:visible, [data-slots-editor] select:visible, [data-slots-editor] summary:visible').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 80)));
+      const small = await p.locator('[data-slots-editor] button:not([role="switch"]):visible, [data-slots-editor] select:visible, [data-slots-editor] summary:visible').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 80)));
       check(small.length === 0, `${tag}: controls are 44 px tall on the phone (${small.join(' | ')})`);
     }
     await ctx.close();
