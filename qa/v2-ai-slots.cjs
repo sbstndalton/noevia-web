@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Playwright verification + screenshots for the "Who answers what" slot editor (PR3, plan 2026-12-03-9slot-autorouter) at 1280x800 and 390x844 (touch):
-// edit, save, conflict (an edit "elsewhere" via POST /api/qa-slots-bump), reset, and the member's read-only list. Runs the stub with QA_SLOTS=1.
+// Playwright verification + screenshots for the "Who answers what" slot editor (plan 2026-12-03-9slot-autorouter) at 1280x800 and 390x844 (touch), light
+// and dark: edit, save, conflict (an edit "elsewhere" via POST /api/qa-slots-bump), reset, device_unavailable with Save anyway (?force=1), a damaged
+// slots file (POST /api/qa-slots-damage, then Reset all), and the member's read-only list with a row whose answeredBy is null. Runs the stub with
+// QA_SLOTS=1, which follows the real routes (noevia-rs#882).
 //   npm run build && QA_SHOTS=<dir> node qa/v2-ai-slots.cjs
 'use strict';
 const path = require('node:path');
@@ -58,9 +60,16 @@ async function newPage(browser, opts, username) {
 }
 
 async function runViewport(browser, opts) {
-  const tag = String(opts.viewport.width);
+  const tag = `${opts.colorScheme}-${opts.viewport.width}`;
   const touch = !!opts.hasTouch;
   const tap = (loc) => (touch ? loc.tap() : loc.click());
+  // Touch targets on the phone: every control in the editor is at least 44 px tall. Switches keep their 24 px track and grow the hit area
+  // with phone:tap (::after), which the box does not show, so they are left out here (pinned by tests/client/v2-touch-targets-230.test.cjs).
+  const touchTargets = async (p, what) => {
+    if (!touch) return;
+    const small = await p.locator('[data-slots-editor] button:not([role="switch"]):visible, [data-slots-editor] select:visible, [data-slots-editor] summary:visible').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 80)));
+    check(small.length === 0, `${tag}: ${what}: controls are 44 px tall on the phone (${small.join(' | ')})`);
+  };
 
   // ── Administrator: edit, save, conflict, reset ──
   {
@@ -71,7 +80,8 @@ async function runViewport(browser, opts) {
     check(await p.locator('[data-slots-not-routing]').isVisible(), `${tag}: "Not used for chat yet" banner`);
     await p.locator('[data-slot-row="code_rag"] [data-slot-placement]').waitFor({ timeout: 15000 });
     check((await p.locator('[data-slot-row="code_rag"] [data-slot-placement]').textContent()) === 'GPU0 · PCIe 5 x8', `${tag}: placement badge is the server's text`);
-    check(await p.locator('[data-slot-row="sota_local"] [data-slot-problem="device_unavailable"]').isVisible(), `${tag}: problem shown in plain words`);
+    check(await p.locator('[data-slot-row="system_one"] [data-slot-problem="device_unavailable"]').isVisible(), `${tag}: problem shown in plain words (no npu lane yet)`);
+    check(await p.locator('[data-slot-row="creative"] [data-slot-problem="provider_missing"]').isVisible(), `${tag}: a gone provider shows as a problem`);
     await shot(p, `who-${tag}`);
     await shot(p, `who-full-${tag}`, true);
 
@@ -111,12 +121,43 @@ async function runViewport(browser, opts) {
     await p.locator('[data-slot-row="code_rag"]').scrollIntoViewIfNeeded();
     await shot(p, `reset-${tag}`);
 
-    // Touch targets on the phone: every control in the editor is at least 44 px tall. Switches keep their 24 px track and grow the hit area
-    // with phone:tap (::after), which the box does not show, so they are left out here (pinned by tests/client/v2-touch-targets-230.test.cjs).
-    if (touch) {
-      const small = await p.locator('[data-slots-editor] button:not([role="switch"]):visible, [data-slots-editor] select:visible, [data-slots-editor] summary:visible').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 80)));
-      check(small.length === 0, `${tag}: controls are 44 px tall on the phone (${small.join(' | ')})`);
-    }
+    await touchTargets(p, 'editor');
+
+    // device_unavailable (W3): Quick decisions sits on the npu lane the engine does not offer, so any change is refused; Save anyway keeps it.
+    const pickers = await p.locator('[data-slot-model="system_one"] option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    check(pickers.includes('model-decide') && pickers.includes('model-a') && !pickers.includes('model-draft') && !pickers.includes('model-image'), `${tag}: Quick decisions offers chat and decision models only (${pickers.join(', ')})`);
+    await p.locator('[data-slot-model="system_one"]').selectOption('model-a');
+    await tap(p.locator('[data-slot-save="system_one"]'));
+    await p.locator('[data-slot-unavailable="system_one"]').waitFor({ state: 'visible', timeout: 10000 });
+    check((await p.locator('[data-slot-error="system_one"]').textContent()).includes('does not offer that placement'), `${tag}: device_unavailable in plain words`);
+    await p.locator('[data-slot-row="system_one"]').scrollIntoViewIfNeeded();
+    await shot(p, `device-unavailable-${tag}`);
+    await touchTargets(p, 'device_unavailable');
+    await tap(p.locator('[data-slot-choose-lane="system_one"]'));
+    check(await p.locator('[data-slot-pin="system_one"]').isVisible(), `${tag}: "Choose where it runs" opens the Runs on choice`);
+    await tap(p.locator('[data-slot-force="system_one"]'));
+    await p.locator('[data-slot-unavailable="system_one"]').waitFor({ state: 'detached', timeout: 10000 });
+    check(await p.locator('[data-slot-reset="system_one"]').isVisible(), `${tag}: Save anyway stores the change`);
+
+    // A tool slot offers only its own kind (W2).
+    await p.locator('[data-slot-provider="image_gen"]').selectOption('qa-prov-default');
+    const images = await p.locator('[data-slot-model="image_gen"] option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    check(images.length === 1 && images[0] === 'model-image', `${tag}: Images offers image models only (${images.join(', ')})`);
+    await p.locator('[data-slot-provider="image_gen"]').selectOption('');
+
+    // slots_damaged (W4): the stored file cannot be read; Reset all (confirmed) puts every slot back to its default.
+    await api('/api/qa-slots-damage');
+    await p.reload();
+    await p.locator('[data-slots-damaged]').waitFor({ state: 'visible', timeout: 15000 });
+    check((await p.locator('[data-slots-damaged]').textContent()).includes('Reset all restores the defaults'), `${tag}: slots_damaged names Reset all`);
+    check(await p.locator('[data-slot-row]').count() === 0, `${tag}: nothing can be edited while damaged`);
+    await shot(p, `damaged-${tag}`);
+    await touchTargets(p, 'damaged');
+    await tap(p.locator('[data-slots-reset-all]'));
+    await tap(p.locator('[data-slots-reset-all-confirm]'));
+    await p.locator('[data-slot-row]').nth(8).waitFor({ state: 'attached', timeout: 15000 });
+    check(await p.locator('[data-slots-damaged]').count() === 0, `${tag}: Reset all clears the damaged notice`);
+    check(await p.locator('[data-slot-reset]').count() === 0, `${tag}: every slot is back to its default`);
     await ctx.close();
   }
 
@@ -129,6 +170,11 @@ async function runViewport(browser, opts) {
     check(await p.locator('[data-slots-member] select, [data-slots-member] input, [data-slots-member] button').count() === 0, `${tag}: member list is read only`);
     await p.locator('[data-slots-member]').scrollIntoViewIfNeeded();
     await shot(p, `member-${tag}`);
+    // W1: the Writing slot's provider is gone, so the server sends answeredBy null; the row says so instead of crashing the list.
+    const gone = p.locator('[data-slot-member-row="creative"]');
+    check((await gone.locator('[data-slot-answer="unavailable"]').textContent()) === 'Not available to you', `${tag}: answeredBy null reads "Not available to you"`);
+    await gone.scrollIntoViewIfNeeded();
+    await shot(p, `member-null-${tag}`);
     await ctx.close();
   }
 }
@@ -146,8 +192,10 @@ async function runViewport(browser, opts) {
   try {
     await waitUp();
     browser = await chromium.launch();
-    await runViewport(browser, { viewport: { width: 1280, height: 800 } });
-    await runViewport(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    for (const colorScheme of ['light', 'dark']) {
+      await runViewport(browser, { viewport: { width: 1280, height: 800 }, colorScheme });
+      await runViewport(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme });
+    }
   } catch (e) {
     fail(`run: ${e.stack || e.message}`);
   } finally {

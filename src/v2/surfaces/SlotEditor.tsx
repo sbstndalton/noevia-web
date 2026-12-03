@@ -1,14 +1,16 @@
-import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import {
   SLOT_IDS,
-  SLOT_KIND,
+  SLOT_MODEL_KINDS,
   SLOT_RULES,
   fetchSlots,
   fetchSlotsStatus,
   isAdminSlotsView,
+  isSlotsDamaged,
   isSlotsMissing,
   isStaleGeneration,
+  resetAllSlots,
   resetSlot,
   saveSlot,
   SlotsRequestError,
@@ -73,13 +75,9 @@ export function useSlotsAvailable(enabled: boolean): boolean | null {
   return on;
 }
 
-/** A model the provider's status lists fits a slot by the server's `kind` only (§1.5 `kind_mismatch`), never by its name. */
-function modelFits(slot: SlotId, kind: string): boolean {
-  const k = kind.toLowerCase();
-  const want = SLOT_KIND[slot];
-  if (want === 'chat') return k === 'chat' || k === 'vision';
-  if (want === 'embedding') return k === 'embedding' || k === 'reranker' || k === 'rerank';
-  return k !== 'chat' && k !== 'vision' && k !== 'embedding' && k !== 'reranker' && k !== 'rerank';
+/** A model the provider's status lists fits a slot by the server's `kind` only (§1.5 `kind_mismatch`, the same exact kinds the server checks), never by its name. */
+export function modelFits(slot: SlotId, kind: string): boolean {
+  return SLOT_MODEL_KINDS[slot].includes(kind);
 }
 
 type Draft = Pick<AdminSlotRow, 'enabled' | 'providerId' | 'modelId'> & { policy: SlotPolicy };
@@ -111,7 +109,10 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
   const [view, setView] = useState<SlotsView | null>(null);
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [damaged, setDamaged] = useState(false);
   const [stale, setStale] = useState(false);
+  // The row whose last save the server refused with device_unavailable: it may be saved anyway (?force=1) or moved to another lane.
+  const [forceSlot, setForceSlot] = useState<SlotId | null>(null);
   const [drafts, setDrafts] = useState<Partial<Record<SlotId, Draft>>>({});
   const [busySlot, setBusySlot] = useState<SlotId | null>(null);
   const [rowErrors, setRowErrors] = useState<Partial<Record<SlotId, string>>>({});
@@ -122,9 +123,10 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
   const load = useCallback(() => {
     setLoadError('');
     return fetchSlots()
-      .then((v) => { setView(v); setDrafts({}); setStale(false); setRowErrors({}); })
+      .then((v) => { setView(v); setDrafts({}); setStale(false); setRowErrors({}); setForceSlot(null); setDamaged(false); })
       .catch((err: unknown) => {
         if (isSlotsMissing(err)) setMissing(true);
+        else if (isSlotsDamaged(err)) setDamaged(true);
         else setLoadError(plainError(err, t('ai.slots.loadFailed')));
       });
   }, [t]);
@@ -138,6 +140,7 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
       .catch((err: unknown) => {
         if (!live) return;
         if (isSlotsMissing(err)) setMissing(true);
+        else if (isSlotsDamaged(err)) setDamaged(true);
         else setLoadError(plainError(err, t('ai.slots.loadFailed')));
       });
     if (admin) {
@@ -163,6 +166,19 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
 
   if (!enabled || missing) return null;
 
+  if (damaged) {
+    return (
+      <DamagedNotice
+        admin={admin}
+        onResetAll={async () => {
+          // A damaged file takes a confirmed reset of everything whatever the generation; a readable one needs the current one.
+          const next = await resetAllSlots(view && isAdminSlotsView(view) ? view.generation : 0);
+          setView(next); setDrafts({}); setStale(false); setRowErrors({}); setForceSlot(null); setDamaged(false); setLoadError('');
+        }}
+      />
+    );
+  }
+
   if (!view) {
     return (
       <section data-slots-editor aria-labelledby="slots-heading" className="flex flex-col gap-3">
@@ -183,6 +199,7 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
   const run = async (slot: SlotId, act: () => Promise<AdminSlotsView>) => {
     setBusySlot(slot);
     setRowErrors((e) => ({ ...e, [slot]: undefined }));
+    setForceSlot(null);
     try {
       const next = await act();
       setView(next);
@@ -190,7 +207,11 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
       setSavedSlot(slot);
     } catch (err: unknown) {
       if (isStaleGeneration(err)) setStale(true);
-      else setRowErrors((e) => ({ ...e, [slot]: saveErrorText(err) }));
+      else if (isSlotsDamaged(err)) setDamaged(true);
+      else {
+        setRowErrors((e) => ({ ...e, [slot]: saveErrorText(err) }));
+        if (err instanceof SlotsRequestError && err.code === 'device_unavailable') setForceSlot(slot);
+      }
     } finally {
       setBusySlot(null);
     }
@@ -211,6 +232,8 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
       case 'threshold_range': return t('ai.slots.error.threshold_range');
       case 'overflow_invalid': return t('ai.slots.error.overflow_invalid');
       case 'delegate_invalid': return t('ai.slots.error.delegate_invalid');
+      case 'invalid_body': return t('ai.slots.error.invalid_body');
+      case 'slots_damaged': return t('ai.slots.error.slots_damaged');
       default: return plainError(err, t('ai.slots.saveFailed'));
     }
   };
@@ -252,9 +275,14 @@ export function SlotEditor({ admin, pollMs = SLOT_STATUS_POLL_MS }: { admin: boo
             busy={busySlot === row.slot}
             locked={stale || busySlot !== null}
             error={rowErrors[row.slot]}
+            canForce={forceSlot === row.slot}
             saved={savedSlot === row.slot && !drafts[row.slot]}
-            onDraft={(next) => { setSavedSlot(null); setDrafts((d) => ({ ...d, [row.slot]: next })); }}
-            onSave={() => { const d = drafts[row.slot]; if (d) void run(row.slot, () => saveSlot(row.slot, adminView.generation, patchOf(row, d))); }}
+            onDraft={(next) => {
+              setSavedSlot(null);
+              if (forceSlot === row.slot) { setForceSlot(null); setRowErrors((e) => ({ ...e, [row.slot]: undefined })); }
+              setDrafts((d) => ({ ...d, [row.slot]: next }));
+            }}
+            onSave={(force) => { const d = drafts[row.slot]; if (d) void run(row.slot, () => saveSlot(row.slot, adminView.generation, patchOf(row, d), { force })); }}
             onReset={() => void run(row.slot, () => resetSlot(row.slot, adminView.generation))}
           />
         ))}
@@ -295,14 +323,17 @@ interface AdminRowProps {
   busy: boolean;
   locked: boolean;
   error: string | undefined;
+  /** The last save was refused with device_unavailable: offer Save anyway and a way to another lane. */
+  canForce: boolean;
   saved: boolean;
   onDraft: (d: Draft) => void;
-  onSave: () => void;
+  onSave: (force: boolean) => void;
   onReset: () => void;
 }
 
-function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devices, busy, locked, error, saved, onDraft, onSave, onReset }: AdminRowProps) {
+function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devices, busy, locked, error, canForce, saved, onDraft, onSave, onReset }: AdminRowProps) {
   const t = useT();
+  const advancedRef = useRef<HTMLDetailsElement>(null);
   const slot = row.slot;
   const id = `slot-${slot}`;
   const rules = SLOT_RULES[slot];
@@ -385,7 +416,7 @@ function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devic
         </div>
       )}
 
-      <details data-slot-advanced className="group min-w-0">
+      <details ref={advancedRef} data-slot-advanced className="group min-w-0">
         <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
           <ChevronRight aria-hidden className="size-3.5 transition-transform duration-fast group-open:rotate-90" strokeWidth={2} />
           {t('ai.slots.advanced')}
@@ -467,6 +498,23 @@ function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devic
       </details>
 
       {error && <p role="alert" data-slot-error={slot} className="text-sm text-danger">{error}</p>}
+      {error && canForce && (
+        <div data-slot-unavailable={slot} className="flex min-w-0 flex-col gap-2 rounded-md bg-warning/10 p-2.5 text-sm text-fg">
+          <p className="min-w-0 break-words">{t('ai.slots.deviceUnavailableHint')}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="secondary" data-slot-choose-lane={slot} disabled={disabled}
+              onClick={() => {
+                if (advancedRef.current) advancedRef.current.open = true;
+                document.getElementById(`${id}-pin`)?.focus();
+              }}>
+              {t('ai.slots.chooseLane')}
+            </Button>
+            <Button type="button" size="sm" data-slot-force={slot} disabled={disabled} aria-busy={busy} onClick={() => onSave(true)}>
+              {t('ai.slots.saveAnyway')}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {(dirty || row.source === 'stored' || saved) && (
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -479,7 +527,7 @@ function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devic
             </Button>
           )}
           {dirty && (
-            <Button type="button" size="sm" data-slot-save={slot} disabled={disabled} aria-busy={busy} onClick={onSave}>
+            <Button type="button" size="sm" data-slot-save={slot} disabled={disabled} aria-busy={busy} onClick={() => onSave(false)}>
               {t(busy ? 'ai.slots.saving' : 'ai.slots.save')}
             </Button>
           )}
@@ -516,13 +564,7 @@ function MemberList({ rows, stateOf }: { rows: MemberSlotRow[]; stateOf: Partial
               <span className="text-xs text-fg-muted">{t(`ai.slots.help.${row.slot}` as const)}</span>
             </div>
             <div className="flex min-w-0 flex-col items-end gap-0.5 text-right max-md:items-start max-md:text-left">
-              {row.enabled
-                ? (
-                  <span className="text-sm text-fg">
-                    {row.answeredBy.kind === 'cloud' ? t('ai.slots.answeredCloud', { label: row.answeredBy.label }) : t('ai.slots.answeredLocal', { label: row.answeredBy.label })}
-                  </span>
-                )
-                : <span className="text-sm text-fg-muted">{t('ai.slots.unset')}</span>}
+              <MemberAnswer row={row} />
               {row.enabled && row.modelId && <code className="max-w-full truncate text-xs text-fg-muted">{row.modelId}</code>}
               <span className="flex items-center gap-2 text-xs text-fg-subtle">
                 <span>{t(`ai.slots.residency.${row.residency}` as const)}</span>
@@ -532,6 +574,66 @@ function MemberList({ rows, stateOf }: { rows: MemberSlotRow[]; stateOf: Partial
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Who answers a member's row. The server sends `answeredBy: null`, even when the slot is on, when its provider is not in this person's view
+ *  (another administrator's own provider, or a deleted one). */
+function MemberAnswer({ row }: { row: MemberSlotRow }) {
+  const t = useT();
+  if (!row.enabled) return <span className="text-sm text-fg-muted">{t('ai.slots.unset')}</span>;
+  const by = row.answeredBy;
+  if (!by) return <span data-slot-answer="unavailable" className="text-sm text-fg-muted">{t('ai.slots.answeredUnavailable')}</span>;
+  return (
+    <span data-slot-answer={by.kind} className="text-sm text-fg">
+      {by.kind === 'cloud' ? t('ai.slots.answeredCloud', { label: by.label }) : t('ai.slots.answeredLocal', { label: by.label })}
+    </span>
+  );
+}
+
+/** The stored slots cannot be read (500 `slots_damaged`). Nothing else can be saved; an administrator can put every slot back to its default. */
+function DamagedNotice({ admin, onResetAll }: { admin: boolean; onResetAll: () => Promise<void> }) {
+  const t = useT();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const reset = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await onResetAll();
+    } catch (err: unknown) {
+      setError(plainError(err, t('ai.slots.saveFailed')));
+      setBusy(false);
+    }
+  };
+  return (
+    <section data-slots-editor aria-labelledby="slots-heading" className="flex flex-col gap-3">
+      <h2 id="slots-heading" className="text-sm font-medium text-fg">{t(admin ? 'ai.slots.title' : 'ai.slots.memberTitle')}</h2>
+      <div data-slots-damaged className="flex min-w-0 flex-col gap-3 rounded-lg bg-danger/10 px-3 py-2.5 text-sm text-fg">
+        <p role="alert" className="flex min-w-0 items-start gap-2">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" strokeWidth={2} />
+          <span className="min-w-0 break-words">{t(admin ? 'ai.slots.error.slots_damaged' : 'ai.slots.damagedMember')}</span>
+        </p>
+        {admin && (confirming
+          ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0">{t('ai.slots.resetAllConfirm')}</span>
+              <Button type="button" size="sm" variant="destructive" data-slots-reset-all-confirm disabled={busy} aria-busy={busy} onClick={() => void reset()}>{t('ai.slots.resetAll')}</Button>
+              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>{t('ai.slots.cancel')}</Button>
+            </div>
+          )
+          : (
+            <div>
+              <Button type="button" size="sm" variant="secondary" data-slots-reset-all onClick={() => setConfirming(true)}>
+                <RotateCcw className="size-3.5" />
+                <span>{t('ai.slots.resetAll')}</span>
+              </Button>
+            </div>
+          ))}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      </div>
     </section>
   );
 }

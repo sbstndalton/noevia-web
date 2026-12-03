@@ -42,7 +42,12 @@ const STATUS = {
   devices: [{ lane: 'gpu0', label: 'GPU0 · PCIe 5 x8', loadedSlot: 'code_rag', vramUsedMiB: 1, vramCapMiB: 2, lease: null }, { lane: 'gpu1', label: 'GPU1 · PCIe 4 x4', loadedSlot: 'fast_worker', vramUsedMiB: 1, vramCapMiB: 2, lease: null }],
 };
 const PROVIDERS = { providers: [{ id: 'default', label: 'Local engine', baseUrl: 'http://engine.invalid/v1', isDefault: true, driver: 'noevia-engine', enabled: true }] };
-const PSTATUS = { providers: [{ id: 'default', status: 'ready', checkedAt: 1, models: [{ id: 'model-a', kind: 'chat' }, { id: 'model-b', kind: 'chat' }, { id: 'model-c', kind: 'chat' }, { id: 'model-embed', kind: 'embedding' }] }] };
+// Every kind the server's provider status can carry, so the pickers are checked against the server's own kind lists (provider-slots Need::accepts).
+const PSTATUS = { providers: [{ id: 'default', status: 'ready', checkedAt: 1, models: [
+  { id: 'model-a', kind: 'chat' }, { id: 'model-b', kind: 'chat' }, { id: 'model-c', kind: 'chat' }, { id: 'model-v', kind: 'vision' }, { id: 'model-decide', kind: 'decision' },
+  { id: 'model-embed', kind: 'embedding' }, { id: 'model-rerank', kind: 'reranker' }, { id: 'model-image', kind: 'image' }, { id: 'model-3d', kind: '3d' },
+  { id: 'model-draft', kind: 'drafter' }, { id: 'model-proj', kind: 'projector' }, { id: 'model-ctl', kind: 'control' }, { id: 'model-sys', kind: 'system' },
+] }] };
 const DRIVERS = { drivers: [{ id: 'noevia-engine', label: 'Engine', icon: 'cpu', featured: true, defaultBaseUrl: null, defaultPort: null, fields: [], keyRequired: false }] };
 
 function makeHandler({ flags = { aiPane: true, aiProviders: true }, slots = () => adminBody(), put, del, status = () => STATUS } = {}) {
@@ -91,8 +96,8 @@ test('admin: #/ai/who shows nine slot rows with the server\'s placement text, pl
     assert.ok(!/device_unavailable/.test(d.text()), 'problem codes are never shown raw');
     // The model picker offers only models whose kind fits the slot (server metadata, not names).
     const models = (slot) => [...d.q(`[data-slot-model="${slot}"]`).options].map((o) => o.value).filter(Boolean);
-    assert.deepEqual(models('retrieval'), ['model-embed']);
-    assert.deepEqual(models('code_rag'), ['model-a', 'model-b', 'model-c']);
+    assert.deepEqual(models('retrieval'), ['model-embed', 'model-rerank']);
+    assert.deepEqual(models('code_rag'), ['model-a', 'model-b', 'model-c', 'model-v']);
     assert.ok(d.q('[data-slot-reset="code_rag"]'), 'a stored slot can be reset');
     assert.equal(d.q('[data-slot-reset="fast_worker"]'), null, 'a seeded slot has nothing to reset');
   });
@@ -166,6 +171,134 @@ test('a refused save says why in plain words on the row (400 device_conflict)', 
     await d.waitFor(() => d.q('[data-slot-error="code_rag"]'), { what: 'the row error' });
     assert.match(d.q('[data-slot-error="code_rag"]').textContent, /Another always-loaded slot already uses that card\./);
     assert.deepEqual(d.requests.find((r) => r.method === 'PUT').body, { generation: 7, policy: { devicePin: 'gpu1' } });
+  });
+});
+
+test('W2: the pickers offer exactly the kinds the server accepts: Quick decisions takes decision models, Images only image, 3D only 3d', async () => {
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler: makeHandler() }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slot-model="image_gen"]'), { what: 'the image row' });
+    const models = (slot) => [...d.q(`[data-slot-model="${slot}"]`).options].map((o) => o.value).filter(Boolean);
+    assert.deepEqual(models('system_one'), ['model-a', 'model-b', 'model-c', 'model-v', 'model-decide'], 'the default model kind (decision) is offered');
+    await choose(d, d.q('[data-slot-provider="image_gen"]'), 'default');
+    await choose(d, d.q('[data-slot-provider="design_3d"]'), 'default');
+    assert.deepEqual(models('image_gen'), ['model-image']);
+    assert.deepEqual(models('design_3d'), ['model-3d']);
+    for (const slot of ['system_one', 'image_gen', 'design_3d', 'code_rag', 'retrieval']) {
+      for (const never of ['model-draft', 'model-proj', 'model-ctl', 'model-sys']) assert.ok(!models(slot).includes(never), `${slot} never offers ${never}`);
+    }
+  });
+});
+
+test('W3: device_unavailable offers Save anyway (PUT ?force=1, same body) and a way to another lane', async () => {
+  const puts = [];
+  const handler = makeHandler({ put: (rel, body) => { puts.push(rel); return rel.endsWith('?force=1') ? adminBody({ generation: 8 }) : json({ error: 'the engine does not advertise this lane', code: 'device_unavailable', slot: 'system_one', field: 'policy.devicePin' }, 400); } });
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slot-model="system_one"]'), { what: 'the quick decisions row' });
+    await choose(d, d.q('[data-slot-model="system_one"]'), 'model-decide');
+    await d.click(d.q('[data-slot-save="system_one"]'));
+    await d.waitFor(() => d.q('[data-slot-unavailable="system_one"]'), { what: 'the device_unavailable choices' });
+    assert.match(d.q('[data-slot-error="system_one"]').textContent, /The engine does not offer that placement\./);
+    assert.match(d.q('[data-slot-unavailable="system_one"]').textContent, /save anyway/i);
+    // Moving to another lane: Advanced opens on the "Runs on" choice.
+    assert.equal(d.q('[data-slot-row="system_one"] [data-slot-advanced]').open, false);
+    await d.click(d.q('[data-slot-choose-lane="system_one"]'));
+    assert.equal(d.q('[data-slot-row="system_one"] [data-slot-advanced]').open, true);
+    assert.equal(d.w.document.activeElement, d.q('[data-slot-pin="system_one"]'));
+    // Save anyway sends the same change with ?force=1.
+    await d.click(d.q('[data-slot-force="system_one"]'));
+    await d.waitFor(() => puts.length === 2, { what: 'the forced PUT' });
+    const sent = d.requests.filter((r) => r.method === 'PUT');
+    assert.deepEqual(sent.map((r) => r.url), ['/api/providers/slots/system_one', '/api/providers/slots/system_one?force=1']);
+    assert.deepEqual(sent[1].body, sent[0].body);
+    assert.deepEqual(sent[1].body, { generation: 7, modelId: 'model-decide' });
+    await d.waitFor(() => !d.q('[data-slot-unavailable="system_one"]'), { what: 'the choices to go once saved' });
+    assert.equal(d.q('[data-slot-error="system_one"]'), null);
+  });
+});
+
+test('W3: a new edit after device_unavailable takes the Save anyway choice away (it applied to the refused change only)', async () => {
+  const handler = makeHandler({ put: () => json({ error: 'x', code: 'device_unavailable', slot: 'system_one', field: 'policy.devicePin' }, 400) });
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slot-model="system_one"]'), { what: 'the quick decisions row' });
+    await choose(d, d.q('[data-slot-model="system_one"]'), 'model-decide');
+    await d.click(d.q('[data-slot-save="system_one"]'));
+    await d.waitFor(() => d.q('[data-slot-force="system_one"]'), { what: 'Save anyway' });
+    await choose(d, d.q('[data-slot-pin="system_one"]'), 'cpu');
+    assert.equal(d.q('[data-slot-force="system_one"]'), null);
+    assert.equal(d.q('[data-slot-error="system_one"]'), null);
+  });
+});
+
+test('W4: invalid_body and slots_damaged have their own words; slots_damaged says Reset all restores the defaults', async () => {
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler: makeHandler({ put: () => json({ error: 'unknown field', code: 'invalid_body', slot: 'code_rag', field: 'x' }, 400) }) }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slot-model="code_rag"]'), { what: 'the code row' });
+    await choose(d, d.q('[data-slot-model="code_rag"]'), 'model-b');
+    await d.click(d.q('[data-slot-save="code_rag"]'));
+    await d.waitFor(() => d.q('[data-slot-error="code_rag"]'), { what: 'the row error' });
+    assert.match(d.q('[data-slot-error="code_rag"]').textContent, /The server could not read that change\./);
+    assert.ok(!/unknown field/.test(d.text()), 'the server text is not shown raw');
+  });
+  // A save that meets a damaged file: the whole editor turns into the damaged notice.
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler: makeHandler({ put: () => json({ error: 'provider-slots.json is damaged; nothing was changed.', code: 'slots_damaged' }, 500) }) }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slot-model="code_rag"]'), { what: 'the code row' });
+    await choose(d, d.q('[data-slot-model="code_rag"]'), 'model-b');
+    await d.click(d.q('[data-slot-save="code_rag"]'));
+    await d.waitFor(() => d.q('[data-slots-damaged]'), { what: 'the damaged notice' });
+    assert.match(d.q('[data-slots-damaged]').textContent, /Reset all restores the defaults/);
+    assert.equal(d.qa('[data-slot-row]').length, 0);
+  });
+});
+
+test('W4: GET 500 slots_damaged: the damaged notice; Reset all (confirmed) sends DELETE ?generation=0&confirm=all and the rows come back', async () => {
+  let broken = true;
+  const handler = makeHandler({
+    slots: () => (broken ? json({ error: 'provider-slots.json is damaged; nothing was changed.', code: 'slots_damaged' }, 500) : adminBody({ generation: 0 })),
+    del: () => { broken = false; return adminBody({ generation: 0 }); },
+  });
+  await withDom(server, { role: 'admin', hash: '#/ai/who', handler }, async (d) => {
+    await openAiWho(d);
+    await d.waitFor(() => d.q('[data-slots-damaged]'), { what: 'the damaged notice' });
+    assert.match(d.q('[data-slots-damaged]').textContent, /cannot be read.*Reset all restores the defaults for every slot\./);
+    assert.ok(!/provider-slots\.json/.test(d.text()), 'no file names or raw server text');
+    await d.click(d.q('[data-slots-reset-all]'));
+    assert.equal(d.requests.filter((r) => r.method === 'DELETE').length, 0, 'nothing is sent before the confirm');
+    assert.match(d.q('[data-slots-damaged]').textContent, /Put every slot back to its default\?/);
+    await d.click(d.q('[data-slots-reset-all-confirm]'));
+    await d.waitFor(() => d.qa('[data-slot-row]').length === 9, { what: 'the rows back' });
+    assert.deepEqual(d.requests.filter((r) => r.method === 'DELETE').map((r) => r.url), ['/api/providers/slots?generation=0&confirm=all']);
+    assert.equal(d.q('[data-slots-damaged]'), null);
+  });
+  // A member gets the plain notice and no button.
+  await withDom(server, { role: 'member', handler: makeHandler({ slots: () => json({ error: 'damaged', code: 'slots_damaged' }, 500), status: () => json({ error: 'damaged', code: 'slots_damaged' }, 500) }) }, async (d) => {
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
+    const { SlotEditor } = await d.ssr('/src/v2/surfaces/SlotEditor.tsx');
+    await d.mount(d.React.createElement(SlotEditor, { admin: false }));
+    await d.waitFor(() => d.q('[data-slots-damaged]'), { what: 'the member notice' });
+    assert.match(d.q('[data-slots-damaged]').textContent, /An administrator can reset them\./);
+    assert.equal(d.q('[data-slots-damaged] button'), null);
+  });
+});
+
+test('W1: a member row with answeredBy null (the provider is not in view) says "Not available to you" instead of crashing', async () => {
+  const body = memberBody();
+  body.slots.find((r) => r.slot === 'creative').answeredBy = null;
+  const errors = [];
+  await withDom(server, { role: 'member', handler: makeHandler({ slots: () => body, status: () => ({ slots: STATUS.slots.map(({ slot, state }) => ({ slot, state })) }) }) }, async (d) => {
+    d.w.addEventListener('error', (e) => errors.push(e.message));
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
+    const { SlotEditor } = await d.ssr('/src/v2/surfaces/SlotEditor.tsx');
+    await d.mount(d.React.createElement(SlotEditor, { admin: false }));
+    await d.waitFor(() => d.qa('[data-slot-member-row]').length === 9, { what: 'nine member rows' });
+    const row = d.q('[data-slot-member-row="creative"]');
+    assert.equal(row.querySelector('[data-slot-answer]').getAttribute('data-slot-answer'), 'unavailable');
+    assert.match(row.textContent, /Not available to you/);
+    assert.match(d.q('[data-slot-member-row="code_rag"]').textContent, /This server · Engine label from data/);
+    assert.deepEqual(errors, []);
   });
 });
 

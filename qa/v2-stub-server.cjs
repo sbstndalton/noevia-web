@@ -22,7 +22,7 @@
 //   one signed out with a CLI login) and GET/PUT /api/code/policy (the §3.3 profile; Always for a write answers 400). A chat message containing 'cloud-answer' streams
 //   `answered_by` (kind cloud) and one containing 'busy-lane' streams an `overflow` event, so the chip and the notice can be seen.
 //   It also adds the free chat 'qa-disclosure' whose saved replies carry `answeredBy` and `overflow` (#291), so both show after a reload.
-//   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409).
+//   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409); POST /api/qa-slots-damage makes the stored slots unreadable (500 slots_damaged until Reset all).
 'use strict';
 const http = require('node:http');
 const fs = require('node:fs');
@@ -82,34 +82,73 @@ const PLACEMENT_NAMED = ENGINE_VIEW && ['measured', 'estimated', 'wide'].include
 const STUB_STARTED = Date.now();
 const now = Date.now();
 // QA_SLOTS=1|routing: the "Who answers what" slots routes (plan 2026-12-03-9slot-autorouter §1) with aiPane + aiProviders on; routing also turns aiSlots on
-// (routingActive true, no "Not used for chat yet" banner). Seeds follow §1.6; lanes gpu0/gpu1/npu/cpu are advertised, so sota_local's `both` shows device_unavailable.
+// (routingActive true, no "Not used for chat yet" banner). It follows the real routes (noevia-rs#882, contracts/http/provider-slots.v1.json): the generation
+// starts at 0 and reset-all returns it to 0, a wrong method gets 405 with Allow, writes are parsed and checked in the server's order (invalid_body, kinds,
+// device_conflict, device_unavailable unless ?force=1, ranges, overflow, delegate). The engine advertises gpu0, gpu1, both and cpu but no npu lane, so the
+// Quick decisions seed (npu) reads device_unavailable. The Writing seed names a provider that is gone (admin: provider_missing; member: answeredBy null).
+// POST /api/qa-slots-damage makes the stored file unreadable: 500 slots_damaged until a confirmed reset-all.
 const SLOTS = ['1', 'routing'].includes(process.env.QA_SLOTS || '') ? process.env.QA_SLOTS : '';
-const SLOT_MODELS = [{ id: 'model-a', kind: 'chat' }, { id: 'model-b', kind: 'chat' }, { id: 'model-c', kind: 'chat' }, { id: 'model-embed', kind: 'embedding' }];
-const SLOT_DEVICES = [{ lane: 'gpu0', label: 'GPU0 · PCIe 5 x8', vramUsedMiB: 13810, vramCapMiB: 15500, lease: null }, { lane: 'gpu1', label: 'GPU1 · PCIe 4 x4', vramUsedMiB: 6200, vramCapMiB: 15500, lease: null }, { lane: 'npu', label: 'NPU', vramUsedMiB: null, vramCapMiB: null, lease: null }, { lane: 'cpu', label: 'CPU', vramUsedMiB: null, vramCapMiB: null, lease: null }];
-const SLOT_RULE = { system_one: { residency: ['resident'], pin: ['npu', 'cpu', 'gpu1'] }, retrieval: { residency: ['resident'], pin: ['cpu', 'npu', 'gpu1'] }, fast_worker: { residency: ['resident'], pin: ['gpu1', 'gpu0'] }, code_rag: { residency: ['resident'], pin: ['gpu0', 'gpu1'] }, creative: { residency: ['on_demand'], pin: ['gpu0', 'gpu1', 'cloud'] }, sota_local: { residency: ['on_demand'], pin: ['both', 'gpu0'] }, image_gen: { residency: ['job_only'], pin: ['gpu1', 'gpu0', 'cloud'] }, design_3d: { residency: ['job_only'], pin: ['gpu1', 'gpu0', 'cloud'] }, cloud_frontier: { residency: ['on_demand'], pin: ['cloud'] } };
+const SLOT_MODELS = [{ id: 'model-a', kind: 'chat' }, { id: 'model-b', kind: 'chat' }, { id: 'model-c', kind: 'chat' }, { id: 'model-decide', kind: 'decision' }, { id: 'model-embed', kind: 'embedding' }, { id: 'model-image', kind: 'image' }, { id: 'model-3d', kind: '3d' }, { id: 'model-draft', kind: 'drafter' }];
+const SLOT_CLOUD_MODELS = [{ id: 'cloud-model-a', kind: 'chat' }];
+const SLOT_DEVICES = [{ lane: 'gpu0', label: 'GPU0 · PCIe 5 x8', vramCapMiB: 15500 }, { lane: 'gpu1', label: 'GPU1 · PCIe 4 x4', vramCapMiB: 15500 }, { lane: 'both', label: 'GPU0 + GPU1', vramCapMiB: 31000 }, { lane: 'cpu', label: 'CPU', vramCapMiB: null }];
+const SLOT_ORDER = ['system_one', 'retrieval', 'fast_worker', 'code_rag', 'creative', 'sota_local', 'image_gen', 'design_3d', 'cloud_frontier'];
+const SLOT_KINDS = { chat: ['chat', 'vision'], decision: ['chat', 'vision', 'decision'], retrieval: ['embedding', 'reranker'], tool: ['image', '3d'] };
+const SLOT_RULE = {
+  system_one: { residency: ['resident'], pin: ['npu', 'cpu', 'gpu1'], kinds: SLOT_KINDS.decision },
+  retrieval: { residency: ['resident'], pin: ['cpu', 'npu', 'gpu1'], kinds: SLOT_KINDS.retrieval },
+  fast_worker: { residency: ['resident'], pin: ['gpu1', 'gpu0'], kinds: SLOT_KINDS.chat },
+  code_rag: { residency: ['resident'], pin: ['gpu0', 'gpu1'], kinds: SLOT_KINDS.chat },
+  creative: { residency: ['on_demand'], pin: ['gpu0', 'gpu1', 'cloud'], kinds: SLOT_KINDS.chat, delegate: true },
+  sota_local: { residency: ['on_demand'], pin: ['both', 'gpu0'], kinds: SLOT_KINDS.chat, delegate: true },
+  image_gen: { residency: ['job_only'], pin: ['gpu1', 'gpu0', 'cloud'], kinds: SLOT_KINDS.tool },
+  design_3d: { residency: ['job_only'], pin: ['gpu1', 'gpu0', 'cloud'], kinds: SLOT_KINDS.tool },
+  cloud_frontier: { residency: ['on_demand'], pin: ['cloud'], kinds: SLOT_KINDS.chat, delegate: true },
+};
 const slotPolicy = (residency, devicePin, extra = {}) => ({ residency, devicePin, minComplexityThreshold: 0, minPromptTokens: 0, idleTtlSeconds: residency === 'resident' ? null : 600, overflowOrder: [], plannerDelegateSlot: null, allowUserOverride: true, maxSwapWaitMs: 20000, ...extra });
 const SLOT_SEED = {
-  system_one: { providerId: 'qa-prov-default', modelId: 'model-a', policy: slotPolicy('resident', 'npu') },
+  system_one: { providerId: 'qa-prov-default', modelId: 'model-decide', policy: slotPolicy('resident', 'npu') },
   retrieval: { providerId: 'qa-prov-default', modelId: 'model-embed', policy: slotPolicy('resident', 'cpu') },
   fast_worker: { providerId: 'qa-prov-default', modelId: 'model-b', policy: slotPolicy('resident', 'gpu1') },
   code_rag: { providerId: 'qa-prov-default', modelId: 'model-c', policy: slotPolicy('resident', 'gpu0', { overflowOrder: ['fast_worker'] }) },
-  creative: { providerId: 'qa-prov-default', modelId: 'model-c', policy: slotPolicy('on_demand', 'gpu1', { minComplexityThreshold: 40, overflowOrder: ['fast_worker'] }) },
+  creative: { providerId: 'qa-prov-gone', modelId: 'model-c', policy: slotPolicy('on_demand', 'gpu1', { minComplexityThreshold: 40, overflowOrder: ['fast_worker'] }) },
   sota_local: { providerId: 'qa-prov-default', modelId: 'model-a', policy: slotPolicy('on_demand', 'both', { minComplexityThreshold: 70, plannerDelegateSlot: 'fast_worker', overflowOrder: ['fast_worker'] }) },
   image_gen: { providerId: null, modelId: null, policy: slotPolicy('job_only', 'gpu1') },
   design_3d: { providerId: null, modelId: null, policy: slotPolicy('job_only', 'gpu1') },
-  cloud_frontier: { providerId: null, modelId: null, policy: slotPolicy('on_demand', 'cloud', { plannerDelegateSlot: 'fast_worker' }) },
+  cloud_frontier: { providerId: null, modelId: null, policy: slotPolicy('on_demand', 'cloud', { overflowOrder: ['fast_worker'], plannerDelegateSlot: 'fast_worker' }) },
 };
+const SLOTS_DAMAGED = 'provider-slots.json is damaged; nothing was changed.';
+const slotErr = (code, error, slot, field, status = 400) => ({ status, body: { error, code, ...(slot ? { slot } : {}), ...(field ? { field } : {}) } });
+// The provider facts the real routes read: every row is selectable here; cloud = an OpenAI-compatible driver; the catalogue is the provider status list.
+function slotProvider(id) {
+  const x = state.providers.find((row) => row.id === id);
+  if (!x) return null;
+  const cloud = x.driver === 'openai';
+  return { id, enabled: x.enabled !== false, cloud, driverLabel: cloud ? 'OpenAI-compatible cloud' : 'Noevia engine', catalogue: id === 'qa-prov-default' ? SLOT_MODELS : id === 'qa-prov' ? SLOT_CLOUD_MODELS : null };
+}
+const slotLaneAdvertised = (lane) => lane === 'cloud' || SLOT_DEVICES.some((d) => d.lane === lane);
+const slotUnset = (r) => !r.providerId && !r.modelId;
+const slotSeed = (slot) => ({ enabled: !!SLOT_SEED[slot].providerId, providerId: SLOT_SEED[slot].providerId, modelId: SLOT_SEED[slot].modelId, policy: { ...SLOT_SEED[slot].policy, overflowOrder: [...SLOT_SEED[slot].policy.overflowOrder] } });
+const slotEffective = (stored) => Object.fromEntries(SLOT_ORDER.map((slot) => [slot, stored[slot] || slotSeed(slot)]));
+function slotModelKnown(r) {
+  const prov = r.providerId ? slotProvider(r.providerId) : null;
+  return r.modelId && prov && prov.catalogue ? prov.catalogue.some((m) => m.id === r.modelId) : null;
+}
+function slotProblems(r) {
+  if (!r.providerId) return [];
+  const prov = slotProvider(r.providerId);
+  const out = [];
+  if (!prov) out.push('provider_missing');
+  else if (!prov.enabled) out.push('provider_disabled');
+  else if (slotModelKnown(r) === false) out.push('model_missing');
+  if (!slotLaneAdvertised(r.policy.devicePin)) out.push('device_unavailable');
+  return out;
+}
 function slotRows() {
-  return Object.keys(SLOT_SEED).map((slot) => {
-    const stored = state.slots.stored[slot];
-    const r = stored || SLOT_SEED[slot];
-    const prov = r.providerId ? state.providers.find((x) => x.id === r.providerId) : null;
-    const catalogue = prov ? (prov.id === 'qa-prov-default' ? SLOT_MODELS : [{ id: 'cloud-model-a' }]).map((x) => x.id) : null;
-    const problems = [];
-    if (r.providerId && !prov) problems.push('provider_missing');
-    if (r.modelId && catalogue && !catalogue.includes(r.modelId)) problems.push('model_missing');
-    if (r.providerId && r.policy.devicePin === 'both') problems.push('device_unavailable'); // the box lane is not advertised yet
-    return { slot, source: stored ? 'stored' : r.providerId ? 'seeded' : 'unset', enabled: stored ? stored.enabled : !!r.providerId, providerId: r.providerId, driver: prov ? prov.driver || null : null, modelId: r.modelId, modelKnown: r.modelId && catalogue ? catalogue.includes(r.modelId) : null, policy: r.policy, problems };
+  const eff = slotEffective(state.slots.stored);
+  return SLOT_ORDER.map((slot) => {
+    const r = eff[slot];
+    const prov = r.providerId ? slotProvider(r.providerId) : null;
+    return { slot, source: state.slots.stored[slot] ? 'stored' : SLOT_SEED[slot].providerId ? 'seeded' : 'unset', enabled: r.enabled, providerId: r.providerId, driver: prov ? state.providers.find((x) => x.id === r.providerId).driver || null : null, modelId: r.modelId, modelKnown: slotModelKnown(r), policy: r.policy, problems: slotProblems(r) };
   });
 }
 const HARNESSES_ON = process.env.QA_HARNESSES === '1';
@@ -122,7 +161,147 @@ const QA_HARNESSES = [
 const POLICY_CATS = ['read_workspace', 'edit_workspace', 'shell', 'network', 'read_outside_workspace', 'mcp_tools', 'os_actions'];
 const POLICY_WRITES = new Set(['edit_workspace', 'shell', 'os_actions']);
 const slotsBody = () => ({ generation: state.slots.generation, routingActive: SLOTS === 'routing', slots: slotRows() });
-const slotState = (r) => (!r.providerId ? 'unset' : r.driver === 'openai' ? 'cloud' : r.problems.includes('device_unavailable') ? 'unavailable' : r.policy.residency === 'resident' ? 'resident' : 'idle_unloaded');
+const slotState = (r) => {
+  if (slotUnset(r)) return 'unset';
+  const prov = r.providerId ? slotProvider(r.providerId) : null;
+  if (r.policy.devicePin === 'cloud' || (prov && prov.cloud)) return 'cloud';
+  if (!r.enabled || r.problems.length) return 'unavailable';
+  return r.policy.residency === 'resident' ? 'resident' : 'idle_unloaded';
+};
+// The member body: who answers, never how. answeredBy is null when the slot's provider is not in view (gone, or another administrator's own).
+const memberSlotsBody = () => ({ slots: slotRows().map((r) => {
+  const prov = r.providerId ? slotProvider(r.providerId) : null;
+  return { slot: r.slot, enabled: r.enabled && !slotUnset(r), answeredBy: prov ? { kind: prov.cloud ? 'cloud' : 'local', label: prov.driverLabel } : null, modelId: prov ? r.modelId : null, residency: r.policy.residency };
+}) });
+function slotStatusBody(admin) {
+  const rows = slotRows();
+  const slots = rows.map((r) => ({ slot: r.slot, state: slotState(r), ...(admin ? { lane: slotUnset(r) ? null : r.policy.devicePin, since: null, lastServedAt: null, busyWith: null } : {}) }));
+  if (!admin) return { slots };
+  return { checkedAt: Date.now(), slots, devices: SLOT_DEVICES.map((d) => ({ lane: d.lane, label: d.label, loadedSlot: rows.find((r) => r.policy.devicePin === d.lane && r.policy.residency === 'resident' && slotState(r) === 'resident')?.slot ?? null, vramUsedMiB: null, vramCapMiB: d.vramCapMiB, lease: null })) };
+}
+const slotInteger = (v) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
+const slotOpaqueId = (s) => typeof s === 'string' && s.length > 0 && [...s].length <= 200 && !/[\u0000-\u001f\u007f-\u009f]/.test(s);
+// One slot's patch, typed the way the server's Patch::parse is (a wrong type carries the field's own code; an unknown key is invalid_body).
+function slotParsePatch(slot, v, skipGeneration) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return { err: slotErr('invalid_body', 'slot patch must be an object', slot) };
+  const patch = {};
+  for (const [key, val] of Object.entries(v)) {
+    if (key === 'generation' && skipGeneration) continue;
+    if (key === 'enabled') { if (typeof val !== 'boolean') return { err: slotErr('invalid_body', 'enabled must be true or false', slot, 'enabled') }; patch.enabled = val; }
+    else if (key === 'providerId') { if (val !== null && !slotOpaqueId(typeof val === 'string' ? val.trim() : val)) return { err: slotErr('unknown_provider', 'no such provider', slot, 'providerId') }; patch.providerId = val === null ? null : val.trim(); }
+    else if (key === 'modelId') { if (val !== null && !slotOpaqueId(val)) return { err: slotErr('model_missing', 'model is not served', slot, 'modelId') }; patch.modelId = val; }
+    else if (key === 'policy') {
+      if (!val || typeof val !== 'object' || Array.isArray(val)) return { err: slotErr('invalid_body', 'policy must be an object', slot, 'policy') };
+      const pol = {};
+      for (const [k, x] of Object.entries(val)) {
+        const field = `policy.${k}`;
+        if (k === 'residency') { if (!['resident', 'on_demand', 'job_only'].includes(x)) return { err: slotErr('residency_not_allowed', 'residency not allowed', slot, field) }; }
+        else if (k === 'devicePin') { if (!['gpu0', 'gpu1', 'both', 'npu', 'cpu', 'cloud'].includes(x)) return { err: slotErr('device_not_allowed', 'device not allowed', slot, field) }; }
+        else if (['minComplexityThreshold', 'minPromptTokens', 'maxSwapWaitMs'].includes(k)) { if (slotInteger(x) === null) return { err: slotErr('threshold_range', 'value out of range', slot, field) }; }
+        else if (k === 'idleTtlSeconds') { if (x !== null && slotInteger(x) === null) return { err: slotErr('ttl_range', 'idleTtlSeconds out of range', slot, field) }; }
+        else if (k === 'overflowOrder') { if (!Array.isArray(x) || x.some((e) => typeof e !== 'string')) return { err: slotErr('overflow_invalid', 'overflowOrder is invalid', slot, field) }; }
+        else if (k === 'plannerDelegateSlot') { if (x !== null && typeof x !== 'string') return { err: slotErr('delegate_invalid', 'plannerDelegateSlot is invalid', slot, field) }; }
+        else if (k === 'allowUserOverride') { if (typeof x !== 'boolean') return { err: slotErr('invalid_body', 'allowUserOverride must be true or false', slot, field) }; }
+        else return { err: slotErr('invalid_body', 'unknown field', slot, field) };
+        pol[k] = x;
+      }
+      patch.policy = pol;
+    } else return { err: slotErr('invalid_body', 'unknown field', slot, key) };
+  }
+  return { patch };
+}
+function slotGeneration(obj) { return Number.isSafeInteger(obj.generation) && obj.generation >= 0 ? obj.generation : null; }
+function slotParseWrite(one, b) {
+  if (one !== null) {
+    if (!SLOT_RULE[one]) return { err: { status: 400, body: { error: 'unknown slot', code: 'unknown_slot', slot: one } } };
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return { err: slotErr('invalid_body', 'request body must be a JSON object') };
+    const generation = slotGeneration(b);
+    if (generation === null) return { err: slotErr('generation_required', 'generation required') };
+    const r = slotParsePatch(one, b, true);
+    return r.err ? r : { generation, patches: [[one, r.patch]] };
+  }
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return { err: slotErr('invalid_body', 'request body must be a JSON object') };
+  const generation = slotGeneration(b);
+  if (generation === null) return { err: slotErr('generation_required', 'generation required') };
+  const extra = Object.keys(b).find((k) => k !== 'generation' && k !== 'slots');
+  if (extra) return { err: slotErr('invalid_body', 'unknown field', '', extra) };
+  if (!b.slots || typeof b.slots !== 'object' || Array.isArray(b.slots)) return { err: slotErr('invalid_body', 'slots must be an object', '', 'slots') };
+  const bad = Object.keys(b.slots).find((k) => !SLOT_RULE[k]);
+  if (bad) return { err: { status: 400, body: { error: 'unknown slot', code: 'unknown_slot', slot: bad } } };
+  const patches = [];
+  for (const slot of SLOT_ORDER) {
+    if (!(slot in b.slots)) continue;
+    const r = slotParsePatch(slot, b.slots[slot], false);
+    if (r.err) return r;
+    patches.push([slot, r.patch]);
+  }
+  return { generation, patches };
+}
+// Patch::apply_to: clearing either id unsets the slot; giving an unset slot a provider without `enabled` turns it on.
+function slotApply(rec, patch) {
+  const r = { ...rec, policy: { ...rec.policy, overflowOrder: [...rec.policy.overflowOrder] } };
+  const wasUnset = slotUnset(r);
+  if (patch.providerId === null || patch.modelId === null) { r.providerId = null; r.modelId = null; r.enabled = false; }
+  else {
+    if (patch.providerId !== undefined) r.providerId = patch.providerId;
+    if (patch.modelId !== undefined) r.modelId = patch.modelId;
+    if (wasUnset && !slotUnset(r) && patch.enabled === undefined) r.enabled = true;
+  }
+  if (patch.enabled !== undefined) r.enabled = patch.enabled && !slotUnset(r);
+  if (patch.policy) Object.assign(r.policy, patch.policy);
+  return r;
+}
+const slotOccupiesLane = (r) => r.enabled && !slotUnset(r) && r.policy.residency === 'resident' && ['gpu0', 'gpu1'].includes(r.policy.devicePin);
+function slotReaches(eff, from, goal) {
+  const seen = []; const stack = [from];
+  while (stack.length) {
+    const at = stack.pop();
+    for (const t of (eff[at]?.policy.overflowOrder || []).filter((e) => SLOT_RULE[e])) {
+      if (t === goal) return true;
+      if (!seen.includes(t)) { seen.push(t); stack.push(t); }
+    }
+  }
+  return false;
+}
+// validate.rs check_slot, in its order, for each changed slot against the whole effective set.
+function slotValidate(eff, changed, force) {
+  for (const slot of SLOT_ORDER.filter((s) => changed.includes(s))) {
+    const r = eff[slot]; const pol = r.policy; const rule = SLOT_RULE[slot];
+    let prov = null;
+    if (r.providerId) {
+      prov = slotProvider(r.providerId);
+      if (!prov) return slotErr('unknown_provider', 'no such provider', slot, 'providerId');
+      if (!prov.enabled) return slotErr('provider_disabled', 'provider is disabled', slot, 'providerId');
+      if (!r.modelId) return slotErr('model_missing', 'model is not served', slot, 'modelId');
+      if (prov.catalogue) {
+        const found = prov.catalogue.find((m) => m.id === r.modelId);
+        if (!found) return slotErr('model_missing', 'model is not served', slot, 'modelId');
+        if (!rule.kinds.includes(found.kind)) return slotErr('kind_mismatch', 'model kind does not fit this slot', slot, 'modelId');
+      }
+    } else if (r.modelId) return slotErr('unknown_provider', 'no such provider', slot, 'providerId');
+    if (!rule.residency.includes(pol.residency)) return slotErr('residency_not_allowed', 'residency not allowed', slot, 'policy.residency');
+    if (!rule.pin.includes(pol.devicePin) || (prov && prov.cloud !== (pol.devicePin === 'cloud'))) return slotErr('device_not_allowed', 'device not allowed', slot, 'policy.devicePin');
+    if (slotOccupiesLane(r) && SLOT_ORDER.some((o) => o !== slot && slotOccupiesLane(eff[o]) && eff[o].policy.devicePin === pol.devicePin)) return slotErr('device_conflict', 'another resident slot is pinned to this lane', slot, 'policy.devicePin');
+    if (!force && !slotLaneAdvertised(pol.devicePin)) return slotErr('device_unavailable', 'the engine does not advertise this lane', slot, 'policy.devicePin');
+    const ttl = pol.idleTtlSeconds;
+    if (pol.residency === 'resident' ? ttl !== null : !(ttl !== null && ttl >= 60 && ttl <= 86400)) return slotErr('ttl_range', 'idleTtlSeconds out of range', slot, 'policy.idleTtlSeconds');
+    for (const [k, max] of [['minComplexityThreshold', 100], ['minPromptTokens', 1000000], ['maxSwapWaitMs', 120000]]) {
+      if (!(pol[k] >= 0 && pol[k] <= max)) return slotErr('threshold_range', 'value out of range', slot, `policy.${k}`);
+    }
+    const order = pol.overflowOrder;
+    const overflowBad = () => slotErr('overflow_invalid', 'overflowOrder is invalid', slot, 'policy.overflowOrder');
+    if (order.length > 4) return overflowBad();
+    for (const [i, e] of order.entries()) {
+      if (order.slice(0, i).includes(e)) return overflowBad();
+      if (e.startsWith('cloud:')) { const c = slotProvider(e.slice(6)); if (!(c && c.enabled && c.cloud)) return overflowBad(); continue; }
+      if (!SLOT_RULE[e] || e === slot || eff[e].policy.residency === 'job_only') return overflowBad();
+    }
+    if (slotReaches(eff, slot, slot)) return overflowBad();
+    const d = pol.plannerDelegateSlot;
+    if (d !== null && !(rule.delegate && SLOT_RULE[d] && d !== slot && eff[d].policy.residency === 'resident')) return slotErr('delegate_invalid', 'plannerDelegateSlot is invalid', slot, 'policy.plannerDelegateSlot');
+  }
+  return null;
+}
 
 const state = {
   signedIn: false,
@@ -219,7 +398,7 @@ const state = {
     { id: 'qa-prov-shared', label: 'House service', baseUrl: 'http://house.qa.invalid:9/v1', shared: true },
   ],
   chatgpt: { state: 'disconnected', polls: 0 },
-  slots: { generation: 1, stored: {} },
+  slots: { generation: 0, stored: {}, damaged: false },
   routingDefault: 'auto',
   sampling: true,
   chatCalls: 0,
@@ -1032,47 +1211,49 @@ http.createServer(async (req, res) => {
     }
     return json({ policy: state.policy });
   }
-  // "Who answers what" slots (QA_SLOTS=1|routing; plan 2026-12-03-9slot-autorouter §1). Synthetic models model-a… only. POST /api/qa-slots-bump makes an edit "elsewhere" (generation + 1) so the 409 can be seen.
+  // "Who answers what" slots (QA_SLOTS=1|routing; plan 2026-12-03-9slot-autorouter §1, the real routes in noevia-rs#882). Synthetic models model-a… only.
+  // POST /api/qa-slots-bump makes an edit "elsewhere" (generation + 1) so the 409 can be seen; POST /api/qa-slots-damage makes the stored file unreadable.
   if (SLOTS && p === '/api/qa-slots-bump' && req.method === 'POST') { state.slots.generation += 1; return json({ generation: state.slots.generation }); }
+  if (SLOTS && p === '/api/qa-slots-damage' && req.method === 'POST') { state.slots.damaged = true; return json({ ok: true }); }
   if (SLOTS && p === '/api/providers/drivers') return json({ drivers: [{ id: 'noevia-engine', label: 'Noevia engine', icon: 'cpu', featured: true, defaultBaseUrl: null, defaultPort: null, fields: [], keyRequired: false }, { id: 'openai', label: 'OpenAI-compatible cloud', icon: 'cloud', featured: true, defaultBaseUrl: null, defaultPort: null, fields: [], keyRequired: true }] });
-  if (SLOTS && p === '/api/providers/status') return json({ providers: [{ id: 'qa-prov-default', status: 'ready', checkedAt: now, models: SLOT_MODELS }, { id: 'qa-prov', status: 'ready', checkedAt: now, models: [{ id: 'cloud-model-a', kind: 'chat' }] }] });
-  if (SLOTS && p === '/api/providers/slots/status' && req.method === 'GET') {
-    const rows = slotRows();
-    if (USER.role !== 'admin') return json({ slots: rows.map((r) => ({ slot: r.slot, state: slotState(r) })) });
-    return json({ checkedAt: now, slots: rows.map((r) => ({ slot: r.slot, state: slotState(r), lane: r.providerId ? r.policy.devicePin : null, since: now - 600000, lastServedAt: now - 5000, busyWith: null })), devices: SLOT_DEVICES.map((d) => ({ ...d, loadedSlot: rows.find((r) => r.policy.devicePin === d.lane && r.policy.residency === 'resident' && r.providerId)?.slot ?? null })) });
-  }
-  if (SLOTS && (p === '/api/providers/slots' || /^\/api\/providers\/slots\/[^/]+$/.test(p))) {
-    const one = p === '/api/providers/slots' ? null : decodeURIComponent(p.split('/').pop());
-    if (req.method === 'GET' && !one) {
-      if (USER.role === 'admin') return json(slotsBody());
-      return json({ slots: slotRows().map((r) => ({ slot: r.slot, enabled: r.enabled, answeredBy: { kind: r.driver === 'openai' ? 'cloud' : 'local', label: r.driver === 'openai' ? 'OpenAI-compatible cloud' : 'Noevia engine' }, modelId: r.modelId, residency: r.policy.residency })) });
+  if (SLOTS && p === '/api/providers/status') return json({ providers: [{ id: 'qa-prov-default', status: 'ready', checkedAt: now, models: SLOT_MODELS }, { id: 'qa-prov', status: 'ready', checkedAt: now, models: SLOT_CLOUD_MODELS }] });
+  if (SLOTS && (p === '/api/providers/slots' || p.startsWith('/api/providers/slots/'))) {
+    const seg = p === '/api/providers/slots' ? null : p.slice('/api/providers/slots/'.length);
+    if (seg !== null && (seg === '' || seg.includes('/'))) return json({ error: 'not found' }, 404);
+    const target = seg === null ? 'collection' : seg === 'status' ? 'status' : 'one';
+    const allow = { collection: 'GET, PUT, DELETE', status: 'GET', one: 'PUT, DELETE' }[target];
+    if (!allow.split(', ').includes(req.method)) { res.writeHead(405, { 'content-type': 'application/json', allow }); return res.end(JSON.stringify({ error: 'Method not allowed' })); }
+    const admin = USER.role === 'admin';
+    if (req.method !== 'GET' && !admin) return json({ error: 'administrator required' }, 403);
+    const refuse = (e) => json(e.body, e.status);
+    const damaged = () => json({ error: SLOTS_DAMAGED, code: 'slots_damaged' }, 500);
+    if (req.method === 'GET') {
+      if (state.slots.damaged) return damaged();
+      if (target === 'status') return json(slotStatusBody(admin));
+      return json(admin ? slotsBody() : memberSlotsBody());
     }
-    if (!['PUT', 'DELETE'].includes(req.method)) return json({ error: 'method not allowed' }, 405);
-    if (USER.role !== 'admin') return json({ error: 'administrator required' }, 403);
-    const gen = req.method === 'DELETE' ? (url.searchParams.has('generation') ? Number(url.searchParams.get('generation')) : undefined) : b.generation;
-    if (typeof gen !== 'number' || Number.isNaN(gen)) return json({ error: 'generation required', code: 'generation_required' }, 400);
-    if (gen !== state.slots.generation) return json({ error: 'slots changed', code: 'stale_generation', generation: state.slots.generation }, 409);
-    if (req.method === 'DELETE') {
-      if (!one) { if (url.searchParams.get('confirm') !== 'all') return json({ error: 'confirm required', code: 'confirm_required' }, 400); state.slots.stored = {}; }
-      else { if (!SLOT_SEED[one]) return json({ error: 'unknown slot', code: 'unknown_slot', slot: one }, 400); delete state.slots.stored[one]; }
-      state.slots.generation += 1; return json(slotsBody());
+    if (req.method === 'PUT') {
+      const w = slotParseWrite(target === 'one' ? seg : null, b);
+      if (w.err) return refuse(w.err);
+      if (state.slots.damaged) return damaged();
+      if (w.generation !== state.slots.generation) return json({ error: 'slots changed', code: 'stale_generation', generation: state.slots.generation }, 409);
+      const next = { ...state.slots.stored };
+      for (const [slot, patch] of w.patches) next[slot] = slotApply(next[slot] || slotSeed(slot), patch);
+      const refused = slotValidate(slotEffective(next), w.patches.map(([slot]) => slot), url.searchParams.get('force') === '1');
+      if (refused) return refuse(refused);
+      state.slots.stored = next; state.slots.generation += 1;
+      return json(slotsBody());
     }
-    const patches = one ? { [one]: (({ generation, ...rest }) => rest)(b) } : (b.slots || {});
-    const next = { ...state.slots.stored };
-    for (const [slot, patch] of Object.entries(patches)) {
-      if (!SLOT_SEED[slot]) return json({ error: 'unknown slot', code: 'unknown_slot', slot }, 400);
-      const cur = slotRows().find((r) => r.slot === slot);
-      const merged = { enabled: patch.enabled ?? cur.enabled, providerId: patch.providerId === undefined ? cur.providerId : patch.providerId, modelId: patch.modelId === undefined ? cur.modelId : patch.modelId, policy: { ...cur.policy, ...(patch.policy || {}) } };
-      const rule = SLOT_RULE[slot];
-      if (!rule.residency.includes(merged.policy.residency)) return json({ error: 'residency not allowed', code: 'residency_not_allowed', slot, field: 'policy.residency' }, 400);
-      if (!rule.pin.includes(merged.policy.devicePin)) return json({ error: 'device not allowed', code: 'device_not_allowed', slot, field: 'policy.devicePin' }, 400);
-      const ttl = merged.policy.idleTtlSeconds;
-      if (merged.policy.residency === 'resident' ? ttl !== null : !(Number.isInteger(ttl) && ttl >= 60 && ttl <= 86400)) return json({ error: 'ttl out of range', code: 'ttl_range', slot, field: 'policy.idleTtlSeconds' }, 400);
-      if (merged.providerId && !state.providers.some((x) => x.id === merged.providerId)) return json({ error: 'unknown provider', code: 'unknown_provider', slot, field: 'providerId' }, 400);
-      if (merged.providerId === null) { merged.modelId = null; merged.enabled = false; }
-      next[slot] = merged;
-    }
-    state.slots.stored = next; state.slots.generation += 1;
+    // DELETE: one slot back to its seed (not re-checked, like the server), or every slot with confirm=all (the file goes; the generation is 0 again).
+    const gs = url.searchParams.get('generation');
+    if (!/^\d+$/.test(gs || '')) return refuse(slotErr('generation_required', 'generation required'));
+    const gen = Number(gs);
+    if (target === 'one' && !SLOT_RULE[seg]) return json({ error: 'unknown slot', code: 'unknown_slot', slot: seg }, 400);
+    if (target === 'collection' && url.searchParams.get('confirm') !== 'all') return refuse(slotErr('confirm_required', 'confirm=all required'));
+    if (state.slots.damaged && target === 'one') return damaged();
+    if (!state.slots.damaged && gen !== state.slots.generation) return json({ error: 'slots changed', code: 'stale_generation', generation: state.slots.generation }, 409);
+    if (target === 'one') { const next = { ...state.slots.stored }; delete next[seg]; state.slots.stored = next; state.slots.generation += 1; }
+    else { state.slots = { generation: 0, stored: {}, damaged: false }; }
     return json(slotsBody());
   }
   if (p === '/api/providers/test' && req.method === 'POST') return failWrite ? json({ error: 'boom' }, 400) : json({ ok: true, models: ['qa-model'] });
