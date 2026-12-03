@@ -301,10 +301,10 @@ test('an administrator with a personal Drive and an ownerless backup slot sees n
     fakeTab(d);
     await openConnectors(d);
     assert.match(d.text(), /Connected as sam/);
-    assert.equal(d.q(SWITCH), null, 'no dead copy switch');
+    assert.equal(!!d.q(SWITCH), false, 'no dead copy switch');
     assert.ok(!/Off\. Backups stay where they are/.test(d.text()));
     assert.match(d.text(), CLAIM_NOTICE);
-    assert.ok(button(d, 'Claim backup'), 'claim is offered beside a personal Drive');
+    assert.equal(!!button(d, 'Claim backup'), true, 'claim is offered beside a personal Drive');
     await d.click(button(d, 'Disconnect'));
     const body = d.q('[role="alertdialog"]').textContent;
     assert.match(body, /Files already in Drive are not touched/);
@@ -350,8 +350,8 @@ test('an unreadable backup slot shows an error line and the same claim action (#
       fakeTab(d);
       await openConnectors(d, { pollMs: 60000 });
       const alert = d.qa('[role="alert"]').find((n) => UNREADABLE_LINE.test(n.textContent));
-      assert.ok(alert, `${drive.state}: error line`);
-      assert.equal(d.q(SWITCH), null);
+      assert.equal(!!alert, true, `${drive.state}: error line`);
+      assert.equal(!!d.q(SWITCH), false);
       await d.click(button(d, 'Claim backup'));
       await d.settle(10);
       assert.equal(claimCalls(d).length, 1);
@@ -363,8 +363,8 @@ test('the owner block still shows the copy switch and the backup disconnect word
   const own = world({ drive: PERSONAL(OWNER) });
   await withDom(server, { handler: own.handler }, async (d) => {
     await openConnectors(d);
-    assert.ok(d.q(SWITCH), 'owner sees the switch');
-    assert.equal(d.q('[data-backup-slot]'), null);
+    assert.equal(!!d.q(SWITCH), true, 'owner sees the switch');
+    assert.equal(!!d.q('[data-backup-slot]'), false);
     assert.ok(!button(d, 'Claim backup'));
     await d.click(button(d, 'Disconnect'));
     assert.match(d.q('[role="alertdialog"]').textContent, /backup copy to Drive also stops/);
@@ -375,8 +375,8 @@ test('the owner block still shows the copy switch and the backup disconnect word
       await withDom(server, { role, handler }, async (d) => {
         await openConnectors(d);
         const where = `${role}/${state}/${JSON.stringify(backup)}`;
-        assert.equal(d.q(SWITCH), null, where);
-        assert.equal(d.q('[data-backup-slot]'), null, where);
+        assert.equal(!!d.q(SWITCH), false, where);
+        assert.equal(!!d.q('[data-backup-slot]'), false, where);
         assert.ok(!CLAIM_NOTICE.test(d.text()) && !UNREADABLE_LINE.test(d.text()), where);
         assert.ok(!button(d, 'Claim backup'), where);
         assert.equal(adminCalls(d).length, 0, where);
