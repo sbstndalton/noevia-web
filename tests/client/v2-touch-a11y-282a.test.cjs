@@ -74,7 +74,7 @@ test('item 11: user-turn Edit and re-run control has a visible label and matchin
       return {
         id: 'chat-282a',
         title: 'Touch & a11y chat',
-        messages: [
+        history: [
           { id: 'm1', role: 'user', content: 'Hello there', createdAt: 1 },
           { id: 'm2', role: 'assistant', content: 'Hi!', createdAt: 2 },
         ],
