@@ -136,8 +136,9 @@ async function runViewport(browser, opts) {
     await tap(p.locator('[data-slot-choose-lane="system_one"]'));
     check(await p.locator('[data-slot-pin="system_one"]').isVisible(), `${tag}: "Choose where it runs" opens the Runs on choice`);
     await tap(p.locator('[data-slot-force="system_one"]'));
-    await p.locator('[data-slot-unavailable="system_one"]').waitFor({ state: 'detached', timeout: 10000 });
-    check(await p.locator('[data-slot-reset="system_one"]').isVisible(), `${tag}: Save anyway stores the change`);
+    // The choices go as soon as the save starts; the stored row (Reset) shows once the server has kept it.
+    const kept = await p.locator('[data-slot-reset="system_one"]').waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
+    check(kept && (await p.locator('[data-slot-error="system_one"]').count()) === 0, `${tag}: Save anyway stores the change`);
 
     // A tool slot offers only its own kind (W2).
     await p.locator('[data-slot-provider="image_gen"]').selectOption('qa-prov-default');
