@@ -133,7 +133,8 @@ async function runViewport(browser, opts) {
     check(pickers.includes('model-decide') && pickers.includes('model-a') && !pickers.includes('model-draft') && !pickers.includes('model-image'), `${tag}: Quick decisions offers chat and decision models only (${pickers.join(', ')})`);
     await p.locator('[data-slot-model="system_one"]').selectOption('model-a');
     await tap(p.locator('[data-slot-save="system_one"]'));
-    await p.locator('[data-slot-unavailable="system_one"]').waitFor({ state: 'visible', timeout: 10000 });
+    // The stored placement problem already shows the notice; the refusal adds Save anyway to it.
+    await p.locator('[data-slot-unavailable="system_one"] [data-slot-force="system_one"]').waitFor({ state: 'visible', timeout: 10000 });
     const notice = p.locator('[data-slot-unavailable="system_one"]');
     check((await notice.textContent()).includes('does not offer that placement right now, so chat skips this slot'), `${tag}: device_unavailable in plain words`);
     check((await p.locator('[data-slot-row="system_one"] [data-slot-error], [data-slot-row="system_one"] [data-slot-problems]').count()) === 0 && (await notice.locator('[data-slot-choose-lane], [data-slot-force]').count()) === 2, `${tag}: one notice holds both choices, no second message`);
