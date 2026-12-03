@@ -333,7 +333,7 @@ function UserMessage({ m, chat }: { m: Message; chat: ChatApi }) {
         <CopyButton text={m.content} />
         <Button variant="ghost" size="sm" aria-label={t('chat.editRerun')} title={t('chat.editRerun')} disabled={chat.streaming} onClick={() => { setDraft(m.content); setEditing(true); }}>
           <Pencil />
-          <span>{t('common.edit')}</span>
+          <span>{t('chat.editRerun')}</span>
         </Button>
       </div>
     </div>

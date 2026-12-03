@@ -70,7 +70,7 @@ test('item 9: sidebar chat rows are anchors with href="#/chat/<id>" and separate
 test('item 11: user-turn Edit and re-run control has a visible label and matching aria-label', async () => {
   const handler = (rel) => {
     if (rel === '/api/workspace') return WS;
-    if (rel === '/api/chats/chat-282a') {
+    if (rel === '/api/chats/chat-282a/history' || rel === '/api/chats/chat-282a') {
       return {
         id: 'chat-282a',
         title: 'Touch & a11y chat',
@@ -97,7 +97,7 @@ test('item 11: user-turn Edit and re-run control has a visible label and matchin
     const editBtn = d.q('[data-role="user"] button[aria-label="Edit and re-run"]');
     assert.ok(editBtn, 'user turn has Edit and re-run button');
     assert.ok(editBtn.textContent.trim().length > 0, 'edit button has a visible text label');
-    assert.equal(editBtn.textContent.trim(), 'Edit');
+    assert.equal(editBtn.textContent.trim(), 'Edit and re-run');
   });
 });
 
