@@ -155,8 +155,10 @@ async function runViewport(browser, opts) {
       ) });
     });
     await p.goto(`${BASE}/ui-v2.html#/chat`);
+    await p.reload({ waitUntil: 'domcontentloaded' }); // a hash-only goto keeps the old page; a fresh composer takes the text
+    await p.locator('textarea[aria-label="Message"]').waitFor({ state: 'visible', timeout: 15000 });
     await p.locator('textarea[aria-label="Message"]').fill('QA polish: which Node line is current?');
-    await tap(p.locator('button[aria-label="Send"]'));
+    await tap(p.locator('button[aria-label="Send"]:not([disabled])'));
     const notice = p.locator('[data-role="assistant"] [role="note"]').last();
     await notice.waitFor({ state: 'visible', timeout: 15000 });
     check((await notice.innerText()).includes('Thinking reached its budget'), `${tag}: R5-1 the budget line is a notice`);
@@ -191,8 +193,10 @@ async function runViewport(browser, opts) {
       return route.abort().catch(() => undefined);
     });
     await p.goto(`${BASE}/ui-v2.html#/chat`);
+    await p.reload({ waitUntil: 'domcontentloaded' }); // a hash-only goto keeps the old page; a fresh composer takes the text
+    await p.locator('textarea[aria-label="Message"]').waitFor({ state: 'visible', timeout: 15000 });
     await p.locator('textarea[aria-label="Message"]').fill('QA polish: plan dinners for the week');
-    await tap(p.locator('button[aria-label="Send"]'));
+    await tap(p.locator('button[aria-label="Send"]:not([disabled])'));
     await tap(p.locator('button[aria-label="Stop generating"]'));
     const stopped = p.locator('[data-role="assistant"] [data-stopped="true"]').last();
     await stopped.waitFor({ state: 'visible', timeout: 15000 });
