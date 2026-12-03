@@ -627,7 +627,7 @@ export const EN_GB_ENGINE = {
   "ai.slots.delegateNone": "No one: it does the steps itself",
   "ai.slots.userOverride": "People may choose this themselves",
   "ai.slots.source.seeded": "Default",
-  "ai.slots.problemsNote": "Chat skips this until it is fixed and uses the hand-over list instead.",
+  "ai.slots.problemsNote": "Chat skips this until it is put right and uses the hand-over list instead.",
   "ai.slots.busyWith": "busy with {slot}",
   "ai.slots.answeredLocal": "This server · {label}",
   "ai.slots.answeredCloud": "Cloud · {label}",
