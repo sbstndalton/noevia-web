@@ -155,6 +155,7 @@ export const SV_SE_AGENTS: Record<AgentsKey, string> = {
   "agents.policy.ask": "Fråga",
   "agents.policy.never": "Aldrig",
   "agents.policy.writesAsk": "Skrivningar frågar alltid",
+  "agents.policy.commandsAsk": "Kommandon frågar alltid",
   "agents.policy.groupLabel": "{category}: när det tillåts",
   "agents.policy.cat.readWorkspace": "Läsa projektfiler",
   "agents.policy.cat.editWorkspace": "Redigera projektfiler",

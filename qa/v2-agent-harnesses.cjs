@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Playwright verification + screenshots for UI PR4 (plan 2026-12-03-9slot-autorouter §2.3, §3.1, §3.3) at 1280x800 and 390x844 (touch):
 // the Agents run chooser on GET /api/code/harnesses (an unavailable harness in plain words, a disabled "Sign in in terminal"), the
-// Always / Ask / Never policy with Always off for writes, the "Answered by cloud" chip and the "Busy, using …" notice. Runs the stub with QA_HARNESSES=1.
+// Always / Ask / Never policy with Always off for writes, the "Answered by cloud" chip and the "Busy, using …" notice, live and (#291) on a
+// reloaded saved chat, in light and dark. Runs the stub with QA_HARNESSES=1.
 //   npm run build && QA_SHOTS=<dir> node qa/v2-agent-harnesses.cjs
 'use strict';
 const path = require('node:path');
@@ -67,7 +68,7 @@ async function smallControls(p, scope) {
 }
 
 async function runViewport(browser, opts) {
-  const tag = String(opts.viewport.width);
+  const tag = `${opts.viewport.width}-${opts.colorScheme || 'light'}`;
   const touch = !!opts.hasTouch;
   const tap = (loc) => (touch ? loc.tap() : loc.click());
   const { ctx, p } = await newPage(browser, opts, 'qa-v2');
@@ -92,9 +93,9 @@ async function runViewport(browser, opts) {
   // ── Always / Ask / Never ──
   await tap(p.locator('[data-harness-policy] > button'));
   await p.locator('[data-policy-row]').nth(6).waitFor({ state: 'visible', timeout: 10000 });
-  for (const c of ['edit_workspace', 'shell', 'os_actions']) {
+  for (const [c, why] of [['edit_workspace', 'Writes always ask'], ['shell', 'Commands always ask'], ['os_actions', 'Writes always ask']]) {
     check(await p.locator(`[data-policy-row="${c}"] [data-policy-mode="always"]`).isDisabled(), `${tag}: ${c} Always is off`);
-    check((await p.locator(`[data-policy-row="${c}"] [data-policy-writes]`).textContent()) === 'Writes always ask', `${tag}: ${c} says "Writes always ask"`);
+    check((await p.locator(`[data-policy-row="${c}"] [data-policy-writes]`).textContent()) === why, `${tag}: ${c} says "${why}"`);
   }
   await tap(p.locator('[data-policy-row="read_workspace"] [data-policy-mode="always"]'));
   await p.locator('[data-policy-note="saved"]').waitFor({ state: 'visible', timeout: 10000 });
@@ -128,6 +129,17 @@ async function runViewport(browser, opts) {
   check(await p.locator('[data-testid="answered-by-cloud"]').count() === 1, `${tag}: the second reply has no cloud chip`);
   await p.waitForTimeout(1500);
   await shot(p, `busy-notice-${tag}`);
+
+  // ── #291: a saved chat keeps both after a reload ──
+  await p.goto(`${BASE}/ui-v2.html#/chat/qa-disclosure`);
+  await p.reload();
+  await p.locator('[data-testid="answered-by-cloud"]').first().waitFor({ state: 'visible', timeout: 15000 });
+  check((await p.locator('[data-testid="answered-by-cloud"]').first().textContent()) === 'Answered by cloud · QA cloud account', `${tag}: reloaded chat keeps the cloud chip`);
+  await p.locator('[data-testid="overflow-notice"]').first().waitFor({ state: 'visible', timeout: 15000 });
+  check((await p.locator('[data-testid="overflow-notice"]').first().textContent()) === 'Busy, using QA quick lane', `${tag}: reloaded chat keeps the busy notice`);
+  check(!(await p.locator('body').textContent()).includes('image_gen'), `${tag}: no slot code after reload`);
+  await p.waitForTimeout(500);
+  await shot(p, `reloaded-disclosure-${tag}`);
   await ctx.close();
 }
 
@@ -144,8 +156,10 @@ async function runViewport(browser, opts) {
   try {
     await waitUp();
     browser = await chromium.launch();
-    await runViewport(browser, { viewport: { width: 1280, height: 800 } });
-    await runViewport(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    for (const colorScheme of ['light', 'dark']) {
+      await runViewport(browser, { viewport: { width: 1280, height: 800 }, colorScheme });
+      await runViewport(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme });
+    }
   } catch (e) {
     fail(`run: ${e.stack || e.message}`);
   } finally {

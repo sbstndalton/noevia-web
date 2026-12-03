@@ -390,6 +390,10 @@ export interface HistoryEntry {
   /** #3505: assistant turns: what fell back (see Message.routeFallbacks). Read back with parseFallbacks. */
   routeFallbacks?: unknown;
   routeTarget?: RouteTarget;
+  /** #291, assistant turns: who answered and the busy notice (Message.answeredBy / overflow), as saved. Untrusted: read back with
+   *  parseAnsweredBy / parseOverflow. */
+  answeredBy?: unknown;
+  overflow?: unknown;
   // Persisted so a reloaded chat still shows its thinking, tool activity and
   // cost. The server stores these opaquely and strips everything but
   // role/content before the history is replayed to a model.

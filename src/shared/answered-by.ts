@@ -1,5 +1,5 @@
 // Who answered a reply when routing overflowed (plan 2026-12-03-9slot-autorouter §2.3 steps 4–5). Both values arrive on the chat stream
-// and are untrusted: they are read here and nowhere else. The label is the server's driver label, shown as given; nothing branches on it.
+// and (#291) on saved history entries; they are untrusted: they are read here and nowhere else. The label is the server's driver label, shown as given; nothing branches on it.
 
 /** §1.4 / §2.3 step 4: `kind: 'cloud'` means a cloud provider answered this reply. */
 export interface AnsweredBy { kind: 'local' | 'cloud'; label: string }
@@ -18,8 +18,11 @@ export function parseAnsweredBy(raw: unknown): AnsweredBy | null {
   return { kind, label: text };
 }
 
-/** Reads an `overflow` stream event (`{ label, busyWith }`); without a label there is nothing to say, so nothing renders. */
-export function parseOverflow(ev: { label?: unknown; busyWith?: unknown }): OverflowNotice | null {
+/** Reads an `overflow` stream event or a saved entry's `overflow` (both `{ label, busyWith }`); without a label there is
+ *  nothing to say, so nothing renders. */
+export function parseOverflow(raw: unknown): OverflowNotice | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const ev = raw as { label?: unknown; busyWith?: unknown };
   const label = cleanLabel(ev.label);
   if (!label) return null;
   return { label, busyWith: typeof ev.busyWith === 'string' && /^[a-z0-9_:-]{1,64}$/.test(ev.busyWith) ? ev.busyWith : null };

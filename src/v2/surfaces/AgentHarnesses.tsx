@@ -189,11 +189,13 @@ export function HarnessPolicy({ defaultOpen = false }: { defaultOpen?: boolean }
             {POLICY_CATEGORIES.map((c) => {
               const label = t(CATEGORY_KEY[c]);
               const writes = !policyModeAllowed(c, 'always');
+              // #291: the shell row names what it runs; the other locked rows keep the write wording.
+              const why = c === 'shell' ? t('agents.policy.commandsAsk') : t('agents.policy.writesAsk');
               return (
                 <div key={c} data-policy-row={c} className="flex items-center gap-2 rounded-md px-1.5 py-1 max-md:flex-col max-md:items-stretch">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm">{label}</span>
-                    {writes && <span data-policy-writes className="block text-xs text-fg-subtle">{t('agents.policy.writesAsk')}</span>}
+                    {writes && <span data-policy-writes className="block text-xs text-fg-subtle">{why}</span>}
                   </span>
                   <div role="radiogroup" aria-label={t('agents.policy.groupLabel', { category: label })} className="flex shrink-0 gap-0.5 rounded-md bg-field p-0.5">
                     {MODES.map((mode) => {
@@ -201,7 +203,7 @@ export function HarnessPolicy({ defaultOpen = false }: { defaultOpen?: boolean }
                       const on = state.policy[c] === mode;
                       return (
                         <button key={mode} type="button" role="radio" aria-checked={on} data-policy-mode={mode} disabled={!allowed}
-                          title={allowed ? undefined : t('agents.policy.writesAsk')}
+                          title={allowed ? undefined : why}
                           onClick={() => choose(c, mode)}
                           className={cn('min-w-16 flex-1 rounded-sm px-2 py-1 text-xs transition-colors duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
                             on ? 'bg-elevated font-medium text-fg shadow-sm' : 'text-fg-muted hover:text-fg', allowed ? '' : 'cursor-not-allowed opacity-50 hover:text-fg-muted')}>

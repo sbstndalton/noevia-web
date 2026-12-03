@@ -154,6 +154,7 @@ export const EN_GB_AGENTS = {
   "agents.policy.ask": "Ask",
   "agents.policy.never": "Never",
   "agents.policy.writesAsk": "Writes always ask",
+  "agents.policy.commandsAsk": "Commands always ask",
   "agents.policy.groupLabel": "{category}: when to allow",
   "agents.policy.cat.readWorkspace": "Read project files",
   "agents.policy.cat.editWorkspace": "Edit project files",

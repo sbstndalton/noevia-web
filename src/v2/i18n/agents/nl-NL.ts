@@ -155,6 +155,7 @@ export const NL_NL_AGENTS: Record<AgentsKey, string> = {
   "agents.policy.ask": "Vragen",
   "agents.policy.never": "Nooit",
   "agents.policy.writesAsk": "Schrijven vraagt altijd",
+  "agents.policy.commandsAsk": "Opdrachten vragen altijd",
   "agents.policy.groupLabel": "{category}: wanneer toestaan",
   "agents.policy.cat.readWorkspace": "Projectbestanden lezen",
   "agents.policy.cat.editWorkspace": "Projectbestanden bewerken",

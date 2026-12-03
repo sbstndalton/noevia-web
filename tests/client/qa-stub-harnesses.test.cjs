@@ -56,4 +56,11 @@ test('stub serves the harness registry and the policy profile; Always for a writ
     assert.equal(r.status, 400, `${write}: Always refused`);
   }
   assert.deepEqual((await call(port, 'GET', '/api/code/policy', undefined, admin)).body.policy, next, 'a refused save changes nothing');
+
+  // #291: a saved chat whose replies keep who answered and the busy notice.
+  const ws = await call(port, 'GET', '/api/workspace', undefined, admin);
+  assert.ok(ws.body.freeChats.some((c) => c.id === 'qa-disclosure'), 'the saved disclosure chat is listed');
+  const saved = (await call(port, 'GET', '/api/chats/qa-disclosure/history', undefined, admin)).body.history;
+  assert.deepEqual(saved.filter((h) => h.answeredBy).map((h) => h.answeredBy), [{ kind: 'cloud', label: 'QA cloud account' }]);
+  assert.deepEqual(saved.filter((h) => h.overflow).map((h) => h.overflow), [{ label: 'QA quick lane', busyWith: 'image_gen' }]);
 });
