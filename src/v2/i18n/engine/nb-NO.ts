@@ -664,7 +664,7 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "ai.slots.problem.model_missing": "Den valgte modellen finnes ikke lenger hos leverandøren.",
   "ai.slots.problem.device_unavailable": "Motoren tilbyr ikke den plasseringen akkurat nå, så chatten hopper over denne plassen og bruker overleveringslisten.",
   "ai.slots.problem.device_conflict": "En annen plass bruker allerede den plasseringen, så chatten hopper over denne plassen og bruker overleveringslisten.",
-  "ai.slots.problem.other": "Noe ved denne plassen må sjekkes, så chatten hopper over den inntil videre.",
+  "ai.slots.problem.unknown": "Noe ved denne plassen må sjekkes, så chatten hopper over den inntil videre.",
   "ai.slots.problem.cloud_hold": "Sky er ikke tillatt på denne serveren, så dette hoppes over.",
   "ai.slots.error.unknown_provider": "Den leverandøren er ikke tilgjengelig.",
   "ai.slots.error.provider_disabled": "Den leverandøren er slått av. Slå den på under Leverandører først.",

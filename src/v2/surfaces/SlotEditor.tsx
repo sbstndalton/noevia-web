@@ -442,7 +442,7 @@ function AdminRow({ row, rows, draft, dirty, providers, statusById, state, devic
           {otherProblems.map((p) => (
             <p key={p} data-slot-problem={p} className="flex min-w-0 items-start gap-2">
               <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={2} />
-              <span className="min-w-0 break-words">{isKnownSlotProblem(p) ? t(`ai.slots.problem.${p}` as const) : t('ai.slots.problem.other')}</span>
+              <span className="min-w-0 break-words">{isKnownSlotProblem(p) ? t(`ai.slots.problem.${p}` as const) : t('ai.slots.problem.unknown')}</span>
             </p>
           ))}
           <p className="text-xs text-fg-muted">{t('ai.slots.problemsNote')}</p>
