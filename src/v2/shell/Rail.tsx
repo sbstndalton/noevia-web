@@ -16,7 +16,7 @@ import {
 import { useActiveTasks } from '../data/active-tasks';
 import { useEngineStats } from '../data/engine-status';
 import { useAreas } from '../data/areas';
-import { createPageSearchSession, type PageHit, type PageSearchSession } from '../../shared/space-page-search';
+import { createPageSearchSession, type PageHit, type PageSearchSession, type SpaceHit } from '../../shared/space-page-search';
 import { useSession } from '../data/session';
 import { shortAge, useWorkspace, type ChatRow } from '../data/workspace';
 import { searchChatText } from '../../shared/api';
@@ -346,11 +346,12 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
   const spacesOn = useAreas().spaces;
   const pageSearch = useRef<PageSearchSession | null>(null);
   const [pageHits, setPageHits] = useState<PageHit[]>([]);
+  const [spaceHits, setSpaceHits] = useState<SpaceHit[]>([]);
   const wantPages = spacesOn && !tagQuery && !showArchived && textQuery.length >= 2;
   useEffect(() => {
-    if (!wantPages) { setPageHits([]); if (textQuery.length < 2) pageSearch.current?.clear(); return; }
+    if (!wantPages) { setPageHits([]); setSpaceHits([]); if (textQuery.length < 2) pageSearch.current?.clear(); return; }
     const control = new AbortController();
-    const id = window.setTimeout(() => { (pageSearch.current ??= createPageSearchSession()).search(textQuery, control.signal).then((r) => { if (!control.signal.aborted) setPageHits(r.hits); }).catch(() => undefined); }, 350);
+    const id = window.setTimeout(() => { (pageSearch.current ??= createPageSearchSession()).search(textQuery, control.signal).then((r) => { if (!control.signal.aborted) { setPageHits(r.hits); setSpaceHits(r.spaces); } }).catch(() => undefined); }, 350);
     return () => { window.clearTimeout(id); control.abort(); };
   }, [wantPages, textQuery]);
   const openDestination = (d: (typeof destinations)[number]) => { if (d.kind === 'place') go(d.id); else window.location.hash = `/settings/${d.slug}`; };
@@ -471,6 +472,16 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
           ))}
         </div>
       )}
+      {wantPages && spaceHits.length > 0 && (
+        <div role="group" aria-label={surfaceLabel(t, 'spaces')} data-rail-space-hits className="flex flex-col gap-0.5 pb-1">
+          <span className="px-2 pt-1 text-xs text-fg-subtle">{surfaceLabel(t, 'spaces')}</span>
+          {spaceHits.map((h) => (
+            <button key={h.spaceId} type="button" onClick={() => goPath('spaces', h.spaceId)} className={cn(LIST_ROW, 'text-fg-muted')} title={h.name}>
+              <span className="min-w-0 flex-1 truncate text-left">{h.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {wantPages && pageHits.length > 0 && (
         <div role="group" aria-label={t('rail.pagesInSpaces')} className="flex flex-col gap-0.5 pb-1">
           <span className="px-2 pt-1 text-xs text-fg-subtle">{t('rail.pagesInSpaces')}</span>
@@ -488,7 +499,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
       {searchFailed && <span role="alert" className="px-2 py-1.5 text-xs text-danger">{t('rail.searchChatsFailed')}</span>}
       {error && <span role="alert" className="px-2 py-1.5 text-xs text-danger">{error}</span>}
       {visible.length === 0 && !error && (
-        <span className="px-2 py-1.5 text-xs text-fg-subtle">{!loaded ? t('rail.loadingChats') : q ? t(destinations.length || fileMatches.length || (wantPages && pageHits.length) ? 'rail.noMatchSeeAbove' : 'rail.noMatch', { query: query ?? '' }) : showArchived ? t('rail.nothingArchived') : t('rail.noChats')}</span>
+        <span className="px-2 py-1.5 text-xs text-fg-subtle">{!loaded ? t('rail.loadingChats') : q ? t(destinations.length || fileMatches.length || (wantPages && (pageHits.length || spaceHits.length)) ? 'rail.noMatchSeeAbove' : 'rail.noMatch', { query: query ?? '' }) : showArchived ? t('rail.nothingArchived') : t('rail.noChats')}</span>
       )}
       <button type="button" onClick={() => setShowArchived(!showArchived)} className={cn(LIST_ROW, 'text-xs text-fg-subtle')}>
         {showArchived ? <ArrowLeft className="size-3.5" strokeWidth={1.75} /> : <Archive className="size-3.5" strokeWidth={1.75} />}
