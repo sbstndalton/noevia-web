@@ -32,6 +32,7 @@ async function waitUp() {
 }
 
 async function signIn(p) {
+  await p.locator('button:has-text("Use a password instead"), input[autocomplete^="username"]').first().waitFor({ state: 'visible', timeout: 10000 });
   const use = p.getByRole('button', { name: 'Use a password instead' });
   if (await use.count()) await use.click();
   await p.locator('input[autocomplete^="username"]').fill('qa-v2');
