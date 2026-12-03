@@ -354,7 +354,7 @@ function RecentsList({ onOpen }: { onOpen: (id: string) => void }) {
             onOpen(c.id);
           }}
           aria-current={surface === 'chat' && openId === c.id ? 'page' : undefined}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 text-left no-underline"
+          className={cn('flex h-full min-w-0 flex-1 items-center gap-2 text-left text-fg-muted no-underline hover:text-fg', surface === 'chat' && openId === c.id && 'text-fg')}
         >
           {c.pinned && <Pin className="size-3 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-label={t('rail.pinned')} />}
           {c.mode === WIRE_CODE_TASK_MODE && <Code2 className="size-3 shrink-0 text-fg-subtle" strokeWidth={1.75} aria-label={t('rail.task')} />}
