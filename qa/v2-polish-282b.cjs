@@ -142,12 +142,8 @@ async function runViewport(browser, opts) {
     return route.continue();
   });
 
-  // Navigate to the first existing chat in workspace
-  if (isMobile) {
-    const openHistory = p.getByRole('button', { name: 'Open history' });
-    if (await openHistory.count()) { await openHistory.click(); await p.waitForTimeout(300); }
-  }
-  await p.locator('a[href^="#/chat/"]').first().click();
+  // Navigate to qa-c1 (which has a backlink from qa-c2 when QA_FRAMING=1)
+  await p.goto(BASE + '/#/chat/qa-c1');
   await p.waitForSelector('[data-role="assistant"]', { timeout: 10000 });
   await p.waitForTimeout(400);
 
