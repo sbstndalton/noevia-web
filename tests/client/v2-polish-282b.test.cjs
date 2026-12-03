@@ -93,17 +93,18 @@ test('item 6: stopped marker renders with icon and muted text for stopped:true c
 
 test('item 7: ModelPicker disambiguates rows that share a display name by quantisation tag while keeping sizes', async () => {
   const models = [
-    { name: 'Synth3.5-4B-Q4_K_M.gguf', sizeGB: 4.1, loaded: false, maxContext: 32768 },
-    { name: 'Synth3.5-4B-Q6_K.gguf', sizeGB: 6.1, loaded: true, maxContext: 32768 },
-    { name: 'Fast-1B-Q4_K_M.gguf', sizeGB: 1.0, loaded: false, maxContext: 16384 },
+    { name: 'Synth3.5-4B-Q4_K_M.gguf', sizeGB: 4.1, loaded: false, labels: [], maxContext: 32768 },
+    { name: 'Synth3.5-4B-Q6_K.gguf', sizeGB: 6.1, loaded: true, labels: [], maxContext: 32768 },
+    { name: 'Fast-1B-Q4_K_M.gguf', sizeGB: 1.0, loaded: false, labels: [], maxContext: 16384 },
   ];
   const handler = (rel) => {
     if (rel === '/api/workspace') return WS;
-    if (rel === '/api/models/installed') return { models };
+    if (rel === '/api/models/installed') return models;
     if (rel === '/api/reasoning-settings') return { default: 'default', admin: false };
     return undefined;
   };
   await withDom(server, { role: 'member', hash: '#/chat', handler }, async (d) => {
+    (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
     const { ModelPicker } = await d.ssr('/src/v2/components/ModelPicker.tsx');
     const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
     const E = d.React.createElement;
