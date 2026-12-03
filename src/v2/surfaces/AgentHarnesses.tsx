@@ -55,7 +55,7 @@ function HarnessRow({ h, selected }: { h: Harness; selected: boolean }) {
   const loginOnly = !h.signedIn && h.authModes.includes('cli_login');
   return (
     <div data-harness={h.id} data-available={h.available ? 'true' : 'false'}
-      className={cn('flex flex-col gap-1 rounded-md px-1.5 py-1.5 transition-colors duration-instant', selected && 'bg-selected', !h.available && 'opacity-80')}>
+      className={cn('flex flex-col gap-1 rounded-md px-1.5 py-1.5 transition-colors duration-instant', selected && 'bg-selected', h.available ? '' : 'opacity-80')}>
       <label className={cn('flex items-center gap-2 phone:min-h-touch', h.available ? 'cursor-pointer' : 'cursor-not-allowed')}>
         <RadioGroupItem value={h.id} aria-label={h.label} disabled={!h.available} />
         <span className="min-w-0 flex-1 truncate text-sm">{h.label}</span>
@@ -140,7 +140,7 @@ const MODE_KEY = { always: 'agents.policy.always', ask: 'agents.policy.ask', nev
 
 type PolicyState = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { kind: 'ready'; policy: PolicyProfile };
 
-/** §3.3: one Always / Ask / Never choice per category. "Always" is off for every write (policy-leaves never allows a write): "Writes always ask". */
+/** §3.3: one Always / Ask / Never choice per category. "Always" is off for every write (policy-leaves never allows a write), and the row says so. */
 export function HarnessPolicy({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(defaultOpen);
@@ -204,7 +204,7 @@ export function HarnessPolicy({ defaultOpen = false }: { defaultOpen?: boolean }
                           title={allowed ? undefined : t('agents.policy.writesAsk')}
                           onClick={() => choose(c, mode)}
                           className={cn('min-w-16 flex-1 rounded-sm px-2 py-1 text-xs transition-colors duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
-                            on ? 'bg-elevated font-medium text-fg shadow-sm' : 'text-fg-muted hover:text-fg', !allowed && 'cursor-not-allowed opacity-50 hover:text-fg-muted')}>
+                            on ? 'bg-elevated font-medium text-fg shadow-sm' : 'text-fg-muted hover:text-fg', allowed ? '' : 'cursor-not-allowed opacity-50 hover:text-fg-muted')}>
                           {t(MODE_KEY[mode])}
                         </button>
                       );
