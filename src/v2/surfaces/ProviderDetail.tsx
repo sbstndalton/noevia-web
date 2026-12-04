@@ -163,12 +163,12 @@ export function ProviderDetail({ provider, status, summary, driver, machineName,
   const [undo, setUndo] = useState<Undo | null>(null);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const [baseUrlDraft, setBaseUrlDraft] = useState(provider.baseUrl);
+  const [baseUrlDraft, setBaseUrlDraft] = useState(provider.baseUrl ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => { setError(null); setUndo(null); setTestResult(null); setBaseUrlDraft(provider.baseUrl); }, [provider.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setBaseUrlDraft(provider.baseUrl); }, [provider.baseUrl]);
+  useEffect(() => { setError(null); setUndo(null); setTestResult(null); setBaseUrlDraft(provider.baseUrl ?? ''); }, [provider.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setBaseUrlDraft(provider.baseUrl ?? ''); }, [provider.baseUrl]);
   useEffect(() => {
     if (!undo) return undefined;
     const id = setTimeout(() => setUndo(null), UNDO_MS);
@@ -318,7 +318,7 @@ export function ProviderDetail({ provider, status, summary, driver, machineName,
           {editable ? (
             <span className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 basis-56">
-                <CommitField field="baseUrl" type="url" label={t('ai.providers.address')} value={provider.baseUrl} onDraft={setBaseUrlDraft} onCommit={(next) => save({ baseUrl: next }, { baseUrl: provider.baseUrl }, 'ai.providers.savedAddress')} />
+                <CommitField field="baseUrl" type="url" label={t('ai.providers.address')} value={provider.baseUrl ?? ''} onDraft={setBaseUrlDraft} onCommit={(next) => save({ baseUrl: next }, { baseUrl: provider.baseUrl ?? '' }, 'ai.providers.savedAddress')} />
               </span>
               <Button type="button" size="sm" variant="secondary" data-provider-test disabled={testing} aria-busy={testing} onClick={() => void runTest()}>
                 {t(testing ? 'ai.providers.testing' : 'ai.providers.test')}
