@@ -50,7 +50,8 @@ import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval 
 import { shortAge } from '../data/workspace';
 import { fetchPermittedTools, ToolsPreparingError } from '../../shared/api';
 import type { PermittedBox } from '../../shared/tool-catalogue';
-import { toolboxCopy } from '../../shared/toolbox-copy';
+import { isInAppBox, toolboxCopy } from '../../shared/toolbox-copy';
+import { toolLabel } from '../../shared/tool-copy';
 import { t as sharedT } from '../../shared/i18n';
 import {
   ACCESS, AGENTS, AWAY, CHANNELS, FEED, RUN_FLOW, TOOL_LOG, WORKSPACE, OUTPUTS, PROJECTS, PROVIDERS, ROUTINES, RUN_TREE, SUGGESTED_CONNECTORS, TASKS,
@@ -1203,7 +1204,7 @@ function LiveTools() {
             {b.tools.length === 0 && <span className="text-xs text-fg-subtle">{t('agents.tools.noIndividual')}</span>}
             {b.tools.map((tool) => (
               <span key={tool.name} className="flex items-center gap-2 text-xs">
-                <span className="min-w-0 flex-1 truncate font-mono text-fg-muted">{tool.name}</span>
+                <span className="min-w-0 flex-1 truncate text-fg-muted" title={tool.name}>{toolLabel(sharedT, tool.name, { inApp: isInAppBox(b) })}</span>
                 <span className={cn('shrink-0', tool.permission === 'needs-approval' ? 'text-warning' : 'text-fg-subtle')}>{permissionLabel(tool.permission)}{tool.write ? ` · ${t('agents.tools.writes')}` : ''}</span>
               </span>
             ))}
