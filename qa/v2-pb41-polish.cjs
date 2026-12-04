@@ -207,7 +207,7 @@ async function runViewport(browser, opts) {
     // web#307: the opened search card lists its pages as links a thumb can open, the raw JSON one tap away.
     await tap(p.locator('ul[aria-label="Tools used"] button', { hasText: 'search_tool' }).last());
     const page = p.locator('a[data-tool-page]').first();
-    await page.waitFor({ state: 'visible', timeout: 10000 });
+    await page.waitFor({ state: 'visible', timeout: 10000 }).catch(() => undefined); // the check below reports a card without links
     const pageLinks = await p.locator('a[data-tool-page]').evaluateAll((els) => els.map((e) => ({ href: e.getAttribute('href'), h: Math.round(e.getBoundingClientRect().height) })));
     check(pageLinks.length === 2 && pageLinks[0].href === 'https://nodejs.org/en/about/previous-releases', `${tag}: web#307 the search card lists 2 page links (${pageLinks.map((x) => x.href).join(', ')})`);
     if (phone) check(pageLinks.every((x) => x.h >= 44), `${tag}: web#307 each page link is a 44 px tap target (${pageLinks.map((x) => x.h).join('/')} px)`);
