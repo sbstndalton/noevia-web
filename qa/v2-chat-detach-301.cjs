@@ -35,6 +35,8 @@ const shot = async (p, name) => {
 const FIRST = 'A long synthetic reply about tide pools.';
 const END = 'That is the end of this long synthetic reply.';
 const INTERRUPTED = 'This reply was interrupted before it finished.';
+// The stub sets no CSRF cookie; this one shows the stop request carries the session's token as every other write does (apiFetch).
+const CSRF = 'qa-csrf-301';
 
 async function waitUp() {
   for (let i = 0; i < 100; i++) {
@@ -155,13 +157,14 @@ async function runPage(p, opts) {
   await mark.evaluate((el) => el.scrollIntoView({ block: 'end' }));
   await shot(p, `detach301-stop-${tag}`);
   const saves = await settled(c);
-  check(saves.stops.length === 1 && saves.stops[0].running === true && !!saves.stops[0].csrf, `${tag} stop: POST /api/chat/stop {chatId} with the CSRF header ended the running turn (${JSON.stringify(saves.stops)})`);
+  check(saves.stops.length === 1 && saves.stops[0].running === true && saves.stops[0].csrf === CSRF, `${tag} stop: POST /api/chat/stop {chatId} with the CSRF header ended the running turn (${JSON.stringify(saves.stops)})`);
   check(!(await mark.innerText()).includes(END), `${tag} stop: the reply ended where it was stopped`);
   oneSave(saves, tag, 'stop', { interrupted: true });
 }
 
 async function runViewport(browser, opts) {
   const ctx = await browser.newContext(opts);
+  await ctx.addCookies([{ name: 'noevia_csrf', value: CSRF, url: BASE }]);
   const p = await ctx.newPage();
   try { await runPage(p, opts); } catch (e) {
     await shot(p, `detach301-error-${opts.colorScheme}-${opts.viewport.width}`).catch(() => undefined);
