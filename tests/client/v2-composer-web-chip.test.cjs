@@ -42,11 +42,21 @@ function makeHandler({ failFirstChat = false } = {}) {
 async function mountChat(d) {
   (await d.ssr('/src/v2/data/chat-draft.ts')).resetDraftClaim();
   (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
-  (await d.ssr('/src/v2/data/web-chip.ts')).resetWebChips();
+  // Each test starts with no chat's chip changed (the choices are module state that outlives one window).
+  await d.ssr('/src/v2/data/web-chip.ts').then((m) => m.resetWebChips(), () => undefined);
   const { ChatSurface } = await d.ssr('/src/v2/surfaces/Chat.tsx');
   const { WorkspaceProvider } = await d.ssr('/src/v2/data/workspace.tsx');
   await d.mount(d.React.createElement(WorkspaceProvider, null, d.React.createElement(ChatSurface)));
   await d.settle(250);
+}
+
+// The chip in a given state; a missing chip is an assertion failure, not a timeout.
+async function chip(d, state, what) {
+  const sel = `button[aria-label="Web search ${state}"]`;
+  for (let i = 0; i < 100 && !d.q(sel); i++) await d.settle(50);
+  const el = d.q(sel);
+  assert.ok(el, `${what}: the Web chip shows ${state.toUpperCase()}`);
+  return el;
 }
 
 const chatPosts = (d) => d.requests.filter((r) => r.url === '/api/chat' && r.method === 'POST' && !r.body?.compactOnly);
@@ -62,10 +72,10 @@ async function send(d, text) {
 test('a project with web search saved: the chip starts ON, a tap turns it OFF and the turn sends webChip false with no web toolbox', async () => {
   await withDom(server, { hash: '#/chat/c1', handler: makeHandler() }, async (d) => {
     await mountChat(d);
-    const on = await d.waitFor(() => d.q('button[aria-label="Web search on"]'), { what: 'Web chip starts ON from the saved setting' });
+    const on = await chip(d, 'on', 'Web chip starts ON from the saved setting');
     assert.equal(on.getAttribute('aria-pressed'), 'true');
     await d.click(on);
-    await d.waitFor(() => d.q('button[aria-label="Web search off"]'), { what: 'Web chip turns OFF' });
+    await chip(d, 'off', 'Web chip turns OFF');
     const body = await send(d, 'No web for this one');
     assert.equal(body.webChip, false);
     assert.equal(body.turnToolboxes, undefined);
@@ -75,7 +85,7 @@ test('a project with web search saved: the chip starts ON, a tap turns it OFF an
 test('a project with web search saved and the chip left ON sends webChip true (the saved box needs no turn toolbox)', async () => {
   await withDom(server, { hash: '#/chat/c1', handler: makeHandler() }, async (d) => {
     await mountChat(d);
-    await d.waitFor(() => d.q('button[aria-label="Web search on"]'), { what: 'Web chip starts ON' });
+    await chip(d, 'on', 'Web chip starts ON');
     const body = await send(d, 'Search for soup');
     assert.equal(body.webChip, true);
     assert.equal(body.turnToolboxes, undefined);
@@ -85,13 +95,13 @@ test('a project with web search saved and the chip left ON sends webChip true (t
 test('a free chat with no saved setting starts OFF and sends webChip false; turned ON it sends true and adds web-search for the turn', async () => {
   await withDom(server, { hash: '#/chat/f1', handler: makeHandler() }, async (d) => {
     await mountChat(d);
-    const off = await d.waitFor(() => d.q('button[aria-label="Web search off"]'), { what: 'Web chip starts OFF' });
+    const off = await chip(d, 'off', 'Web chip starts OFF');
     assert.equal(off.getAttribute('aria-pressed'), 'false');
     let body = await send(d, 'Hello there');
     assert.equal(body.webChip, false);
     assert.equal(body.turnToolboxes, undefined);
     await d.click(d.q('button[aria-label="Web search off"]'));
-    await d.waitFor(() => d.q('button[aria-label="Web search on"]'), { what: 'Web chip turns ON' });
+    await chip(d, 'on', 'Web chip turns ON');
     body = await send(d, 'Now search the web');
     assert.equal(body.webChip, true);
     assert.deepEqual(body.turnToolboxes, ['web-search']);
@@ -101,7 +111,7 @@ test('a free chat with no saved setting starts OFF and sends webChip false; turn
 test('a new free chat with no saved setting sends webChip false', async () => {
   await withDom(server, { hash: '#/chat', handler: makeHandler() }, async (d) => {
     await mountChat(d);
-    await d.waitFor(() => d.q('button[aria-label="Web search off"]'), { what: 'Web chip starts OFF' });
+    await chip(d, 'off', 'Web chip starts OFF');
     const body = await send(d, 'A brand new chat');
     assert.equal(body.webChip, false);
   });
@@ -110,10 +120,10 @@ test('a new free chat with no saved setting sends webChip false', async () => {
 test('the chip choice belongs to one chat: turning it OFF in one project chat leaves another chat at the saved setting', async () => {
   await withDom(server, { hash: '#/chat/c1', handler: makeHandler() }, async (d) => {
     await mountChat(d);
-    await d.click(await d.waitFor(() => d.q('button[aria-label="Web search on"]'), { what: 'Web chip starts ON' }));
-    await d.waitFor(() => d.q('button[aria-label="Web search off"]'), { what: 'c1 chip OFF' });
+    await d.click(await chip(d, 'on', 'Web chip starts ON'));
+    await chip(d, 'off', 'c1 chip OFF');
     await d.act(async () => { d.w.location.hash = '#/chat/c2'; d.w.dispatchEvent(new d.w.HashChangeEvent('hashchange')); });
-    await d.waitFor(() => d.q('button[aria-label="Web search on"]'), { what: 'c2 chip still ON' });
+    await chip(d, 'on', 'c2 chip still ON');
     const body = await send(d, 'Lunch ideas');
     assert.equal(body.webChip, true);
   });
@@ -122,8 +132,8 @@ test('the chip choice belongs to one chat: turning it OFF in one project chat le
 test('Regenerate sends the chip state of the chat', async () => {
   await withDom(server, { hash: '#/chat/c1', handler: makeHandler() }, async (d) => {
     await mountChat(d);
-    await d.click(await d.waitFor(() => d.q('button[aria-label="Web search on"]'), { what: 'Web chip starts ON' }));
-    await d.waitFor(() => d.q('button[aria-label="Web search off"]'), { what: 'Web chip OFF' });
+    await d.click(await chip(d, 'on', 'Web chip starts ON'));
+    await chip(d, 'off', 'Web chip OFF');
     await send(d, 'First question');
     const before = chatPosts(d).length;
     await d.click(await d.waitFor(() => d.qa('button[aria-label="Regenerate"]').at(-1), { what: 'Regenerate button' }));
@@ -138,7 +148,7 @@ test('Regenerate sends the chip state of the chat', async () => {
 test('Retry after a failed reply sends the chip state of the chat', async () => {
   await withDom(server, { hash: '#/chat/c1', handler: makeHandler({ failFirstChat: true }) }, async (d) => {
     await mountChat(d);
-    await d.waitFor(() => d.q('button[aria-label="Web search on"]'), { what: 'Web chip starts ON' });
+    await chip(d, 'on', 'Web chip starts ON');
     await d.setValue(d.q('textarea[aria-label="Message"]'), 'This one fails first');
     await d.click(d.q('button[aria-label="Send"]'));
     const retry = await d.waitFor(() => d.qa('button').find((b) => b.textContent.trim() === 'Retry'), { what: 'Retry button after the failed reply' });
