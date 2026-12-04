@@ -194,7 +194,7 @@ async function openTray(d) {
 }
 const trayShown = (d) => d.waitFor(() => d.q('[data-downloads-tray]'), { what: 'downloads tray', timeout: 4000 }).then(() => true, () => false);
 
-test('the tray reads the server on load: real bytes, no percent or time left; an unknown size gets an indeterminate bar; Cancel cancels that job only', async () => {
+test('the tray reads the server on load (folded on desktop: the downloads were already running): real bytes, no percent or time left; an unknown size gets an indeterminate bar; Cancel cancels that job only', async () => {
   const jobs = [
     { id: 'j1', repo: 'synthetic/Big-GGUF', filename: 'Big-Q4_K_M.gguf', status: 'downloading', pct: 30.5, etaH: '2 min', speedH: '40 MB/s', bytes: 20e9, downloaded: 6.1e9 },
     { id: 'j2', repo: 'synthetic/Direct', filename: 'Direct-Q4.gguf', status: 'downloading', pct: 0, bytes: null, downloaded: 3.1e9 },
@@ -202,6 +202,9 @@ test('the tray reads the server on load: real bytes, no percent or time left; an
   await withDom(server, { role: 'admin', hash: '#/chat', handler: fixture({ jobs }) }, async (d) => {
     await openTray(d);
     assert.equal(await trayShown(d), true, 'the downloads tray shows the running downloads');
+    await d.waitFor(() => textOf(d.q('[data-tray-toggle]')) === 'Downloads · 2 running', { what: 'the folded header with its count' });
+    assert.equal(d.q('[data-tray-toggle]').getAttribute('aria-expanded'), 'false', 'nothing new and nothing waits for the owner: folded');
+    await d.click(d.q('[data-tray-toggle]'));
     await d.waitFor(() => d.q('[data-tray-job="j2"]'), { what: 'both jobs' });
     const j1 = d.q('[data-tray-job="j1"]');
     assert.equal(textOf(j1.querySelector('[data-tray-bytes]')), '6.1 GB of 20.0 GB');

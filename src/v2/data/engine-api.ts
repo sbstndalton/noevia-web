@@ -47,7 +47,7 @@ export async function fetchAutotuneStatus(model: string): Promise<TuneStatus> {
   return parseAutotune(await readJson(`/api/models/autotune?model=${encodeURIComponent(model)}`));
 }
 
-// ---------- Get a model: a pasted repository, its files, and starting the download ----------
+// ---------- Getting a model (the AI pane's Available view): a repository, its files, and starting the download ----------
 // The model service's own routes (the classic Download tab used them): `search/repo?repo=` lists a repository's files with their size,
 // quant and whether they fit this server; POST `downloads` queues one ({ repo, path } or { repo, shardBase } or { url, filename });
 // a finished GGUF becomes a model once `sections/<name>/safe-defaults` writes its settings and the engine re-reads them.
@@ -96,7 +96,6 @@ export async function fetchModelsDir(): Promise<{ path: string | null; free: num
     return { path: typeof v.modelsDir?.path === 'string' && v.modelsDir.path ? v.modelsDir.path : null, free: typeof free === 'number' && Number.isFinite(free) ? free : null };
   } catch { return { path: null, free: null }; }
 }
-export const fetchFreeSpace = async (): Promise<number | null> => (await fetchModelsDir()).free;
 
 /** The model files in the models folder that have no settings yet (the model service's `sections` read, as classic's Configure tab uses it). */
 export async function fetchUnregistered(): Promise<string[]> {

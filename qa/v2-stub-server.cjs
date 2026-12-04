@@ -402,7 +402,7 @@ const state = {
     // Models & connections: more entries whose file the app cannot see (the library folder case), so the folded group shows a count.
     ...Array.from({ length: Number(process.env.QA_MISSING || 0) }, (_, i) => ({ name: `Synthetic-Library-${i + 1}`, sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false })),
   ],
-  // Get a model: one repository the paste field can look up, a download queue and the models disk.
+  // One repository a pasted model link can open (outside the QA_CATALOG repositories), a download queue and the models disk.
   hfRepo: { repo: 'synthetic/Tiny-GGUF', groups: [
     { shardBase: '', shards: null, bytes: 2.49e9, quant: 'Q4_K_M', projector: false, files: [{ path: 'Tiny-Q4_K_M.gguf', bytes: 2.49e9 }], fit: [{ name: 'GPU', verdict: 'fits' }] },
     { shardBase: '', shards: null, bytes: 4.28e9, quant: 'Q8_0', projector: false, files: [{ path: 'Tiny-Q8_0.gguf', bytes: 4.28e9 }], fit: [{ name: 'GPU', verdict: 'tight' }] },

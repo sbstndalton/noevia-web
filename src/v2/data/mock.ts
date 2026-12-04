@@ -123,17 +123,6 @@ export const ENGINE_MODELS = [
   { id: 'embed', name: 'Embedding small', quant: 'F16', size: '0.6 GB', ctx: '8K', roles: ['embedding'], status: 'ready' as const },
 ];
 
-export const DOWNLOADS = [
-  { id: 'd1', name: 'owner/chat-27B-GGUF · Q6_K', progress: 62, fit: 'Fits GPU0+GPU1' },
-  { id: 'd2', name: 'Flint-2 · Q8_0', progress: 8, fit: 'Fits GPU0' },
-];
-
-export const SEARCH_RESULTS = [
-  { id: 's1', name: 'owner/fast-9B-GGUF · Q8_0', size: '9.1 GB', fit: 'Fits GPU0' },
-  { id: 's2', name: 'owner/chat-27B-GGUF · Q8_0', size: '28.7 GB', fit: 'Fits GPU0+GPU1' },
-  { id: 's3', name: 'owner/large-122B-GGUF · Q4_K_M', size: '71 GB', fit: 'Spills to RAM' },
-];
-
 export const AUTOTUNE_STEPS = [
   { id: 't1', label: 'Read GGUF header and hardware baseline', state: 'done' as const },
   { id: 't2', label: 'Plan placements (1× vs 2× B50, KV on GPU then RAM)', state: 'done' as const },

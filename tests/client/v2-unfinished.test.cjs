@@ -252,11 +252,11 @@ test('Projects: the Vault tab, its sample notes and the made-up proposed change 
   assert.match(projects, /actions=\{isMobile \|\| !switcher \? undefined : switcher\}/);
 });
 
-test('Engine, normal view: usage, downloads, auto-tune and machines read the server (no sample numbers); ON keeps the sample tabs', async () => {
+test('Engine, normal view: usage, auto-tune and machines read the server (no sample numbers); ON keeps the sample tabs', async () => {
   await withV2(async ({ React, load, render }) => {
-    const { Downloads, AutoTune, Machines, Usage } = await load('/src/v2/surfaces/Engine.tsx');
+    const { AutoTune, Machines, Usage } = await load('/src/v2/surfaces/Engine.tsx');
     const sample = [/owner\/fast-9B-GGUF/, /Cand 2/, /Start auto-tune/, /MS02/, /4,812/, /88%/, /93/];
-    const tabs = [[Downloads, {}, /Reading downloads/, /Search Hugging Face/], [AutoTune, { model: 'm' }, /Reading auto-tune status/, /Start auto-tune/], [Machines, {}, /Reading machines/, /MS02/], [Usage, {}, /Reading your usage/, /4,812|6\.1 M/]];
+    const tabs = [[AutoTune, { model: 'm' }, /Reading auto-tune status/, /Start auto-tune/], [Machines, {}, /Reading machines/, /MS02/], [Usage, {}, /Reading your usage/, /4,812|6\.1 M/]];
     for (const [Tab, props, real, fake] of tabs) {
       const off = render(React.createElement(Tab, props), false);
       assert.match(off, real, `OFF reads the server: ${real}`);
@@ -434,9 +434,9 @@ test('members get a read-only Models page: Models, their own Connections and Usa
   const src = read('surfaces', 'Engine.tsx');
   assert.match(src, /MEMBER_ENGINE_TABS = \['models', 'live', 'connections', 'usage'\]/);
   assert.match(src, /allowedTabs\.includes\(sub\)/, 'a member deep link to #/engine/autotune falls back to Models');
-  // The main sections are filtered by the same allowed list (Get a model is not a member area).
-  assert.match(src, /\['get', t\('engine\.tab\.get'\)\][\s\S]*?\.filter\(\(\[id\]\) => allowedTabs\.includes\(id\)\)/);
-  for (const t of ['get', 'autotune', 'memory']) assert.match(src, new RegExp(`\\{tab === '${t}' && isAdmin && `), t);
+  // The main sections are filtered by the same allowed list.
+  assert.match(src, /\['connections', t\('engine\.tab\.connections'\)\][\s\S]*?\.filter\(\(\[id\]\) => allowedTabs\.includes\(id\)\)/);
+  for (const t of ['autotune', 'memory']) assert.match(src, new RegExp(`\\{tab === '${t}' && isAdmin && `), t);
   assert.match(src, /engine\.memberNote/);
   assert.doesNotMatch(src, /ClassicModelsLink|href="\/models"/, 'no link to the classic Models page');
   assert.match(src, /session \? session\.user\.role === 'admin' : false/, 'no session = member, the safe side');

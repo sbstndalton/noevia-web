@@ -5,10 +5,10 @@ import { safeLocal } from '../../shared/safe-storage';
 import { Button } from './ui/button';
 import { CornerPanel } from './ui/corner-panel';
 import { Progress } from './ui/progress';
-import { cancelDownloadJob, fetchDownloadJobs, setUpDownloaded, type DownloadJob } from '../data/engine-api';
+import { cancelDownloadJob, fetchDownloadJobs, fetchUnregistered, setUpDownloaded, type DownloadJob } from '../data/engine-api';
 import { useFeature } from '../data/features';
 import { DOWNLOADS_CHANGED, fetchTuneQueue, startQueuedTune, type QueuedTune } from '../data/model-catalog';
-import { isModelFile } from '../data/hf-paste';
+import { isModelFile, sectionFor } from '../data/hf-paste';
 import { usePolled } from '../data/poll';
 import { SessionContext } from '../data/session';
 import { useT } from '../i18n';
@@ -22,10 +22,16 @@ import { cn } from '../lib/utils';
 // Reload-safe: everything comes from the server (the model service's download jobs and the auto-tune queue), read on load and again while something runs.
 // Real bytes only: "6.1 of 17.3 GB" with a bar from those bytes, an indeterminate bar when the size is unknown, no percent and no time left. A queued auto-tune
 // waits for the Start button: nothing starts by itself.
+// Where it sits (#317): on a phone it floats above the tab bar and starts folded. From the md breakpoint up it is docked under the page (CornerPanel), so the
+// page ends above it and it never covers a row or a button. It starts folded there too unless something waits for the owner (an auto-tune waiting for
+// Start), and it unfolds when something new arrives during the visit (a download that was just started, an auto-tune that now waits), so the space it takes
+// follows what needs attention.
 
 const size = (bytes: number) => formatSizeGB(bytes / 1e9);
 const HIDDEN_KEY = 'noevia.v2.downloadsTray.hidden';
 const running = (j: DownloadJob) => j.status === 'queued' || j.status === 'downloading';
+/** What the owner should see unfolded: a running download, an auto-tune waiting for Start. */
+const attentionIds = (jobs: DownloadJob[], queue: QueuedTune[] | null) => [...jobs.filter(running).map((j) => j.id), ...(queue ?? []).filter((q) => q.state === 'waiting').map((q) => `tune:${q.id}`)];
 const readHidden = (): string[] => { try { const v = JSON.parse(safeLocal.get(HIDDEN_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 
 export function DownloadsTray() {
@@ -45,26 +51,61 @@ function Tray() {
   const [hidden, setHidden] = useState<string[]>(readHidden);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  // Folded on a phone by default, so the tray never covers the page it sits on; the header unfolds it.
-  const [open, setOpen] = useState(() => !(typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches));
+  // Folded on a phone by default, so the tray never covers the page it sits on; the header unfolds it. Elsewhere `null` until the first answers decide it.
+  const [phone] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches);
+  const [open, setOpen] = useState<boolean | null>(phone ? false : null);
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!jobs) return;
+    const now = attentionIds(jobs, queue);
+    if (!known.current) {
+      // The first list of downloads: what was already running before this visit stays folded; an auto-tune that waits for Start needs the owner, so it
+      // shows (one the queue reports only after this counts as new, below).
+      known.current = new Set(now);
+      setOpen((o) => o ?? (queue ?? []).some((q) => q.state === 'waiting' && !hidden.includes(`tune:${q.id}`)));
+      return;
+    }
+    const fresh = now.filter((id) => !known.current!.has(id));
+    for (const id of fresh) known.current.add(id);
+    if (fresh.length && !phone) setOpen(true);
+  }, [jobs, queueAnswer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     window.addEventListener(DOWNLOADS_CHANGED, reload);
     return () => window.removeEventListener(DOWNLOADS_CHANGED, reload);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A download this tray watched finish: the model list changes, and the server queues its auto-tune (read the queue again). A server without the queue gets
-  // the safe starting settings the Engine page gives a finished download, as before.
+  // safe starting settings for it, and also for a download that finished while nobody watched, once, when the models folder still has that file without
+  // settings (the scan's `unregistered` list: a model deleted later is in neither, so it is never set up again; a scan that cannot be read sets nothing up).
   const watching = useRef(new Set<string>());
+  const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!jobs) return;
+    // Known only once the queue has answered: until then nothing is set up here (the server may do it itself).
+    const noQueue = !!queueAnswer && queueAnswer.items === null;
+    const unwatched: DownloadJob[] = [];
     for (const j of jobs) {
-      if (running(j)) { watching.current.add(j.id); continue; }
-      if (!watching.current.delete(j.id) || j.status !== 'done' || !isModelFile(j.filename)) continue;
-      if (queueAnswer && queueAnswer.items === null) void setUpDownloaded(j.filename).finally(notifyModelsChanged);
-      else notifyModelsChanged();
-      readQueue();
+      if (running(j)) { watching.current.add(j.id); seen.current.add(j.id); continue; }
+      const finishedModel = j.status === 'done' && isModelFile(j.filename);
+      if (watching.current.delete(j.id)) {
+        seen.current.add(j.id);
+        if (!finishedModel) continue;
+        if (noQueue) void setUpDownloaded(j.filename).finally(notifyModelsChanged);
+        else notifyModelsChanged();
+        readQueue();
+        continue;
+      }
+      if (seen.current.has(j.id) || !queueAnswer) continue;
+      seen.current.add(j.id);
+      if (finishedModel && noQueue) unwatched.push(j);
     }
-  }, [jobs]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (unwatched.length) {
+      void fetchUnregistered().then((names) => {
+        const mine = unwatched.filter((j) => names.includes(sectionFor(j.filename)));
+        if (mine.length) void Promise.all(mine.map((j) => setUpDownloaded(j.filename))).finally(notifyModelsChanged);
+      }).catch(() => undefined);
+    }
+  }, [jobs, queueAnswer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hide = (id: string) => { const next = [...hidden, id].slice(-50); setHidden(next); safeLocal.set(HIDDEN_KEY, JSON.stringify(next)); };
   const act = (id: string, fn: () => Promise<void>, fallback: string, after: () => void) => {
@@ -82,7 +123,7 @@ function Tray() {
   return (
     <CornerPanel data-downloads-tray aria-label={t('ai.dl.title')} className="gap-3">
       <h2 className="text-xs font-medium text-fg-subtle">
-        <button type="button" data-tray-toggle aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-touch w-full items-center justify-between gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" data-tray-toggle aria-expanded={!!open} onClick={() => setOpen((o) => !o)} className="flex min-h-touch w-full items-center justify-between gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span>{t('ai.dl.titleCount', { n: String(shownJobs.filter(running).length) })}</span>
           {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronUp className="size-4" aria-hidden />}
         </button>
