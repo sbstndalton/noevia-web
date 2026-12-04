@@ -36,3 +36,33 @@ export function toolboxCopy(t: Translator, box: BoxCopy): { label: string; descr
     description: (TOOLBOX_DESCRIPTION_IDS as readonly string[]).includes(box.id) ? t(`toolbox.desc.${box.id}` as MessageKey) : box.description,
   };
 }
+
+/** web#326: built-in tool ids with a plain, vendor-free translated label. */
+export const TOOL_LABEL_IDS = ['tavily_search', 'tavily_extract', 'tavily_research', 'web_search', 'web_fetch', 'web_crawl', 'wikipedia_search', 'wikipedia_read', 'wikipedia_article', 'diary_read_month', 'diary_read_day', 'diary_read', 'diary_search', 'diary_append', 'diary_write', 'project_read_file', 'read_project_file', 'project_write_file', 'project_create_file', 'project_append_file', 'project_delete_file', 'project_list_files', 'project_search', 'files_search', 'nextcloud_search', 'files_read', 'nextcloud_read', 'read_file', 'files_write', 'nextcloud_write', 'write_file', 'files_list', 'nextcloud_list', 'space_page_save', 'gdrive_list', 'gdrive_read', 'gdrive_search', 'gdrive_save', 'gdrive_write', 'gdrive_delete', 'read_repository', 'edit_file', 'execute_command', 'get_current_time', 'http_get', 'http_post'] as const;
+
+/** Plain sentence-case fallback for an unknown or third-party tool id (e.g. `acme_lookup_customer` -> `Acme lookup customer`). */
+export function humanizeToolId(id: string): string {
+  const words = id
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[_./-]+/)
+    .map((w) => w.trim())
+    .filter(Boolean);
+  if (!words.length) return id;
+  return words
+    .map((w, i) => {
+      const keepCaps = /^[A-Z]{2,5}$/.test(w);
+      if (i === 0) return keepCaps ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+      return keepCaps ? w : w.toLowerCase();
+    })
+    .join(' ');
+}
+
+/** Plain, translated label for a tool card in a reply (#326); unknown or third-party tools fall back to a readable form of the id. */
+export function toolCallLabel(t: Translator, id: string): string {
+  if ((TOOL_LABEL_IDS as readonly string[]).includes(id)) {
+    const key = `tool.label.${id}` as MessageKey;
+    const translated = t(key);
+    if (translated && translated !== key) return translated;
+  }
+  return humanizeToolId(id);
+}

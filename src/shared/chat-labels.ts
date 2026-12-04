@@ -2,7 +2,8 @@
 // stopped reply. The stored label stays the compact English token (reply telemetry and saved chats
 // read it), and this puts the interface language on it when it is drawn. Pure and free of React.
 import type { MessageKey } from './i18n/core';
-import { toolboxCopy } from './toolbox-copy';
+import { humanizeToolId, toolCallLabel, toolboxCopy } from './toolbox-copy';
+export { humanizeToolId, toolCallLabel };
 import { LEGACY_CODE_TASK_SENDER } from './legacy-wire-names';
 
 type Translator = (key: MessageKey, params?: Record<string, string | number>) => string;

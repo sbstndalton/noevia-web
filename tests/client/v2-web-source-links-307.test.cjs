@@ -141,7 +141,7 @@ test('web#307: a prefetched search marked public shows the Sources row and linke
     await mountChat(d);
     await d.waitFor(() => sourceSites(d).length, { what: 'the Sources row after a reload' });
     assert.deepEqual(sourceSites(d), ['herodevs.com', 'nodejs.org']);
-    await d.click(d.byText(`${CARDS} button`, 'tavily_search'));
+    await d.click(d.byText(`${CARDS} button`, 'Web search'));
     await d.waitFor(() => d.qa('a[data-tool-page]').length, { what: 'the page links in the reloaded card' });
     assert.deepEqual(d.qa('a[data-tool-page]').map((a) => a.getAttribute('href')), ['https://www.herodevs.com/blog-posts/node-eol', 'https://nodejs.org/en/about/previous-releases']);
   });
@@ -152,7 +152,7 @@ test('web#307: the prefetched search as noevia-rs main sends it today (no public
   await withDom(server, { hash: '#/chat/c1', role: 'member', handler: world(prefetchEvents({}), [], store) }, async (d) => {
     await ask(d);
     assert.equal(d.qa(SOURCES).length, 0, 'no Sources row: the result is not marked public (noevia-rs#936)');
-    await d.click(d.byText(`${CARDS} button`, 'tavily_search'));
+    await d.click(d.byText(`${CARDS} button`, 'Web search'));
     await d.waitFor(() => d.q(`${CARDS} button[aria-expanded="true"]`), { what: 'the opened card' });
     await d.settle(100);
     assert.equal(d.qa(`${CARDS} a`).length, 0, 'the card links nothing either');

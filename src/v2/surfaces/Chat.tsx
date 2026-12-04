@@ -12,7 +12,7 @@ import { ChatLinks } from '../components/ChatLinks';
 import { RouteWhy } from '../components/RouteWhy';
 import { RouteBadge } from '../components/RouteBadge';
 import { RouteFallbackNote } from '../components/RouteFallbackNote';
-import { toolScopeText } from '../../shared/chat-labels';
+import { toolCallLabel, toolScopeText } from '../../shared/chat-labels';
 import { keyLeavesEnd, wheelLeavesEnd, touchLeavesEnd, TOUCH_SLOP, reconcileScroll } from '../../shared/scroll-away';
 import { t as sharedT } from '../../shared/i18n';
 import { statsLine } from '../lib/reply-stats';
@@ -200,11 +200,12 @@ export function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide
             <Collapsible>
               <CollapsibleTrigger className="group/tool flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-fg-muted hover:text-fg">
                 <Wrench className="size-3.5 shrink-0" strokeWidth={1.75} />
-                <span className="min-w-0 flex-1 truncate font-mono text-xs">{c.name}{c.target ? ` · ${c.target}` : ''}</span>
+                <span title={c.target ? `${c.name} · ${c.target}` : c.name} className="min-w-0 flex-1 truncate text-xs">{toolCallLabel(sharedT, c.name)}{c.target ? ` · ${c.target}` : ''}</span>
                 <span className={cn('shrink-0 text-xs', c.status === 'pending' ? 'text-warning' : 'text-fg-subtle')}>{t(TOOL_STATUS[c.status ?? 'done'])}</span>
                 <ChevronRight className="size-3.5 shrink-0 transition-transform duration-fast group-data-[state=open]/tool:rotate-90" />
               </CollapsibleTrigger>
               <CollapsibleContent className="border-t border-border px-2.5 py-2">
+                <div data-tool-id className={cn('font-mono text-xs text-fg-subtle', (c.args || c.result) && 'mb-1.5')}>{c.name}</div>
                 {c.args && <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{c.args}</pre>}
                 {c.result && <ToolResult call={c} result={c.result} />}
               </CollapsibleContent>
