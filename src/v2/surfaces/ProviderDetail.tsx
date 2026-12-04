@@ -36,6 +36,7 @@ import {
   type ProviderStatusSummary,
 } from '../lib/provider-status';
 import { cn } from '../lib/utils';
+import { EngineHealth } from './EngineHealth';
 
 // The provider detail pane, T3 Code's ProviderInstanceCard anatomy (header with name, version and advisory; Status; Display
 // name with accent; Setup with address, Test connection and a write-only key; Models split into chat and helper models;
@@ -270,6 +271,8 @@ export function ProviderDetail({ provider, status, summary, driver, machineName,
             <span>{t(summary.headlineKey)}</span>
           </span>
           {(summary.detailText || summary.detailKey) && <span className="text-xs text-fg-muted">{summary.detailText ?? t(summary.detailKey!)}</span>}
+          {/* S4: the Noevia engine's health (cards, RAM, loaded models, memory budget) lives here, not in a page header (plan §2.4). */}
+          {driver.id === 'noevia-engine' && <EngineHealth machineId={provider.machineId ?? null} machineName={machineName} admin={admin} />}
           {!admin && (
             <span data-provider-limited className="flex items-center gap-1.5 text-xs text-fg-muted">
               <Lock aria-hidden className="size-3" />{t('ai.providers.limited')}
