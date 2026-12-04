@@ -113,9 +113,9 @@ function Stepper({ kind, index, count, onPick, disabled }: { kind: 'answer' | 'v
   // R5-2: the pager says what "2 / 2" means, to a screen reader (the group's name) and on hover.
   const place = t(kind === 'answer' ? 'chat.stepper.answerOf' : 'chat.stepper.versionOf', { index: index + 1, count });
   return (
-    <span className="inline-flex items-center text-xs text-fg-subtle" role="group" aria-label={place}>
+    <span className="inline-flex shrink-0 items-center text-xs text-fg-subtle" role="group" aria-label={place}>
       <Button variant="ghost" size="icon-sm" aria-label={kind === 'answer' ? t('chat.stepper.previousAnswer') : t('chat.stepper.previousVersion')} disabled={disabled || index <= 0} onClick={() => onPick(index - 1)}><ChevronLeft /></Button>
-      <span className="tabular-nums" title={place}>{index + 1} / {count}</span>
+      <span className="whitespace-nowrap tabular-nums" title={place}>{index + 1} / {count}</span>
       <Button variant="ghost" size="icon-sm" aria-label={kind === 'answer' ? t('chat.stepper.nextAnswer') : t('chat.stepper.nextVersion')} disabled={disabled || index >= count - 1} onClick={() => onPick(index + 1)}><ChevronRight /></Button>
     </span>
   );
