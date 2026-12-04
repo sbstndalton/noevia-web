@@ -603,6 +603,25 @@ function streamReply(res, text, opts = {}) {
     send({ type: 'telemetry', phase: 'streaming', model: 'Synthetic-27B', timeToFirstToken: 0.42 });
   }
   send({ type: 'reasoning', text: opts.md ? 'Plan:\n\n1. **Compare** the two options\n2. Pick `f16` KV\n\n- note one\n- note two' : 'Synthetic reasoning for the QA reply.' });
+  if (opts.web307) {
+    // web#307: a prefetched web search as noevia-rs streams it (crates/chat-turn/src/native/mod.rs prefetch: a "Searching…" status, the
+    // call at index 0, its result: the shortening note, then the search JSON). 'public' adds `public: true` as the gate's own path does (and
+    // as noevia-rs#936 asks of the prefetch), plus a public read with plain text and a private read; 'prefetch' is the shape main sends today.
+    const pub = opts.web307 === 'public';
+    send({ type: 'status', text: 'Searching\u2026', phase: 'searching' });
+    send({ type: 'tool', index: 0, name: 'tavily_search', args: '{"query":"latest Node.js LTS release"}' });
+    send({ type: 'tool_result', index: 0, name: 'tavily_search', ...(pub ? { public: true } : {}), text: '[compacted: empty fields removed and long values shortened.] ' + JSON.stringify({ query: 'latest Node.js LTS release', results: [
+      { url: 'https://www.herodevs.com/blog-posts/node-js-end-of-life-dates-you-should-be-aware-of', title: 'Node.js Versions, EOL Dates and Support Timeline', content: 'Node.js 26 is the Active LTS line.' },
+      { url: 'https://nodejs.org/en/about/previous-releases', title: 'Node.js previous releases', content: 'Release schedule' },
+      { url: 'javascript:alert(1)', title: 'QA not a page' },
+    ] }) });
+    if (pub) {
+      send({ type: 'tool', index: 1, name: 'wikipedia_search', args: '{"q":"Node.js"}' });
+      send({ type: 'tool_result', index: 1, name: 'wikipedia_search', public: true, text: 'Node.js is a JavaScript runtime (https://en.wikipedia.org/wiki/Node.js). Release notes: https://nodejs.org/en/blog/release/v26.0.0-with-a-long-path-segment-that-must-wrap-on-a-phone.' });
+      send({ type: 'tool', index: 2, name: 'diary_read_month', args: '{"month":"2026-11"}' });
+      send({ type: 'tool_result', index: 2, name: 'diary_read_month', text: 'QA entries: http://nas.local/diary/2026-11' });
+    }
+  }
   if (opts.tool) {
     send({ type: 'tool', index: 0, name: 'web_search', args: '{"q":"QA synthetic"}' });
     send({ type: 'tool_result', index: 0, name: 'web_search', text: 'Synthetic search result.', public: true });
@@ -880,6 +899,7 @@ http.createServer(async (req, res) => {
     if (uiKind && UI_FIXTURES[uiKind[1]]) return streamReply(res, `Here is the ${uiKind[1]} preview.`, { ui: { uiId: `ui-${state.chatCalls}-${uiKind[1]}`, spec: UI_FIXTURES[uiKind[1]] } });
     if (HARNESSES_ON && msg.includes('cloud-answer')) return streamReply(res, 'A synthetic reply that a cloud account answered.', { answeredBy: { kind: 'cloud', label: 'QA cloud account' } });
     if (HARNESSES_ON && msg.includes('busy-lane')) return streamReply(res, 'A synthetic reply from the quick lane while the usual one was busy.', { overflow: { busyWith: 'image_gen', label: 'QA quick lane' } });
+    if (msg.includes('web307')) return streamReply(res, 'Node.js 26 is the current LTS line.', { web307: msg.includes('prefetch') ? 'prefetch' : 'public' });
     if (msg.includes('review-events')) return streamReply(res, 'A reply with its routing and scope lines.', { review: true });
     if (msg.includes('markdown')) return streamReply(res, MD_REPLY, { md: true, slow: true });
     if (msg.includes('cut')) return streamReply(res, 'This synthetic reply is cut off before', { cut: true });

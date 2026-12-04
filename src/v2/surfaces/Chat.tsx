@@ -58,8 +58,7 @@ import '../i18n/chat';
 import { useT, type Translate } from '../i18n';
 import { MarkdownPreview } from '../../shared/markdown-preview';
 import { Badge } from '../components/ui/badge';
-import { sourceChips, webSources } from '../../shared/source-chips';
-import { parseSearchResults } from '../../shared/search-results';
+import { linkParts, parseSearchResults, publicRead, readableResult, sourceChips, webSources } from '../../shared/source-chips';
 import { GenUi, type UiEvent } from '../genui/Renderer';
 import type { Message, Project, ToolCallView } from '../../shared/types';
 
@@ -138,13 +137,29 @@ function ProvenanceNotes({ provenance }: { provenance: ToolCallView['provenance'
   );
 }
 
-/** web#307: a web search's result reads as the pages it found, each a link a phone can open; the raw text stays one tap away. Any other
- *  result is the raw text, as before. */
-function ToolResult({ result }: { result: string }) {
+/** web#307: the addresses in a public read's result, as links a phone can open (new tab, no opener, http(s) only, the same rule as the
+ *  Sources row). Each keeps its place in the text and wraps with it; on a phone its hit area grows to 44 px (`phone:tap`) without moving the lines. */
+function LinkedText({ text }: { text: string }) {
+  return (
+    <>
+      {linkParts(text).map((p, i) => p.href
+        ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" data-tool-link data-tap="own"
+            className="phone:tap break-all underline underline-offset-2 hover:text-fg">{p.text}</a>
+        : p.text)}
+    </>
+  );
+}
+
+/** web#307: a public read's result shows its addresses as links: a web search's JSON as the pages it found, the raw text (indented) one tap
+ *  away and linked too; any other public result as its text with linked addresses. Every other tool's result stays plain text, since a
+ *  private tool may name internal addresses (the Sources row's rule). */
+function ToolResult({ call, result }: { call: ToolCallView; result: string }) {
   const t = useT();
-  const pages = parseSearchResults(result);
+  const linkable = publicRead(call);
+  const pages = linkable ? parseSearchResults(result) : null;
   const [raw, setRaw] = useState(false);
-  const rawText = <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg">{result}</pre>;
+  const text = linkable ? readableResult(result) : result;
+  const rawText = <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg">{linkable ? <LinkedText text={text} /> : text}</pre>;
   if (!pages) return rawText;
   return (
     <div className="mt-2 flex flex-col gap-1.5">
@@ -191,7 +206,7 @@ export function ToolCalls({ calls, onDecide }: { calls: ToolCallView[]; onDecide
               </CollapsibleTrigger>
               <CollapsibleContent className="border-t border-border px-2.5 py-2">
                 {c.args && <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{c.args}</pre>}
-                {c.result && <ToolResult result={c.result} />}
+                {c.result && <ToolResult call={c} result={c.result} />}
               </CollapsibleContent>
             </Collapsible>
             {stoppedInFlightPageSave && (
