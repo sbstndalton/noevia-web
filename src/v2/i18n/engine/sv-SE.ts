@@ -767,6 +767,7 @@ export const SV_SE_ENGINE: Record<EngineKey, string> = {
   "ai.models.queued": "I kön. Följ den i nedladdningsrutan.",
   "ai.models.startFailed": "Nedladdningen startade inte.",
   "ai.dl.title": "Nedladdningar",
+  "ai.dl.titleCount": "Nedladdningar · {n} pågår",
   "ai.dl.waiting": "Väntar på att starta",
   "ai.dl.progress": "{done} av {total}",
   "ai.dl.soFar": "{done} hittills, okänd storlek",

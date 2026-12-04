@@ -767,6 +767,7 @@ export const NL_NL_ENGINE: Record<EngineKey, string> = {
   "ai.models.queued": "In de wachtrij. Volg het in het downloadvak.",
   "ai.models.startFailed": "De download is niet begonnen.",
   "ai.dl.title": "Downloads",
+  "ai.dl.titleCount": "Downloads · {n} bezig",
   "ai.dl.waiting": "Wacht om te beginnen",
   "ai.dl.progress": "{done} van {total}",
   "ai.dl.soFar": "{done} tot nu toe, grootte onbekend",

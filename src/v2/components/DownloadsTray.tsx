@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { notifyModelsChanged } from '../../shared/models-changed';
 import { safeLocal } from '../../shared/safe-storage';
 import { Button } from './ui/button';
@@ -45,6 +45,8 @@ function Tray() {
   const [hidden, setHidden] = useState<string[]>(readHidden);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  // Folded on a phone by default, so the tray never covers the page it sits on; the header unfolds it.
+  const [open, setOpen] = useState(() => !(typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches));
   useEffect(() => {
     window.addEventListener(DOWNLOADS_CHANGED, reload);
     return () => window.removeEventListener(DOWNLOADS_CHANGED, reload);
@@ -79,7 +81,13 @@ function Tray() {
       : j.status === 'done' ? t('ai.dl.done') : j.status === 'error' ? t('ai.dl.failed') : t('ai.dl.cancelled');
   return (
     <CornerPanel data-downloads-tray aria-label={t('ai.dl.title')} className="gap-3">
-      <h2 className="text-xs font-medium text-fg-subtle">{t('ai.dl.title')}</h2>
+      <h2 className="text-xs font-medium text-fg-subtle">
+        <button type="button" data-tray-toggle aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-touch w-full items-center justify-between gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span>{t('ai.dl.titleCount', { n: String(shownJobs.filter(running).length) })}</span>
+          {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronUp className="size-4" aria-hidden />}
+        </button>
+      </h2>
+      {open && (<>
       {failure && <p role="alert" className="text-xs text-danger">{failure}</p>}
       {shownJobs.map((j) => {
         const name = j.filename.split('/').pop() || j.repo;
@@ -128,6 +136,7 @@ function Tray() {
           )}
         </div>
       ))}
+      </>)}
     </CornerPanel>
   );
 }

@@ -173,6 +173,16 @@ async function looks(browser, base) {
       await p.locator('[data-quant-row="Q4_K_M"]').scrollIntoViewIfNeeded();
       await shot(p, `s5-models-${w}-${scheme}`);
     }
+    // On a phone the tray starts folded, so it does not cover the page; its header unfolds it.
+    await p.reload();
+    const folded = await came(p.waitForSelector('[data-downloads-tray] [data-tray-toggle][aria-expanded="false"]', { timeout: 10000 }));
+    check(folded, `${scheme} 390: the tray starts folded on a phone`);
+    await shot(p, `s5-tray-folded-390-${scheme}`);
+    if (folded) {
+      await p.click('[data-tray-toggle]');
+      check(await came(p.waitForSelector('[data-downloads-tray] [data-tray-job]', { timeout: 5000 })), `${scheme} 390: the header unfolds it`);
+      await shot(p, `s5-tray-open-390-${scheme}`);
+    }
     await ctx.close();
   }
 }

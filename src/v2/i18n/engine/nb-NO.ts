@@ -767,6 +767,7 @@ export const NB_NO_ENGINE: Record<EngineKey, string> = {
   "ai.models.queued": "I køen. Følg den i nedlastingspanelet.",
   "ai.models.startFailed": "Nedlastingen startet ikke.",
   "ai.dl.title": "Nedlastinger",
+  "ai.dl.titleCount": "Nedlastinger · {n} pågår",
   "ai.dl.waiting": "Venter på å starte",
   "ai.dl.progress": "{done} av {total}",
   "ai.dl.soFar": "{done} så langt, ukjent størrelse",

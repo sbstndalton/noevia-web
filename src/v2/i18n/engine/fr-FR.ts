@@ -767,6 +767,7 @@ export const FR_FR_ENGINE: Record<EngineKey, string> = {
   "ai.models.queued": "En file d’attente. Suivez-le dans le panneau des téléchargements.",
   "ai.models.startFailed": "Le téléchargement n’a pas démarré.",
   "ai.dl.title": "Téléchargements",
+  "ai.dl.titleCount": "Téléchargements · {n} en cours",
   "ai.dl.waiting": "En attente de démarrage",
   "ai.dl.progress": "{done} sur {total}",
   "ai.dl.soFar": "{done} pour l’instant, taille inconnue",

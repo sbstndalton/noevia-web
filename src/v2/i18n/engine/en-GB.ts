@@ -766,6 +766,7 @@ export const EN_GB_ENGINE = {
   "ai.models.queued": "Queued. Follow it in the downloads tray.",
   "ai.models.startFailed": "The download did not start.",
   "ai.dl.title": "Downloads",
+  "ai.dl.titleCount": "Downloads · {n} running",
   "ai.dl.waiting": "Waiting to start",
   "ai.dl.progress": "{done} of {total}",
   "ai.dl.soFar": "{done} so far, size unknown",
