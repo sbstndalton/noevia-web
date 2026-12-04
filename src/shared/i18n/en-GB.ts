@@ -708,8 +708,8 @@ export const EN_GB = {
   'toolbox.label.nextcloud-deck-workflow': 'Deck workflow',
   'toolbox.label.nextcloud-deck-structure': 'Deck structure',
   'toolbox.label.nextcloud-deck-notes': 'Deck comments & files',
-  'toolbox.label.nextcloud-files': 'Nextcloud Files',
-  'toolbox.label.nextcloud-sharing': 'Nextcloud Sharing',
+  'toolbox.label.nextcloud-files': 'Files',
+  'toolbox.label.nextcloud-sharing': 'File sharing',
   'toolbox.label.nextcloud-collectives-admin': 'Collectives management',
   // #615 (round 9): the coding harness box and the reasons a tool box is unavailable, worded by code.
   'toolbox.label.code': 'Coding harness',
