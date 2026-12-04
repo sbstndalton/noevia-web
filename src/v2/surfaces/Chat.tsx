@@ -671,10 +671,16 @@ export function ChatSurface() {
               </div>
             )}
           </div>
-          {chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
+          {chat.tooLong ? (
+            // #311: the server will not save more of this chat. Not an error: the chat is kept; the next message goes to a new chat (same project).
+            <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 pb-2 text-center text-sm text-fg-muted">
+              <p>{t('chat.tooLong')}</p>
+              <Button size="sm" variant="secondary" onClick={() => startNewSession(mode)}>{t('chat.startNew')}</Button>
+            </div>
+          ) : chat.saveError && <p role="status" className="px-4 pb-1 text-center text-xs text-danger">{chat.saveError}</p>}
           <Column width="composer" className="pb-4 print:hidden">
-            {/* A chat whose history did not load cannot take a message: inert, so nothing typed here is sent and lost. The error above says why. */}
-            <div inert={chat.historyFailed} className={chat.historyFailed ? 'opacity-50' : undefined}>
+            {/* A chat whose history did not load, or that is too long to save more of, cannot take a message: inert, so nothing typed here is sent and lost. The line above says why. */}
+            <div inert={chat.historyFailed || chat.tooLong} className={chat.historyFailed || chat.tooLong ? 'opacity-50' : undefined}>
               <ContextMeter state={context} /><Composer onSend={send} streaming={chat.streaming} onStop={chat.stop} busy={context.busy} project={project} chatModel={chatModelProp} attachments={attachments} draftKey={draftKey} webChat={{ chatId, home: chatHome }} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
             </div>
           </Column>
