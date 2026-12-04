@@ -112,6 +112,8 @@ async function adminFlow(browser, base) {
   check(await approve(p, 'synthetic/Big-GGUF', 'Q4_K_M'), 'the approve dialog opens');
   const dlg = norm(await p.locator('[data-approve-download]').innerText());
   check(/Size: 20\.0 GB/.test(dlg) && /Fits on 2 cards/.test(dlg) && /Goes to \/models on MS02/.test(dlg), `the dialog names size, fit and where (${dlg})`);
+  // Wait for the dialog's open animation to finish so the shot shows it fully drawn, not mid fade-in.
+  await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), null, { timeout: 5000 }).catch(() => fail('the approve dialog finishes opening'));
   await shot(p, 's5-approve-1280-light');
   await p.click('[data-approve-confirm]');
   const job = await came(p.waitForSelector('[data-downloads-tray] [data-tray-job][data-job-status="downloading"]', { timeout: 8000 }));
