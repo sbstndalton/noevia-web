@@ -104,7 +104,7 @@ async function checkPublic(p, tag, phone, tap, when) {
   const chips = await linkFacts(row.locator('a[data-web-source]'));
   check(chips.every((x) => x.target === '_blank' && x.rel === 'noopener noreferrer'), `${tag} ${when}: source links open a new tab with no opener`);
 
-  const search = await openCard(p, tap, 'tavily_search');
+  const search = await openCard(p, tap, 'Web search');
   await search.locator('a[data-tool-page]').first().waitFor({ state: 'visible', timeout: 10000 });
   const pages = await linkFacts(search.locator('a[data-tool-page]'));
   check(pages.length === 2 && pages[0].href.startsWith('https://www.herodevs.com/') && pages.every((x) => x.target === '_blank' && x.rel === 'noopener noreferrer'), `${tag} ${when}: the search card lists 2 page links (${pages.map((x) => x.href).join(', ')})`);
@@ -126,14 +126,14 @@ async function checkPublic(p, tag, phone, tap, when) {
   await pre.scrollIntoViewIfNeeded();
   await shot(p, `web307-search-raw-${when}-${tag}`);
 
-  const wiki = await openCard(p, tap, 'wikipedia_search');
+  const wiki = await openCard(p, tap, 'Wikipedia search');
   const wikiLinks = wiki.locator('pre a[data-tool-link]');
   await wikiLinks.first().waitFor({ state: 'visible', timeout: 10000 });
   const w = await linkFacts(wikiLinks);
   check(w.length === 2 && w[0].href === 'https://en.wikipedia.org/wiki/Node.js', `${tag} ${when}: the public text card links its addresses (${w.map((x) => x.href).join(', ')})`);
   check(w.every((x) => x.inside), `${tag} ${when}: a long address wraps inside the card`);
   if (phone) check(w.every((x) => x.tapH >= 44), `${tag} ${when}: each text link has a 44 px tap area (${w.map((x) => x.tapH).join('/')} px)`);
-  const diary = await openCard(p, tap, 'diary_read_month');
+  const diary = await openCard(p, tap, 'Read diary month');
   await diary.locator('pre', { hasText: 'nas.local' }).waitFor({ state: 'visible', timeout: 10000 });
   check(await diary.locator('a').count() === 0, `${tag} ${when}: the private card links nothing`);
   check(await p.locator('a[href^="javascript:" i], a[href^="data:" i]').count() === 0, `${tag} ${when}: no javascript: or data: link on the page`);
@@ -176,7 +176,7 @@ async function runPage(p, opts) {
   await p.goto(`${BASE}/ui-v2.html#/chat`);
   await p.reload({ waitUntil: 'domcontentloaded' }); // a hash-only goto keeps the old page; a fresh composer takes the text
   await send(p, tap, 'QA web307 prefetch: what is the latest Node.js LTS release?');
-  const search = await openCard(p, tap, 'tavily_search');
+  const search = await openCard(p, tap, 'Web search');
   await search.locator('pre', { hasText: 'herodevs.com' }).waitFor({ state: 'visible', timeout: 10000 });
   check(await p.locator(SOURCES).count() === 0, `${tag} prefetch: no Sources row without public (noevia-rs#936)`);
   check(await search.locator('a').count() === 0, `${tag} prefetch: the card links nothing without public`);
