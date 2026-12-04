@@ -517,14 +517,17 @@ export function AiSurface() {
           )}
 
           {device && (
-            <div role="group" aria-label={t('ai.page.devicesAria')} className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface p-1">
-              {devices.map((name) => (
-                <button key={name} type="button" data-device-tab={name} aria-pressed={device === name}
-                  onClick={() => { setDeviceId(name); setSelectedId(null); setToggleError(null); }}
-                  className={cn(TAB, device === name ? TAB_ON : TAB_OFF)}>
-                  {name}
-                </button>
-              ))}
+            <div className="flex min-w-0 items-center gap-2">
+              <span id="ai-devices-label" className="shrink-0 text-xs text-fg-subtle">{t('ai.page.devicesAria')}</span>
+              <div role="group" aria-labelledby="ai-devices-label" className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface p-1">
+                {devices.map((name) => (
+                  <button key={name} type="button" data-device-tab={name} aria-pressed={device === name}
+                    onClick={() => { setDeviceId(name); setSelectedId(null); setToggleError(null); }}
+                    className={cn(TAB, device === name ? TAB_ON : TAB_OFF)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

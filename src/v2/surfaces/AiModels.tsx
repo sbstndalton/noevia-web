@@ -86,18 +86,22 @@ export function AiModels({ admin, catalogOn, machine }: { admin: boolean; catalo
     <section data-ai-models aria-labelledby="ai-models-heading" className="flex flex-col gap-4">
       <h2 id="ai-models-heading" className="sr-only">{t('ai.tab.models')}</h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span role="group" aria-label={t('ai.tab.models')} className="inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface p-1">
-          <button type="button" data-models-view="installed" aria-pressed={shownView === 'installed'} onClick={() => setView('installed')}
-            className={cn(TAB, shownView === 'installed' ? 'bg-selected font-medium text-fg' : 'text-fg-muted hover:text-fg')}>
+        {!canGet ? (
+          <p data-models-view="installed" className="text-sm font-medium text-fg">
             {count === null ? t('ai.models.installed', { machine: where }) : t('ai.models.installedCount', { machine: where, n: String(count) })}
-          </button>
-          {canGet && (
+          </p>
+        ) : (
+          <span role="group" aria-label={t('ai.tab.models')} className="inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface p-1">
+            <button type="button" data-models-view="installed" aria-pressed={shownView === 'installed'} onClick={() => setView('installed')}
+              className={cn(TAB, shownView === 'installed' ? 'bg-selected font-medium text-fg' : 'text-fg-muted hover:text-fg')}>
+              {count === null ? t('ai.models.installed', { machine: where }) : t('ai.models.installedCount', { machine: where, n: String(count) })}
+            </button>
             <button type="button" data-models-view="available" aria-pressed={shownView === 'available'} onClick={() => setView('available')}
               className={cn(TAB, shownView === 'available' ? 'bg-selected font-medium text-fg' : 'text-fg-muted hover:text-fg')}>
               {t('ai.models.available')}
             </button>
-          )}
-        </span>
+          </span>
+        )}
         {shownView === 'available' && (
           <label className="flex items-center gap-2 text-sm text-fg-muted">
             <Switch data-fit-only checked={fitOnly} onCheckedChange={setFitOnly} />
@@ -247,7 +251,7 @@ function QuantRows({ repo, preview, have, done, hw, machine, fitOnly, onDownload
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span data-quant-size className="text-xs tabular-nums text-fg-muted">
                 {c.bytes > 0 ? size(c.bytes) : t('ai.models.sizeUnknown')}
-                {left === 0 ? ` · ${t('ai.models.downloaded')}` : left !== null ? ` · ${t('ai.models.left', { size: size(left) })}` : ''}
+                {left === 0 ? ` · ${t('ai.models.downloaded')}` : left !== null && left < c.bytes ? ` · ${t('ai.models.left', { size: size(left) })}` : ''}
               </span>
               <FitLine fit={fit} machine={machine} />
             </span>
