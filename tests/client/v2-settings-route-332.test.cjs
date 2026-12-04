@@ -36,7 +36,9 @@ async function shell(d) {
 }
 
 test('routes: an address whose first segment is not a surface reads as chat home with no sub-route and no parts', async () => {
-  const { parseHash, SURFACES } = await load('/src/v2/shell/routes.ts');
+  const routes = await load('/src/v2/shell/routes.ts');
+  assert.equal(typeof routes.parseHash, 'function', 'routes.ts reads every address through one parse');
+  const { parseHash, SURFACES } = routes;
   const { SETTINGS_PAGES } = await load('/src/v2/lib/entry-routes.ts');
   const slugs = Object.keys(SETTINGS_PAGES);
   assert.ok(slugs.length >= 10 && slugs.includes('members'), 'the settings pages come from the code');
@@ -81,6 +83,7 @@ test('routes: currentRoute and the hooks agree with parseHash in a page (setting
 
 test('through the shell: opening every #/settings/<page> opens Settings and sends no chat history request', async () => {
   const { SETTINGS_PAGES } = await load('/src/v2/lib/entry-routes.ts');
+  const sent = {}; // every page is opened before the verdict, so a failure lists them all
   for (const slug of Object.keys(SETTINGS_PAGES)) {
     await withDom(server, { role: 'admin', hash: `#/settings/${slug}`, handler }, async (d) => {
       await shell(d);
@@ -88,10 +91,12 @@ test('through the shell: opening every #/settings/<page> opens Settings and send
       assert.ok(d.q('[role="dialog"]'), `Settings is open for ${slug}`);
       await d.settle(200);
       assert.equal(d.w.location.hash, '#/chat', `${slug}: the address goes back to chat home`);
-      assert.deepEqual(historyCalls(d), [], `#/settings/${slug} sent no /api/chats/*/history request`);
-      assert.ok(d.requests.some((r) => r.url === '/api/workspace'), `${slug}: the shell did load (the check above is not vacuous)`);
+      assert.ok(d.requests.some((r) => r.url === '/api/workspace'), `${slug}: the shell did load (the history check is not vacuous)`);
+      const calls = historyCalls(d);
+      if (calls.length) sent[slug] = calls;
     });
   }
+  assert.deepEqual(sent, {}, 'no #/settings/<page> sends a /api/chats/*/history request');
 });
 
 test('through the shell: #/archived and an unknown address send no chat history request', async () => {
