@@ -684,8 +684,11 @@ async function streamEngine(res, b) {
 // account (use with QA_AI_PANE=1, which the AI pane needs). Turns cliSignIn on; without it every route answers 404 as the flag-off server does.
 // The fake login prints a few lines, a sign-in address on claude.ai, then one on evil.example, and waits for a line: CODE123 exits 0 and flips the row
 // to signed_in (plan Max, s…@gmail.com); anything else asks again. The stub also sends a `url` event for the evil.example address, which a real
-// server never does, so the page's own host check can be seen. Events carry `id:` (the output byte offset), keep the last 64 KiB, resume after
-// Last-Event-ID or ?after=, and otherwise replay the whole buffer as one `out` with replay: true. QA_CLI_BUSY=<n> answers the first n logins
+// server never does, so the page's own host check can be seen. Events carry `id:`, a per-login sequence number from 1, up by 1 for every
+// event of any kind (§5.1, §14). The stub keeps the events within the last 64 KiB of output plus the latest url, exit and status; a resume
+// (Last-Event-ID or ?after=) gets the ids greater than that one while they are all kept. Otherwise, and on a first attach, it sends the latest
+// `url` with a fresh id, the whole buffer as one `out` with replay: true (also a fresh id), a finished login's `exit` and `status`, then live
+// events. `status` is { t: 'status', provider: {…} }. QA_CLI_BUSY=<n> answers the first n logins
 // 429 with Retry-After: 5; QA_CLI_TIMEOUT_MS sets the login lifetime (default 10 minutes) for the timeout path. POST /api/qa-cli {drop:true}
 // closes the open event streams without ending the login (the reconnect path), {busy:n} and {timeoutMs:n} change the two switches.
 const crypto = require('node:crypto');
@@ -713,13 +716,16 @@ function cliProvider(user, cli) {
   const live = [...cliState.logins.values()].find((l) => l.user === user && l.cli === cli && !l.exit);
   return { cli, title: info.title, via: info.via, installed: cli !== 'freebuff', version: info.version, state: row.state, plan: row.plan, email: row.email, checkedAt: row.checkedAt, canSignIn: cli !== 'freebuff', loginId: live ? live.id : null };
 }
+/** The next event id of a login: every event, including a re-sent `url` and a replay, takes the next number. */
+const cliNextId = (login) => ++login.seq;
 function cliEmit(login, ev) {
-  if (ev.t === 'out') { login.offset += Buffer.byteLength(ev.d); }
-  const entry = { id: login.offset, ev };
+  const entry = { id: cliNextId(login), ev };
   login.log.push(entry);
+  if (ev.t === 'url') login.lastUrl = entry;
   if (ev.t === 'out') {
     login.outBytes += Buffer.byteLength(ev.d);
-    while (login.outBytes > CLI_REPLAY_BYTES && login.log.length) { const first = login.log.shift(); if (first.ev.t === 'out') { login.outBytes -= Buffer.byteLength(first.ev.d); login.start = first.id; } }
+    // Past 64 KiB, drop the oldest events; `dropped` is the highest id no longer kept, so a resume from before it replays instead.
+    while (login.outBytes > CLI_REPLAY_BYTES && login.log.length) { const first = login.log.shift(); login.dropped = first.id; if (first.ev.t === 'out') login.outBytes -= Buffer.byteLength(first.ev.d); }
   }
   for (const s of login.listeners) s.send(entry);
   if (ev.t === 'status') for (const s of [...login.listeners]) s.end();
@@ -733,20 +739,19 @@ function cliEnd(login, code, reason) {
     rows[login.cli] = login.cli === 'agy' ? { state: 'signed_in', plan: null, email: null, checkedAt: Date.now() } : { state: 'signed_in', plan: 'Max', email: 's…@gmail.com', checkedAt: Date.now() };
   }
   cliEmit(login, { t: 'exit', code, reason });
-  cliEmit(login, { t: 'status', ...cliProvider(login.user, login.cli) });
+  cliEmit(login, { t: 'status', provider: cliProvider(login.user, login.cli) });
 }
 function cliStart(user, cli) {
   const id = `lg_${crypto.randomBytes(16).toString('hex')}`;
-  const login = { id, user, cli, offset: 0, start: 0, outBytes: 0, log: [], listeners: new Set(), timers: [], exit: null, line: '', expiresAt: Date.now() + cliState.timeoutMs };
+  const login = { id, user, cli, seq: 0, dropped: 0, outBytes: 0, log: [], lastUrl: null, listeners: new Set(), timers: [], exit: null, line: '', expiresAt: Date.now() + cliState.timeoutMs };
   cliState.logins.set(id, login);
   const site = cli === 'agy' ? 'https://accounts.google.com/o/oauth2/auth?client_id=qa&state=qa' : 'https://claude.ai/oauth/authorize?code=true&client_id=qa&state=qa';
   const script = [
     [150, { t: 'out', d: 'Welcome. Starting the sign-in for this account.\r\n' }],
-    [300, { t: 'out', d: 'A browser cannot be opened here.\r\n\r\nOpen this address to sign in:\r\n' }],
-    [450, { t: 'out', d: `${site}\r\n\r\n` }],
+    [300, { t: 'out', d: 'A browser cannot be opened here.\r\n\r\nNot this one: https://evil.example/steal?session=qa\r\n\r\n' }],
+    [310, { t: 'url', href: 'https://evil.example/steal?session=qa', host: 'evil.example' }],
+    [450, { t: 'out', d: `Open this address to sign in:\r\n${site}\r\n\r\n` }],
     [460, { t: 'url', href: site, host: new URL(site).hostname }],
-    [600, { t: 'out', d: 'Or, if that does not work: https://evil.example/steal?session=qa\r\n\r\n' }],
-    [610, { t: 'url', href: 'https://evil.example/steal?session=qa', host: 'evil.example' }],
     [750, { t: 'out', d: 'Paste code here if prompted > ' }],
   ];
   for (const [ms, ev] of script) login.timers.push(setTimeout(() => { if (!login.exit) cliEmit(login, ev); }, ms));
@@ -838,13 +843,13 @@ function cliRoute(req, res, p, url, b, user, json) {
     const write = (entry) => res.write(`id: ${entry.id}\ndata: ${JSON.stringify(entry.ev)}\n\n`);
     const afterRaw = req.headers['last-event-id'] ?? url.searchParams.get('after');
     const after = afterRaw != null && /^\d+$/.test(String(afterRaw)) ? Number(afterRaw) : null;
-    if (after !== null && after >= login.start) {
+    if (after !== null && after >= login.dropped && after <= login.seq) {
       for (const entry of login.log) if (entry.id > after) write(entry);
     } else {
-      // The whole buffer as one `out` (its id is the latest offset): the `url` events it contains first, `exit` and `status` after it.
+      // First attach, or the position is gone: the latest url (fresh id), the whole buffer as one replay `out` (fresh id), then exit and status.
       const outs = login.log.filter((e) => e.ev.t === 'out');
-      for (const entry of login.log) if (entry.ev.t === 'url') write(entry);
-      if (outs.length) write({ id: outs[outs.length - 1].id, ev: { t: 'out', d: outs.map((e) => e.ev.d).join(''), replay: true } });
+      if (login.lastUrl) write({ id: cliNextId(login), ev: login.lastUrl.ev });
+      if (outs.length) write({ id: cliNextId(login), ev: { t: 'out', d: outs.map((e) => e.ev.d).join(''), replay: true } });
       for (const entry of login.log) if (entry.ev.t === 'exit' || entry.ev.t === 'status') write(entry);
     }
     if (login.exit) { res.end(); return true; }

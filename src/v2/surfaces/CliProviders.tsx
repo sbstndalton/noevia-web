@@ -329,7 +329,8 @@ function CliSignInSheet({ provider, title, account, onClose, onProvider, reload,
 
   const live = useRef(true);
   const loginRef = useRef<string | null>(null);
-  const lastId = useRef<string | null>(null);
+  /** The highest event sequence number seen; a resume asks for the events after it. */
+  const lastSeq = useRef<number | null>(null);
   const exited = useRef(false);
   const statusSeen = useRef(false);
   const abort = useRef<AbortController | null>(null);
@@ -355,7 +356,7 @@ function CliSignInSheet({ provider, title, account, onClose, onProvider, reload,
     setCancelling(false);
   };
 
-  const attach = (loginId: string, after: string | null, attempt = 0) => {
+  const attach = (loginId: string, after: number | null, attempt = 0) => {
     abort.current?.abort();
     const ctrl = new AbortController();
     abort.current = ctrl;
@@ -367,11 +368,11 @@ function CliSignInSheet({ provider, title, account, onClose, onProvider, reload,
     }
     setPhase(attempt > 0 ? 'reconnecting' : 'running');
     let gotData = false;
-    streamCliLoginEvents(cli, loginId, after, (event, id) => {
+    streamCliLoginEvents(cli, loginId, after, (event, seq) => {
       if (!live.current || ctrl.signal.aborted) return;
       gotData = true;
-      // Ids are output offsets: keep the highest, so a resume never asks for output the terminal already has.
-      if (id && (lastId.current === null || Number(id) >= Number(lastId.current))) lastId.current = id;
+      // Every event has its own number (§14.2): keep the highest, so a resume gets exactly the events after the last one seen.
+      if (seq !== null && (lastSeq.current === null || seq > lastSeq.current)) lastSeq.current = seq;
       setPhase((p) => (p === 'reconnecting' ? 'running' : p));
       if (event.t === 'out') write(event.d, event.replay);
       else if (event.t === 'url') { const href = signInHref(event.href); if (href) setLink(href); }
@@ -396,7 +397,7 @@ function CliSignInSheet({ provider, title, account, onClose, onProvider, reload,
     if (list && !row) { onGone(); return; }
     if (status(err) === 404 || (row && row.loginId !== loginId) || attempt > RECONNECTS) { finish('gone'); return; }
     setPhase('reconnecting');
-    later(() => attach(loginId, lastId.current, attempt), RECONNECT_MS);
+    later(() => attach(loginId, lastSeq.current, attempt), RECONNECT_MS);
   };
 
   const start = async (tries = 0) => {
@@ -406,7 +407,7 @@ function CliSignInSheet({ provider, title, account, onClose, onProvider, reload,
     setInputFailed(false);
     exited.current = false;
     statusSeen.current = false;
-    lastId.current = null;
+    lastSeq.current = null;
     try {
       const login = await startCliLogin(cli);
       if (!live.current) return;

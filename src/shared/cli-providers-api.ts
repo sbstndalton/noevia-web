@@ -170,26 +170,34 @@ function parseEvent(data: string): CliLoginEvent | null {
       return { t: 'exit', code: typeof o.code === 'number' ? o.code : -1, reason };
     }
     case 'status': {
-      // The provider object of §2, either as the event itself or under `provider`.
-      const provider = parseCliProvider(typeof o.provider === 'object' && o.provider !== null ? o.provider : o);
+      // Only `{ t: 'status', provider: {…§2 object…} }` (§14.3).
+      const provider = parseCliProvider(o.provider);
       return provider ? { t: 'status', provider } : null;
     }
     default: return null;
   }
 }
 
-/** Reads a login's event stream from just after `after` (null: from the start, which replays the buffer) until the server ends it or
- *  `signal` aborts. `onEvent` gets each event with its id. Throws a CliApiError when the stream cannot be opened (404: no such login). */
+/** An event id: the login's event sequence number (§5.1, §14.2), from 1 up by 1 for every event of any kind; null when absent or not one. */
+function eventSeq(id: string | undefined): number | null {
+  if (id === undefined || !/^\d+$/.test(id)) return null;
+  const n = Number(id);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/** Reads a login's event stream from just after event `after` (null: a first attach, which replays the buffer) until the server ends it
+ *  or `signal` aborts. `onEvent` gets each event with its sequence number. Throws a CliApiError when the stream cannot be opened (404: no
+ *  such login). */
 export async function streamCliLoginEvents(
   cli: CliName,
   loginId: string,
-  after: string | null,
-  onEvent: (event: CliLoginEvent, id: string | null) => void,
+  after: number | null,
+  onEvent: (event: CliLoginEvent, seq: number | null) => void,
   signal: AbortSignal,
 ): Promise<void> {
   const headers = new Headers({ Accept: 'text/event-stream' });
-  if (after) headers.set('Last-Event-ID', after);
-  const url = `${loginBase(cli, loginId)}/events${after ? `?after=${encodeURIComponent(after)}` : ''}`;
+  if (after !== null) headers.set('Last-Event-ID', String(after));
+  const url = `${loginBase(cli, loginId)}/events${after !== null ? `?after=${after}` : ''}`;
   const res = await apiFetch(url, { headers, signal });
   if (!res.ok || !res.body) {
     await res.arrayBuffer().catch(() => undefined);
@@ -199,6 +207,6 @@ export async function streamCliLoginEvents(
   }
   await streamSseFrames(res.body, (frame) => {
     const event = parseEvent(frame.data);
-    if (event) onEvent(event, frame.id ?? null);
+    if (event) onEvent(event, eventSeq(frame.id));
   }, signal);
 }

@@ -12,6 +12,8 @@ const FAKE = path.join(__dirname, 'fakes', 'xterm.js');
 const OUT_MARKER = 'QA-OUT-MARKER-7781';
 const CLAUDE_URL = 'https://claude.ai/oauth/authorize?code=true&client_id=qa';
 const EVIL_URL = 'https://evil.example/steal?session=qa';
+const LOGIN_ID = 'lg_0123456789abcdef0123456789abcdef';
+const EVENTS = `/api/cli-providers/claude/login/${LOGIN_ID}/events`;
 
 let server;
 test.before(async () => {
@@ -39,19 +41,21 @@ const provider = (cli, over = {}) => ({
   ...over,
 });
 
-/** A fake runner behind the fetch stub, in the contract's shapes: the login prints lines, a claude.ai address and an evil.example one (with a
- *  `url` event for each, as a misbehaving server would), then waits for CODE123. Every event carries an id (the output byte offset). */
+/** A fake runner behind the fetch stub, in the contract's shapes (§5.1, §14): the login prints lines, an evil.example address and a claude.ai
+ *  one (with a `url` event for each, as a misbehaving server would), then waits for CODE123. Every event carries an id from a per-login sequence
+ *  that starts at 1 and goes up by 1 for every event of any kind. A resume returns the ids greater than `after`; a first attach (or a server
+ *  that no longer holds the position) sends the latest `url` with a fresh id, the whole buffer as one `out` with replay: true, then a finished
+ *  login's `exit` and `status`. `status` is `{ t, provider }`. `rawStatus` replaces the status event for one test. */
 function runner({ flag = true, list404 = false, rows = {}, busy = 0, retryAfter = '1', timeoutMs = 0, existing = null } = {}) {
   const st = {
     rows: { claude: provider('claude', rows.claude), agy: provider('agy', rows.agy), freebuff: provider('freebuff', rows.freebuff) },
-    busy, login: null, streams: [], inputs: [], loginPosts: [], eventUrls: [], resizes: [], line: '',
+    busy, login: null, streams: [], inputs: [], loginPosts: [], eventUrls: [], attaches: [], resizes: [], line: '',
   };
   const enc = new TextEncoder();
-  const makeLogin = (id) => ({ id, offset: 0, log: [], exit: null });
+  const makeLogin = (id) => ({ id, seq: 0, log: [], exit: null });
   const emit = (ev) => {
     const login = st.login;
-    if (ev.t === 'out') login.offset += Buffer.byteLength(ev.d);
-    const entry = { id: login.offset, ev };
+    const entry = { id: ++login.seq, ev };
     login.log.push(entry);
     for (const s of st.streams) s.send(entry);
   };
@@ -62,16 +66,16 @@ function runner({ flag = true, list404 = false, rows = {}, busy = 0, retryAfter 
     if (code === 0) st.rows.claude = { ...st.rows.claude, state: 'signed_in', plan: 'Max', email: 's…@gmail.com', loginId: null };
     else st.rows.claude = { ...st.rows.claude, loginId: null };
     emit({ t: 'exit', code, reason });
-    emit({ t: 'status', ...st.rows.claude });
+    emit(st.rawStatus ?? { t: 'status', provider: st.rows.claude });
     for (const s of [...st.streams]) s.close();
   };
   const script = () => {
     const steps = [
       { t: 'out', d: `Starting the sign-in. ${OUT_MARKER}\r\n` },
+      { t: 'out', d: `Not this one: ${EVIL_URL}\r\n` },
+      { t: 'url', href: EVIL_URL, host: 'evil.example' },
       { t: 'out', d: `Open this address to sign in:\r\n${CLAUDE_URL}\r\n` },
       { t: 'url', href: CLAUDE_URL, host: 'claude.ai' },
-      { t: 'out', d: `Or: ${EVIL_URL}\r\n` },
-      { t: 'url', href: EVIL_URL, host: 'evil.example' },
       { t: 'out', d: 'Paste code here if prompted > ' },
     ];
     steps.forEach((ev, i) => setTimeout(() => { if (st.login && !st.login.exit) emit(ev); }, 10 * (i + 1)));
@@ -79,7 +83,8 @@ function runner({ flag = true, list404 = false, rows = {}, busy = 0, retryAfter 
   };
   if (existing) {
     st.login = makeLogin(existing.id);
-    for (const d of existing.out) emit({ t: 'out', d });
+    for (const ev of existing.events) emit(ev);
+    if (existing.exit) end(existing.exit.code, existing.exit.reason);
     st.rows.claude = { ...st.rows.claude, loginId: existing.id };
   }
   const handler = (rel, method, body) => {
@@ -97,7 +102,7 @@ function runner({ flag = true, list404 = false, rows = {}, busy = 0, retryAfter 
     if (rel === '/api/cli-providers/claude/login' && method === 'POST') {
       st.loginPosts.push(Date.now());
       if (st.busy > 0) { st.busy -= 1; return new Response(JSON.stringify({ error: 'Busy.', code: 'busy' }), { status: 429, headers: { 'content-type': 'application/json', 'retry-after': retryAfter } }); }
-      st.login = makeLogin('lg_0123456789abcdef0123456789abcdef');
+      st.login = makeLogin(LOGIN_ID);
       st.rows.claude = { ...st.rows.claude, loginId: st.login.id };
       script();
       return json({ loginId: st.login.id, expiresAt: Date.now() + 600000, events: `/api/cli-providers/claude/login/${st.login.id}/events` }, 201);
@@ -105,11 +110,13 @@ function runner({ flag = true, list404 = false, rows = {}, busy = 0, retryAfter 
     const base = st.login ? `/api/cli-providers/claude/login/${st.login.id}` : '\0';
     if (rel.startsWith(`${base}/events`) && method === 'GET') {
       st.eventUrls.push(rel);
+      st.attaches.push([]);
+      const sent = st.attaches[st.attaches.length - 1];
       const after = new URL(rel, 'http://x').searchParams.get('after');
       let ctrl;
       const stream = new ReadableStream({ start(c) { ctrl = c; }, cancel() { st.streams = st.streams.filter((s) => s !== handle); } });
       const handle = {
-        send: (e) => { try { ctrl.enqueue(enc.encode(`id: ${e.id}\ndata: ${JSON.stringify(e.ev)}\n\n`)); } catch { /* closed */ } },
+        send: (e) => { sent.push(e); try { ctrl.enqueue(enc.encode(`id: ${e.id}\ndata: ${JSON.stringify(e.ev)}\n\n`)); } catch { /* closed */ } },
         close: () => { st.streams = st.streams.filter((s) => s !== handle); try { ctrl.close(); } catch { /* closed */ } },
       };
       setTimeout(() => {
@@ -117,10 +124,11 @@ function runner({ flag = true, list404 = false, rows = {}, busy = 0, retryAfter 
         if (after !== null && !st.forgetPosition) {
           for (const e of login.log) if (e.id > Number(after)) handle.send(e);
         } else {
-          // As the stub: the `url` events already seen, then the whole buffer as one `out` (a contract open point; see the PR).
+          const lastUrl = login.log.filter((e) => e.ev.t === 'url').pop();
           const outs = login.log.filter((e) => e.ev.t === 'out');
-          for (const e of login.log) if (e.ev.t === 'url') handle.send(e);
-          if (outs.length) handle.send({ id: login.offset, ev: { t: 'out', d: outs.map((e) => e.ev.d).join(''), replay: true } });
+          if (lastUrl) handle.send({ id: ++login.seq, ev: lastUrl.ev });
+          if (outs.length) handle.send({ id: ++login.seq, ev: { t: 'out', d: outs.map((e) => e.ev.d).join(''), replay: true } });
+          for (const e of login.log) if (e.ev.t === 'exit' || e.ev.t === 'status') handle.send(e);
         }
         if (login.exit) handle.close(); else st.streams.push(handle);
       }, 5);
@@ -138,7 +146,7 @@ function runner({ flag = true, list404 = false, rows = {}, busy = 0, retryAfter 
     if (rel === `${base}/cancel` && method === 'POST') { setTimeout(() => end(130, 'cancelled'), 5); return new Response(null, { status: 204 }); }
     return undefined;
   };
-  return { st, handler, drop: () => { for (const s of [...st.streams]) s.close(); } };
+  return { st, handler, emit, drop: () => { for (const s of [...st.streams]) s.close(); } };
 }
 
 async function openPane(d) {
@@ -261,7 +269,7 @@ test('Cancel posts …/cancel and shows "Sign-in cancelled."', async () => {
     await d.click(await need(d, '[data-cli-cancel]', 'Cancel sign-in'));
     await soon(d, () => d.q('[data-cli-exit]')?.getAttribute('data-cli-exit') === 'cancelled', 'cancelled shown');
     assert.equal(d.q('[data-cli-exit]').textContent, 'Sign-in cancelled.');
-    assert.ok(d.requests.some((q) => q.url === '/api/cli-providers/claude/login/lg_0123456789abcdef0123456789abcdef/cancel' && q.method === 'POST'));
+    assert.ok(d.requests.some((q) => q.url === `/api/cli-providers/claude/login/${LOGIN_ID}/cancel` && q.method === 'POST'));
     assert.equal(has(d, '[data-cli-cancel]'), false, 'no Cancel after the end');
     assert.ok(has(d, '[data-cli-retry]'), 'Try again offered');
   });
@@ -293,7 +301,7 @@ test('429: shows "Busy, try again in a moment." and tries again only after Retry
 });
 
 test('reattach: a row with loginId reattaches without a new login; a replay clears the terminal; a dropped stream re-reads the rows and resumes after the last id', async () => {
-  const r = runner({ existing: { id: 'lg_0123456789abcdef0123456789abcdef', out: ['First line.\r\n', 'Paste code here if prompted > '] } });
+  const r = runner({ existing: { id: LOGIN_ID, events: [{ t: 'out', d: 'First line.\r\n' }, { t: 'out', d: 'Paste code here if prompted > ' }] } });
   await withDom(server, { hash: '#/ai', handler: r.handler }, async (d) => {
     await openPane(d);
     await d.click(await need(d, '[data-cli-row="claude"]', 'claude row'));
@@ -303,14 +311,14 @@ test('reattach: a row with loginId reattaches without a new login; a replay clea
     await soon(d, () => termText() === 'First line.\r\nPaste code here if prompted > ', `replayed buffer shown once (${JSON.stringify(termText())})`);
     assert.equal(r.st.loginPosts.length, 0, 'no new login');
     assert.ok(globalThis.__fakeXterm.resets >= 1, 'a replay clears the terminal first');
-    assert.equal(r.st.eventUrls[0], '/api/cli-providers/claude/login/lg_0123456789abcdef0123456789abcdef/events', 'first attach asks for the whole buffer');
+    assert.equal(r.st.eventUrls[0], EVENTS, 'first attach asks for the whole buffer');
 
     const lists = d.requests.filter((q) => q.url === '/api/cli-providers').length;
     r.drop();
     await soon(d, () => r.st.eventUrls.length === 2, 'reconnects', 6000);
     assert.ok(d.requests.filter((q) => q.url === '/api/cli-providers').length > lists, 'the rows are read again after a drop (§13)');
-    const offset = Buffer.byteLength('First line.\r\nPaste code here if prompted > ');
-    assert.equal(r.st.eventUrls[1], `/api/cli-providers/claude/login/lg_0123456789abcdef0123456789abcdef/events?after=${offset}`, 'resumes after the last id');
+    // Two events were logged (ids 1 and 2); the first attach sent the whole buffer as one `out` with the fresh id 3.
+    assert.equal(r.st.eventUrls[1], `${EVENTS}?after=3`, 'resumes after the highest id seen');
 
     // A server that no longer holds that position replays the whole buffer: the terminal is cleared, not doubled.
     r.st.forgetPosition = true;
@@ -374,4 +382,70 @@ test('a long paste goes to …/input in pieces of at most 4 KiB, in order, and n
   } finally {
     for (const [k, v] of Object.entries(saved)) console[k] = v;
   }
+});
+
+test('a drop right after an `out` and before a `url`: the resume asks for the ids after the last one, so the url still arrives and Open sign-in page shows', async () => {
+  const r = runner({ existing: { id: LOGIN_ID, events: [{ t: 'out', d: 'Open this address to sign in:\r\n' }] } });
+  await withDom(server, { hash: '#/ai', handler: r.handler }, async (d) => {
+    await openPane(d);
+    await d.click(await need(d, '[data-cli-row="claude"]', 'claude row'));
+    await d.click(await need(d, '[data-cli-signin]', 'Show sign-in'));
+    await soon(d, () => termText().includes('Open this address'), 'replayed buffer shown');
+    r.emit({ t: 'out', d: `${CLAUDE_URL}\r\n` });
+    await soon(d, () => termText().includes(CLAUDE_URL), 'the address line arrives live');
+    const seen = r.st.login.seq;
+    r.drop();
+    // While no stream is open, the runner reports the address.
+    r.emit({ t: 'url', href: CLAUDE_URL, host: 'claude.ai' });
+    await soon(d, () => r.st.eventUrls.length === 2, 'reconnects', 6000);
+    assert.equal(r.st.eventUrls[1], `${EVENTS}?after=${seen}`, 'resumes after the highest id seen');
+    const link = await need(d, '[data-cli-open-page]', 'Open sign-in page after the resume');
+    assert.equal(link.getAttribute('href'), CLAUDE_URL);
+    assert.equal(termText().split(CLAUDE_URL).length - 1, 1, 'the resume does not repeat output');
+  });
+});
+
+test('a status event in the flat shape is ignored: only {t:"status", provider} updates the row', async () => {
+  const r = runner();
+  r.st.rawStatus = { t: 'status', ...provider('claude', { state: 'signed_in', plan: 'Flat', email: 'f…@flat.example' }) };
+  await withDom(server, { hash: '#/ai', handler: r.handler }, async (d) => {
+    await openPane(d);
+    await openSheet(d);
+    await soon(d, () => termText().includes('Paste code here'), 'prompt shown');
+    const lists = d.requests.filter((q) => q.url === '/api/cli-providers').length;
+    await type(d, 'CODE123\r');
+    await soon(d, () => d.q('[data-cli-exit]')?.getAttribute('data-cli-exit') === 'done', 'exit shown');
+    // With no status it can read, the page reads the rows itself, and the list (plan Max) is what the row shows.
+    await soon(d, () => d.requests.filter((q) => q.url === '/api/cli-providers').length > lists, 'the rows are read again after the exit');
+    await soon(d, () => d.q('[data-cli-row="claude"] [data-cli-status]')?.textContent === 'Signed in · Max', `the row reads the list, not the flat status (got "${d.q('[data-cli-row="claude"] [data-cli-status]')?.textContent}")`);
+    await d.settle(100);
+    assert.equal(d.text().includes('Flat'), false, 'nothing from the flat status is shown');
+  });
+});
+
+test('first attach to a finished login: the latest url (fresh id), then the replay out, then exit and status, in that order', async () => {
+  const r = runner({ existing: {
+    id: LOGIN_ID,
+    events: [{ t: 'out', d: `Not this one: ${EVIL_URL}\r\n` }, { t: 'url', href: EVIL_URL, host: 'evil.example' },
+      { t: 'out', d: `${CLAUDE_URL}\r\n` }, { t: 'url', href: CLAUDE_URL, host: 'claude.ai' }, { t: 'out', d: 'Login successful.\r\n' }],
+    exit: { code: 0, reason: 'done' },
+  } });
+  // The row still names the login and reads signed out, as a page read just before the end would see it; the status event carries the new row.
+  r.st.rows.claude = provider('claude', { loginId: LOGIN_ID });
+  await withDom(server, { hash: '#/ai', handler: r.handler }, async (d) => {
+    await openPane(d);
+    await d.click(await need(d, '[data-cli-row="claude"]', 'claude row'));
+    assert.equal(d.q('[data-cli-row="claude"] [data-cli-status]')?.textContent, 'Not signed in');
+    await d.click(await need(d, '[data-cli-signin]', 'Show sign-in'));
+    await soon(d, () => d.q('[data-cli-exit]')?.getAttribute('data-cli-exit') === 'done', 'the finished login reads as done');
+    const sent = r.st.attaches[0].map((e) => [e.id, e.ev.t]);
+    // Logged: five events (ids 1–5), exit 6, status 7. The attach re-sends the latest url and the replay with fresh ids 8 and 9.
+    assert.deepEqual(sent, [[8, 'url'], [9, 'out'], [6, 'exit'], [7, 'status']], `order url, replay out, exit, status (${JSON.stringify(sent)})`);
+    assert.equal(r.st.attaches[0][0].ev.href, CLAUDE_URL, 'only the latest url is re-sent');
+    assert.equal(r.st.attaches[0][1].ev.replay, true, 'the out is the replay');
+    assert.equal(termText(), `Not this one: ${EVIL_URL}\r\n${CLAUDE_URL}\r\nLogin successful.\r\n`, 'the replay is written once');
+    await soon(d, () => d.q('[data-cli-row="claude"] [data-cli-status]')?.textContent === 'Signed in · Max', 'the status event updates the row');
+    assert.equal(d.q('[data-cli-exit]').textContent, 'Signed in.');
+    assert.equal(has(d, '[data-cli-open-page]'), false, 'no Open sign-in page once the login has ended');
+  });
 });
