@@ -314,3 +314,50 @@ test('rs#951: after a kept turn is left, no client copy replaces the server\'s l
     assert.notEqual(world.store.history[EARLIER.length + 1].interrupted, true);
   });
 });
+
+test('#338 review: kept:true, then an error before any text: the server saves nothing, and the composer is free again after the short wait (not 15 minutes)', async () => {
+  const world = createWorld();
+  await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+    const h = await setup(d, world);
+    await d.act(async () => { void h.chat.send('Kept then failed'); });
+    await d.waitFor(() => world.streams.length > 0 && world.streams.at(-1).message === 'Kept then failed', { what: 'the turn started' });
+    const s = world.streams.at(-1);
+    await d.waitFor(() => world.posts.some((p) => p.last?.role === 'user' && p.last.content === 'Kept then failed'), { what: 'the user message saved' });
+    await d.act(async () => { s.push({ type: 'detach', kept: true }); });
+    await d.settle(50);
+    // rs after.rs: a kept turn that fails before any text keeps nothing; the stream says so and closes.
+    await d.act(async () => { s.running = false; s.push({ type: 'error', text: 'The model stopped.' }); });
+    await d.settle(200);
+    const streams = await d.ssr('/src/v2/data/chat-streams.ts');
+    const kept = streams.keptTurnOf(CHAT);
+    assert.equal(kept?.finished ?? null, true, `the kept turn counts as finished once its stream ended while connected (${JSON.stringify(kept)})`);
+    const realNow = Date.now;
+    Date.now = () => realNow() + 31_000;
+    try {
+      await d.waitFor(() => h.chat.streaming === false, { what: 'the composer is free again', timeout: 8000 }).catch(() => {});
+      assert.equal(h.chat.streaming, false, 'Send and Retry are usable again after the short wait');
+    } finally {
+      Date.now = realNow;
+    }
+    assert.equal(world.assistantPosts().length, 0, 'still no client save of the assistant reply');
+  });
+});
+
+test('#338 review: Stop on a kept turn that had no text yet: once the server answers the Stop, the short wait applies', async () => {
+  const world = createWorld();
+  await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+    const h = await setup(d, world);
+    await d.act(async () => { void h.chat.send('Kept then stopped early'); });
+    await d.waitFor(() => world.streams.length > 0 && world.streams.at(-1).message === 'Kept then stopped early', { what: 'the turn started' });
+    const s = world.streams.at(-1);
+    await d.waitFor(() => world.posts.some((p) => p.last?.role === 'user' && p.last.content === 'Kept then stopped early'), { what: 'the user message saved' });
+    await d.act(async () => { s.push({ type: 'detach', kept: true }); });
+    await d.settle(50);
+    s.stopServerSide = () => { s.running = false; }; // nothing to keep: no text yet
+    await d.act(async () => { h.chat.stop(); });
+    await d.waitFor(() => world.order.includes('abort'), { what: 'the fetch aborted' });
+    await d.settle(100);
+    const streams = await d.ssr('/src/v2/data/chat-streams.ts');
+    assert.equal(streams.keptTurnOf(CHAT)?.finished ?? null, true, 'the kept turn counts as finished once the Stop is answered');
+  });
+});
