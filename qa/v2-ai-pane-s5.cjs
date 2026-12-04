@@ -93,7 +93,7 @@ async function adminFlow(browser, base) {
   check(await expand(p, 'synthetic/Big-GGUF', 'Q4_K_M'), 'a repository expands into its quants');
   const q4 = await fitOf(p, 'synthetic/Big-GGUF', 'Q4_K_M');
   check(q4[0] === 'fits' && q4[1] === 'Fits on 2 cards', `Q4_K_M fits on 2 cards (${q4})`);
-  check(/^20\.0 GB · 20\.0 GB left to download$/.test(norm(await row(p, 'synthetic/Big-GGUF', 'Q4_K_M').locator('[data-quant-size]').innerText())), 'Q4_K_M shows its size and what is left');
+  check(/^20\.0 GB$/.test(norm(await row(p, 'synthetic/Big-GGUF', 'Q4_K_M').locator('[data-quant-size]').innerText())), 'Q4_K_M shows its size and what is left');
   const q8 = await fitOf(p, 'synthetic/Big-GGUF', 'Q8_0');
   check(q8[0] === 'tight' && q8[1] === 'Needs RAM spill', `Q8_0 is tight with a RAM spill (${q8})`);
   check(await row(p, 'synthetic/Big-GGUF', 'F16').count() === 0, 'F16 is hidden by the fit switch');
@@ -104,7 +104,7 @@ async function adminFlow(browser, base) {
   check(await came(p.waitForSelector('[data-hub-result="synthetic/Huge-GGUF"]', { timeout: 5000 })), 'the too-big repository shows with the switch off');
   check(await expand(p, 'synthetic/Nosize-GGUF', 'Q4_K_M'), 'the repository without sizes expands');
   const ns = await fitOf(p, 'synthetic/Nosize-GGUF', 'Q4_K_M');
-  check(ns[0] === 'unknown' && ns[1] === 'Fit unknown: the model card has no size', `an unknown fit says why (${ns})`);
+  check(ns[0] === 'unknown' && ns[1] === 'The model card has no size', `an unknown fit says why (${ns})`);
   check(await row(p, 'synthetic/Nosize-GGUF', 'Q4_K_M').locator('[data-quant-download]').isDisabled(), 'no download without a size');
   await shot(p, 's5-available-1280-light');
 

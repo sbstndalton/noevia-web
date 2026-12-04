@@ -43,9 +43,10 @@ import { EngineHealth } from './EngineHealth';
 // Delete for a provider that is not the default). Every field saves when it is committed (blur or Enter); a saved
 // change shows an undo notice instead of a Save button. Members see the same pane read-only.
 
-/** The list colours a provider can carry. Stored as the name; drawn from the theme's status and accent colours. */
-export const PROVIDER_ACCENTS = ['brand', 'success', 'warning', 'danger', 'muted'] as const;
-const ACCENT_BG: Record<string, string> = { brand: 'bg-brand', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger', muted: 'bg-fg-muted' };
+/** The list colours a provider can carry. Stored as the name. Never the status colours (green, amber, red): the row's status dot owns those, and an
+ *  accent in them would read as a second status. */
+export const PROVIDER_ACCENTS = ['brand', 'ink', 'grey'] as const;
+const ACCENT_BG: Record<string, string> = { brand: 'bg-brand', ink: 'bg-fg', grey: 'bg-fg-subtle' };
 
 export function accentDotClass(accent: string | null | undefined): string | null {
   return accent ? ACCENT_BG[accent] ?? null : null;
@@ -104,7 +105,7 @@ function ModelItem({ model }: { model: ProviderStatusModel }) {
       <span className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate font-mono text-fg">{model.id}</span>
         {model.failed
-          ? <Badge variant="warning" className="shrink-0">{t('engine.st.failedLoadTitle')}</Badge>
+          ? <Badge variant="destructive" className="shrink-0">{t('engine.st.failedLoadTitle')}</Badge>
           : <Badge variant="outline" className="shrink-0">{modelKindBadgeText(model, t)}</Badge>}
       </span>
       {model.failed && <span className="text-danger">{model.failedReason?.trim() || t('engine.st.failedReasonGeneric')}</span>}

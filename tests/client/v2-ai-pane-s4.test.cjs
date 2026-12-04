@@ -24,7 +24,7 @@ const MACHINES = {
   services: [], health: { machines: { web: 'up', ms02: 'up' } },
 };
 const GPU_A = { id: 'gpu0', kind: 'gpu', name: 'Synth card A', inference: true, memTotalBytes: 16 * GIB, memUsedBytes: 9 * GIB, utilPct: 63, powerW: 41, tempC: 58 };
-const GPU_B = { id: 'gpu1', kind: 'gpu', name: 'Synth card B', inference: false, memTotalBytes: 16 * GIB, memUsedBytes: 1 * GIB, utilPct: 2, powerW: null, tempC: 40 };
+const GPU_B = { id: 'gpu1', kind: 'gpu', name: 'Synth card B', inference: false, memTotalBytes: 16 * GIB, memUsedBytes: 0.4 * GIB, utilPct: 2, powerW: null, tempC: 40 };
 const RAM = { id: 'ram', kind: 'ram', name: 'RAM', memTotalBytes: 64 * GIB, memUsedBytes: 22 * GIB };
 const reduced = (d) => ({ id: d.id, kind: d.kind, name: d.name, memTotalBytes: d.memTotalBytes, memUsedBytes: d.memUsedBytes, sharesMemoryWith: null, inference: d.inference });
 const devicesAnswer = (member) => ({ measuredAt: new Date().toISOString(), machines: [
@@ -117,6 +117,8 @@ test('admin: the engine Status block names MS02 and shows each card (bar, power,
     assert.equal(other !== null, true, 'the other card has its own part');
     assert.equal(textOf(other.querySelector('h5')), 'Other graphics cards');
     const b = other.querySelector('[data-engine-gpu="gpu1"]');
+    // AI pane polish: one unit on every memory line (not 410 MiB under 9 GiB).
+    assert.match(textOf(b), /0\.4 GiB of 16 GiB/);
     assert.equal(b.getAttribute('data-gpu-role'), 'other');
     assert.equal(textOf(b.querySelector('[data-gauge="power"]')), 'Power Not measured yet', 'a null figure is said in words');
     assert.equal(textOf(block.querySelector('[data-engine-part="ram"] h5')), 'RAM');

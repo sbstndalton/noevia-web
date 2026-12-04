@@ -138,7 +138,7 @@ test('admin: search through the server, expand a repository: each quant has its 
     const fitOf = (q) => row(d, 'synthetic/Big-GGUF', q)?.querySelector('[data-fit]')?.getAttribute('data-fit');
     assert.equal(fitOf('Q4_K_M'), 'fits');
     assert.equal(textOf(row(d, 'synthetic/Big-GGUF', 'Q4_K_M').querySelector('[data-fit-why]')), 'Fits on 2 cards');
-    assert.match(textOf(row(d, 'synthetic/Big-GGUF', 'Q4_K_M').querySelector('[data-quant-size]')), /^20\.0 GB · 20\.0 GB left to download$/);
+    assert.match(textOf(row(d, 'synthetic/Big-GGUF', 'Q4_K_M').querySelector('[data-quant-size]')), /^20\.0 GB$/);
     assert.equal(fitOf('Q8_0'), 'tight');
     assert.equal(textOf(row(d, 'synthetic/Big-GGUF', 'Q8_0').querySelector('[data-fit-why]')), 'Needs RAM spill');
     assert.equal(row(d, 'synthetic/Big-GGUF', 'F16') !== null, false, 'the quant that is too big is hidden by the switch');
@@ -150,7 +150,7 @@ test('admin: search through the server, expand a repository: each quant has its 
     const nosize = row(d, 'synthetic/Nosize-GGUF', 'Q4_K_M');
     assert.equal(nosize !== null, true, 'a file with no size is listed');
     assert.equal(nosize.querySelector('[data-fit]').getAttribute('data-fit'), 'unknown');
-    assert.equal(textOf(nosize.querySelector('[data-fit-why]')), 'Fit unknown: the model card has no size');
+    assert.equal(textOf(nosize.querySelector('[data-fit-why]')), 'The model card has no size');
     assert.equal(nosize.querySelector('[data-quant-download]').disabled, true, 'never a download without its size');
   });
 });
@@ -163,7 +163,7 @@ test('no reading for the engine machine: the fit says it is unknown for MS02 rat
     await expand(d, 'synthetic/Big-GGUF');
     const r = row(d, 'synthetic/Big-GGUF', 'Q4_K_M');
     assert.equal(r.querySelector('[data-fit]').getAttribute('data-fit'), 'unknown');
-    assert.equal(textOf(r.querySelector('[data-fit-why]')), 'Fit unknown: no memory reading for MS02');
+    assert.equal(textOf(r.querySelector('[data-fit-why]')), 'No memory reading for MS02');
   });
 });
 
@@ -238,6 +238,7 @@ test('member: the Models tab shows the installed models read-only, with no Avail
     assert.equal(await modelsTab(d), true, 'the Models tab shows inside the AI pane');
     await d.waitFor(() => d.text().includes('synth-chat-8b'), { what: 'installed model row' });
     assert.equal(d.q('[data-models-view="available"]') !== null, false);
+    assert.equal(d.q('[data-ai-models] [role="group"]') !== null, false, 'a member gets a plain heading, not a one-option switch');
     assert.equal(d.q('[data-hub-search]') !== null, false);
     assert.match(d.text(), /Only an administrator can get new models\./);
     await openTray(d);

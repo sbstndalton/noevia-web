@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { fetchInstalledModels } from '../../shared/api';
 import { isResident } from '../../shared/model-residency';
-import { formatBinaryBytes, formatBinaryUnit } from '../../shared/number-format';
+import { formatBinaryUnit } from '../../shared/number-format';
 import { fetchBudget } from '../data/engine-admin';
 import { fetchDevices } from '../data/engine-devices';
 import { memoryFigure, type DeviceReading } from '../data/engine-devices-parse';
@@ -32,7 +32,8 @@ function MemoryLine({ d, label }: { d: DeviceReading; label: string }) {
   const locale = activeLocale();
   const fig = memoryFigure(d.memUsedBytes, d.memTotalBytes);
   if (!fig || d.memUsedBytes == null || d.memTotalBytes == null) return <span className="text-xs"><NotYet /></span>;
-  const used = formatBinaryBytes(d.memUsedBytes, locale), total = formatBinaryBytes(d.memTotalBytes, locale);
+  // One unit for every line (a small card in MiB under a big one in GiB reads as a different scale).
+  const used = formatBinaryUnit(d.memUsedBytes, 'GiB', locale, { max: 1 }), total = formatBinaryUnit(d.memTotalBytes, 'GiB', locale, { max: 1 });
   const text = fig.disagree ? t('engine.dev.memDisagree', { used, total }) : t('ai.engine.memUsed', { used, total });
   return (
     <span className="flex min-w-0 items-center gap-2">

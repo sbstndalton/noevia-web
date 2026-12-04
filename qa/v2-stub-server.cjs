@@ -436,7 +436,7 @@ const state = {
   providers: [
     { id: 'qa-prov-default', label: 'Local engine', baseUrl: 'http://engine.qa.invalid:8080/v1', isDefault: true, ...(SLOTS || AI_PANE ? { driver: 'noevia-engine', enabled: true } : {}), ...(AI_PANE ? { machineId: 'ms02' } : {}) },
     { id: 'qa-prov', label: 'QA OpenAI', baseUrl: 'https://api.openai.com/v1', apiKeyMasked: 'sk-…qa42', defaultModel: 'qa-model', ...(SLOTS || AI_PANE ? { driver: 'openai', enabled: true } : {}), ...(AI_PANE ? { machineId: 'web', accentColor: null } : {}) },
-    ...(AI_PANE ? [{ id: 'qa-prov-lan', label: 'QA LAN engine', baseUrl: 'http://10.0.0.42:8888/v1', apiKeyMasked: null, driver: 'openai-compatible', machineId: 'ms02', enabled: true, accentColor: 'success' }] : []),
+    ...(AI_PANE ? [{ id: 'qa-prov-lan', label: 'QA LAN engine', baseUrl: 'http://10.0.0.42:8888/v1', apiKeyMasked: null, driver: 'openai-compatible', machineId: 'ms02', enabled: true, accentColor: 'ink' }] : []),
     { id: 'qa-prov-shared', label: 'House service', baseUrl: 'http://house.qa.invalid:9/v1', shared: true },
   ],
   chatgpt: { state: 'disconnected', polls: 0 },
