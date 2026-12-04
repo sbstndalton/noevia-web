@@ -63,5 +63,5 @@ export function CliSignInTerminal({ label, onReady, onData, onResize }: {
     };
   }, []);
 
-  return <div ref={host} role="group" aria-label={label} data-cli-terminal="" className="h-64 overflow-hidden rounded-md bg-surface p-2 phone:h-72" />;
+  return <div ref={host} role="group" aria-label={label} data-cli-terminal="" className="h-64 overflow-hidden rounded-md bg-surface p-2" />;
 }

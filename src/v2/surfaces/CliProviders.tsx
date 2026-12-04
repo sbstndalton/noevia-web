@@ -34,6 +34,7 @@ import { Button, buttonVariants } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { useFeature } from '../data/features';
 import { useT, type V2Key } from '../i18n';
+import '../i18n/common';
 import '../i18n/engine';
 import {
   CLI_ACCOUNT_KEY,
@@ -475,7 +476,7 @@ function CliSignInSheet({ provider, title, account, onClose, onProvider, reload,
   const ended = phase === 'ended' || phase === 'failed';
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent data-cli-sheet={cli} className="max-h-sheet max-w-2xl overflow-y-auto phone:p-4">
+      <DialogContent data-cli-sheet={cli} className="max-h-sheet max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="pr-8">{t('ai.cli.sheet.title', { provider: title })}</DialogTitle>
           <DialogDescription data-cli-member>{t('ai.cli.sheet.member', { account })}</DialogDescription>

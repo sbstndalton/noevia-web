@@ -47,7 +47,8 @@ async function signIn(p, user) {
   const later = p.getByRole('button', { name: 'Set up later' });
   if (await later.count()) await later.click();
 }
-const terminalText = (p) => p.locator('[data-cli-terminal] .xterm-rows').innerText().catch(() => '');
+// Rows joined without line breaks: a long address wraps onto the next row at 390 px.
+const terminalText = async (p) => (await p.locator('[data-cli-terminal] .xterm-rows').innerText().catch(() => '')).replace(/\n/g, '');
 async function waitTerminal(p, text) {
   for (let i = 0; i < 100; i++) { if ((await terminalText(p)).includes(text)) return true; await p.waitForTimeout(100); }
   return false;
@@ -123,7 +124,9 @@ async function runPage(p, opts) {
   check(await waitTerminal(p, 'Paste code here'), `${tag}: second sign-in started`);
   await tap(p.locator('[data-cli-cancel]'));
   await p.locator('[data-cli-exit="cancelled"]').waitFor({ timeout: 10000 });
-  check((await p.locator('[data-cli-exit]').innerText()) === 'Sign-in cancelled.', `${tag}: Cancel reads Sign-in cancelled.`);
+  // Playwright's browser reads en-US: American spelling.
+  const cancelled = await p.locator('[data-cli-exit]').innerText();
+  check(cancelled === 'Sign-in canceled.', `${tag}: Cancel reads Sign-in canceled. (${cancelled})`);
   await shot(p, `334-sheet-cancelled-${tag}`);
   await tap(p.locator('[data-cli-close]'));
 
