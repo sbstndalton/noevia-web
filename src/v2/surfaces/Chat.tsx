@@ -270,9 +270,9 @@ function AssistantMessage({ m, prev, last, chat, project, resetModel }: { m: Mes
           {fileSources.map((c) => (
             <span key={c.file} title={c.snippet ? `${c.path}\n${c.snippet}` : c.path} className={cn('rounded-full px-2 py-0.5 text-fg-muted bg-field', c.available ? '' : 'line-through')}>{c.label}</span>
           ))}
-          {/* R5-3: the pages a web search read, as links; the full address is the tooltip. */}
+          {/* R5-3: the pages a web search read, as links; the full address is the tooltip. On a phone the chip keeps its size and grows only its hit area. */}
           {web.map((w) => (
-            <a key={w.url} href={w.url} target="_blank" rel="noopener noreferrer" title={w.url} data-web-source className="rounded-full px-2 py-0.5 text-fg-muted no-underline bg-field hover:text-fg">{w.label}</a>
+            <a key={w.url} href={w.url} target="_blank" rel="noopener noreferrer" title={w.url} data-web-source data-tap="own" className="phone:tap rounded-full px-2 py-0.5 text-fg-muted no-underline bg-field hover:text-fg">{w.label}</a>
           ))}
         </div>
       )}

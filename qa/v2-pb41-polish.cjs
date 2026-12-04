@@ -197,6 +197,9 @@ async function runViewport(browser, opts) {
     await sources.locator('a[data-web-source]').first().waitFor({ state: 'visible', timeout: 10000 });
     check((await sources.locator('a[data-web-source]').allInnerTexts()).join(',') === 'nodejs.org,example.org', `${tag}: R5-3 Sources lists the two sites`);
     check(!(await sources.innerText()).includes('search_tool'), `${tag}: R5-3 no tool name in the Sources row`);
+    const chip = await sources.locator('a[data-web-source]').first().evaluate((el) => { const r = el.getBoundingClientRect(); const a = getComputedStyle(el, '::after'); return { h: r.height, hitH: a.content === 'none' ? r.height : parseFloat(a.height) }; });
+    check(chip.h <= 28, `${tag}: R5-3 a source chip stays chip-sized (${chip.h}px)`);
+    if (tag.endsWith('390')) check(chip.hitH >= 44, `${tag}: R5-3 a source chip's hit area is at least 44px on a phone (${chip.hitH}px)`);
     await notice.scrollIntoViewIfNeeded();
     await shot(p, `r5-1-r5-3-notice-sources-${tag}`);
     // The filing suggestion for this new chat sits under its first message.
