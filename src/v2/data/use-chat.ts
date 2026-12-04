@@ -65,6 +65,11 @@ function withKeptPlaceholder(messages: Message[], kept: KeptTurn): Message[] {
   return [...messages, { id: uid(), role: 'assistant', content: kept.partial, keptRunning: true, processingStatus: t('chat.keptRunning') }];
 }
 
+/** The saved copy, keeping the ids of the messages already on screen in the same places, so they are not drawn anew. */
+function withShownIds(shown: Message[], saved: Message[]): Message[] {
+  return saved.map((m, i) => (shown[i] && shown[i].role === m.role ? { ...m, id: shown[i].id } : m));
+}
+
 /** The pin a sent message carried, in the shape `send` takes. */
 const pinOf = (m: Message): { skill?: SkillPin } => { const pin = storablePin(m.skill); return pin ? { skill: pin as SkillPin } : {}; };
 
@@ -177,7 +182,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
         const now = keptTurnOf(chatId);
         if (!now) return;
         if (keptReplyMissing(history, now)) { timer = window.setTimeout(read, KEPT_POLL_MS); return; }
-        const restored = withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid);
+        const restored = withShownIds(currentMessages(), withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid));
         // A reply that finished here is already shown whole (with what only this tab knows: its speed, its sources); only the
         // saved copy's revision is taken, so the next save is not refused as stale. Any other is shown as the server saved it.
         if (hasChatStream(chatId)) { if (now.finished) setChatStreamRevision(chatId, rev); else adoptChatStream(chatId, restored, rev); }
@@ -187,7 +192,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     };
     read();
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [chatId, keptPending, streamLive, loadingState, setMessages]);
+  }, [chatId, keptPending, streamLive, loadingState, setMessages, currentMessages]);
 
   const persistLocal = useCallback((id: string, msgs: Message[]) => {
     if (historyFailedRef.current) return;
