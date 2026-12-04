@@ -344,6 +344,9 @@ function slotValidate(eff, changed, force) {
 }
 
 const state = {
+  // Recovery links made in Settings > Members that are not used yet, and the passwords set with them (person id → password).
+  recoveryLinks: new Set(),
+  resetPasswords: {},
   signedIn: false,
   freeChats: [
     { id: 'qa-c1', title: 'QA V2 KV offload notes', preview: 'hello', updatedAt: now - 12 * 60000, pinned: true },
@@ -698,15 +701,25 @@ http.createServer(async (req, res) => {
   if (p === '/api/auth/session') return state.signedIn ? json({ user: USER }) : json({ error: 'not signed in' }, 401);
   if (p === '/api/auth/login/password') {
     if (ACCOUNTS[b.username] && b.password === 'qa-v2-password') { USER = ACCOUNTS[b.username]; state.signedIn = true; return json({ user: USER }); }
+    // A person whose password was set with an administrator's recovery link signs in with that password (qa/v2-recovery-link.cjs).
+    const reset = state.people.find((x) => x.username === b.username && state.resetPasswords[x.id] && state.resetPasswords[x.id] === b.password);
+    if (reset) { USER = { ...reset, diaryEnabled: true, onboarded: true }; state.signedIn = true; return json({ user: USER }); }
     return json({ error: 'Wrong username or password.' }, 401);
   }
-  // Get-in links (v2 B5/B6): open /ui-v2.html?invite=qa-invite or ?recovery=qa-recover; any other token is refused as expired.
+  // Get-in links (v2 B5/B6): open /ui-v2.html?invite=qa-invite or ?recovery=qa-recover; any other token is refused as expired. A link made in
+  // Settings > Members (qa-recover-<person id>) works once and sets that person's password.
   if (p === '/api/auth/invitations/accept') {
     if (b.token === 'qa-invite' && b.username && String(b.password || '').length >= 12) { state.signedIn = true; USER.username = b.username; USER.displayName = b.displayName || b.username; return json({ user: USER }); }
     return json({ error: b.token === 'qa-invite' ? 'Choose a password with at least 12 characters.' : 'That invitation is no longer valid.' }, 400);
   }
   if (p === '/api/auth/recovery/complete') {
     if (b.token === 'qa-recover' && String(b.password || '').length >= 12) return json({ ok: true });
+    const made = /^qa-recover-(.+)$/.exec(String(b.token || ''));
+    if (made && state.recoveryLinks.has(b.token) && String(b.password || '').length >= 12) {
+      state.recoveryLinks.delete(b.token);
+      state.resetPasswords[made[1]] = b.password;
+      return json({ ok: true });
+    }
     return json({ error: 'That recovery link is no longer valid.' }, 400);
   }
   if (p === '/api/auth/logout') { state.signedIn = false; return json({ ok: true }); }
@@ -822,7 +835,7 @@ http.createServer(async (req, res) => {
     if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
     if (p === '/api/admin/users' && req.method === 'GET') return json({ users: state.people });
     if (p === '/api/admin/invitations' && req.method === 'POST') return json({ token: `qa-invite-${Date.now()}`, expiresAt: Date.now() + 86400000 });
-    if ((m = /^\/api\/admin\/users\/([^/]+)\/recovery$/.exec(p)) && req.method === 'POST') return json({ token: `qa-recover-${m[1]}`, expiresAt: Date.now() + 3600000 });
+    if ((m = /^\/api\/admin\/users\/([^/]+)\/recovery$/.exec(p)) && req.method === 'POST') { state.recoveryLinks.add(`qa-recover-${m[1]}`); return json({ token: `qa-recover-${m[1]}`, expiresAt: Date.now() + 3600000 }); }
     if ((m = /^\/api\/admin\/users\/([^/]+)\/disabled$/.exec(p)) && req.method === 'PUT') { const u = state.people.find((x) => x.id === m[1]); if (!u) return json({ error: 'No such person.' }, 404); u.disabled = !!b.disabled; return json({ ok: true }); }
     if ((m = /^\/api\/admin\/users\/([^/]+)$/.exec(p)) && req.method === 'DELETE') {
       const u = state.people.find((x) => x.id === m[1]);
