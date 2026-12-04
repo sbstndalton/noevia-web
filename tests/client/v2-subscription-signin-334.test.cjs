@@ -117,7 +117,9 @@ function runner({ flag = true, list404 = false, rows = {}, busy = 0, retryAfter 
         if (after !== null && !st.forgetPosition) {
           for (const e of login.log) if (e.id > Number(after)) handle.send(e);
         } else {
+          // As the stub: the `url` events already seen, then the whole buffer as one `out` (a contract open point; see the PR).
           const outs = login.log.filter((e) => e.ev.t === 'out');
+          for (const e of login.log) if (e.ev.t === 'url') handle.send(e);
           if (outs.length) handle.send({ id: login.offset, ev: { t: 'out', d: outs.map((e) => e.ev.d).join(''), replay: true } });
         }
         if (login.exit) handle.close(); else st.streams.push(handle);
