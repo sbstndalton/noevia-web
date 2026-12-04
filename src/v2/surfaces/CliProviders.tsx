@@ -58,6 +58,8 @@ const RECONNECTS = 5;
 /** A cancel that the stream does not confirm within this time is shown as cancelled anyway. */
 const CANCEL_CONFIRM_MS = 3000;
 const BUSY_RETRIES = 3;
+/** A sign-in lasts at most 10 minutes (§4); a server clock ahead of this one never shows more. */
+const LOGIN_MS = 10 * 60 * 1000;
 
 const status = (err: unknown) => (err as CliApiError | null)?.status;
 
@@ -407,6 +409,7 @@ function CliSignInSheet({ provider, title, account, onClose, onProvider, reload,
     try {
       const login = await startCliLogin(cli);
       if (!live.current) return;
+      setNow(Date.now());
       setExpiresAt(login.expiresAt);
       write('', true);
       attach(login.loginId, null);
@@ -498,7 +501,7 @@ function CliSignInSheet({ provider, title, account, onClose, onProvider, reload,
           {phase === 'reconnecting' && <span data-cli-phase="reconnecting" className="text-fg-muted">{t('ai.cli.sheet.reconnecting')}</span>}
           {phase === 'busy' && <span role="status" data-cli-busy className="text-fg-muted">{t('ai.cli.sheet.busy')}</span>}
           {running && expiresAt !== null && (
-            <span data-cli-time-left className="tabular-nums text-fg-muted">{t('ai.cli.sheet.timeLeft', { time: formatTimeLeft(expiresAt - now) })}</span>
+            <span data-cli-time-left className="tabular-nums text-fg-muted">{t('ai.cli.sheet.timeLeft', { time: formatTimeLeft(Math.min(expiresAt - now, LOGIN_MS)) })}</span>
           )}
           {phase === 'failed' && <span role="alert" data-cli-failed className="text-danger">{t(failKey)}</span>}
           {exit && (
