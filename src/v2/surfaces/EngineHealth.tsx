@@ -33,7 +33,8 @@ function MemoryLine({ d, label }: { d: DeviceReading; label: string }) {
   const fig = memoryFigure(d.memUsedBytes, d.memTotalBytes);
   if (!fig || d.memUsedBytes == null || d.memTotalBytes == null) return <span className="text-xs"><NotYet /></span>;
   // One unit for every line (a small card in MiB under a big one in GiB reads as a different scale).
-  const used = formatBinaryUnit(d.memUsedBytes, 'GiB', locale, { max: 1 }), total = formatBinaryUnit(d.memTotalBytes, 'GiB', locale, { max: 1 });
+  const gib = (bytes: number) => formatBinaryUnit(bytes / 2 ** 30, 'GiB', locale, { max: 1 });
+  const used = gib(d.memUsedBytes), total = gib(d.memTotalBytes);
   const text = fig.disagree ? t('engine.dev.memDisagree', { used, total }) : t('ai.engine.memUsed', { used, total });
   return (
     <span className="flex min-w-0 items-center gap-2">
