@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { decideRoute, decideToolApproval, fetchChatHistoryRevision } from '../../shared/api';
 import { storablePin } from '../../shared/skill-pin-store';
 import type { SkillPin } from '../../shared/api-contract';
@@ -11,6 +11,8 @@ import { planRegenerate, resendOutcome } from '../../shared/regenerate';
 import { answerInFlight, declinedOnStop } from '../../shared/stop-approvals';
 import { messageFromEntry, selectAnswer, selectBranch, withStoredAnswers } from '../../shared/transcript-variants';
 import type { HistoryEntry, Message } from '../../shared/types';
+import { setGenUiSwitch, uiAnswerable, uiAnswerRefusal, withUiAnswers, type UiAnswer } from '../../shared/genui-answer';
+import { useFeature } from './features';
 import type { ChatModelChoice } from '../lib/chat-model-choice';
 import { useOpenApprovals } from './open-approvals';
 import {
@@ -32,6 +34,7 @@ import {
   stopChatStream,
   subscribeChatStream,
   uid,
+  type StreamOutcome,
   type Turn,
 } from './chat-streams';
 import type { ChatRow } from './workspace';
@@ -46,6 +49,10 @@ export { uid };
 
 /** The pin a sent message carried, in the shape `send` takes. */
 const pinOf = (m: Message): { skill?: SkillPin } => { const pin = storablePin(m.skill); return pin ? { skill: pin as SkillPin } : {}; };
+
+/** What became of a card answer: `sent` (the server took it), `locked` (the card cannot be answered any more: used, stale or not this
+ *  account's), `invalid` (the server refused the answer itself) or `failed` (it did not get through). */
+export type UiAnswerResult = 'sent' | 'locked' | 'invalid' | 'failed';
 
 /** `modelChoice` (#223) is the model chosen for this chat (a free chat, `perChatModel` on): every turn sends it and the chat's saved record keeps it. Null sends and saves nothing. */
 export function useChat(chatId: string, chat: ChatRow | null, existing: boolean, projectId: string | null, modelChoice: ChatModelChoice | null = null) {
@@ -62,6 +69,9 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
   const loadedFor = useRef<string | null>(null);
   const choiceRef = useRef(modelChoice);
   choiceRef.current = modelChoice;
+  // Generative UI (plan §11): the server's switch. On, cards are drawn, answered and saved with their spec; off, they are kept as text.
+  const genUi = useFeature('generativeUi').on;
+  useEffect(() => { setGenUiSwitch(genUi); }, [genUi]);
 
   const subscribe = useCallback((listener: () => void) => subscribeChatStream(chatId, listener), [chatId]);
   const getSnapshot = useCallback(() => getChatStreamSnapshot(chatId), [chatId]);
@@ -69,7 +79,9 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
   // #311: the server will not save more of this chat, so it takes no more messages.
   const tooLong = useSyncExternalStore(subscribe, useCallback(() => isChatTooLong(chatId), [chatId]), () => false);
 
-  const messages = streamSnap ? streamSnap.messages : messagesState;
+  const rawMessages = streamSnap ? streamSnap.messages : messagesState;
+  // Each card paired with the user turn that answers it, whether that turn was loaded, merged in or just sent.
+  const messages = useMemo(() => withUiAnswers(rawMessages), [rawMessages]);
   const streaming = streamSnap ? streamSnap.streaming : false;
   const saveError = streamSnap ? streamSnap.saveError : saveErrorState;
   const loading = streamSnap ? false : loadingState;
@@ -144,14 +156,14 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       .catch(() => { if (loadedFor.current === id) setSaveError(t('chat.saveFailed')); });
   }, [setMessages]);
 
-  const send = useCallback(async (text: string, base?: Message[], turn: Turn = {}) => {
+  const send = useCallback(async (text: string, base?: Message[], turn: Turn = {}): Promise<StreamOutcome> => {
     // A stream in flight (its controller registered in chat-streams before any await) blocks a second send; the render-time `streaming` is stale here.
-    if (isChatStreaming(chatId)) return;
+    if (isChatStreaming(chatId)) return { started: false };
     // A chat whose history failed to load is not sent to: a save would overwrite the stored transcript.
-    if (historyFailedRef.current) { setSaveError(t('chat.loadFailed')); return; }
+    if (historyFailedRef.current) { setSaveError(t('chat.loadFailed')); return { started: false }; }
     loadedFor.current = chatId;
     const box = revBox.current;
-    await startChatStream({
+    return startChatStream({
       chatId,
       home,
       getChat: () => findChat(chatId),
@@ -254,6 +266,21 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     patchReply(targetChatId, replyId, (m) => ({ ...m, toolCalls: m.toolCalls?.map((c) => (c.approvalId === approvalId ? { ...c, status: decision === 'deny' ? 'denied' : 'running' } : c)) }));
   }, [chatId, patchReply]);
 
+  /** Answer a card (plan §5): the answer is the next user turn, sent like any message with `uiAnswer` beside its readable line. It never
+   *  touches a tool approval. Only the card on the last reply, with no turn after it, can be answered (the server checks the same). */
+  const answerUi = useCallback(async (replyId: string, answer: UiAnswer, line: string): Promise<UiAnswerResult> => {
+    const msgs = withUiAnswers(currentMessages());
+    const index = msgs.findIndex((m) => m.id === replyId);
+    if (!genUi || isChatStreaming(chatId) || !uiAnswerable(msgs, index) || msgs[index].ui?.uiId !== answer.uiId) return 'locked';
+    const targetChatId = chatId;
+    const out = await send(line, undefined, { uiAnswer: answer });
+    if (!out.started) return 'failed';
+    if (!out.refused) return 'sent';
+    const refusal = uiAnswerRefusal(out.refused.code);
+    if (refusal === 'locked') patchReply(targetChatId, replyId, { uiClosed: true });
+    return refusal ?? 'failed';
+  }, [chatId, currentMessages, genUi, patchReply, send]);
+
   /** Answer the "this looks sensitive" routing question. */
   const decideRouting = useCallback(async (replyId: string, id: string, decision: 'cloud' | 'local') => {
     const targetChatId = chatId;
@@ -275,5 +302,5 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     }, [chatId, setMessages]),
   });
 
-  return { chatId, messages, loading, streaming, saveError, historyFailed, tooLong, approvalsElsewhere, send, sendTask, rerunTask, stop, retry, continueReply, regenerate, editAndRerun, chooseAnswer, chooseVersion, decideTool, decideRouting };
+  return { chatId, messages, loading, streaming, saveError, historyFailed, tooLong, approvalsElsewhere, genUi, send, sendTask, rerunTask, stop, retry, continueReply, regenerate, editAndRerun, chooseAnswer, chooseVersion, decideTool, decideRouting, answerUi };
 }

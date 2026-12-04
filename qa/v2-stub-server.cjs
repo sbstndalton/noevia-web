@@ -14,6 +14,14 @@
 //   QA_SYNC=1 gives the QA project one linked folder (its sources/sync route counts calls: /api/qa-sync-count); QA_APPEARANCE=light|dark|system is the account's saved appearance (/api/profile/appearance); a message containing 'review-events' streams the routing, scope, remembered-route and first-word events.
 //   QA_MANY_SESSIONS=1 makes Settings > Account list 307 synthetic signed-in devices with one flagged `current: true` (#231); QA_MANY_SESSIONS=noflag lists the same 307 with no `current` flag.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
+//   QA_GENUI=1 turns the `generativeUi` switch on (plan 2026-12-01-web-generative-ui-in-chat §4, backend plan §3): a message starting "/ui <kind>" (choices, confirm,
+//   form, table, chart, progress, keyvalue, six; diagram and explainer are experimental; bad is refused by the client) streams one `ui` event
+//   {type, uiId: "ui_…", v: 1, spec, fallback, index} with a fallback the stub writes; "/ui <kind> untrusted" adds `untrusted: true` after a public read;
+//   "/ui confirm-tool" also raises a write approval card and keeps the reply open until it is answered or stopped. A `uiAnswer` on /api/chat is
+//   checked as Backend B6 plans it (unknown card or option → 400 uiAnswerInvalid, a second answer → 409 uiAnswerUsed) and the next answer can be
+//   refused on demand: QA_GENUI_REFUSE=used|stale|invalid|forbidden refuses every answer, POST /api/qa-genui {refuseNext:'used'|'stale'|'invalid'|'forbidden'|'drop'}
+//   refuses only the next one ('drop' closes the connection with no answer). GET /api/qa-genui reads the answers received. Without QA_GENUI the
+//   switch is off: "/ui <kind>" still streams the event (the client shows the fallback text) and `uiAnswer` is ignored.
 //   QA_PER_CHAT_MODEL=1 (#223) turns the perChatModel feature on: a free or project chat's saved record keeps `routing` ('auto'|'manual') and `model` (null clears), POST /api/chat takes the same two fields, answers with that model and says what it received in its reply text ('[routing=manual model=...]'). The QA project 'QA HomeLab' then runs on a manual model (Synthetic-27B), so a chat's own Auto (true Auto) can be told from the project's setting; a project chat keeps the two fields as a free chat does. Without it the server behaves as one that predates the feature: both fields are dropped from a saved chat and ignored in a request, and the project is on Auto.
 //   Settings > Automatic roles: QA_ROLE_GONE=code,vision starts those roles on a model that is gone; QA_ROLE_MACHINE=smart starts them on a model another machine serves (a save naming it is refused 400); QA_FAILED_LOAD=1 adds an installed model whose last load failed (offered, saveable); QA_ROLE_SYSTEM=creative starts those roles on the system model (flagged `system`: installed, but not a chat model, so the row says so and a save clears it or blocks); POST /api/qa-roles {moveToMachine:{model,roles:['smart']}} moves a model to another machine while the page is open.
 //   Chat and gone roles (#3505): QA_ROLE_FALLBACK=1 makes every reply say Smart's gone model was replaced (meta `fallbacks` and `routingDecision.fallbacks`; =bare sends only the meta list); QA_ROLES_STALE=1 makes every chat send answer the 409 `auto_roles_stale` with `missing` (=old: the English sentence only, no code).
@@ -34,6 +42,7 @@
 //   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409); POST /api/qa-slots-damage makes the stored slots unreadable (500 slots_damaged until Reset all); POST /api/qa-slots-conflict puts two always-loaded slots on one card without a write (both read device_conflict).
 'use strict';
 const http = require('node:http');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -573,19 +582,61 @@ function body(req) {
 
 const MD_REPLY = '## Plan\n\nHere is **bold**, *italic* and `inline code`, plus a [link](https://example.com).\n\n- first item\n- second item\n  - nested item\n\n1. one\n2. two\n\n```js\nconst kv = "f16";\nconsole.log(kv);\n```\n\n| Card | VRAM |\n| --- | --- |\n| B50 | 16 GB |\n| B50 #2 | 16 GB |\n\n> a quoted note\n\nDone.';
 
-// Dev-only generative-UI fixtures: a message starting "/ui <kind>" streams a 'ui' event (render_ui preview).
+// Generative-UI fixtures (QA_GENUI, see the header): a message starting "/ui <kind>" streams one `ui` event in the shape Backend B4 plans.
+const GENUI = process.env.QA_GENUI === '1';
 const UI_FIXTURES = {
-  choices: { v: 1, root: { type: 'choices', id: 'pick', mode: 'single', prompt: 'Which KV layout should I test first?', options: [{ id: 'a', label: 'f16 on card 2', description: 'Fastest, needs 12 GB' }, { id: 'b', label: 'Spill to RAM', description: 'Slower, fits anywhere' }, { id: 'c', label: 'Compaction' }] } },
-  form: { v: 1, root: { type: 'form', id: 'cfg', title: 'Run settings', submitLabel: 'Start run', fields: [{ id: 'name', kind: 'text', label: 'Run name', required: true }, { id: 'ctx', kind: 'number', label: 'Context (K tokens)', min: 8, max: 262, required: true }, { id: 'model', kind: 'select', label: 'Model', options: [{ id: 'q', label: 'Synthetic-27B' }, { id: 'f', label: 'Synthetic-Flash' }] }, { id: 'kv', kind: 'checkbox', label: 'Keep KV in f16' }] } },
-  table: { v: 1, root: { type: 'table', title: 'GPU memory', columns: [{ id: 'c', label: 'Card' }, { id: 'v', label: 'VRAM' }, { id: 'u', label: 'Used' }], rows: [['B50 #1', '16 GB', '12.4 GB'], ['B50 #2', '16 GB', '3.1 GB'], ['Link: https://example.com/x', '-', 'plain text only']] } },
-  chart: { v: 1, root: { type: 'chart', title: 'Tokens per second', kind: 'bar', xLabel: 'Quant', yLabel: 'tok/s', points: [{ label: 'Q8', value: 31 }, { label: 'Q6', value: 38 }, { label: 'Q5', value: 44 }, { label: 'Q4', value: 52 }, { label: 'Q3', value: 61 }] } },
-  diagram: { v: 1, root: { type: 'diagram', title: 'Request flow', nodes: [{ id: 'u', label: 'Browser' }, { id: 'w', label: 'Web server' }, { id: 'r', label: 'Router' }, { id: 'f', label: 'Fast model' }, { id: 's', label: 'Smart model' }, { id: 'o', label: 'Reply stream' }], edges: [{ from: 'u', to: 'w' }, { from: 'w', to: 'r' }, { from: 'r', to: 'f', label: 'simple' }, { from: 'r', to: 's', label: 'hard' }, { from: 'f', to: 'o' }, { from: 's', to: 'o' }] } },
-  confirm: { v: 1, nodes: [{ type: 'confirm', id: 'ap', question: 'Shall I go ahead and restart the worker container?', rows: [{ key: 'Action', value: 'docker restart qa-worker' }, { key: 'Reason', value: 'Health check failed twice' }, { key: 'Risk', value: 'Jobs in flight are retried' }], yesLabel: 'Go ahead', noLabel: 'Not now' }, { type: 'code', title: 'Command', text: 'docker restart qa-worker # <safe as text>' }, { type: 'diff', title: 'Config change', text: '- restart: no\n+ restart: unless-stopped' }] },
-  keyvalue: { v: 1, root: { type: 'keyvalue', title: 'Worker', rows: [{ key: 'Name', value: 'qa-worker' }, { key: 'State', value: 'unhealthy' }, { key: 'Restarts', value: '2' }] } },
-  progress: { v: 1, root: { type: 'progress', title: 'Release steps', steps: [{ label: 'Build web image', state: 'done' }, { label: 'Run tests', state: 'done' }, { label: 'Deploy to staging', state: 'active' }, { label: 'Switch traffic', state: 'pending' }, { label: 'Smoke test', state: 'failed' }] } },
+  choices: { v: 1, nodes: [{ type: 'choices', id: 'pick', mode: 'single', prompt: 'Which KV layout should I test first?', options: [{ id: 'a', label: 'f16 on card 2', description: 'Fastest, needs 12 GB' }, { id: 'b', label: 'Spill to RAM', description: 'Slower, fits anywhere' }, { id: 'c', label: 'Compaction' }] }] },
+  multi: { v: 1, nodes: [{ type: 'choices', id: 'many', mode: 'multi', prompt: 'Which checks should I run?', submitLabel: 'Run these', options: [{ id: 'speed', label: 'Speed' }, { id: 'mem', label: 'Memory' }, { id: 'acc', label: 'Accuracy' }] }] },
+  form: { v: 1, nodes: [{ type: 'form', id: 'cfg', title: 'Run settings', submitLabel: 'Start run', fields: [{ id: 'name', kind: 'text', label: 'Run name', required: true }, { id: 'ctx', kind: 'number', label: 'Context (K tokens)', min: 8, max: 262, required: true }, { id: 'model', kind: 'select', label: 'Model', options: [{ id: 'q', label: 'Synthetic-27B' }, { id: 'f', label: 'Synthetic-Flash' }] }, { id: 'kv', kind: 'checkbox', label: 'Keep KV in f16' }] }] },
+  table: { v: 1, nodes: [{ type: 'table', title: 'GPU memory', columns: [{ id: 'c', label: 'Card' }, { id: 'v', label: 'VRAM' }, { id: 'u', label: 'Used' }], rows: [['B50 #1', '16 GB', '12.4 GB'], ['B50 #2', '16 GB', '3.1 GB'], ['Link: https://example.com/x', '-', 'plain text only']] }] },
+  chart: { v: 1, nodes: [{ type: 'chart', title: 'Tokens per second', kind: 'bar', xLabel: 'Quant', yLabel: 'tok/s', unit: 'tok/s', points: [{ label: 'Q8', value: 31 }, { label: 'Q6', value: 38 }, { label: 'Q5', value: 44 }, { label: 'Q4', value: 52 }, { label: 'Q3', value: 61 }] }] },
+  confirm: { v: 1, nodes: [{ type: 'confirm', id: 'ask', question: 'Shall I restart the worker container?', rows: [{ key: 'Container', value: 'qa-worker' }, { key: 'Reason', value: 'Health check failed twice' }, { key: 'Effect', value: 'Jobs in flight are retried' }], yesLabel: 'Go ahead', noLabel: 'Not now' }] },
+  keyvalue: { v: 1, nodes: [{ type: 'keyvalue', title: 'Worker', rows: [{ key: 'Name', value: 'qa-worker' }, { key: 'State', value: 'unhealthy' }, { key: 'Restarts', value: '2' }, { key: 'Home page', value: 'https://example.com/worker stays plain text' }] }] },
+  progress: { v: 1, nodes: [{ type: 'progress', title: 'Release steps', steps: [{ label: 'Build web image', state: 'done' }, { label: 'Run tests', state: 'done' }, { label: 'Deploy to staging', state: 'active' }, { label: 'Switch traffic', state: 'pending' }, { label: 'Smoke test', state: 'failed' }] }] },
+  diagram: { v: 1, nodes: [{ type: 'diagram', title: 'Request flow', nodes: [{ id: 'u', label: 'Browser' }, { id: 'w', label: 'Web server' }, { id: 'r', label: 'Router' }, { id: 'f', label: 'Fast model' }, { id: 's', label: 'Smart model' }, { id: 'o', label: 'Reply stream' }], edges: [{ from: 'u', to: 'w' }, { from: 'w', to: 'r' }, { from: 'r', to: 'f', label: 'simple' }, { from: 'r', to: 's', label: 'hard' }, { from: 'f', to: 'o' }, { from: 's', to: 'o' }] }] },
   explainer: { v: 1, nodes: [{ type: 'explainer', heading: 'What is KV cache?', blocks: ['The KV cache stores the attention keys and values of every token already read, so the model does not recompute them.', 'It grows with context length, which is why long chats need more memory.'], tryIt: { type: 'choices', id: 'try', mode: 'multi', prompt: 'Try it: what would you like to see?', options: [{ id: 'sz', label: 'Size for 128K context' }, { id: 'sp', label: 'How spilling to RAM works' }] } }, { type: 'checklist', id: 'todo', title: 'Next steps', items: [{ id: '1', label: 'Measure f16 speed', checked: true }, { id: '2', label: 'Measure compaction' }] }] },
-  bad: { v: 1, root: { type: 'form', id: 'x', fields: [{ id: 'a', kind: 'text', label: '<img src=x onerror=alert(1)>' }], injected: true } },
+  bad: { v: 1, nodes: [{ type: 'form', id: 'x', fields: [{ id: 'a', kind: 'text', label: '<img src=x onerror=alert(1)>' }], injected: true }] },
 };
+UI_FIXTURES.six = { v: 1, nodes: [UI_FIXTURES.choices.nodes[0], UI_FIXTURES.table.nodes[0], UI_FIXTURES.chart.nodes[0], UI_FIXTURES.keyvalue.nodes[0], UI_FIXTURES.progress.nodes[0], UI_FIXTURES.confirm.nodes[0]] };
+UI_FIXTURES['confirm-tool'] = UI_FIXTURES.confirm;
+
+/** The plain text the server writes for a card (backend plan §1 "Fallback writer"): options numbered, a question with (yes/no), rows as
+ *  `key: value`, a table as aligned text, a chart as `label: value unit` lines and its summary, progress as `[state] label`, a form as its labels. */
+function genuiFallback(spec) {
+  const out = [];
+  for (const n of spec.nodes || []) {
+    if (n.type === 'choices') { if (n.prompt) out.push(n.prompt); (n.options || []).forEach((o, i) => out.push(`${i + 1}. ${o.label}`)); }
+    else if (n.type === 'confirm') { out.push(`${n.question} (yes/no)`); for (const r of n.rows || []) out.push(`${r.key}: ${r.value}`); }
+    else if (n.type === 'form') { if (n.title) out.push(n.title); for (const f of n.fields || []) out.push(`- ${f.label}`); }
+    else if (n.type === 'table') {
+      const rows = [(n.columns || []).map((c) => c.label), ...(n.rows || [])];
+      const width = rows[0].map((_, j) => Math.max(...rows.map((r) => String(r[j] ?? '').length)));
+      if (n.title) out.push(n.title);
+      for (const r of rows) out.push(r.map((c, j) => String(c ?? '').padEnd(width[j])).join('  ').trimEnd());
+    } else if (n.type === 'chart') { if (n.title) out.push(n.title); for (const p of n.points || []) out.push(`${p.label}: ${p.value}${n.unit ? ` ${n.unit}` : ''}`); if (n.summary) out.push(n.summary); }
+    else if (n.type === 'progress') { if (n.title) out.push(n.title); for (const st of n.steps || []) out.push(`[${st.state}] ${st.label}`); }
+    else if (n.type === 'keyvalue') { if (n.title) out.push(n.title); for (const r of n.rows || []) out.push(`${r.key}: ${r.value}`); }
+    else if (n.type === 'explainer') { out.push(n.heading, ...(n.blocks || [])); }
+    else if (n.type === 'diagram' && n.title) out.push(n.title);
+    out.push('');
+  }
+  return out.join('\n').trim().slice(0, 4000);
+}
+const genuiState = { cards: new Map(), answered: new Set(), answers: [], refuseNext: null, approvalStreams: new Map() };
+const GENUI_REFUSALS = { used: [409, 'uiAnswerUsed', 'This card was already answered.'], stale: [409, 'uiAnswerStale', 'This card can no longer be answered.'], invalid: [400, 'uiAnswerInvalid', 'That answer does not fit the card.'], forbidden: [403, 'uiAnswerForbidden', 'Only the owner of this chat can answer its cards.'] };
+/** Backend B6 as the stub plays it: the card must be one this server sent in this chat and not answered yet, and the answer must fit it. */
+function genuiCheck(chatId, a) {
+  const card = a && typeof a.uiId === 'string' ? genuiState.cards.get(a.uiId) : null;
+  if (!card || card.chatId !== chatId) return 'invalid';
+  if (genuiState.answered.has(a.uiId)) return 'used';
+  const node = card.spec.nodes.find((n) => n.id === a.nodeId) || card.spec.nodes.map((n) => n.tryIt).find((n) => n && n.id === a.nodeId);
+  if (!node || !a.value || typeof a.value !== 'object') return 'invalid';
+  if (node.type === 'choices') { const sel = a.value.selected; if (a.event !== 'choice' || !Array.isArray(sel) || !sel.length || (node.mode === 'single' && sel.length !== 1) || sel.some((x) => !node.options.some((o) => o.id === x))) return 'invalid'; }
+  else if (node.type === 'confirm') { if (a.event !== 'yes' && a.event !== 'no') return 'invalid'; }
+  else if (node.type === 'form') { if (a.event !== 'submit' || Object.keys(a.value).some((k) => !node.fields.some((f) => f.id === k))) return 'invalid'; }
+  else return 'invalid';
+  return null;
+}
 
 if (process.env.QA_SYNC === '1') state.projects[0].sourceFolders = ['QA/Docs'];
 function streamReply(res, text, opts = {}) {
@@ -630,13 +681,16 @@ function streamReply(res, text, opts = {}) {
     send({ type: 'tool', index: 0, name: 'web_search', args: '{"q":"QA synthetic"}' });
     send({ type: 'tool_result', index: 0, name: 'web_search', text: 'Synthetic search result.', public: true });
   }
+  // "/ui confirm-tool": a write waits on its approval card in the same reply as the card.
+  if (opts.holdFor) send({ type: 'tool_pending', index: 0, id: opts.holdFor, name: 'files_write', args: '{"path":"Notes/qa-worker.md"}', target: 'Notes/qa-worker.md' });
   const words = text.split(' ');
   let i = 0;
   const timer = setInterval(() => {
     if (res.destroyed) { clearInterval(timer); return; }
     if (i < words.length) { send({ type: 'delta', text: (i ? ' ' : '') + words[i] }); i += 1; return; }
     clearInterval(timer);
-    if (opts.ui) send({ type: 'ui', uiId: opts.ui.uiId, spec: opts.ui.spec });
+    if (opts.ui) send({ type: 'ui', ...opts.ui });
+    if (opts.holdFor) { genuiState.approvalStreams.set(opts.holdFor, { res, send, model: opts.model || 'Synthetic-27B' }); res.on('close', () => genuiState.approvalStreams.delete(opts.holdFor)); return; }
     if (opts.cut) { res.end(); return; } // connection ends before 'done' → the client marks it failed
     send({ type: 'usage', promptTokens: 120, completionTokens: words.length, totalTokens: 120 + words.length, tokensPerSecond: 38.5, timeToFirstToken: 0.72, drafted: 40, accepted: 26 });
     send({ type: 'done', model: opts.model || 'Synthetic-27B' });
@@ -737,7 +791,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: qaSessions(now) });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON || HARNESSES_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, ...(AI_PANE ? { aiPane: true, aiProviders: true } : {}), ...(CATALOG ? { modelCatalog: true } : {}), ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON || HARNESSES_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, generativeUi: GENUI, ...(AI_PANE ? { aiPane: true, aiProviders: true } : {}), ...(CATALOG ? { modelCatalog: true } : {}), ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
@@ -879,6 +933,16 @@ http.createServer(async (req, res) => {
   // C7: GET ?chat= lists the account's open questions in that chat; a POST answers one and (stub) finishes the turn.
   if (p === '/api/tool-approvals' && req.method === 'GET') return json({ pending: state.approvals.filter((a) => a.chat === url.searchParams.get('chat')).map(({ chat, ...q }) => q) });
   if ((m = /^\/api\/tool-approvals\/([^/]+)$/.exec(p)) && req.method === 'POST') {
+    // "/ui confirm-tool": the reply that waits on this card goes on (or stops) once it is answered.
+    const held = genuiState.approvalStreams.get(m[1]);
+    if (held) {
+      genuiState.approvalStreams.delete(m[1]);
+      const deny = b.decision === 'deny';
+      held.send({ type: 'tool_result', index: 0, name: 'files_write', ...(deny ? { declined: true, text: 'Not approved.' } : { applied: true, target: 'Notes/qa-worker.md', text: 'Saved.' }) });
+      held.send({ type: 'done', model: held.model });
+      held.res.end();
+      return json({ ok: true });
+    }
     const q = state.approvals.find((a) => a.id === m[1]);
     if (!q) return json({ error: 'That question is no longer open.' }, 404);
     state.approvals = state.approvals.filter((a) => a !== q);
@@ -908,10 +972,28 @@ http.createServer(async (req, res) => {
       const text = 'Auto routing uses models that are no longer installed: Fast (Synthetic-Gone-A), Smart (Synthetic-Gone-B). Choose new ones in Settings → Models & routing.';
       return json(process.env.QA_ROLES_STALE === 'old' ? { error: text } : { error: text, code: 'auto_roles_stale', missing: [{ role: 'fast', model: 'Synthetic-Gone-A' }, { role: 'smart', model: 'Synthetic-Gone-B' }] }, 409);
     }
+    // Generative UI (B6): an answer to a card is checked, then answered as the next turn. With the switch off it is an ordinary message.
+    if (GENUI && b.uiAnswer !== undefined) {
+      const forced = genuiState.refuseNext || process.env.QA_GENUI_REFUSE || null;
+      genuiState.refuseNext = null;
+      if (forced === 'drop') { req.socket.destroy(); return; }
+      const why = GENUI_REFUSALS[forced] ? forced : genuiCheck(b.chatId, b.uiAnswer);
+      if (why) { const [status, code, error] = GENUI_REFUSALS[why]; return json({ error, code }, status); }
+      genuiState.answered.add(b.uiAnswer.uiId);
+      genuiState.answers.push({ chatId: b.chatId, message: b.message, uiAnswer: b.uiAnswer });
+      return streamReply(res, `Thanks, I have your answer (${b.uiAnswer.event}).`, {});
+    }
     if (ENGINE) return streamEngine(res, b);
     const msg = String(b.message || '');
-    const uiKind = /^\/ui (\w+)/.exec(msg);
-    if (uiKind && UI_FIXTURES[uiKind[1]]) return streamReply(res, `Here is the ${uiKind[1]} preview.`, { ui: { uiId: `ui-${state.chatCalls}-${uiKind[1]}`, spec: UI_FIXTURES[uiKind[1]] } });
+    const uiKind = /^\/ui ([\w-]+)( untrusted)?/.exec(msg);
+    if (uiKind && UI_FIXTURES[uiKind[1]]) {
+      const spec = UI_FIXTURES[uiKind[1]];
+      const uiId = `ui_${crypto.randomBytes(16).toString('base64url')}`;
+      genuiState.cards.set(uiId, { chatId: b.chatId, spec });
+      const untrusted = !!uiKind[2];
+      const holdFor = uiKind[1] === 'confirm-tool' ? `qa-gu-ap${state.chatCalls}` : undefined;
+      return streamReply(res, `Here is the ${uiKind[1]} card.`, { tool: untrusted, holdFor, ui: { uiId, v: 1, spec, fallback: genuiFallback(spec), index: holdFor || untrusted ? 1 : 0, ...(untrusted ? { untrusted: true } : {}) } });
+    }
     if (HARNESSES_ON && msg.includes('cloud-answer')) return streamReply(res, 'A synthetic reply that a cloud account answered.', { answeredBy: { kind: 'cloud', label: 'QA cloud account' } });
     if (HARNESSES_ON && msg.includes('busy-lane')) return streamReply(res, 'A synthetic reply from the quick lane while the usual one was busy.', { overflow: { busyWith: 'image_gen', label: 'QA quick lane' } });
     if (msg.includes('web307')) return streamReply(res, 'Node.js 26 is the current LTS line.', { web307: msg.includes('prefetch') ? 'prefetch' : 'public' });
@@ -926,6 +1008,10 @@ http.createServer(async (req, res) => {
   // Every chat body (with its `webChip`) is kept in state.lastChat and read back at /api/qa-last-chat.
   if (p === '/api/toolboxes/permitted') return json({ mode: 'chat', boxes: [{ id: 'web-search', label: 'Web search', description: 'Search the web', source: 'builtin', inApp: true, state: 'available', reason: null, active: process.env.QA_WEB_SAVED === '1' && url.searchParams.get('projectId') === 'proj-qa1', tools: [{ name: 'web_search', description: 'Search', write: false, permission: 'allowed', reason: null }] }, { id: 'nextcloud-files', label: 'Nextcloud files', description: 'Read and write files', source: 'builtin', inApp: true, state: 'available', reason: null, active: true, tools: [{ name: 'files_write', description: 'Write', write: true, permission: 'needs-approval', reason: null }] }, { id: 'drive', label: 'Google Drive', description: 'x', source: 'mcp', state: 'unavailable', reason: 'Not connected', active: false, tools: [] }] });
   if (p === '/api/qa-last-chat') return json(state.lastChat);
+  if (p === '/api/qa-genui') {
+    if (req.method === 'POST') { genuiState.refuseNext = ['used', 'stale', 'invalid', 'forbidden', 'drop'].includes(b.refuseNext) ? b.refuseNext : null; return json({ refuseNext: genuiState.refuseNext }); }
+    return json({ answers: genuiState.answers, refuseNext: genuiState.refuseNext });
+  }
   // Review B3: the project's linked folders are read again (QA_SYNC=1 gives the QA project one linked folder); every call is counted.
   const syncRoute = /^\/api\/projects\/([^/]+)\/sources\/sync$/.exec(p);
   if (syncRoute && req.method === 'POST') { state.syncCalls = (state.syncCalls || 0) + 1; return json({ files: [], skipped: [] }); }
