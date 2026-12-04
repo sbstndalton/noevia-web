@@ -305,8 +305,10 @@ function AssistantMessage({ m, prev, last, chat, project, resetModel }: { m: Mes
           {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.retry')}</Button>}
         </div>
       )}
-      {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || t('chat.waitingModel')}</p>}
+      {live && !m.content && !m.reasoning && <p data-kept-running={m.keptRunning ? 'true' : undefined} className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || t('chat.waitingModel')}</p>}
       {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div dir="auto" className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
+      {/* web#301: the reply so far of a turn the server is still writing; the saved reply replaces it when it lands. */}
+      {live && m.keptRunning && m.content && <p data-kept-running="true" className="text-sm text-fg-subtle animate-pulse">{t('chat.keptRunning')}</p>}
       {/* The cards are a front-end preview: a click is not sent to the assistant yet (POST /api/chat/ui-events), so the normal view does not offer them. */}
       {m.ui && !m.error && !unfinished && !m.content && <p className="text-sm text-fg-muted">{t('chat.ui.unavailable')}</p>}
       {m.ui && !m.error && unfinished && <GenUi uiId={m.ui.uiId} spec={m.ui.spec} fallback={m.content ? undefined : t('chat.ui.failed')} onEvent={onUiEvent} />}
