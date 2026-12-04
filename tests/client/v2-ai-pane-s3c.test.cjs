@@ -214,6 +214,8 @@ test('member: the AI pane is offered read-only with "Limited permissions" and no
     await d.click(d.q('[data-provider-row="p-lan"]'));
     await d.waitFor(() => d.q('[data-provider-title]').textContent === 'LAN engine', { what: 'member selects a row' });
     assert.equal(d.q('[data-provider-field]'), null);
+    assert.equal(d.q('[data-provider-address]'), null, 'a member sees no provider address');
+    assert.doesNotMatch(d.text(), /10\.69\.0\.133|http:\/\//, 'no address text anywhere in the member view');
     assert.equal(d.requests.filter((r) => r.method !== 'GET').length, 0, 'a member sends no writes');
   });
 });

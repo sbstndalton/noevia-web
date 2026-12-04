@@ -310,7 +310,8 @@ export function ProviderDetail({ provider, status, summary, driver, machineName,
           )}
         </Row>
 
-        <Row title={t('ai.providers.address')}>
+        {/* A member reads which providers exist and how they are, not where they live: addresses stay with administrators, as machine names do. */}
+        {admin && <Row title={t('ai.providers.address')}>
           {editable ? (
             <span className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 basis-56">
@@ -326,7 +327,7 @@ export function ProviderDetail({ provider, status, summary, driver, machineName,
           {testResult && (
             <span role="status" data-provider-test-result={testResult.ok ? 'ok' : 'error'} className={cn('text-xs', testResult.ok ? 'text-fg-muted' : 'text-danger')}>{testResult.text}</span>
           )}
-        </Row>
+        </Row>}
 
         {editable && (
           <Row title={t('ai.providers.apiKey')}>
