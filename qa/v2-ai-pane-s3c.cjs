@@ -36,6 +36,9 @@ async function waitUp(base) {
 }
 async function signIn(p, base, user) {
   await p.goto(`${base}/ui-v2.html#/chat`);
+  // The stub keeps one session per process: a second browser context for the same account is already signed in.
+  const form = p.locator('input[autocomplete^="username"], button:has-text("Use a password instead")');
+  try { await form.first().waitFor({ timeout: 4000 }); } catch { return; }
   const use = p.getByRole('button', { name: 'Use a password instead' });
   if (await use.count()) await use.click();
   await p.locator('input[autocomplete^="username"]').fill(user);
