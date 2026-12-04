@@ -50,6 +50,8 @@ import { cancelTask, decideTask, fetchTask, isUnreadableTask, type CodeApproval 
 import { shortAge } from '../data/workspace';
 import { fetchPermittedTools, ToolsPreparingError } from '../../shared/api';
 import type { PermittedBox } from '../../shared/tool-catalogue';
+import { toolboxCopy } from '../../shared/toolbox-copy';
+import { t as sharedT } from '../../shared/i18n';
 import {
   ACCESS, AGENTS, AWAY, CHANNELS, FEED, RUN_FLOW, TOOL_LOG, WORKSPACE, OUTPUTS, PROJECTS, PROVIDERS, ROUTINES, RUN_TREE, SUGGESTED_CONNECTORS, TASKS,
   type AccessGroup, type AgentOutput, type FlowStepState, type WorkspaceFile, type AgentTask, type FeedItem, type OutputKind, type RunNode, type TaskLink, type TaskState,
@@ -1192,8 +1194,8 @@ function LiveTools() {
           <CollapsibleTrigger className="group/box flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left hover:bg-hover">
             <ChevronRight className="size-3.5 shrink-0 text-fg-subtle transition-transform duration-fast group-data-[state=open]/box:rotate-90" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm">{b.label}</span>
-              <span className="block truncate text-xs text-fg-subtle">{b.state === 'available' ? b.description : b.reason || t('agents.perm.unavailable')}</span>
+              <span className="block truncate text-sm">{toolboxCopy(sharedT, b).label}</span>
+              <span className="block truncate text-xs text-fg-subtle">{b.state === 'available' ? toolboxCopy(sharedT, b).description : b.reason || t('agents.perm.unavailable')}</span>
             </span>
             <Badge variant={b.state === 'available' ? 'outline' : 'warning'}>{b.state === 'available' ? t.plural('agents.tools.count', b.tools.length) : t('agents.perm.unavailable')}</Badge>
           </CollapsibleTrigger>

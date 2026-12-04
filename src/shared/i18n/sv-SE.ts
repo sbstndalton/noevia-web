@@ -697,8 +697,8 @@ export const SV_SE: Catalogue = {
   'toolbox.label.nextcloud-deck-workflow': "Deck-arbetsflöde",
   'toolbox.label.nextcloud-deck-structure': "Deck-struktur",
   'toolbox.label.nextcloud-deck-notes': "Deck-kommentarer och filer",
-  'toolbox.label.nextcloud-files': "Nextcloud-filer",
-  'toolbox.label.nextcloud-sharing': "Nextcloud-delning",
+  'toolbox.label.nextcloud-files': "Filer",
+  'toolbox.label.nextcloud-sharing': "Fildelning",
   'toolbox.label.nextcloud-collectives-admin': "Collectives-hantering",
   // #615 (round 9): the coding harness box and the reasons a tool box is unavailable, worded by code.
   'toolbox.label.code': "Kodmiljö",

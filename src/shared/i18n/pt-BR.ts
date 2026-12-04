@@ -697,8 +697,8 @@ export const PT_BR: Catalogue = {
   'toolbox.label.nextcloud-deck-workflow': "Fluxo de trabalho do Deck",
   'toolbox.label.nextcloud-deck-structure': "Estrutura do Deck",
   'toolbox.label.nextcloud-deck-notes': "Comentários e arquivos do Deck",
-  'toolbox.label.nextcloud-files': "Arquivos do Nextcloud",
-  'toolbox.label.nextcloud-sharing': "Compartilhamento do Nextcloud",
+  'toolbox.label.nextcloud-files': "Arquivos",
+  'toolbox.label.nextcloud-sharing': "Compartilhamento de arquivos",
   'toolbox.label.nextcloud-collectives-admin': "Gerenciamento de Collectives",
   // #615 (round 9): the coding harness box and the reasons a tool box is unavailable, worded by code.
   'toolbox.label.code': "Ambiente de código",
