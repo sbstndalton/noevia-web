@@ -68,7 +68,7 @@ async function newChat(p) {
 }
 
 // Send and wait for the message to show as sent: a fresh phone page can swallow the first tap while it settles (qa/v2-web-source-links-307.cjs).
-async function send(p, tap, text, until) {
+async function send(p, tap, text, until, { open = false } = {}) {
   await p.locator('textarea[aria-label="Message"]:visible').fill(text);
   const before = await p.locator('[data-role="user"]').count();
   let sent = false;
@@ -78,7 +78,8 @@ async function send(p, tap, text, until) {
   }
   if (!sent) throw new Error(`"${text}" was not sent`);
   await p.locator(until).last().waitFor({ state: 'visible', timeout: 15000 });
-  await p.locator('button[aria-label="Send"]').waitFor({ state: 'visible', timeout: 15000 });
+  if (!open) await p.locator('button[aria-label="Send"]').waitFor({ state: 'visible', timeout: 15000 }); // an open reply keeps Stop
+
 }
 
 /** Controls in the card shorter than 44 px (a checkbox counts by its label). */
@@ -105,7 +106,7 @@ async function runOn(p, opts) {
   check(await six.locator('fieldset legend', { hasText: 'Which KV layout should I test first?' }).count() === 1, `${tag}: choices with its prompt`);
   check(await six.locator('[role="region"][aria-label="GPU memory"] th[scope="col"]').count() === 3, `${tag}: table region with 3 column headers`);
   check(await six.locator('svg[role="img"]').count() === 1, `${tag}: chart drawn with a text name`);
-  check(await six.locator('dl dt').count() === 4, `${tag}: key-value list`);
+  check(await six.locator('dl').first().locator('dt').count() === 4, `${tag}: key-value list`);
   check(await six.locator('li[aria-current="step"]').count() === 1, `${tag}: progress with the current step`);
   check(await six.locator('[data-testid="genui-confirm"]').count() === 1, `${tag}: confirm card`);
   check(await six.locator('a').count() === 0, `${tag}: no link anywhere in the card (addresses stay text)`);
@@ -173,7 +174,7 @@ async function runOn(p, opts) {
 
   // The card next to a write's approval card.
   await newChat(p);
-  await send(p, tap, '/ui confirm-tool', `${CARD} [data-testid="genui-confirm"]`);
+  await send(p, tap, '/ui confirm-tool', `${CARD} [data-testid="genui-confirm"]`, { open: true });
   const confirm = p.locator(CARD).last();
   await p.getByRole('button', { name: 'Approve' }).last().waitFor({ timeout: 10000 });
   check(await confirm.locator('.bg-brand').count() === 0 && !/Approve|Allow|Deny/.test(await confirm.innerText()), `${tag}: the card has no brand button and no approval words`);
