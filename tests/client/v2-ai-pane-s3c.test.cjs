@@ -206,6 +206,8 @@ test('member: the AI pane is offered read-only with "Limited permissions" and no
     await d.waitFor(() => d.q('[data-provider-limited]'), { what: 'member read-only pane' });
     assert.equal(surfaceVisible('ai', { unfinished: false, agentsAvailable: false, isAdmin: false, diaryEnabled: true, aiAvailable: true }), true);
     assert.match(d.q('[data-provider-limited]').textContent, /Limited permissions/);
+    assert.equal(d.q('[data-scope-machine]'), null, 'no machines list for a member: no machine id shown as a name');
+    assert.equal(d.q('[data-provider-machine]'), null);
     for (const sel of ['[data-provider-field]', '[data-provider-delete]', '[data-provider-toggle]', '[data-provider-test]', '[data-add-provider-btn]', '[data-discover-btn]']) {
       assert.equal(d.q(sel), null, `${sel} is hidden for a member`);
     }

@@ -297,14 +297,15 @@ export function AiSurface() {
     : null;
   const rows = device ? allRows.filter((p) => (machineOf(p) ?? homeDevice) === device) : allRows;
   const selectedProvider = rows.find((p) => p.id === selectedId) ?? rows[0] ?? null;
-  const scopeMachine = device ?? (selectedProvider ? machineOf(selectedProvider) : null) ?? homeDevice;
+  // Without the machines list (a member, or a read that failed) a provider only carries a machine id: show no name rather than an id.
+  const scopeMachine = machines ? device ?? (selectedProvider ? machineOf(selectedProvider) : null) ?? homeDevice : null;
   const selectedStatus = selectedProvider ? statusById[selectedProvider.id] : undefined;
   const selectedDriver = selectedProvider ? resolveDriverMeta(selectedProvider, drivers) : null;
   const selectedSummary = selectedProvider
     ? getProviderStatusSummary(selectedProvider, selectedStatus, loadingStatus, Boolean(statusError))
     : null;
   const selectedMachineName =
-    selectedProvider && selectedDriver
+    machines && selectedProvider && selectedDriver
       ? resolveProviderMachineName(selectedProvider, selectedDriver.id, machines)
       : null;
 
