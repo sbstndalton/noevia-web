@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { fetchAutoRoles, fetchInstalledModels, type AutoRoles } from '../../shared/api';
 import type { InstalledModel } from '../../shared/types';
@@ -14,7 +14,7 @@ import { fetchBudget } from '../data/engine-admin';
 import { fetchDownloadJobs, fetchModelsDir, fetchRepoPreview, startDownload, type GetModelError, type RepoPreview } from '../data/engine-api';
 import { fetchDevices } from '../data/engine-devices';
 import { autoBudget, engineMachine } from '../data/engine-health';
-import { downloadBody, type RepoChoice } from '../data/hf-paste';
+import { downloadBody, isWantedChoice, looksLikeLink, parseModelPaste, type PasteResult, type RepoChoice } from '../data/hf-paste';
 import { notifyDownloadsChanged, searchHub, type HubResult } from '../data/model-catalog';
 import { estimateFit, hardwareOf, remainingBytes, shownWhenFitOnly, type Fit, type Hardware } from '../data/model-fit';
 import { useT, type V2Key } from '../i18n';
@@ -29,6 +29,9 @@ import type { Notice } from './EngineAdmin';
 // S5 Models tab of the AI pane (plan 2026-12-02-single-pane-models-providers §2.3, A1, A3, A4, A5): "On <machine>" (the installed models, as the Engine page
 // lists them) and "Available" (search the hub through the server, each repository's files with size, what is left to download and whether it fits the engine
 // machine). A download starts only after the approve dialog; the downloads tray follows it. Administrators only for Available; members see the installed list.
+// The search field also takes a pasted model link (#317, what the Engine page's "Get a model" section took): a repository link or id (with an optional file
+// or quant) opens that repository's files, with the pasted one marked; a direct https link to one .gguf file opens the same approve dialog. Words that are
+// not a link or an id are a search.
 
 const size = (bytes: number) => formatSizeGB(bytes / 1e9);
 const TAB = 'inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -122,9 +125,23 @@ export function AiModels({ admin, catalogOn, machine }: { admin: boolean; catalo
   );
 }
 
-type Look = { state: 'idle' } | { state: 'loading' } | { state: 'failed'; text: string } | { state: 'ready'; q: string; results: HubResult[] };
+type Want = { file: string | null; quant: string | null };
+type Look = { state: 'idle' } | { state: 'loading' } | { state: 'failed'; text: string } | { state: 'ready'; q: string; results: HubResult[]; want?: Want };
 type Files = { state: 'loading' } | { state: 'failed'; text: string } | { state: 'ready'; preview: RepoPreview };
-interface Asking { repo: string; choice: RepoChoice; fit: Fit }
+type Asking = { kind: 'file'; repo: string; choice: RepoChoice; fit: Fit } | { kind: 'url'; url: string; filename: string; host: string };
+
+const PASTE_ERROR: Record<Extract<PasteResult, { kind: 'error' }>['reason'], V2Key> = {
+  empty: 'engine.get.errEmpty', notModel: 'engine.get.errNotModel', badRepo: 'engine.get.errBadRepo', notGguf: 'engine.get.errNotGguf', insecure: 'engine.get.errInsecure',
+  credentials: 'engine.get.errCredentials', badFile: 'engine.get.errBadFile',
+};
+/** Why a repository's files could not be read, as a sentence: which refusal it was decides it (never the service's raw error). */
+function lookupError(t: ReturnType<typeof useT>, e: unknown, repo: string): string {
+  const err = e as GetModelError;
+  return err?.code === 'rateLimited' ? t('engine.get.errRateLimited')
+    : err?.code === 'hubUnreachable' ? t('engine.get.errHubDown')
+      : err?.code === 'repoUnavailable' || err?.status === 404 ? t('engine.get.errNoRepo', { repo })
+        : err?.status === 401 || err?.status === 403 ? t('engine.api.adminOnly') : plainError(e, t('engine.get.errLookup'));
+}
 
 function ModelSearch({ hw, machine, fitOnly }: { hw: Hardware | null; machine: string; fitOnly: boolean }) {
   const t = useT();
@@ -136,46 +153,72 @@ function ModelSearch({ hw, machine, fitOnly }: { hw: Hardware | null; machine: s
   const [dir, setDir] = useState<{ path: string | null; free: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Notice | null>(null);
+  // Only the newest search or pasted link answers, even when an older one comes back later.
+  const asked = useRef(0);
 
+  const readFiles = (repo: string) => {
+    setOpen((o) => ({ ...o, [repo]: { state: 'loading' } }));
+    // What is on disk of a running download, so "left to download" is the real rest (A3).
+    void fetchDownloadJobs().then((jobs) => setDone((d) => ({ ...d, ...Object.fromEntries(jobs.filter((j) => j.done !== null).map((j) => [baseName(j.filename), j.done ?? 0])) }))).catch(() => undefined);
+    fetchRepoPreview(repo).then((preview) => setOpen((o) => (o[repo] ? { ...o, [repo]: { state: 'ready', preview } } : o)))
+      .catch((e: unknown) => setOpen((o) => (o[repo] ? { ...o, [repo]: { state: 'failed', text: lookupError(t, e, repo) } } : o)));
+  };
+  const ask = (a: Asking) => {
+    setAsking(a); setResult(null);
+    if (!dir) void fetchModelsDir().then(setDir);
+  };
   const search = async () => {
     const text = q.trim();
     if (!text) return;
-    setLook({ state: 'loading' }); setResult(null);
-    try { setLook({ state: 'ready', q: text, results: await searchHub(text) }); } catch (e) {
+    const mine = ++asked.current;
+    setResult(null);
+    const pasted = parseModelPaste(text);
+    if (looksLikeLink(text) || pasted.kind !== 'error') {
+      if (pasted.kind === 'error') { setLook({ state: 'failed', text: t(PASTE_ERROR[pasted.reason]) }); return; }
+      if (pasted.kind === 'url') { setLook({ state: 'idle' }); ask({ kind: 'url', url: pasted.url, filename: pasted.filename, host: pasted.host }); return; }
+      // A repository: its files right away, as the one result, with what was pasted marked.
+      setLook({ state: 'ready', q: text, results: [{ repo: pasted.repo, downloads: 0, have: [], smallest: null, smallestFit: null }], want: { file: pasted.file, quant: pasted.quant } });
+      readFiles(pasted.repo);
+      return;
+    }
+    setLook({ state: 'loading' });
+    try {
+      const results = await searchHub(text);
+      if (mine === asked.current) setLook({ state: 'ready', q: text, results });
+    } catch (e) {
+      if (mine !== asked.current) return;
       const err = e as GetModelError;
       setLook({ state: 'failed', text: err.code === 'rateLimited' ? t('engine.get.errRateLimited') : err.status === 401 || err.status === 403 ? t('engine.api.adminOnly') : t('ai.models.search.failed') });
     }
   };
   const toggle = (repo: string) => {
     if (open[repo]) { setOpen(({ [repo]: _gone, ...rest }) => rest); return; }
-    setOpen((o) => ({ ...o, [repo]: { state: 'loading' } }));
-    // What is on disk of a running download, so "left to download" is the real rest (A3).
-    void fetchDownloadJobs().then((jobs) => setDone((d) => ({ ...d, ...Object.fromEntries(jobs.filter((j) => j.done !== null).map((j) => [baseName(j.filename), j.done ?? 0])) }))).catch(() => undefined);
-    fetchRepoPreview(repo).then((preview) => setOpen((o) => (o[repo] ? { ...o, [repo]: { state: 'ready', preview } } : o)))
-      .catch((e: unknown) => setOpen((o) => (o[repo] ? { ...o, [repo]: { state: 'failed', text: plainError(e, t('engine.get.errLookup')) } } : o)));
-  };
-  const ask = (a: Asking) => {
-    setAsking(a); setResult(null);
-    if (!dir) void fetchModelsDir().then(setDir);
+    readFiles(repo);
   };
   const confirm = async () => {
     if (!asking || busy) return;
     setBusy(true);
     try {
-      await startDownload(downloadBody(asking.repo, asking.choice));
+      await startDownload(asking.kind === 'url' ? { url: asking.url, filename: asking.filename } : downloadBody(asking.repo, asking.choice));
       notifyDownloadsChanged();
       setResult({ ok: true, text: t('ai.models.queued') });
+      if (asking.kind === 'url') setQ('');
     } catch (e) {
       const err = e as GetModelError;
       setResult({ ok: false, text: err.status === 409 ? t('engine.get.errBusy') : t('ai.models.startFailed') });
     } finally { setBusy(false); setAsking(null); }
   };
 
-  const results = look.state === 'ready' ? look.results.filter((r) => shownWhenFitOnly(estimateFit(r.smallest, hw, r.smallestFit), fitOnly) || r.have.length > 0) : [];
+  const want = look.state === 'ready' ? look.want : undefined;
+  const results = look.state === 'ready' ? look.results.filter((r) => !!want || shownWhenFitOnly(estimateFit(r.smallest, hw, r.smallestFit), fitOnly) || r.have.length > 0) : [];
+  const askBytes = asking?.kind === 'file' ? asking.choice.bytes : null;
+  const noRoom = askBytes !== null && dir?.free != null && askBytes > dir.free;
   return (
     <div className="flex flex-col gap-3">
       <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); void search(); }}>
-        <Input data-hub-search aria-label={t('ai.models.search.label')} placeholder={t('ai.models.search.placeholder')} value={q} onChange={(e) => setQ(e.target.value)}
+        <Input data-hub-search aria-label={t('ai.models.search.label')} placeholder={t('ai.models.search.placeholder')} value={q}
+          aria-invalid={look.state === 'failed' ? true : undefined}
+          onChange={(e) => { setQ(e.target.value); if (look.state === 'failed') setLook({ state: 'idle' }); }}
           autoCapitalize="none" autoCorrect="off" spellCheck={false} className="w-full min-w-0 sm:flex-1" />
         <Button type="submit" variant="secondary" disabled={!q.trim() || look.state === 'loading'}>{look.state === 'loading' ? t('ai.models.search.busy') : t('ai.models.search.button')}</Button>
       </form>
@@ -198,7 +241,7 @@ function ModelSearch({ hw, machine, fitOnly }: { hw: Hardware | null; machine: s
                 {files?.state === 'loading' && <p role="status" className="px-9 pb-3 text-xs text-fg-subtle">{t('ai.models.loadingQuants')}</p>}
                 {files?.state === 'failed' && <p role="alert" className="px-9 pb-3 text-xs text-danger">{files.text}</p>}
                 {files?.state === 'ready' && (
-                  <QuantRows repo={r.repo} preview={files.preview} have={r.have} done={done} hw={hw} machine={machine} fitOnly={fitOnly} onDownload={ask} />
+                  <QuantRows repo={r.repo} preview={files.preview} have={r.have} done={done} hw={hw} machine={machine} fitOnly={fitOnly} want={want} onDownload={ask} />
                 )}
               </li>
             );
@@ -210,20 +253,31 @@ function ModelSearch({ hw, machine, fitOnly }: { hw: Hardware | null; machine: s
           {asking && (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>{t('ai.models.approve.title', { file: `${asking.repo} · ${asking.choice.quant ?? baseName(asking.choice.path)}` })}</AlertDialogTitle>
+                <AlertDialogTitle className="break-words">{t('ai.models.approve.title', { file: asking.kind === 'url' ? asking.filename : `${asking.repo} · ${asking.choice.quant ?? baseName(asking.choice.path)}` })}</AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="flex flex-col gap-2 text-sm text-fg-muted">
-                    <span data-approve-size>{t('ai.models.approve.size', { size: size(asking.choice.bytes) })}</span>
-                    <FitLine fit={asking.fit} machine={machine} />
+                    {asking.kind === 'url' ? (
+                      <>
+                        <span data-approve-from className="break-all">{t('engine.get.directFrom', { host: asking.host })}</span>
+                        <span>{t('engine.get.directNote')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span data-approve-size>{t('ai.models.approve.size', { size: size(asking.choice.bytes) })}</span>
+                        <FitLine fit={asking.fit} machine={machine} />
+                      </>
+                    )}
                     <span data-approve-where>{dir?.path ? t('ai.models.approve.where', { path: dir.path, machine }) : t('ai.models.approve.whereNoPath', { machine })}</span>
-                    {dir?.free != null && <span>{t('ai.models.approve.free', { free: size(dir.free) })}</span>}
+                    {dir?.free != null && (noRoom
+                      ? <span data-approve-no-room className="text-danger">{t('engine.get.noRoom', { free: size(dir.free) })}</span>
+                      : <span>{t('ai.models.approve.free', { free: size(dir.free) })}</span>)}
                     <span className="text-xs text-fg-subtle">{t('ai.models.approve.note')}</span>
                   </div>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={busy}>{t('common.cancel')}</AlertDialogCancel>
-                <AlertDialogAction data-approve-confirm disabled={busy} onClick={(e) => { e.preventDefault(); void confirm(); }}>{t('ai.models.approve.confirm')}</AlertDialogAction>
+                <AlertDialogAction data-approve-confirm disabled={busy || noRoom} onClick={(e) => { e.preventDefault(); void confirm(); }}>{t('ai.models.approve.confirm')}</AlertDialogAction>
               </AlertDialogFooter>
             </>
           )}
@@ -233,34 +287,48 @@ function ModelSearch({ hw, machine, fitOnly }: { hw: Hardware | null; machine: s
   );
 }
 
-function QuantRows({ repo, preview, have, done, hw, machine, fitOnly, onDownload }: {
-  repo: string; preview: RepoPreview; have: string[]; done: Record<string, number>; hw: Hardware | null; machine: string; fitOnly: boolean; onDownload: (a: Asking) => void;
+function QuantRows({ repo, preview, have, done, hw, machine, fitOnly, want, onDownload }: {
+  repo: string; preview: RepoPreview; have: string[]; done: Record<string, number>; hw: Hardware | null; machine: string; fitOnly: boolean; want?: Want; onDownload: (a: Asking) => void;
 }) {
   const t = useT();
   const haveSet = new Set(have.map(baseName));
-  const rows = preview.choices.map((c) => ({ c, fit: estimateFit(c.bytes, hw, c.fit), have: haveSet.has(baseName(c.path)) }))
-    .filter((x) => x.have || shownWhenFitOnly(x.fit, fitOnly));
-  if (rows.length === 0) return <p className="px-9 pb-3 text-xs text-fg-muted">{t('ai.models.noQuants')}</p>;
+  const pasted = want && (want.file || want.quant) ? want : null;
+  // The pasted file or quant is always listed, whatever the fit switch says: the owner asked for it by name.
+  const rows = preview.choices.map((c) => ({ c, fit: estimateFit(c.bytes, hw, c.fit), have: haveSet.has(baseName(c.path)), wanted: !!pasted && isWantedChoice(c, pasted) }))
+    .filter((x) => x.have || x.wanted || shownWhenFitOnly(x.fit, fitOnly));
+  const notes = (
+    <>
+      {preview.gated && <p className="px-3 pb-2 text-xs text-warning sm:pl-9">{t('engine.get.gated')}</p>}
+      {pasted && !preview.choices.some((c) => isWantedChoice(c, pasted)) && (
+        <p data-want-missing className="px-3 pb-2 text-xs text-warning sm:pl-9">{t('engine.get.wantMissing', { want: pasted.file ?? pasted.quant ?? '' })}</p>
+      )}
+    </>
+  );
+  if (rows.length === 0) return <>{notes}<p className="px-9 pb-3 text-xs text-fg-muted">{preview.choices.length === 0 ? t('engine.get.noFiles', { repo }) : t('ai.models.noQuants')}</p></>;
   return (
-    <ul aria-label={t('ai.models.quants', { repo })} className="flex flex-col gap-1 px-3 pb-3 sm:pl-9">
-      {rows.map(({ c, fit, have: on }) => {
-        const left = remainingBytes(c.bytes, on, done[baseName(c.path)] ?? null);
-        return (
-          <li key={c.key} data-quant-row={c.quant ?? c.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-field px-3 py-2">
-            <span className="w-20 shrink-0 text-sm font-medium text-fg">{c.quant ?? t('engine.get.noQuant')}</span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span data-quant-size className="text-xs tabular-nums text-fg-muted">
-                {c.bytes > 0 ? size(c.bytes) : t('ai.models.sizeUnknown')}
-                {left === 0 ? ` · ${t('ai.models.downloaded')}` : left !== null && left < c.bytes ? ` · ${t('ai.models.left', { size: size(left) })}` : ''}
+    <>
+      {notes}
+      <ul aria-label={t('ai.models.quants', { repo })} className="flex flex-col gap-1 px-3 pb-3 sm:pl-9">
+        {rows.map(({ c, fit, have: on, wanted }) => {
+          const left = remainingBytes(c.bytes, on, done[baseName(c.path)] ?? null);
+          return (
+            <li key={c.key} data-quant-row={c.quant ?? c.key} data-wanted={wanted || undefined}
+              className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2', wanted ? 'bg-selected' : 'bg-field')}>
+              <span className="w-20 shrink-0 text-sm font-medium text-fg">{c.quant ?? t('engine.get.noQuant')}</span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span data-quant-size className="text-xs tabular-nums text-fg-muted">
+                  {c.bytes > 0 ? size(c.bytes) : t('ai.models.sizeUnknown')}
+                  {left === 0 ? ` · ${t('ai.models.downloaded')}` : left !== null && left < c.bytes ? ` · ${t('ai.models.left', { size: size(left) })}` : ''}
+                </span>
+                <FitLine fit={fit} machine={machine} />
               </span>
-              <FitLine fit={fit} machine={machine} />
-            </span>
-            <Button size="sm" variant="secondary" data-quant-download disabled={on || !(c.bytes > 0)} onClick={() => onDownload({ repo, choice: c, fit })}>
-              {t('ai.models.download')}
-            </Button>
-          </li>
-        );
-      })}
-    </ul>
+              <Button size="sm" variant="secondary" data-quant-download disabled={on || !(c.bytes > 0)} onClick={() => onDownload({ kind: 'file', repo, choice: c, fit })}>
+                {t('ai.models.download')}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

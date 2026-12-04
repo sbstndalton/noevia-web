@@ -261,7 +261,10 @@ async function runViewport(browser, opts) {
       await p.goto(`${BASE}/ui-v2.html#/settings/${page}`);
       const sw = p.locator('[role="dialog"] [role="switch"]');
       await sw.first().waitFor({ state: 'visible', timeout: 10000 });
-      await p.waitForTimeout(300); // the page's settings finish loading (a control shows once its value is read)
+      // A switch stays disabled until its page has read its value (Memory: until the memory settings answer), which takes longer than a fixed pause
+      // when several scripts run at once: wait for one that can be used, then let the rest of the page settle.
+      await p.locator('[role="dialog"] [role="switch"]:enabled').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => undefined);
+      await p.waitForTimeout(300);
       const res = [];
       for (const el of await sw.all()) {
         if (!(await el.isVisible()) || (await el.isDisabled())) continue; // a switch the browser cannot use (notifications in a headless browser) takes no tap

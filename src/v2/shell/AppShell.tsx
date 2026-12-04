@@ -208,9 +208,10 @@ export function AppShell() {
               </div>
             )}
             <Later fallback={null}><ActiveTasksBanner /></Later>
-            <Later fallback={null}><DownloadsTray /></Later>
             {/* A hidden surface's deep link waits for the Agents probe instead of flashing Chat with that link's sub-route. */}
             {urlSurface === surface || probed ? <Later><SurfaceView key={surface} surface={surface} /></Later> : null}
+            {/* Last in the column: from md up the tray is docked under the page, which ends above it (ui/corner-panel.tsx). */}
+            <Later fallback={null}><DownloadsTray /></Later>
           </main>
           {isMobile && !keyboardOpen && (
             <nav aria-label={t('shell.nav.main')} className="flex h-tabbar shrink-0 items-stretch border-t border-border bg-surface pb-safe box-content">

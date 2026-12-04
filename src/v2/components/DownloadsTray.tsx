@@ -22,10 +22,16 @@ import { cn } from '../lib/utils';
 // Reload-safe: everything comes from the server (the model service's download jobs and the auto-tune queue), read on load and again while something runs.
 // Real bytes only: "6.1 of 17.3 GB" with a bar from those bytes, an indeterminate bar when the size is unknown, no percent and no time left. A queued auto-tune
 // waits for the Start button: nothing starts by itself.
+// Where it sits (#317): on a phone it floats above the tab bar and starts folded. From the md breakpoint up it is docked under the page (CornerPanel), so the
+// page ends above it and it never covers a row or a button. It starts folded there too unless something waits for the owner (an auto-tune waiting for
+// Start), and it unfolds when something new arrives during the visit (a download that was just started, an auto-tune that now waits), so the space it takes
+// follows what needs attention.
 
 const size = (bytes: number) => formatSizeGB(bytes / 1e9);
 const HIDDEN_KEY = 'noevia.v2.downloadsTray.hidden';
 const running = (j: DownloadJob) => j.status === 'queued' || j.status === 'downloading';
+/** What the owner should see unfolded: a running download, an auto-tune waiting for Start. */
+const attentionIds = (jobs: DownloadJob[], queue: QueuedTune[] | null) => [...jobs.filter(running).map((j) => j.id), ...(queue ?? []).filter((q) => q.state === 'waiting').map((q) => `tune:${q.id}`)];
 const readHidden = (): string[] => { try { const v = JSON.parse(safeLocal.get(HIDDEN_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 
 export function DownloadsTray() {
@@ -45,8 +51,24 @@ function Tray() {
   const [hidden, setHidden] = useState<string[]>(readHidden);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  // Folded on a phone by default, so the tray never covers the page it sits on; the header unfolds it.
-  const [open, setOpen] = useState(() => !(typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches));
+  // Folded on a phone by default, so the tray never covers the page it sits on; the header unfolds it. Elsewhere `null` until the first answers decide it.
+  const [phone] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches);
+  const [open, setOpen] = useState<boolean | null>(phone ? false : null);
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!jobs) return;
+    const now = attentionIds(jobs, queue);
+    if (!known.current) {
+      // The first list of downloads: what was already running before this visit stays folded; an auto-tune that waits for Start needs the owner, so it
+      // shows (one the queue reports only after this counts as new, below).
+      known.current = new Set(now);
+      setOpen((o) => o ?? (queue ?? []).some((q) => q.state === 'waiting' && !hidden.includes(`tune:${q.id}`)));
+      return;
+    }
+    const fresh = now.filter((id) => !known.current!.has(id));
+    for (const id of fresh) known.current.add(id);
+    if (fresh.length && !phone) setOpen(true);
+  }, [jobs, queueAnswer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     window.addEventListener(DOWNLOADS_CHANGED, reload);
     return () => window.removeEventListener(DOWNLOADS_CHANGED, reload);
@@ -82,7 +104,7 @@ function Tray() {
   return (
     <CornerPanel data-downloads-tray aria-label={t('ai.dl.title')} className="gap-3">
       <h2 className="text-xs font-medium text-fg-subtle">
-        <button type="button" data-tray-toggle aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-touch w-full items-center justify-between gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" data-tray-toggle aria-expanded={!!open} onClick={() => setOpen((o) => !o)} className="flex min-h-touch w-full items-center justify-between gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span>{t('ai.dl.titleCount', { n: String(shownJobs.filter(running).length) })}</span>
           {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronUp className="size-4" aria-hidden />}
         </button>

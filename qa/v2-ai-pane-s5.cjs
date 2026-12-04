@@ -3,7 +3,9 @@
 // the Models tab inside #/ai, a hub search through the server, a repository's quants with size, what is left and a Fits / Tight / Too big / unknown badge with
 // the reason for MS02, the approve dialog, the global downloads tray (real bytes, Cancel, kept across a reload, an indeterminate bar for an unknown size), the
 // auto-tune a finished download queues (the model card's values and a Start button; it does not start by itself), and the member's read-only view, in light and
-// dark at 1280, 768 and 390 px. Runs against the stub with QA_AI_PANE=1 QA_ENGINE_VIEW=1 QA_CATALOG=1. Every wait targets an element that only appears after
+// dark at 1280, 768 and 390 px. #317: the open tray never covers the Available rows at 1280 (it is docked under the page: every Download button, scrolled
+// into view, is the element under its own centre, and the tray's box does not meet the page's scroll area); a pasted repository link opens that repository's
+// files and a pasted file link opens the approve dialog. Runs against the stub with QA_AI_PANE=1 QA_ENGINE_VIEW=1 QA_CATALOG=1. Every wait targets an element that only appears after
 // the state change it checks; a wait whose absence is the failure is caught and checked.
 'use strict';
 const path = require('node:path');
@@ -72,6 +74,36 @@ async function expand(p, repo, quant) {
 }
 const fitOf = async (p, repo, quant) => [await row(p, repo, quant).locator('[data-fit]').getAttribute('data-fit').catch(() => null), norm(await row(p, repo, quant).locator('[data-fit-why]').innerText().catch(() => ''))];
 const tuneStarts = (p) => p.evaluate(() => fetch('/api/qa-catalog').then((r) => r.json()).then((v) => v.tuneStarts));
+/** #317: the tray covers nothing on the page. Each Download button is scrolled into view and must be the element under its own centre; the tray's box must
+ *  not meet the box of the page's scroll area (the tray is docked below it from the md breakpoint up). */
+async function trayClear(p, label) {
+  const tray = await p.locator('[data-downloads-tray]').boundingBox();
+  if (!tray) { fail(`${label}: the tray is there`); return; }
+  const area = await p.locator('[data-ai-models]').evaluate((el) => { const v = el.closest('[data-slot="scroll-area-viewport"]'); const r = (v || document.documentElement).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+  const meets = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  check(!meets(tray, area), `${label}: the tray box (y ${Math.round(tray.y)}) does not meet the page's scroll area (ends at ${Math.round(area.y + area.height)})`);
+  const buttons = p.locator('[data-quant-row] [data-quant-download]');
+  const n = await buttons.count();
+  let covered = [];
+  for (let i = 0; i < n; i++) {
+    const b = buttons.nth(i);
+    await b.scrollIntoViewIfNeeded();
+    // A disabled button takes no pointer events, so the point may land on its own row instead: anything inside that row is the page, not the tray.
+    const hit = await b.evaluate((el) => { const r = el.getBoundingClientRect(); const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const own = el.closest('[data-quant-row]') || el; return !!at && own.contains(at); });
+    if (!hit) covered.push(i);
+  }
+  check(n > 0 && covered.length === 0, `${label}: every Download button (${n}) is clear of the tray${covered.length ? `; covered: ${covered.join(', ')}` : ''}`);
+}
+/** Unfolds the tray when it is folded (it starts folded on desktop when what it shows was already running). */
+async function unfold(p) {
+  const t = p.locator('[data-downloads-tray] [data-tray-toggle][aria-expanded="false"]');
+  if (await t.count()) await t.click();
+}
+async function paste(p, text) {
+  if (!(await p.locator('[data-hub-search]').count())) await p.click('[data-models-view="available"]');
+  await p.fill('[data-hub-search]', text);
+  await p.getByRole('button', { name: 'Search', exact: true }).click();
+}
 async function approve(p, repo, quant) {
   await row(p, repo, quant).locator('[data-quant-download]').click();
   return came(p.waitForSelector('[data-approve-download] [data-approve-where]', { timeout: 8000 }));
@@ -124,8 +156,13 @@ async function adminFlow(browser, base) {
     const now = norm(await p.locator('[data-tray-job] [data-tray-bytes]').first().innerText());
     check(moved && /^\d+\.\d GB of 20\.0 GB$/.test(now), `the tray counts real bytes (${first} → ${now})`);
     check(!/%|min|sec/.test(norm(await p.locator('[data-downloads-tray]').innerText())), 'no percent and no time left in the tray');
+    await trayClear(p, '1280 light, download running');
+    await p.locator('[data-quant-row="Q4_K_M"]').first().scrollIntoViewIfNeeded();
     await shot(p, 's5-tray-1280-light');
     await p.reload();
+    const foldedAfter = await came(p.waitForSelector('[data-downloads-tray] [data-tray-toggle][aria-expanded="false"]', { timeout: 10000 }));
+    check(foldedAfter && /1 running/.test(norm(await p.locator('[data-tray-toggle]').innerText())), 'after a reload the running download is kept, folded with its count (nothing new, nothing waits)');
+    await unfold(p);
     check(await came(p.waitForSelector('[data-downloads-tray] [data-tray-job][data-job-status="downloading"]', { timeout: 10000 })), 'a reload keeps the tray (read from the server)');
     await p.click('[data-downloads-tray] [data-tray-cancel]');
     check(await came(p.waitForSelector('[data-downloads-tray] [data-tray-job][data-job-status="canceled"]', { timeout: 8000 })), 'Cancel stops the download');
@@ -145,6 +182,9 @@ async function adminFlow(browser, base) {
     check(/Auto-tune queued: waiting for your OK/.test(norm(await p.locator('[data-tray-tune]').first().innerText())), 'the queue item says it waits for the OK');
     await p.waitForTimeout(2500);
     check(await tuneStarts(p) === 0, 'the auto-tune did not start on its own');
+    check(await p.locator('[data-downloads-tray] [data-tray-toggle][aria-expanded="true"]').count() === 1, 'the waiting auto-tune keeps the tray unfolded');
+    await trayClear(p, '1280 light, auto-tune waiting');
+    await p.locator('[data-hub-result="synthetic/Tiny-GGUF"] [data-quant-row="Q4_K_M"]').scrollIntoViewIfNeeded();
     await shot(p, 's5-tune-queued-1280-light');
     await p.click('[data-tray-tune] [data-tune-start]');
     check(await came(p.waitForSelector('[data-tray-tune][data-tune-state="running"]', { timeout: 8000 })), 'Start starts it');
@@ -154,9 +194,42 @@ async function adminFlow(browser, base) {
   // A download whose size is unknown: an indeterminate bar.
   await p.evaluate(() => fetch('/api/qa-catalog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unknownJob: true }) }));
   await p.reload();
+  await p.waitForSelector('[data-downloads-tray] [data-tray-toggle]', { timeout: 10000 }).catch(() => undefined);
+  await unfold(p);
   check(await came(p.waitForSelector('[data-downloads-tray] [data-indeterminate]', { timeout: 10000 })), 'an unknown size gets an indeterminate bar');
   check(/so far, size unknown/.test(norm(await p.locator('[data-downloads-tray]').innerText())), 'and says the size is unknown');
   await ctx.close();
+}
+
+/** #317: Available also takes what the Engine "Get a model" section takes: a pasted repository link or id, and a direct file link. */
+async function pasteFlow(p, base, scheme) {
+  await p.setViewportSize({ width: 1280, height: 860 });
+  check(await openModels(p, base), `${scheme}: the Models tab opens`);
+  if (!(await p.locator('[data-ai-models]').count())) { await shot(p, `s5-paste-open-${scheme}`); return; }
+  await paste(p, 'https://huggingface.co/synthetic/Big-GGUF/tree/main');
+  const files = await came(p.waitForSelector('[data-hub-result="synthetic/Big-GGUF"] [data-quant-row="Q4_K_M"] [data-fit]', { timeout: 10000 }));
+  check(files && await p.locator('[data-hub-result]').count() === 1, `${scheme}: a pasted repository link opens that repository's files (and only it)`);
+  await paste(p, 'synthetic/Big-GGUF:Q8_0');
+  check(await came(p.waitForSelector('[data-hub-result="synthetic/Big-GGUF"] [data-quant-row="Q8_0"][data-wanted]', { timeout: 10000 })), `${scheme}: the pasted quant is marked`);
+  for (const [w, h] of [[1280, 860], [390, 844]]) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.locator('[data-quant-row="Q8_0"]').scrollIntoViewIfNeeded();
+    await shot(p, `s5-paste-repo-${w}-${scheme}`);
+  }
+  await p.setViewportSize({ width: 1280, height: 860 });
+  const asked = [];
+  const onReq = (r) => { if (r.method() === 'POST' && /\/api\/model-manager\/downloads$/.test(new URL(r.url()).pathname)) asked.push(r.url()); };
+  p.on('request', onReq);
+  await paste(p, 'https://files.example.net/models/Direct-Q4_K_M.gguf');
+  const dlg = await came(p.waitForSelector('[data-approve-download] [data-approve-from]', { timeout: 8000 }));
+  check(dlg && /From files\.example\.net/.test(norm(await p.locator('[data-approve-download]').innerText())), `${scheme}: a pasted file link opens the approve dialog naming its host`);
+  await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), null, { timeout: 5000 }).catch(() => undefined);
+  for (const [w, h] of [[1280, 860], [390, 844]]) { await p.setViewportSize({ width: w, height: h }); await shot(p, `s5-paste-file-${w}-${scheme}`); }
+  await p.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await p.waitForTimeout(300);
+  check(asked.length === 0, `${scheme}: nothing downloads from a paste without the click`);
+  p.off('request', onReq);
+  await p.setViewportSize({ width: 1280, height: 860 });
 }
 
 async function looks(browser, base) {
@@ -164,7 +237,14 @@ async function looks(browser, base) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: scheme });
     const p = await ctx.newPage();
     await signIn(p, base, 'qa-v2');
+    await pasteFlow(p, base, scheme);
     if (!(await openModels(p, base)) || !(await search(p)) || !(await expand(p, 'synthetic/Big-GGUF', 'Q4_K_M'))) { fail(`${scheme}: models tab for screenshots`); await ctx.close(); continue; }
+    // The tray unfolded over the Available rows at 1280: docked below the page, it covers none of them.
+    await p.setViewportSize({ width: 1280, height: 860 });
+    await unfold(p);
+    await trayClear(p, `${scheme} 1280, tray unfolded`);
+    await p.locator('[data-quant-row="Q4_K_M"]').first().scrollIntoViewIfNeeded();
+    await shot(p, `s5-tray-open-1280-${scheme}`);
     for (const [w, h] of [[1280, 860], [768, 1000], [390, 844]]) {
       await p.setViewportSize({ width: w, height: h });
       await p.waitForSelector('[data-quant-row="Q4_K_M"] [data-fit]');
