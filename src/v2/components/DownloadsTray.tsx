@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { notifyModelsChanged } from '../../shared/models-changed';
 import { safeLocal } from '../../shared/safe-storage';
 import { Button } from './ui/button';
+import { CornerPanel } from './ui/corner-panel';
 import { Progress } from './ui/progress';
 import { cancelDownloadJob, fetchDownloadJobs, setUpDownloaded, type DownloadJob } from '../data/engine-api';
 import { useFeature } from '../data/features';
@@ -77,8 +78,7 @@ function Tray() {
     : j.status === 'downloading' ? (j.bytes ? t('ai.dl.progress', { done: size(j.done ?? 0), total: size(j.bytes) }) : t('ai.dl.soFar', { done: size(j.done ?? 0) }))
       : j.status === 'done' ? t('ai.dl.done') : j.status === 'error' ? t('ai.dl.failed') : t('ai.dl.cancelled');
   return (
-    <aside data-downloads-tray aria-label={t('ai.dl.title')}
-      className="fixed right-4 bottom-[calc(var(--tabbar-h)+1rem)] z-40 flex max-h-[60vh] w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-surface p-3 shadow-lg md:bottom-4">
+    <CornerPanel data-downloads-tray aria-label={t('ai.dl.title')} className="gap-3">
       <h2 className="text-xs font-medium text-fg-subtle">{t('ai.dl.title')}</h2>
       {failure && <p role="alert" className="text-xs text-danger">{failure}</p>}
       {shownJobs.map((j) => {
@@ -128,6 +128,6 @@ function Tray() {
           )}
         </div>
       ))}
-    </aside>
+    </CornerPanel>
   );
 }

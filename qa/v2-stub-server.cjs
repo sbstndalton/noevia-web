@@ -1074,6 +1074,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/model-manager/search/repo' && req.method === 'GET') {
     if (USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
     const repo = url.searchParams.get('repo') || '';
+    if (CATALOG && CATALOG_REPOS[repo]) return json({ repo, groups: CATALOG_REPOS[repo], gated: '' });
     return json(repo.toLowerCase() === state.hfRepo.repo.toLowerCase() ? state.hfRepo : { repo, groups: [], error: '404 Client Error' });
   }
   if (p === '/api/model-manager/overview' && req.method === 'GET') return json({ modelsDir: { path: '/models', disk: { free: 412e9 } } });
@@ -1083,7 +1084,6 @@ http.createServer(async (req, res) => {
     return json({ results: Object.entries(CATALOG_REPOS).filter(([id]) => id.toLowerCase().includes(q) || q === 'synthetic').map(([id, groups]) => ({ id, owner: 'synthetic', downloads: 1200, likes: 3,
       options: groups.filter((g) => g.bytes > 0).map((g) => ({ path: g.files[0].path, bytes: g.bytes, quant: g.quant, fits: true })), downloaded: (state.catalogHave || []).filter((f) => groups.some((g) => g.files[0].path === f)) })) });
   }
-  if (CATALOG && p === '/api/model-manager/search/repo' && req.method === 'GET' && CATALOG_REPOS[url.searchParams.get('repo')]) return json({ repo: url.searchParams.get('repo'), groups: CATALOG_REPOS[url.searchParams.get('repo')], gated: '' });
   if (CATALOG) catalogAdvance();
   if (CATALOG && (m = /^\/api\/model-manager\/downloads\/([^/]+)\/cancel$/.exec(p)) && req.method === 'POST') {
     const j = state.dlJobs.find((x) => x.id === m[1]);
