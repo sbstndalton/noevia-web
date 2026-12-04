@@ -10,7 +10,7 @@ import type { PermittedBox } from '../../shared/tool-catalogue';
 export const WEB_BOX = 'web-search';
 
 /** Web search is in the saved tools list the server reports for this project (or home): its box is `active`. */
-export const webSaved = (boxes: readonly PermittedBox[]): boolean => boxes.some((b) => b.id === WEB_BOX && b.active);
+export const webSaved = (boxes: readonly PermittedBox[] | undefined): boolean => Array.isArray(boxes) && boxes.some((b) => b?.id === WEB_BOX && b.active === true);
 
 const chosen = new Map<string, boolean>();
 const listeners = new Set<() => void>();

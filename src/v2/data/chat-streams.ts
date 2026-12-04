@@ -368,7 +368,7 @@ export async function startChatStream(opts: {
     // saved tools list) unless the person changed it in this chat. ON also adds the web-search toolbox for this turn, when the server
     // offers it to this account; OFF tells the server to leave web search out even where it is saved. A list that cannot be read counts as OFF.
     let boxes: PermittedBox[] = [];
-    try { boxes = (await fetchPermittedTools(home, 'chat')).boxes; } catch { /* the reply still goes out, without web search */ }
+    try { const r = await fetchPermittedTools(home, 'chat'); if (Array.isArray(r?.boxes)) boxes = r.boxes; } catch { /* the reply still goes out, without web search */ }
     if (!isCurrentRun()) return;
     if (controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
     const webChip = chosenWebChip(chatId) ?? webSaved(boxes);
