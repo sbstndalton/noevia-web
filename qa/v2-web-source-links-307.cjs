@@ -69,9 +69,22 @@ const linkFacts = (loc) => loc.evaluateAll((els) => els.map((e) => {
   };
 }));
 
-async function send(p, text) {
-  await p.locator('textarea[aria-label="Message"]').fill(text);
-  await p.locator('button[aria-label="Send"]:not([disabled])').click();
+// Chat mode, then send and wait for the message to show as sent: a fresh phone page can swallow the first tap while it settles (as in
+// qa/v2-pb41-polish.cjs).
+async function send(p, tap, text) {
+  await p.locator('textarea[aria-label="Message"]:visible').waitFor({ state: 'visible', timeout: 15000 });
+  const trigger = p.locator('[data-mode-trigger="codeTask"]:visible');
+  if (await trigger.count()) { await tap(trigger.first()); await tap(p.getByRole('menuitem', { name: 'Chat' })); await p.locator('[data-mode-trigger="chat"]:visible').waitFor({ timeout: 10000 }); }
+  const radio = p.locator('[role="radio"][data-mode="chat"][aria-checked="false"]:visible');
+  if (await radio.count()) { await tap(radio.first()); await p.locator('[role="radio"][data-mode="chat"][aria-checked="true"]:visible').waitFor({ timeout: 10000 }); }
+  await p.locator('textarea[aria-label="Message"]:visible').fill(text);
+  const before = await p.locator('[data-role="user"]').count();
+  let sent = false;
+  for (let i = 0; i < 3 && !sent; i++) {
+    await tap(p.locator('button[aria-label="Send"]:not([disabled]):visible'));
+    sent = await p.waitForFunction((n) => document.querySelectorAll('[data-role="user"]').length > n, before, { timeout: 5000 }).then(() => true, () => false);
+  }
+  if (!sent) throw new Error('the message was not sent');
   await p.locator('[data-role="assistant"]', { hasText: ANSWER }).last().waitFor({ state: 'visible', timeout: 15000 });
   await p.locator('button[aria-label="Send"]').waitFor({ state: 'visible', timeout: 15000 });
 }
@@ -131,18 +144,26 @@ async function checkPublic(p, tag, phone, tap, when) {
 }
 
 async function runViewport(browser, opts) {
+  const ctx = await browser.newContext(opts);
+  const p = await ctx.newPage();
+  try { await runPage(p, opts); } catch (e) {
+    await shot(p, `web307-error-${opts.colorScheme}-${opts.viewport.width}`).catch(() => undefined);
+    console.log(`PAGE TEXT: ${(await p.evaluate(() => document.body.innerText).catch(() => '')).slice(0, 1500).replace(/\s+/g, ' ')}`);
+    throw e;
+  } finally { await ctx.close(); }
+}
+
+async function runPage(p, opts) {
   const tag = `${opts.colorScheme}-${opts.viewport.width}`;
   const phone = !!opts.hasTouch;
   const tap = (loc) => (phone ? loc.tap() : loc.click());
-  await fetch(`${BASE}/api/auth/logout`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => undefined);
-  const ctx = await browser.newContext(opts);
-  const p = await ctx.newPage();
   p.on('pageerror', (e) => fail(`${tag}: page error: ${e.message}`));
   await p.goto(`${BASE}/ui-v2.html`);
   await signIn(p, 'qa-v2');
 
   await p.goto(`${BASE}/ui-v2.html#/chat`);
-  await send(p, 'QA web307 public: what is the latest Node.js LTS release?');
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await send(p, tap, 'QA web307 public: what is the latest Node.js LTS release?');
   await p.locator(SOURCES).last().scrollIntoViewIfNeeded();
   await shot(p, `web307-answer-${tag}`);
   await checkPublic(p, tag, phone, tap, 'live');
@@ -153,14 +174,13 @@ async function runViewport(browser, opts) {
   await checkPublic(p, tag, phone, tap, 'reloaded');
 
   await p.goto(`${BASE}/ui-v2.html#/chat`);
-  await p.locator('textarea[aria-label="Message"]:visible').waitFor({ state: 'visible', timeout: 10000 });
-  await send(p, 'QA web307 prefetch: what is the latest Node.js LTS release?');
+  await p.reload({ waitUntil: 'domcontentloaded' }); // a hash-only goto keeps the old page; a fresh composer takes the text
+  await send(p, tap, 'QA web307 prefetch: what is the latest Node.js LTS release?');
   const search = await openCard(p, tap, 'tavily_search');
   await search.locator('pre', { hasText: 'herodevs.com' }).waitFor({ state: 'visible', timeout: 10000 });
   check(await p.locator(SOURCES).count() === 0, `${tag} prefetch: no Sources row without public (noevia-rs#936)`);
   check(await search.locator('a').count() === 0, `${tag} prefetch: the card links nothing without public`);
   await shot(p, `web307-prefetch-${tag}`);
-  await ctx.close();
 }
 
 (async () => {
@@ -176,6 +196,7 @@ async function runViewport(browser, opts) {
         const server = spawn(process.execPath, [path.join(__dirname, 'v2-stub-server.cjs'), String(PORT)], { env: { ...process.env, QA_DIST: DIST }, stdio: 'ignore' });
         try {
           await waitUp();
+          await fetch(`${BASE}/api/auth/logout`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => undefined);
           await runViewport(browser, opts);
         } catch (e) {
           fail(`${colorScheme}-${opts.viewport.width}: ${e.stack || e.message}`);
