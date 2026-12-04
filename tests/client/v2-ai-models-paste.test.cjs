@@ -1,8 +1,8 @@
 'use strict';
-// #317: the AI pane's Available search takes what the Engine page's retired "Get a model" section took. A pasted repository link or id opens that
+// #317: the AI pane's Available search also takes what the Engine page's "Get a model" section takes (that section stays until the AI pane's catalogue is on in production, #321). A pasted repository link or id opens that
 // repository's files (the pasted file or quant marked, and listed even when the fit switch would hide it); a direct https link to one .gguf file opens the
 // same approve dialog and, only after Download is pressed, the same download call. Bad links are plain sentences and ask nothing; search words are still
-// a search. The old #/engine/get and #/engine/downloads addresses land on #/ai/models. The downloads tray is docked under the page from the md breakpoint up
+// a search. The downloads tray is docked under the page from the md breakpoint up
 // (layout is checked in qa/v2-ai-pane-s5.cjs), starts folded there unless an auto-tune waits for Start, and unfolds when something new arrives.
 // Synthetic names only.
 const test = require('node:test');
@@ -79,30 +79,6 @@ async function submit(d, text) {
 }
 const row = (d, repo, quant) => d.q(`[data-hub-result="${repo}"] [data-quant-row="${quant}"]`);
 const alertText = (d) => textOf(d.q('[data-ai-models] [role="alert"]'));
-
-// ---------- Old addresses ----------
-
-test('the old Get a model addresses (#/engine/get, #/engine/downloads) land on #/ai/models; nothing else under #/engine moves', async () => {
-  const { renamedHash, entryAction } = await server.ssrLoadModule('/src/v2/lib/entry-routes.ts');
-  for (const h of ['#/engine/get', '#engine/get', '#/engine/get/', '#/engine/downloads']) assert.equal(renamedHash(h), '#/ai/models', h);
-  for (const h of ['#/engine', '#/engine/machines', '#/engine/getter', '#/engine/get/x', '#/ai/models']) assert.equal(renamedHash(h), null, h);
-  assert.deepEqual(entryAction({ pathname: '/', hash: '#/engine/get' }), { kind: 'replace', url: '/#/ai/models' });
-  assert.deepEqual(entryAction({ pathname: '/ui-v2.html', hash: '#/engine/downloads' }), { kind: 'replace', url: '/ui-v2.html#/ai/models' });
-  assert.deepEqual(entryAction({ pathname: '/c/abc', hash: '#/engine/get' }), { kind: 'replace', url: '/#/ai/models' }, 'a typed old hash after an old path wins, moved');
-});
-
-test('the Engine page has no Get a model section any more, and nothing links to it', async () => {
-  const src = (p) => fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'v2', p), 'utf8');
-  assert.equal(fs.existsSync(path.join(__dirname, '..', '..', 'src', 'v2', 'surfaces', 'EngineGet.tsx')), false);
-  const engine = src('surfaces/Engine.tsx');
-  assert.doesNotMatch(engine, /'get'|EngineGet|GetModel|Downloads\b/);
-  for (const dir of ['surfaces', 'shell', 'components', 'lib', 'data']) {
-    for (const f of fs.readdirSync(path.join(__dirname, '..', '..', 'src', 'v2', dir), { recursive: true })) {
-      if (!/\.tsx?$/.test(f) || f === 'entry-routes.ts') continue;
-      assert.doesNotMatch(src(path.join(dir, f)), /engine\/get|go\('engine', 'get'\)|engine\/downloads/, `${dir}/${f}`);
-    }
-  }
-});
 
 // ---------- Available takes a pasted link ----------
 
@@ -284,30 +260,4 @@ test('the tray is docked from the md breakpoint up: the last child of the shell\
   const shell = read('shell/AppShell.tsx');
   const main = shell.slice(shell.indexOf('<main'), shell.indexOf('</main>'));
   assert.ok(main.lastIndexOf('<DownloadsTray />') > main.indexOf('<SurfaceView'), 'the tray comes after the page in the main column');
-});
-
-test('a server without the auto-tune queue: a download that finished while nobody watched is set up once, only when the folder still has it without settings', async () => {
-  const jobs = [
-    { id: 'j1', repo: 'a/b', filename: 'Fresh-Q4_K_M.gguf', status: 'done', pct: 100 },
-    { id: 'j2', repo: 'a/c', filename: 'Known-Q4_K_M.gguf', status: 'done', pct: 100 },
-    { id: 'j3', repo: 'a/d', filename: 'mmproj-F16.gguf', status: 'done', pct: 100 },
-  ];
-  const setUps = [];
-  await withDom(server, { role: 'admin', hash: '#/chat', handler: fixture({ jobs, queue: null, unregistered: ['Fresh-Q4_K_M', 'mmproj-F16'], setUps }) }, async (d) => {
-    await openTray(d);
-    await d.waitFor(() => setUps.length > 0, { what: 'the set-up' });
-    await d.settle(200);
-    assert.deepEqual(setUps, ['Fresh-Q4_K_M'], 'only the file the scan lists without settings, never a vision projector');
-    const { notifyDownloadsChanged } = await d.ssr('/src/v2/data/model-catalog.ts');
-    await d.act(async () => { notifyDownloadsChanged(); });
-    await d.settle(200);
-    assert.deepEqual(setUps, ['Fresh-Q4_K_M'], 'once');
-  });
-  // With the queue the server sets finished downloads up itself: the tray posts nothing.
-  const none = [];
-  await withDom(server, { role: 'admin', hash: '#/chat', handler: fixture({ jobs, queue: [], unregistered: ['Fresh-Q4_K_M'], setUps: none }) }, async (d) => {
-    await openTray(d);
-    await d.settle(300);
-    assert.deepEqual(none, []);
-  });
 });

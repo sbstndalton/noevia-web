@@ -5,10 +5,10 @@ import { safeLocal } from '../../shared/safe-storage';
 import { Button } from './ui/button';
 import { CornerPanel } from './ui/corner-panel';
 import { Progress } from './ui/progress';
-import { cancelDownloadJob, fetchDownloadJobs, fetchUnregistered, setUpDownloaded, type DownloadJob } from '../data/engine-api';
+import { cancelDownloadJob, fetchDownloadJobs, setUpDownloaded, type DownloadJob } from '../data/engine-api';
 import { useFeature } from '../data/features';
 import { DOWNLOADS_CHANGED, fetchTuneQueue, startQueuedTune, type QueuedTune } from '../data/model-catalog';
-import { isModelFile, sectionFor } from '../data/hf-paste';
+import { isModelFile } from '../data/hf-paste';
 import { usePolled } from '../data/poll';
 import { SessionContext } from '../data/session';
 import { useT } from '../i18n';
@@ -75,37 +75,18 @@ function Tray() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A download this tray watched finish: the model list changes, and the server queues its auto-tune (read the queue again). A server without the queue gets
-  // safe starting settings for it, and also for a download that finished while nobody watched, once, when the models folder still has that file without
-  // settings (the scan's `unregistered` list: a model deleted later is in neither, so it is never set up again; a scan that cannot be read sets nothing up).
+  // the safe starting settings the Engine page gives a finished download, as before.
   const watching = useRef(new Set<string>());
-  const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!jobs) return;
-    // Known only once the queue has answered: until then nothing is set up here (the server may do it itself).
-    const noQueue = !!queueAnswer && queueAnswer.items === null;
-    const unwatched: DownloadJob[] = [];
     for (const j of jobs) {
-      if (running(j)) { watching.current.add(j.id); seen.current.add(j.id); continue; }
-      const finishedModel = j.status === 'done' && isModelFile(j.filename);
-      if (watching.current.delete(j.id)) {
-        seen.current.add(j.id);
-        if (!finishedModel) continue;
-        if (noQueue) void setUpDownloaded(j.filename).finally(notifyModelsChanged);
-        else notifyModelsChanged();
-        readQueue();
-        continue;
-      }
-      if (seen.current.has(j.id) || !queueAnswer) continue;
-      seen.current.add(j.id);
-      if (finishedModel && noQueue) unwatched.push(j);
+      if (running(j)) { watching.current.add(j.id); continue; }
+      if (!watching.current.delete(j.id) || j.status !== 'done' || !isModelFile(j.filename)) continue;
+      if (queueAnswer && queueAnswer.items === null) void setUpDownloaded(j.filename).finally(notifyModelsChanged);
+      else notifyModelsChanged();
+      readQueue();
     }
-    if (unwatched.length) {
-      void fetchUnregistered().then((names) => {
-        const mine = unwatched.filter((j) => names.includes(sectionFor(j.filename)));
-        if (mine.length) void Promise.all(mine.map((j) => setUpDownloaded(j.filename))).finally(notifyModelsChanged);
-      }).catch(() => undefined);
-    }
-  }, [jobs, queueAnswer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [jobs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hide = (id: string) => { const next = [...hidden, id].slice(-50); setHidden(next); safeLocal.set(HIDDEN_KEY, JSON.stringify(next)); };
   const act = (id: string, fn: () => Promise<void>, fallback: string, after: () => void) => {

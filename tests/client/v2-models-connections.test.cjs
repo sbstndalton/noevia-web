@@ -1,6 +1,6 @@
 'use strict';
-// Models & connections (2026-12-01 redesign of the Engine page): the model list grouped by state, the paste reader the AI pane's Available search
-// uses for a pasted model link (the screen itself: v2-ai-models-paste.test.cjs), and Connections (one card per cloud account, other services and engine addresses).
+// Models & connections (2026-12-01 redesign of the Engine page): the model list grouped by state, the "Get a model" paste field (Hugging
+// Face link or id, size preview, start), and Connections (one card per cloud account, other services and engine addresses).
 // The pure paste reader is loaded through Vite SSR; the screens are rendered in jsdom with a fetch stub that keeps the server's state
 // between requests (v2-dom-harness.cjs; not a real browser: no layout, no real focus handling).
 const test = require('node:test');
@@ -49,16 +49,43 @@ const MODELS = () => [
   { name: 'nap-4b', sizeGB: 2.5, loaded: true, status: 'sleeping', labels: [], maxContext: 32768, suggested: false, source: 'cache' },
   ...['lib-a', 'lib-b', 'lib-c'].map((name) => ({ name, sizeGB: null, loaded: false, failed: true, missingFile: true, labels: [], maxContext: null, suggested: false })),
 ];
+const REPO = {
+  repo: 'owner/model-8B-GGUF',
+  groups: [
+    { shardBase: '', shards: null, bytes: 5.03e9, quant: 'Q4_K_M', projector: false, files: [{ path: 'model-8B-Q4_K_M.gguf', bytes: 5.03e9 }], fit: [{ name: 'B50', verdict: 'fits' }] },
+    { shardBase: '', shards: null, bytes: 8.71e9, quant: 'Q8_0', projector: false, files: [{ path: 'model-8B-Q8_0.gguf', bytes: 8.71e9 }], fit: [{ name: 'B50', verdict: 'tight' }] },
+    { shardBase: 'BF16/model-8B-BF16', shards: 2, bytes: 16.4e9, quant: 'BF16', projector: false, files: [{ path: 'BF16/model-8B-BF16-00001-of-00002.gguf', bytes: 8.2e9 }, { path: 'BF16/model-8B-BF16-00002-of-00002.gguf', bytes: 8.2e9 }], fit: [{ name: 'B50', verdict: 'oom' }] },
+    { shardBase: '', shards: null, bytes: 0.7e9, quant: null, projector: true, files: [{ path: 'mmproj-F16.gguf', bytes: 0.7e9 }], fit: [] },
+  ],
+};
+
 function world(over = {}) {
   const st = {
-    models: MODELS(), roles: { fast: 'flash-9b', smart: 'synth-27b' }, providers: [], nextId: 1, routing: { enabled: true, mode: 'hybrid', cloud: { providerId: '', fast: '', smart: '', code: '' } },
-    testRefuses: false, ...over,
+    models: MODELS(), roles: { fast: 'flash-9b', smart: 'synth-27b' }, free: 200e9, jobs: [], providers: [], nextId: 1, routing: { enabled: true, mode: 'hybrid', cloud: { providerId: '', fast: '', smart: '', code: '' } },
+    testRefuses: false, delays: {}, hub: {}, setUps: [], unregistered: [], sectionsFail: false, ...over,
   };
+  const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
   st.handler = (rel, method, body) => {
+    // A route can be made slow on purpose (out-of-order answers): `delays[url]` milliseconds, once.
+    const wait = st.delays[`${method} ${rel}`];
+    if (wait) { delete st.delays[`${method} ${rel}`]; return later(wait, undefined).then(() => st.handler(rel, method, body)); }
     if (rel === '/api/models/installed') return st.models;
     if (rel === '/api/stats') return { up: true };
     if (rel === '/api/auto-roles' && method === 'GET') return { configured: true, roles: st.roles };
     if (rel === '/api/auto-roles' && method === 'PUT') { st.roles = body; return { configured: true }; }
+    if (rel.startsWith('/api/model-manager/search/repo?repo=')) {
+      const repo = decodeURIComponent(rel.split('=')[1]);
+      if (st.hub[repo]) return st.hub[repo];
+      return repo === REPO.repo ? REPO : { repo, groups: [], error: '404 Client Error' };
+    }
+    if (rel === '/api/model-manager/overview') return { modelsDir: { path: '/models', disk: { free: st.free } } };
+    if (rel === '/api/model-manager/downloads' && method === 'POST') { st.jobs.push({ id: `j${st.jobs.length + 1}`, repo: body.repo, filename: body.path || body.filename || `${body.shardBase}-00001-of-00002.gguf`, status: 'queued', pct: 0 }); return { queued: [body.path || body.shardBase || body.filename] }; }
+    if (rel === '/api/model-manager/downloads' && method === 'GET') return { jobs: st.jobs };
+    let c;
+    if ((c = /^\/api\/model-manager\/downloads\/(\w+)\/cancel$/.exec(rel)) && method === 'POST') { st.jobs = st.jobs.map((j) => (j.id === c[1] ? { ...j, status: 'canceled' } : j)); return { ok: true }; }
+    if ((c = /^\/api\/model-manager\/sections\/([^/]+)\/safe-defaults$/.exec(rel)) && method === 'POST') { st.setUps.push(decodeURIComponent(c[1])); return { ok: true }; }
+    if (rel === '/api/models/presets/reload' && method === 'POST') return { unloaded: [] };
+    if (rel === '/api/model-manager/sections' && method === 'GET') return st.sectionsFail ? json({ error: 'x' }, 500) : { revision: 'r0', unregistered: st.unregistered };
     if (rel.startsWith('/api/models/autotune?model=')) return { job: null, history: [] };
     if (rel === '/api/providers' && method === 'GET') return { providers: st.providers };
     if (rel === '/api/providers/test' && method === 'POST') return st.testRefuses ? json({ error: 'Error: 401 at /srv/x', code: 'providerAuth' }, 400) : { ok: true, models: ['m1'] };
@@ -376,6 +403,87 @@ test('R1: the Engine row offers "Use it for" by the server’s chat-model rule: 
   });
 });
 
+// ---------- Get a model ----------
+
+const field = (d) => d.q('input[aria-label="Model link or id"]');
+async function paste(d, text) { await d.setValue(field(d), text); await d.click(button(d, 'Check')); await d.settle(120); }
+
+test('Get a model: a Hugging Face link shows the files with size, quant and fit before anything downloads; the pasted quant is preselected', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    assert.equal(d.q('nav [data-section][aria-current="page"]').textContent.trim(), 'Get a model');
+    await paste(d, 'https://huggingface.co/owner/model-8B-GGUF');
+    assert.equal(d.requests.filter((r) => r.url.startsWith('/api/model-manager/search/repo?repo=owner%2Fmodel-8B-GGUF')).length, 1);
+    const labels = d.qa('fieldset label').map((l) => l.textContent);
+    assert.equal(labels.length, 3, 'the vision projector is not offered on its own');
+    assert.match(labels[0], /Q4_K_M[\s\S]*5\.0 GB[\s\S]*Fits this server/);
+    assert.match(labels[2], /BF16[\s\S]*2 parts[\s\S]*Too big for memory/);
+    assert.ok(d.qa('fieldset input[type="radio"]')[0].checked, 'the first file that fits is chosen');
+    assert.match(d.text(), /Will download model-8B-Q4_K_M\.gguf \(Q4_K_M, 5\.0 GB\)/);
+    assert.match(d.text(), /Free space on the models disk: 200\.0 GB/);
+    assert.equal(d.requests.some((r) => r.url === '/api/model-manager/downloads' && r.method === 'POST'), false, 'nothing downloaded yet');
+    // The id form with a tag preselects that quant.
+    await paste(d, 'owner/model-8B-GGUF:Q8_0');
+    assert.ok(d.qa('fieldset input[type="radio"]')[1].checked);
+    assert.match(d.text(), /Will download model-8B-Q8_0\.gguf \(Q8_0, 8\.7 GB\)/);
+    // A quant the repository does not have says so instead of silently picking another.
+    await paste(d, 'owner/model-8B-GGUF:Q2_K');
+    assert.match(d.text(), /Q2_K is not in this repository/);
+  });
+});
+
+test('Get a model: Download sends the model service\'s own body, says it is queued and shows the progress list', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'owner/model-8B-GGUF:Q8_0');
+    await d.click(button(d, 'Download (8.7 GB)'));
+    await d.settle(150);
+    assert.deepEqual(d.requests.find((r) => r.url === '/api/model-manager/downloads' && r.method === 'POST').body, { repo: 'owner/model-8B-GGUF', path: 'model-8B-Q8_0.gguf', target: '' });
+    assert.match(d.text(), /model-8B-Q8_0\.gguf is queued\. Its progress shows below\./);
+    assert.equal(field(d).value, '', 'the field is cleared for the next one');
+    assert.match(d.text(), /model-8B-Q8_0\.gguf[\s\S]*Queued|Queued[\s\S]*model-8B-Q8_0\.gguf/);
+    // A split file goes by its shard base.
+    await paste(d, 'owner/model-8B-GGUF:BF16');
+    await d.click(button(d, 'Download (16.4 GB)'));
+    await d.settle(150);
+    assert.deepEqual(d.requests.filter((r) => r.url === '/api/model-manager/downloads' && r.method === 'POST')[1].body, { repo: 'owner/model-8B-GGUF', shardBase: 'BF16/model-8B-BF16', target: '' });
+  });
+});
+
+test('Get a model: bad input, an unknown repository and a file too big for the disk are plain sentences; nothing is downloaded', async () => {
+  const st = world({ free: 6e9 });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'synth');
+    assert.match(d.q('[role="alert"]').textContent, /should look like owner\/name/);
+    assert.equal(field(d).getAttribute('aria-invalid'), 'true');
+    assert.equal(d.requests.some((r) => r.url.startsWith('/api/model-manager/search')), false, 'no lookup for bad input');
+    await paste(d, 'https://huggingface.co/a/b/blob/main/README.md');
+    assert.match(d.q('[role="alert"]').textContent, /not a GGUF model file/);
+    await paste(d, 'nobody/nothing');
+    assert.match(d.q('[role="alert"]').textContent, /Hugging Face did not find nobody\/nothing, or it is private/);
+    assert.doesNotMatch(d.text(), /404 Client Error/);
+    await paste(d, 'owner/model-8B-GGUF:Q8_0');
+    assert.match(d.text(), /Not enough room: the models disk has 6\.0 GB free/);
+    assert.equal(button(d, 'Download (8.7 GB)').disabled, true);
+    assert.equal(d.requests.some((r) => r.url === '/api/model-manager/downloads' && r.method === 'POST'), false);
+  });
+});
+
+test('Get a model: a direct https .gguf link is offered as that file (size once it starts) and queued as a URL download', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'https://example.org/models/tiny-Q4_0.gguf');
+    assert.match(d.text(), /Direct link to tiny-Q4_0\.gguf/);
+    await d.click(button(d, 'Download this file'));
+    await d.settle(120);
+    assert.deepEqual(d.requests.find((r) => r.url === '/api/model-manager/downloads' && r.method === 'POST').body, { url: 'https://example.org/models/tiny-Q4_0.gguf', filename: 'tiny-Q4_0.gguf', target: '' });
+  });
+});
+
 // ---------- Connections: cloud accounts ----------
 
 const card = (d, id) => d.q(`[data-account="${id}"]`);
@@ -555,6 +663,160 @@ test('paste reader: a direct link with a sign-in, or whose decoded file name is 
   assert.deepEqual(parseModelPaste('https://cdn.example.org:8443/m/Tiny-3B.Q4_K_M+v2.gguf'), { kind: 'url', url: 'https://cdn.example.org:8443/m/Tiny-3B.Q4_K_M+v2.gguf', filename: 'Tiny-3B.Q4_K_M+v2.gguf', host: 'cdn.example.org' });
 });
 
+test('Get a model: the confirm for a direct link names the host it downloads from; refused links say why in plain words', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'https://files.example.net/models/tiny-Q4_0.gguf');
+    assert.match(d.text(), /Direct link to tiny-Q4_0\.gguf/);
+    assert.match(d.text(), /From files\.example\.net/);
+    await paste(d, 'https://me:secret@files.example.net/models/tiny-Q4_0.gguf');
+    assert.match(d.q('[role="alert"]').textContent, /user name or password/);
+    assert.doesNotMatch(d.text(), /secret@/);
+    await paste(d, 'https://files.example.net/models/..%2Fetc.gguf');
+    assert.match(d.q('[role="alert"]').textContent, /file name in that link cannot be used/);
+    assert.equal(d.requests.some((r) => r.url === '/api/model-manager/downloads' && r.method === 'POST'), false);
+  });
+});
+
+test('Get a model: the hub limiting requests or not answering is not reported as "not found"', async () => {
+  const st = world({ hub: { 'busy/repo': { repo: 'busy/repo', groups: [], error: '429 Client Error: Too Many Requests' }, 'down/repo': { repo: 'down/repo', groups: [], error: 'ConnectionError: Max retries exceeded' }, 'gone/repo': { repo: 'gone/repo', groups: [], error: '401 Client Error: Repository Not Found' } } });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'busy/repo');
+    assert.match(d.q('[role="alert"]').textContent, /limiting requests right now/);
+    await paste(d, 'down/repo');
+    assert.match(d.q('[role="alert"]').textContent, /Could not reach Hugging Face right now/);
+    await paste(d, 'gone/repo');
+    assert.match(d.q('[role="alert"]').textContent, /did not find gone\/repo, or it is private/);
+    assert.doesNotMatch(d.text(), /Client Error|ConnectionError/);
+  });
+});
+
+test('Get a model: only the newest lookup answers, even when an older one comes back later', async () => {
+  const slow = { repo: 'slow/one', groups: [{ shardBase: '', shards: null, bytes: 1e9, quant: 'Q2_K', projector: false, files: [{ path: 'slow-Q2_K.gguf', bytes: 1e9 }], fit: [] }] };
+  const st = world({ hub: { 'slow/one': slow }, delays: { 'GET /api/model-manager/search/repo?repo=slow%2Fone': 400 } });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    const submit = () => d.act(async () => { d.q('form').dispatchEvent(new d.w.Event('submit', { bubbles: true, cancelable: true })); });
+    await d.setValue(field(d), 'slow/one');
+    await submit();
+    await d.settle(20);
+    await d.setValue(field(d), 'owner/model-8B-GGUF');
+    await submit();
+    await d.settle(120);
+    assert.match(d.text(), /Will download model-8B-Q4_K_M\.gguf/);
+    await d.settle(500); // the older answer arrives now
+    assert.match(d.text(), /Will download model-8B-Q4_K_M\.gguf/);
+    assert.doesNotMatch(d.text(), /slow-Q2_K|slow\/one/);
+  });
+});
+
+test('Get a model: a download that finishes queueing does not clear a lookup started meanwhile', async () => {
+  const st = world({ delays: { 'POST /api/model-manager/downloads': 300 } });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'owner/model-8B-GGUF:Q8_0');
+    await d.click(button(d, 'Download (8.7 GB)'));
+    await d.settle(20);
+    await paste(d, 'https://files.example.net/next-Q4_0.gguf');
+    await d.settle(400);
+    assert.match(d.text(), /model-8B-Q8_0\.gguf is queued/);
+    assert.equal(field(d).value, 'https://files.example.net/next-Q4_0.gguf', 'the new text stays');
+    assert.match(d.text(), /Direct link to next-Q4_0\.gguf/, 'the new lookup stays');
+  });
+});
+
+test('Get a model: the "not in this repository" warning follows what was pasted, not the file picked; the fit badge is not hidden on phones', async () => {
+  const st = world();
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await paste(d, 'owner/model-8B-GGUF:Q8_0');
+    assert.doesNotMatch(d.text(), /not in this repository/);
+    await d.click(d.qa('fieldset input[type="radio"]')[0]);
+    assert.ok(d.qa('fieldset input[type="radio"]')[0].checked);
+    assert.doesNotMatch(d.text(), /not in this repository/, 'picking another file does not claim the pasted one is missing');
+    await paste(d, 'owner/model-8B-GGUF:Q2_K');
+    assert.match(d.text(), /Q2_K is not in this repository/);
+    await d.click(d.qa('fieldset input[type="radio"]')[1]);
+    assert.match(d.text(), /Q2_K is not in this repository/, 'still missing after a pick');
+    const tooBig = d.qa('fieldset label span').find((n) => n.textContent.trim() === 'Too big for memory');
+    assert.ok(tooBig, 'the badge is there');
+    assert.doesNotMatch(tooBig.className, /(^|\s)hidden(\s|$)/, 'not hidden below the sm breakpoint');
+  });
+});
+
+test('Downloads: a download that finished while nobody watched is set up once, only when the folder still has its file without settings', async () => {
+  const jobs = () => [
+    { id: 'j1', repo: 'a/b', filename: 'Fresh-Q4_K_M.gguf', status: 'done', pct: 100 },
+    { id: 'j2', repo: 'a/c', filename: 'flash-9b.gguf', status: 'done', pct: 100 },
+    { id: 'j3', repo: 'a/d', filename: 'mmproj-F16.gguf', status: 'done', pct: 100 },
+    // Downloaded, set up, then deleted later: no longer listed and not in the folder scan. It must not be set up again on every visit.
+    { id: 'j4', repo: 'a/e', filename: 'Deleted-Q4_K_M.gguf', status: 'done', pct: 100 },
+  ];
+  const st = world({ jobs: jobs(), unregistered: ['Fresh-Q4_K_M', 'mmproj-F16'] });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    await d.settle(150);
+    assert.deepEqual(st.setUps, ['Fresh-Q4_K_M'], 'only the file the scan lists without settings, and no vision projector');
+    assert.ok(d.requests.some((r) => r.url === '/api/models/presets/reload' && r.method === 'POST'));
+    assert.match(d.text(), /Fresh-Q4_K_M\.gguf finished downloading and is ready to use/);
+    await d.settle(150);
+    assert.deepEqual(st.setUps, ['Fresh-Q4_K_M'], 'once');
+  });
+  // A later visit: nothing is unregistered any more (Fresh was set up, Deleted is gone), so nothing is posted.
+  const again = world({ jobs: jobs(), unregistered: [] });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: again.handler }, async (d) => {
+    await page(d);
+    await d.settle(150);
+    assert.deepEqual(again.setUps, []);
+    assert.equal(d.requests.some((r) => r.url.endsWith('/safe-defaults')), false);
+  });
+  // A scan that cannot be read sets nothing up.
+  const blind = world({ jobs: jobs(), unregistered: ['Fresh-Q4_K_M'], sectionsFail: true });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: blind.handler }, async (d) => {
+    await page(d);
+    await d.settle(150);
+    assert.deepEqual(blind.setUps, []);
+  });
+});
+
+test('Downloads: queueing a new download re-reads the list without remounting it; a watched download that finished is set up', async () => {
+  const st = world({ jobs: [{ id: 'j1', repo: 'a/b', filename: 'Watched-Q4_K_M.gguf', status: 'downloading', pct: 40 }] });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    const list = d.qa('h2').find((h) => h.textContent === 'Downloads').parentElement;
+    assert.match(list.textContent, /Watched-Q4_K_M\.gguf[\s\S]*40%/);
+    st.jobs[0] = { ...st.jobs[0], status: 'done', pct: 100 };
+    await paste(d, 'owner/model-8B-GGUF:Q8_0');
+    await d.click(button(d, 'Download (8.7 GB)'));
+    await d.settle(200);
+    assert.ok(list.isConnected, 'the same list element: nothing was remounted');
+    assert.equal(d.qa('h2').find((h) => h.textContent === 'Downloads').parentElement, list);
+    assert.deepEqual(st.setUps, ['Watched-Q4_K_M']);
+    assert.match(list.textContent, /Watched-Q4_K_M\.gguf finished downloading and is ready to use/);
+    assert.match(list.textContent, /model-8B-Q8_0\.gguf[\s\S]*Queued/);
+  });
+});
+
+test('Downloads: cancelling a running download asks first; Keep downloading sends nothing', async () => {
+  const st = world({ jobs: [{ id: 'j1', repo: 'a/b', filename: 'Big-Q8_0.gguf', status: 'downloading', pct: 10 }] });
+  await withDom(server, { role: 'admin', hash: '#/engine/get', handler: st.handler }, async (d) => {
+    await page(d);
+    const cancels = () => d.requests.filter((r) => r.url.endsWith('/cancel')).length;
+    await d.click(d.q('button[aria-label="Cancel Big-Q8_0.gguf"]'));
+    assert.match(d.q('[role="alertdialog"]').textContent, /Cancel the download of Big-Q8_0\.gguf\?/);
+    assert.equal(cancels(), 0, 'nothing sent before the confirm');
+    await d.click(dialogButton(d, 'Keep downloading'));
+    await d.settle();
+    assert.equal(cancels(), 0);
+    await d.click(d.q('button[aria-label="Cancel Big-Q8_0.gguf"]'));
+    await d.click(dialogButton(d, 'Cancel download'));
+    await d.settle(150);
+    assert.deepEqual(d.requests.filter((r) => r.url.endsWith('/cancel')).map((r) => r.url), ['/api/model-manager/downloads/j1/cancel']);
+  });
+});
+
 test('Auto-tune: a picker of chat models only (never the embedding helper), Smart first; the status follows the pick', async () => {
   const st = world({ models: [
     { name: 'embed-small', sizeGB: 0.6, loaded: true, labels: ['embedding'], maxContext: 8192, suggested: false, sidecarProtected: true },
@@ -584,7 +846,7 @@ test('page navigation is buttons with aria-current, not tabs: no tab roles and n
     await page(d);
     assert.equal(d.qa('[role="tab"], [role="tablist"], [role="tabpanel"]').length, 0);
     for (const el of d.qa('nav [aria-controls]')) assert.ok(d.w.document.getElementById(el.getAttribute('aria-controls')), el.outerHTML);
-    assert.deepEqual(d.qa('nav [data-section]').map((b) => [b.textContent.trim(), b.getAttribute('aria-current')]), [['Models', 'page'], ['Connections', null]]);
+    assert.deepEqual(d.qa('nav [data-section]').map((b) => [b.textContent.trim(), b.getAttribute('aria-current')]), [['Models', 'page'], ['Get a model', null], ['Connections', null]]);
     await d.click(d.q('nav [data-section="connections"]'));
     assert.equal(d.w.location.hash, '#/engine/connections');
   });

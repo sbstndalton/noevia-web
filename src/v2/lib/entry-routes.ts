@@ -89,14 +89,9 @@ function modelsSectionHash(search: string, bare: boolean): string {
   try { return PERFORMANCE_SECTIONS.includes(new URLSearchParams(search).get('section') ?? '') ? '#/engine/autotune' : '#/engine'; } catch { return '#/engine'; }
 }
 
-/** The Engine page's old "Get a model" section (`#/engine/get`, and its older name `#/engine/downloads`) became the AI pane's Models tab (#317). */
-const MOVED_HASH = /^#\/?engine\/(?:get|downloads)\/?$/;
-
-/** An address that moved → where it lives now, or null for anything else: under the Assistants feature's old name (LEGACY_ASSISTANTS_ROUTE: `#/<old>`,
- *  `#/<old>/<id>`) the same address under `#/assistants`; the old Get a model section `#/ai/models`.
+/** An address under the Assistants feature's old name (LEGACY_ASSISTANTS_ROUTE: `#/<old>`, `#/<old>/<id>`) → the same address under `#/assistants`; anything else → null.
  *  main.tsx applies it before the first render and AppShell when such a hash is pasted into an open tab, both replacing the history entry so Back skips it. */
 export function renamedHash(hash: string): string | null {
-  if (MOVED_HASH.test(hash ?? '')) return '#/ai/models';
   const m = /^#\/?([^/?]*)(.*)$/.exec(hash ?? '');
   return m && m[1] === LEGACY_ASSISTANTS_ROUTE ? `#/assistants${m[2]}` : null;
 }

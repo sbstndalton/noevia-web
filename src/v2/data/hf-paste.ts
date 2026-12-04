@@ -1,5 +1,5 @@
-// What a person pasted into the AI pane's Available search (a model link rather than search words), read without the network (no imports, so tests load
-// it alone).
+// What a person pasted into "Get a model" or the AI pane's Available search (a model link rather than search words), read without the network (no
+// imports, so tests load it alone).
 // Accepted:
 //   https://huggingface.co/<owner>/<repo>                      (also hf.co, www., /tree/<rev>, ?query, #hash)
 //   https://huggingface.co/<owner>/<repo>/blob/<rev>/<path>.gguf  (also /resolve/<rev>/…)
@@ -129,6 +129,23 @@ export function repoChoices(groups: unknown): RepoChoice[] {
     });
   }
   return out;
+}
+
+/** Which choice to select first: the pasted file, then the pasted quant, then the first that fits, then the first. */
+export function preferredChoice(choices: RepoChoice[], want: { file: string | null; quant: string | null }): RepoChoice | null {
+  if (choices.length === 0) return null;
+  const lower = (s: string | null) => (s ?? '').toLowerCase();
+  if (want.file) {
+    const f = lower(want.file);
+    const hit = choices.find((c) => lower(c.path) === f || lower(c.path).endsWith(`/${f}`) || lower(c.path.split('/').pop() ?? '') === f.split('/').pop());
+    if (hit) return hit;
+  }
+  if (want.quant) {
+    const q = lower(want.quant);
+    const hit = choices.find((c) => lower(c.quant) === q) ?? choices.find((c) => lower(c.path).includes(q));
+    if (hit) return hit;
+  }
+  return choices.find((c) => c.fit === 'fits') ?? choices[0];
 }
 
 /** Whether a choice is the file or quant that was pasted. */

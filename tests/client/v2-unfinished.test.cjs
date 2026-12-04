@@ -252,11 +252,11 @@ test('Projects: the Vault tab, its sample notes and the made-up proposed change 
   assert.match(projects, /actions=\{isMobile \|\| !switcher \? undefined : switcher\}/);
 });
 
-test('Engine, normal view: usage, auto-tune and machines read the server (no sample numbers); ON keeps the sample tabs', async () => {
+test('Engine, normal view: usage, downloads, auto-tune and machines read the server (no sample numbers); ON keeps the sample tabs', async () => {
   await withV2(async ({ React, load, render }) => {
-    const { AutoTune, Machines, Usage } = await load('/src/v2/surfaces/Engine.tsx');
+    const { Downloads, AutoTune, Machines, Usage } = await load('/src/v2/surfaces/Engine.tsx');
     const sample = [/owner\/fast-9B-GGUF/, /Cand 2/, /Start auto-tune/, /MS02/, /4,812/, /88%/, /93/];
-    const tabs = [[AutoTune, { model: 'm' }, /Reading auto-tune status/, /Start auto-tune/], [Machines, {}, /Reading machines/, /MS02/], [Usage, {}, /Reading your usage/, /4,812|6\.1 M/]];
+    const tabs = [[Downloads, {}, /Reading downloads/, /Search Hugging Face/], [AutoTune, { model: 'm' }, /Reading auto-tune status/, /Start auto-tune/], [Machines, {}, /Reading machines/, /MS02/], [Usage, {}, /Reading your usage/, /4,812|6\.1 M/]];
     for (const [Tab, props, real, fake] of tabs) {
       const off = render(React.createElement(Tab, props), false);
       assert.match(off, real, `OFF reads the server: ${real}`);
@@ -276,7 +276,8 @@ test('Engine wiring: the routes the classic Models page already uses', () => {
   const engine = read('surfaces', 'Engine.tsx');
   assert.match(engine, /fetchUsage\(\)/);
   assert.match(engine, /fetchMachines\(\)/);
-  assert.match(engine, /preview=\{unfinished && \(tab === 'autotune' \|\| tab === 'usage'\)/);
+  assert.match(engine, /engine\.dl\.none/);
+  assert.match(engine, /preview=\{unfinished && \(tab === 'get' \|\| tab === 'autotune' \|\| tab === 'usage'\)/);
 });
 
 test('usage heat map: real days in, calendar-aligned levels out, no invented activity', () => {
@@ -407,14 +408,16 @@ test('Auto-tune status words: passed = Finished, interrupted = Interrupted; anot
 test('a failed poll keeps the last good data and retries; an access error does not retry', () => {
   const src = read('surfaces', 'Engine.tsx');
   const poll = read('data', 'poll.ts');
+  assert.match(src, /if \(error && !jobs\) return/);
   assert.match(src, /if \(error && !data\) return/);
   assert.match(poll, /failures <= ONE_SHOT_RETRIES\) later\(retryDelay\(pollMs, failures, keepRetrying\)\)/, 'a one-shot read retries a few times, a dashboard poll keeps going (back-off in retryDelay)');
   assert.match(poll, /code === 401 \|\| code === 403\) return/, 'an access error does not retry');
 });
 
-test('the tray\'s Cancel is disabled while an action is in flight; auto-tune job errors go through plainError; Diary clears its error per month', () => {
+test('Cancel download is disabled while a cancel is in flight; job errors go through plainError; Diary clears its error per month', () => {
   const src = read('surfaces', 'Engine.tsx');
-  assert.match(read('components', 'DownloadsTray.tsx'), /data-tray-cancel disabled=\{busy !== null\}/);
+  assert.match(src, /disabled=\{cancelling !== null\}/);
+  assert.match(src, /plainError\(new Error\(j\.error\)/);
   assert.match(src, /plainError\(new Error\(job\.error\)/);
   assert.match(read('surfaces', 'Diary.tsx'), /setDays\(null\);\s*setMonthError\(''\);/, 'a month change clears only the month error, not the month-list error');
 });
@@ -431,9 +434,9 @@ test('members get a read-only Models page: Models, their own Connections and Usa
   const src = read('surfaces', 'Engine.tsx');
   assert.match(src, /MEMBER_ENGINE_TABS = \['models', 'live', 'connections', 'usage'\]/);
   assert.match(src, /allowedTabs\.includes\(sub\)/, 'a member deep link to #/engine/autotune falls back to Models');
-  // The main sections are filtered by the same allowed list.
-  assert.match(src, /\['connections', t\('engine\.tab\.connections'\)\][\s\S]*?\.filter\(\(\[id\]\) => allowedTabs\.includes\(id\)\)/);
-  for (const t of ['autotune', 'memory']) assert.match(src, new RegExp(`\\{tab === '${t}' && isAdmin && `), t);
+  // The main sections are filtered by the same allowed list (Get a model is not a member area).
+  assert.match(src, /\['get', t\('engine\.tab\.get'\)\][\s\S]*?\.filter\(\(\[id\]\) => allowedTabs\.includes\(id\)\)/);
+  for (const t of ['get', 'autotune', 'memory']) assert.match(src, new RegExp(`\\{tab === '${t}' && isAdmin && `), t);
   assert.match(src, /engine\.memberNote/);
   assert.doesNotMatch(src, /ClassicModelsLink|href="\/models"/, 'no link to the classic Models page');
   assert.match(src, /session \? session\.user\.role === 'admin' : false/, 'no session = member, the safe side');

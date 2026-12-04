@@ -5,7 +5,7 @@
 // auto-tune a finished download queues (the model card's values and a Start button; it does not start by itself), and the member's read-only view, in light and
 // dark at 1280, 768 and 390 px. #317: the open tray never covers the Available rows at 1280 (it is docked under the page: every Download button, scrolled
 // into view, is the element under its own centre, and the tray's box does not meet the page's scroll area); a pasted repository link opens that repository's
-// files, a pasted file link opens the approve dialog, and the old #/engine/get address lands on #/ai/models. Runs against the stub with QA_AI_PANE=1 QA_ENGINE_VIEW=1 QA_CATALOG=1. Every wait targets an element that only appears after
+// files and a pasted file link opens the approve dialog. Runs against the stub with QA_AI_PANE=1 QA_ENGINE_VIEW=1 QA_CATALOG=1. Every wait targets an element that only appears after
 // the state change it checks; a wait whose absence is the failure is caught and checked.
 'use strict';
 const path = require('node:path');
@@ -201,13 +201,11 @@ async function adminFlow(browser, base) {
   await ctx.close();
 }
 
-/** #317: what the retired Engine "Get a model" section took, now in Available; and its old address. */
+/** #317: Available also takes what the Engine "Get a model" section takes: a pasted repository link or id, and a direct file link. */
 async function pasteFlow(p, base, scheme) {
   await p.setViewportSize({ width: 1280, height: 860 });
-  await p.goto(`${base}/ui-v2.html#/engine/get`);
-  const landed = await came(p.waitForFunction(() => location.hash === '#/ai/models', null, { timeout: 10000 }));
-  check(landed && await came(p.waitForSelector('[data-ai-models]', { timeout: 10000 })), `${scheme}: #/engine/get lands on #/ai/models (${new URL(p.url()).hash})`);
-  if (!(await p.locator('[data-ai-models]').count())) { await shot(p, `s5-engine-get-redirect-${scheme}`); return; }
+  check(await openModels(p, base), `${scheme}: the Models tab opens`);
+  if (!(await p.locator('[data-ai-models]').count())) { await shot(p, `s5-paste-open-${scheme}`); return; }
   await paste(p, 'https://huggingface.co/synthetic/Big-GGUF/tree/main');
   const files = await came(p.waitForSelector('[data-hub-result="synthetic/Big-GGUF"] [data-quant-row="Q4_K_M"] [data-fit]', { timeout: 10000 }));
   check(files && await p.locator('[data-hub-result]').count() === 1, `${scheme}: a pasted repository link opens that repository's files (and only it)`);
