@@ -524,10 +524,11 @@ const state = {
 // and every /api/projects/specialist-* route answers 404 (see the check before the project routes), so the stub keeps no project for it.
 state.history['specialist-chat-asst-writer'] = [{ role: 'user', content: 'QA: please tidy my notes.' }, { role: 'assistant', content: 'Synthetic answer: done, the notes are tidier now.', model: 'Synthetic-27B' }];
 
-// QA_TOO_LONG=1 (#311): a saved chat the server will not save more of. Its history saves are refused with 413 and the
-// server's own words (noevia-rs#941 transcript::TOO_LONG); `tooLongSaves` counts them for the check.
+// QA_TOO_LONG=1 (#311, #324): a saved chat the server will not save more of, or move. Its history saves and moves are refused
+// with 413 and the server's own words (noevia-rs#941 transcript::TOO_LONG); `tooLongSaves` and `tooLongMoves` count them for the checks.
 const TOO_LONG_CHAT = process.env.QA_TOO_LONG === '1' ? 'qa-too-long' : null;
 let tooLongSaves = 0;
+let tooLongMoves = 0;
 if (TOO_LONG_CHAT) {
   state.freeChats.push({ id: TOO_LONG_CHAT, title: 'QA V2 very long chat', preview: 'long', updatedAt: now - 20 * 60000 });
   state.history[TOO_LONG_CHAT] = [
@@ -799,6 +800,7 @@ http.createServer(async (req, res) => {
   if ((m = /^\/api\/freechats\/([^/]+)$/.exec(p))) { state.freeChats = state.freeChats.filter((c) => c.id !== m[1]); return json({ ok: true }); }
   if ((m = /^\/api\/chats\/([^/]+)\/move$/.exec(p))) {
     const id = m[1];
+    if (id === TOO_LONG_CHAT) { tooLongMoves++; return json({ error: 'this chat is too long, start a new chat' }, 413); }
     let meta = state.freeChats.find((c) => c.id === id);
     state.freeChats = state.freeChats.filter((c) => c.id !== id);
     for (const pr of state.projects) { meta = meta || pr.chats.find((c) => c.id === id); pr.chats = pr.chats.filter((c) => c.id !== id); }
@@ -812,7 +814,7 @@ http.createServer(async (req, res) => {
     state.history[m[1]] = b.history; state.revision[m[1]] = `r${Date.now()}`;
     return json({ ok: true, revision: state.revision[m[1]] });
   }
-  if (p === '/api/qa-too-long-saves') return json({ saves: tooLongSaves });
+  if (p === '/api/qa-too-long-saves') return json({ saves: tooLongSaves, moves: tooLongMoves });
   if ((m = /^\/api\/chats\/([^/]+)\/export$/.exec(p))) { res.writeHead(200, { 'content-type': 'text/markdown', 'content-disposition': 'attachment; filename="qa-chat.md"' }); return res.end('# QA chat\n'); }
   if (p === '/api/chats/search') return json({ chats: (url.searchParams.get('q') || '').includes('kv') ? ['qa-c1'] : [], truncated: false });
   // G13/G14 admin routes. A member is refused with 403, as the real server does.
