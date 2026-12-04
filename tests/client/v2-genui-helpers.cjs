@@ -56,6 +56,8 @@ function world({ flag = true, saved = [], chat }) {
 }
 
 async function mountChat(d) {
+  // Each test starts with no reply streaming in the page's chat store (a test that fails mid-stream must not leak into the next).
+  (await d.ssr('/src/v2/data/chat-streams.ts')).resetChatStreams();
   (await d.ssr('/src/v2/data/chat-draft.ts')).resetDraftClaim();
   (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
   const { ChatSurface } = await d.ssr('/src/v2/surfaces/Chat.tsx');
@@ -81,7 +83,8 @@ const card = (d, kind) => d.qa(`[data-genui="ui_${kind}"]`)[0];
 const statusOf = (d, kind) => (d.qa(`[data-genui="ui_${kind}"] [data-genui-status]`)[0] || {}).textContent || '';
 const errorOf = (d, kind) => (d.qa(`[data-genui="ui_${kind}"] [data-genui-error]`)[0] || {}).textContent || '';
 const buttonsOf = (d, kind) => d.qa(`[data-genui="ui_${kind}"] button`);
-const buttonText = (d, kind, text) => buttonsOf(d, kind).find((b) => b.textContent.trim() === text);
+/** A card button by its label (an option's description, drawn under its label, is not part of the match). */
+const buttonText = (d, kind, text) => buttonsOf(d, kind).find((b) => b.textContent.trim() === text || (b.querySelector('[dir="auto"]') || {}).textContent === text);
 /** The last history save the page made, as entries. */
 const lastSave = (d) => { const s = d.requests.filter((r) => r.method === 'POST' && r.url === '/api/chats/c1/history'); return s.length ? s[s.length - 1].body.history || s[s.length - 1].body : []; };
 

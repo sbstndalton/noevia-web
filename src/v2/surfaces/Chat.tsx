@@ -300,9 +300,6 @@ function cardAnnouncement(t: Translate, spec: unknown, experimental: boolean): s
   if (types.includes('table')) return t('chat.genui.announce.table');
   return t('chat.genui.announce.card');
 }
-/** Cards already announced on this page (by id), so a remount or another chat opening does not say them again. */
-const announcedCards = new Set<string>();
-
 function AssistantMessage({ m, prev, last, chat, project, resetModel }: { m: Message; prev?: Message; last: boolean; chat: ChatApi; project?: Project | null; /** #223: takes this chat's own model choice away (shown when the server refused it). */ resetModel?: () => void }) {
   const t = useT();
   const openSettings = useContext(ShellContext)?.openSettings;
@@ -508,17 +505,23 @@ export function ChatSurface() {
   const segmentInTopbar = unfinished && layout.modeSwitch === 'topbar' && !isMobile;
   const { messages } = chat;
   // The chat's polite announcer: one line when a card arrives on this page's own stream (never on load, never the card's content).
+  // The cards already in the chat when it opens are not new, so a remount or a return to the chat says nothing again.
   const [announcement, setAnnouncement] = useState('');
-  useEffect(() => { setAnnouncement(''); }, [chatId]);
+  const announced = useRef<{ chatId: string; ids: Set<string> } | null>(null);
   useEffect(() => {
+    if (announced.current?.chatId !== chatId) {
+      announced.current = { chatId, ids: new Set(messages.flatMap((m) => (m.ui ? [m.ui.uiId] : []))) };
+      setAnnouncement('');
+      return;
+    }
     if (!chat.genUi) return;
     for (const m of messages) {
-      if (m.role !== 'assistant' || !m.uiLive || !m.ui || announcedCards.has(m.ui.uiId)) continue;
-      announcedCards.add(m.ui.uiId);
-      const line = cardAnnouncement(t, m.ui.spec, unfinished);
+      if (m.role !== 'assistant' || !m.ui || announced.current.ids.has(m.ui.uiId)) continue;
+      announced.current.ids.add(m.ui.uiId);
+      const line = m.uiLive ? cardAnnouncement(t, m.ui.spec, unfinished) : '';
       if (line) setAnnouncement(line);
     }
-  }, [messages, chat.genUi, unfinished, t]);
+  }, [chatId, messages, chat.genUi, unfinished, t]);
   // C28: a skill pinned to the next message. Reset when the chat or its project changes, after a send, and when the skill is no longer offered.
   const [skillPin, setSkillPin] = useState('');
   const skillOptions = useSkillPinOptions(project?.id ?? null, `${project?.updatedAt ?? ''}:${chat.streaming}`, true);

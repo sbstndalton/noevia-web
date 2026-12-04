@@ -49,7 +49,7 @@ function Choices({ n, ctl }: { n: ChoicesNode; ctl: Ctl }) {
               <span aria-hidden className={cn('mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-field', on ? 'bg-brand text-brand-fg ring-2 ring-brand' : '')}>{on && <Check className="size-3" />}</span>{text}
             </button>
           ) : (
-            <label key={o.id} className={cn(base, !off && 'cursor-pointer')}>
+            <label key={o.id} className={cn(base, off ? '' : 'cursor-pointer')}>
               <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={on} disabled={ctl.locked} aria-disabled={ctl.busy || undefined} onChange={() => toggle(o.id)} />{text}
             </label>
           );
