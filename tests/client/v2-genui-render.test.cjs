@@ -151,7 +151,8 @@ test('one-shot: a double click sends one answer; a failed send unlocks the card 
     await cardFor(d, 'choices');
     const b = h.buttonText(d, 'choices', 'Spill to RAM');
     b.focus();
-    await d.click(b); await d.click(b);
+    // A double click: both clicks land before any answer comes back.
+    await d.act(async () => { for (let i = 0; i < 2; i++) b.dispatchEvent(new d.w.MouseEvent('click', { bubbles: true, cancelable: true })); });
     await h.until(d, () => h.errorOf(d, 'choices'), 'the send error');
     const answers = h.chatPosts(d).filter((r) => r.body && r.body.uiAnswer);
     assert.equal(answers.length, 1, 'one answer for two clicks');
