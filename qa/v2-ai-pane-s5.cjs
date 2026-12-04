@@ -88,7 +88,8 @@ async function trayClear(p, label) {
   for (let i = 0; i < n; i++) {
     const b = buttons.nth(i);
     await b.scrollIntoViewIfNeeded();
-    const hit = await b.evaluate((el) => { const r = el.getBoundingClientRect(); const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!at && (at === el || el.contains(at)); });
+    // A disabled button takes no pointer events, so the point may land on its own row instead: anything inside that row is the page, not the tray.
+    const hit = await b.evaluate((el) => { const r = el.getBoundingClientRect(); const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const own = el.closest('[data-quant-row]') || el; return !!at && own.contains(at); });
     if (!hit) covered.push(i);
   }
   check(n > 0 && covered.length === 0, `${label}: every Download button (${n}) is clear of the tray${covered.length ? `; covered: ${covered.join(', ')}` : ''}`);
