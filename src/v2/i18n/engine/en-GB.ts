@@ -712,5 +712,18 @@ export const EN_GB_ENGINE = {
   "ai.slots.saveAnyway": "Save anyway",
   "ai.slots.chooseLane": "Choose where it runs",
   "ai.slots.chooseProvider": "Choose a provider",
+  "ai.engine.notMeasured": "Not measured yet",
+  "ai.engine.memUsed": "{used} of {total}",
+  "ai.engine.on": "On {machine}",
+  "ai.engine.regionAria": "Engine health on {machine}",
+  "ai.engine.regionAriaPlain": "Engine health",
+  "ai.engine.gpus": "Graphics cards",
+  "ai.engine.gpusModels": "Graphics cards that run models",
+  "ai.engine.gpusOther": "Other graphics cards",
+  "ai.engine.ram": "RAM",
+  "ai.engine.loaded": "Loaded models",
+  "ai.engine.noneLoaded": "No models loaded",
+  "ai.engine.budget": "Memory for models: {total} (VRAM {vram} + RAM {ram})",
+  "ai.engine.budgetTip": "Worked out automatically from the graphics memory and the RAM the engine may use after the system reserve and other services.",
 };
 export type EngineKey = keyof typeof EN_GB_ENGINE;

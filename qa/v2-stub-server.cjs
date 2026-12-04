@@ -24,7 +24,8 @@
 //   It also adds the free chat 'qa-disclosure' whose saved replies carry `answeredBy` and `overflow` (#291), so both show after a reload.
 //   QA_AI_PANE=1 (S3c) turns aiPane + aiProviders on with the AI pane's provider detail data: two named machines (DaServer runs the app, MS02 the engine), the
 //   engine's status with a version note, a chat model that failed to load and helper models, a LAN engine on MS02 with a colour, and PUT /api/providers/{id}
-//   that keeps every field left out. POST /api/providers/test fails for an address containing 'unreachable'.
+//   that keeps every field left out. POST /api/providers/test fails for an address containing 'unreachable'. With QA_ENGINE_VIEW=1 as well (S4), GET /api/engine/devices adds
+//   MS02's readings (a card that runs models, one that does not, RAM) and the budget answer carries the automatic figure, for the engine Status block.
 //   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409); POST /api/qa-slots-damage makes the stored slots unreadable (500 slots_damaged until Reset all); POST /api/qa-slots-conflict puts two always-loaded slots on one card without a write (both read device_conflict).
 'use strict';
 const http = require('node:http');
@@ -383,7 +384,8 @@ const state = {
     { shardBase: 'BF16/Tiny-BF16', shards: 2, bytes: 16.1e9, quant: 'BF16', projector: false, files: [{ path: 'BF16/Tiny-BF16-00001-of-00002.gguf', bytes: 8e9 }], fit: [{ name: 'GPU', verdict: 'oom' }] },
   ] },
   dlJobs: [],
-  inferenceBudget: { budgetGib: 24, source: 'deployment', defaultGib: 24, minGib: 4, maxGib: 96 },
+  // QA_AI_PANE=1 (S4): the automatic figure of plan 2026-12-01-auto-memory-cap §3: VRAM 31.8 + min(RAM 61.5 − 8 − 10.5, engine limit 40) = 71.8 GiB.
+  inferenceBudget: { budgetGib: 24, source: 'deployment', defaultGib: 24, minGib: 4, maxGib: 96, ...(AI_PANE ? { auto: { gib: 71.8, vramGib: 31.8, ramTotalGib: 61.5, reserveGib: 8, otherServicesGib: 10.5, engineLimitGib: 40, machine: 'ms02' } } : {}) },
   idleUnload: { seconds: 900, source: 'default', fallbackSeconds: null, defaultSeconds: 900, minSeconds: 60, maxSeconds: 86400, applied: true },
   // G16 Backups and G15 Web address (administrator only; synthetic). State lives in memory, so Back up now, Check, Connect and the
   // address changes survive a reload. QA_FAIL_BACKUP=1 makes every backup action answer 500 so the failure wording can be seen.
@@ -1089,7 +1091,14 @@ http.createServer(async (req, res) => {
       { id: 'ram', kind: 'ram', name: 'RAM', memTotalBytes: 31143071744, memUsedBytes: Math.round((14.8 + 0.3 * wave) * GIB) },
       { id: 'cpu', kind: 'cpu', name: 'CPU', utilPct: Math.round((12.5 + 4 * wave) * 10) / 10 },
     ];
-    const reduced = (d) => ({ id: d.id, kind: d.kind, name: d.name, memTotalBytes: d.memTotalBytes ?? null, memUsedBytes: d.memUsedBytes ?? null, sharesMemoryWith: d.sharesMemoryWith ?? null });
+    const reduced = (d) => ({ id: d.id, kind: d.kind, name: d.name, memTotalBytes: d.memTotalBytes ?? null, memUsedBytes: d.memUsedBytes ?? null, sharesMemoryWith: d.sharesMemoryWith ?? null, ...('inference' in d ? { inference: d.inference } : {}) });
+    // QA_AI_PANE=1 (S4): the engine machine MS02 has an exporter: two graphics cards, one that runs models (power and busy measured) and one that does not (its power
+    // not measured yet), and its RAM. `inference` says which card runs models (the field S4 asks the Backend for).
+    const ms02 = [
+      { id: 'gpu0', kind: 'gpu', name: 'Synthetic GPU A', inference: true, memTotalBytes: Math.round(15.9 * GIB), memUsedBytes: Math.round((9.1 + 0.1 * wave) * GIB), utilPct: Math.round(63 + 5 * wave), powerW: 41, tempC: 58 },
+      { id: 'gpu1', kind: 'gpu', name: 'Synthetic GPU B', inference: false, memTotalBytes: Math.round(15.9 * GIB), memUsedBytes: Math.round(0.4 * GIB), utilPct: 2, powerW: null, tempC: 40 },
+      { id: 'ram', kind: 'ram', name: 'RAM', memTotalBytes: Math.round(61.5 * GIB), memUsedBytes: Math.round(22.3 * GIB) },
+    ];
     const admin = USER.role === 'admin';
     // measuredAt moves on with every read, unless QA_ENGINE_DEVICES_STALE=1 freezes it a minute before the stub started (the figures themselves keep moving, so only the time says they are old).
     const measuredAt = process.env.QA_ENGINE_DEVICES_STALE === '1' ? new Date(STUB_STARTED - 60_000).toISOString() : new Date().toISOString();
@@ -1099,6 +1108,7 @@ http.createServer(async (req, res) => {
         ? { machineId: 'local', name: 'Local engine', kind: 'engine', source: 'agent', reason: null, devices: [{ id: 'gpu0', kind: 'gpu', name: 'Synthetic GPU A', memTotalBytes: 17179869184, memUsedBytes: 12884901888 }, { id: 'gpu1', kind: 'gpu', name: 'Synthetic GPU B', memTotalBytes: 17179869184, memUsedBytes: 6442450944 }, { id: 'ram', kind: 'ram', name: 'RAM', memTotalBytes: 68719476736, memUsedBytes: 8589934592 }] }
         : { machineId: 'local', name: 'Local engine', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
       { machineId: 'qa-m1', name: 'Garage box', kind: 'engine', source: 'none', reason: 'noExporter', devices: [] },
+      ...(AI_PANE ? [{ machineId: 'ms02', name: 'MS02', kind: 'engine', source: 'agent', reason: null, devices: admin ? ms02 : ms02.map(reduced) }] : []),
     ] });
   }
   // Engine > Live layer strip (synthetic; GET /api/engine/placement, the Backend plan's #9, administrators only: a member gets 403). One resident model spread over two devices
