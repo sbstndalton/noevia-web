@@ -276,8 +276,7 @@ test('Engine wiring: the routes the classic Models page already uses', () => {
   const engine = read('surfaces', 'Engine.tsx');
   assert.match(engine, /fetchUsage\(\)/);
   assert.match(engine, /fetchMachines\(\)/);
-  assert.match(engine, /engine\.dl\.none/);
-  assert.match(engine, /preview=\{unfinished && \(tab === 'get' \|\| tab === 'autotune' \|\| tab === 'usage'\)/);
+  assert.match(engine, /preview=\{unfinished && \(tab === 'autotune' \|\| tab === 'usage'\)/);
 });
 
 test('usage heat map: real days in, calendar-aligned levels out, no invented activity', () => {
@@ -408,16 +407,14 @@ test('Auto-tune status words: passed = Finished, interrupted = Interrupted; anot
 test('a failed poll keeps the last good data and retries; an access error does not retry', () => {
   const src = read('surfaces', 'Engine.tsx');
   const poll = read('data', 'poll.ts');
-  assert.match(src, /if \(error && !jobs\) return/);
   assert.match(src, /if \(error && !data\) return/);
   assert.match(poll, /failures <= ONE_SHOT_RETRIES\) later\(retryDelay\(pollMs, failures, keepRetrying\)\)/, 'a one-shot read retries a few times, a dashboard poll keeps going (back-off in retryDelay)');
   assert.match(poll, /code === 401 \|\| code === 403\) return/, 'an access error does not retry');
 });
 
-test('Cancel download is disabled while a cancel is in flight; job errors go through plainError; Diary clears its error per month', () => {
+test('the tray\'s Cancel is disabled while an action is in flight; auto-tune job errors go through plainError; Diary clears its error per month', () => {
   const src = read('surfaces', 'Engine.tsx');
-  assert.match(src, /disabled=\{cancelling !== null\}/);
-  assert.match(src, /plainError\(new Error\(j\.error\)/);
+  assert.match(read('components', 'DownloadsTray.tsx'), /data-tray-cancel disabled=\{busy !== null\}/);
   assert.match(src, /plainError\(new Error\(job\.error\)/);
   assert.match(read('surfaces', 'Diary.tsx'), /setDays\(null\);\s*setMonthError\(''\);/, 'a month change clears only the month error, not the month-list error');
 });
