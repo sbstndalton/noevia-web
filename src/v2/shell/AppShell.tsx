@@ -36,6 +36,7 @@ const AssistantsSurface = lazyNamed(() => import('../surfaces/Assistants'), 'Ass
 const SettingsDialog = lazyNamed(() => import('./SettingsDialog'), 'SettingsDialog');
 import { useRadioGroupKeys } from '../lib/radio-keys';
 const ActiveTasksBanner = lazyNamed(() => import('../components/ActiveTasksBanner'), 'ActiveTasksBanner');
+const DownloadsTray = lazyNamed(() => import('../components/DownloadsTray'), 'DownloadsTray');
 import { safeLocal } from '../../shared/safe-storage';
 import '../i18n/common';
 import '../i18n/shell';
@@ -207,6 +208,7 @@ export function AppShell() {
               </div>
             )}
             <Later fallback={null}><ActiveTasksBanner /></Later>
+            <Later fallback={null}><DownloadsTray /></Later>
             {/* A hidden surface's deep link waits for the Agents probe instead of flashing Chat with that link's sub-route. */}
             {urlSurface === surface || probed ? <Later><SurfaceView key={surface} surface={surface} /></Later> : null}
           </main>

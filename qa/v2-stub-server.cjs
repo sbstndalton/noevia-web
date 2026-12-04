@@ -26,6 +26,11 @@
 //   engine's status with a version note, a chat model that failed to load and helper models, a LAN engine on MS02 with a colour, and PUT /api/providers/{id}
 //   that keeps every field left out. POST /api/providers/test fails for an address containing 'unreachable'. With QA_ENGINE_VIEW=1 as well (S4), GET /api/engine/devices adds
 //   MS02's readings (a card that runs models, one that does not, RAM) and the budget answer carries the automatic figure, for the engine Status block.
+//   QA_CATALOG=1 (S5) turns modelCatalog on (use with QA_AI_PANE=1 and QA_ENGINE_VIEW=1; both MS02 cards then run models): GET /api/model-manager/search finds four
+//   synthetic repositories (one that fits, one with a quant per fit state, one too big for MS02, one whose files carry no size); a download from them counts real
+//   bytes up (a 20 GB file over QA_CATALOG_DL_MS, default 12000 ms; smaller ones faster, at least 3 s), can be cancelled, and when it finishes queues an auto-tune (GET /api/models/autotune/queue) with what the
+//   model card said; it waits for POST /api/models/autotune/queue/{id}/start. GET /api/qa-catalog counts the starts; POST /api/qa-catalog {unknownJob:true}
+//   adds a running download whose size is not known.
 //   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409); POST /api/qa-slots-damage makes the stored slots unreadable (500 slots_damaged until Reset all); POST /api/qa-slots-conflict puts two always-loaded slots on one card without a write (both read device_conflict).
 'use strict';
 const http = require('node:http');
@@ -95,6 +100,26 @@ const SLOTS = ['1', 'routing'].includes(process.env.QA_SLOTS || '') ? process.en
 const SLOT_MODELS = [{ id: 'model-a', kind: 'chat' }, { id: 'model-b', kind: 'chat' }, { id: 'model-c', kind: 'chat' }, { id: 'model-decide', kind: 'decision' }, { id: 'model-embed', kind: 'embedding' }, { id: 'model-image', kind: 'image' }, { id: 'model-3d', kind: '3d' }, { id: 'model-draft', kind: 'drafter' }];
 const SLOT_CLOUD_MODELS = [{ id: 'cloud-model-a', kind: 'chat' }];
 const AI_PANE = process.env.QA_AI_PANE === '1';
+const CATALOG = process.env.QA_CATALOG === '1';
+const CATALOG_DL_MS = Number(process.env.QA_CATALOG_DL_MS || 12000);
+const catGroup = (quant, path, bytes) => ({ shardBase: '', shards: null, bytes, quant, projector: false, files: [{ path, bytes }], fit: [] });
+const CATALOG_REPOS = {
+  'synthetic/Tiny-GGUF': [catGroup('Q4_K_M', 'Tiny-Q4_K_M.gguf', 2.49e9), catGroup('Q8_0', 'Tiny-Q8_0.gguf', 4.28e9)],
+  'synthetic/Big-GGUF': [catGroup('Q4_K_M', 'Big-Q4_K_M.gguf', 20e9), catGroup('Q8_0', 'Big-Q8_0.gguf', 38e9), catGroup('F16', 'Big-F16.gguf', 75e9)],
+  'synthetic/Huge-GGUF': [catGroup('Q4_K_M', 'Huge-Q4_K_M.gguf', 120e9)],
+  'synthetic/Nosize-GGUF': [catGroup('Q4_K_M', 'Nosize-Q4_K_M.gguf', 0)],
+};
+/** Moves each running synthetic download on by the clock; one that reaches its size is done, lands in the models folder and queues its auto-tune (waiting). */
+function catalogAdvance() {
+  for (const j of state.dlJobs) {
+    if (j.status !== 'downloading' || !j.startedAt || !j.bytes) continue;
+    j.downloaded = Math.min(j.bytes, Math.round(((Date.now() - j.startedAt) / Math.max(3000, (CATALOG_DL_MS * j.bytes) / 20e9)) * j.bytes));
+    if (j.downloaded < j.bytes) continue;
+    j.status = 'done'; (state.catalogHave ||= []).push(j.filename);
+    (state.tuneQueue ||= []).push({ id: `tune-${state.tuneQueue.length + 1}`, model: j.filename.replace(/\.gguf$/, ''), repo: j.repo, file: j.filename, state: 'waiting',
+      card: { sampling: { temperature: 0.7, top_p: 0.95, top_k: 40 }, kind: 'chat', chatTemplate: true, contextLength: 32768 } });
+  }
+}
 const AI_PANE_ENGINE_MODELS = [{ id: 'Synthetic-Chat-26B', kind: 'chat' }, { id: 'Synthetic-Vision-4B', kind: 'vision' }, { id: 'Synthetic-Broken-8B', kind: 'chat', failed: true, failedReason: 'The engine stopped while loading it (exit code 1).' },
   { id: 'dspark-Synthetic-Chat-26B', kind: 'drafter' }, { id: 'Synthetic-Embed', kind: 'embedding' }, { id: 'Synthetic-Rerank', kind: 'reranker' }, { id: 'Synthetic-Decide', kind: 'decision' }];
 const SLOT_DEVICES = [{ lane: 'gpu0', label: 'GPU0 · PCIe 5 x8', vramCapMiB: 15500 }, { lane: 'gpu1', label: 'GPU1 · PCIe 4 x4', vramCapMiB: 15500 }, { lane: 'both', label: 'GPU0 + GPU1', vramCapMiB: 31000 }, { lane: 'cpu', label: 'CPU', vramCapMiB: null }];
@@ -667,7 +692,7 @@ http.createServer(async (req, res) => {
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: qaSessions(now) });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON || HARNESSES_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, ...(AI_PANE ? { aiPane: true, aiProviders: true } : {}), ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON || HARNESSES_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, ...(AI_PANE ? { aiPane: true, aiProviders: true } : {}), ...(CATALOG ? { modelCatalog: true } : {}), ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
@@ -1052,6 +1077,34 @@ http.createServer(async (req, res) => {
     return json(repo.toLowerCase() === state.hfRepo.repo.toLowerCase() ? state.hfRepo : { repo, groups: [], error: '404 Client Error' });
   }
   if (p === '/api/model-manager/overview' && req.method === 'GET') return json({ modelsDir: { path: '/models', disk: { free: 412e9 } } });
+  if (CATALOG && (p === '/api/model-manager/search' || p.startsWith('/api/model-manager/downloads') || p.startsWith('/api/models/autotune/queue')) && USER.role !== 'admin') return json({ error: 'Administrator access is required.' }, 403);
+  if (CATALOG && p === '/api/model-manager/search' && req.method === 'GET') {
+    const q = (url.searchParams.get('q') || '').toLowerCase();
+    return json({ results: Object.entries(CATALOG_REPOS).filter(([id]) => id.toLowerCase().includes(q) || q === 'synthetic').map(([id, groups]) => ({ id, owner: 'synthetic', downloads: 1200, likes: 3,
+      options: groups.filter((g) => g.bytes > 0).map((g) => ({ path: g.files[0].path, bytes: g.bytes, quant: g.quant, fits: true })), downloaded: (state.catalogHave || []).filter((f) => groups.some((g) => g.files[0].path === f)) })) });
+  }
+  if (CATALOG && p === '/api/model-manager/search/repo' && req.method === 'GET' && CATALOG_REPOS[url.searchParams.get('repo')]) return json({ repo: url.searchParams.get('repo'), groups: CATALOG_REPOS[url.searchParams.get('repo')], gated: '' });
+  if (CATALOG) catalogAdvance();
+  if (CATALOG && (m = /^\/api\/model-manager\/downloads\/([^/]+)\/cancel$/.exec(p)) && req.method === 'POST') {
+    const j = state.dlJobs.find((x) => x.id === m[1]);
+    if (!j || !['queued', 'downloading'].includes(j.status)) return json({ error: 'not running' }, 409);
+    j.status = 'canceled'; return json({ ok: true });
+  }
+  if (CATALOG && p === '/api/models/autotune/queue' && req.method === 'GET') return json({ items: state.tuneQueue || [] });
+  if (CATALOG && (m = /^\/api\/models\/autotune\/queue\/([^/]+)\/start$/.exec(p)) && req.method === 'POST') {
+    const item = (state.tuneQueue || []).find((x) => x.id === m[1]);
+    if (!item || item.state !== 'waiting') return json({ error: 'not waiting' }, 409);
+    item.state = 'running'; state.tuneStarts = (state.tuneStarts || 0) + 1; return json({ ok: true });
+  }
+  if (CATALOG && p === '/api/qa-catalog') {
+    if (req.method === 'POST' && b.unknownJob) state.dlJobs.push({ id: `qa-dl-${state.dlJobs.length + 1}`, repo: 'synthetic/Direct', filename: 'Direct-Q4.gguf', status: 'downloading', pct: 0, speedH: '', etaH: '', bytes: null, downloaded: 3.1e9 });
+    return json({ tuneStarts: state.tuneStarts || 0, jobs: state.dlJobs.length });
+  }
+  if (CATALOG && p === '/api/model-manager/downloads' && req.method === 'POST') {
+    const group = Object.values(CATALOG_REPOS).flat().find((g) => g.files[0].path === b.path);
+    state.dlJobs.push({ id: `qa-dl-${state.dlJobs.length + 1}`, repo: b.repo, filename: b.path, status: 'downloading', pct: 0, speedH: '', etaH: '', bytes: group ? group.bytes : null, downloaded: 0, startedAt: Date.now() });
+    return json({ queued: [b.path] });
+  }
   if (p === '/api/model-manager/downloads' && req.method === 'POST') { const f = b.path || b.filename || `${b.shardBase}-00001-of-00002.gguf`; state.dlJobs.push({ id: `qa-dl-${state.dlJobs.length + 1}`, repo: b.repo || b.url, filename: f, status: 'downloading', pct: 12, speedH: '48 MB/s', etaH: '2 min' }); return json({ queued: [f] }); }
   if (p === '/api/model-manager/downloads' && req.method === 'GET') return json({ jobs: state.dlJobs });
   if (p === '/api/models/machines' && req.method === 'GET') {
@@ -1096,7 +1149,7 @@ http.createServer(async (req, res) => {
     // not measured yet), and its RAM. `inference` says which card runs models (the field S4 asks the Backend for).
     const ms02 = [
       { id: 'gpu0', kind: 'gpu', name: 'Synthetic GPU A', inference: true, memTotalBytes: Math.round(15.9 * GIB), memUsedBytes: Math.round((9.1 + 0.1 * wave) * GIB), utilPct: Math.round(63 + 5 * wave), powerW: 41, tempC: 58 },
-      { id: 'gpu1', kind: 'gpu', name: 'Synthetic GPU B', inference: false, memTotalBytes: Math.round(15.9 * GIB), memUsedBytes: Math.round(0.4 * GIB), utilPct: 2, powerW: null, tempC: 40 },
+      { id: 'gpu1', kind: 'gpu', name: 'Synthetic GPU B', inference: CATALOG, memTotalBytes: Math.round(15.9 * GIB), memUsedBytes: Math.round(0.4 * GIB), utilPct: 2, powerW: null, tempC: 40 },
       { id: 'ram', kind: 'ram', name: 'RAM', memTotalBytes: Math.round(61.5 * GIB), memUsedBytes: Math.round(22.3 * GIB) },
     ];
     const admin = USER.role === 'admin';
