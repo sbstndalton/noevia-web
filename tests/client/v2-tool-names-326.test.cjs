@@ -166,12 +166,11 @@ test('Agents > Access: each tool in a box reads as its label, with the raw id as
     await d.mount(d.React.createElement(AccessTab, { lean: true }));
     await d.waitFor(() => d.text().includes('Acme CRM'), { what: 'the live tool list' });
     for (const trigger of d.qa('button[aria-expanded="false"]').filter((b) => /Web search|Acme CRM/.test(b.textContent))) await d.click(trigger);
-    await d.waitFor(() => d.qa('span[title="tavily_search"]').length === 1, { what: 'the opened web search box' });
-    const byId = (id) => d.q(`span[title="${id}"]`).textContent;
-    assert.equal(byId('tavily_search'), 'Web search');
-    assert.equal(byId('tavily_extract'), 'Read a web page');
-    assert.equal(byId('tavily_newthing'), 'Newthing');
-    assert.equal(byId('acme_lookup_customer'), 'Acme lookup customer');
+    // The tool rows of both opened boxes (each row: its name, then its permission).
+    const rows = () => d.qa('div[data-state="open"] > span').map((row) => row.firstElementChild);
+    await d.waitFor(() => rows().length === 4, { what: 'the four tool rows of the opened boxes' });
+    assert.deepEqual(rows().map((n) => n.textContent), ['Web search', 'Read a web page', 'Newthing', 'Acme lookup customer']);
+    assert.deepEqual(rows().map((n) => n.getAttribute('title')), ['tavily_search', 'tavily_extract', 'tavily_newthing', 'acme_lookup_customer']);
     assert.equal(/tavily/i.test(d.text()), false, `no vendor name in: ${d.text()}`);
   });
 });
