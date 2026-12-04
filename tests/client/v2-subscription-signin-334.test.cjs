@@ -449,3 +449,46 @@ test('first attach to a finished login: the latest url (fresh id), then the repl
     assert.equal(has(d, '[data-cli-open-page]'), false, 'no Open sign-in page once the login has ended');
   });
 });
+
+test('#335 review: a link in the program output (OSC 8) opens only an allowed sign-in address; any other host does nothing', async () => {
+  const r = runner();
+  await withDom(server, { hash: '#/ai', handler: r.handler }, async (d) => {
+    await openPane(d);
+    await openSheet(d);
+    await soon(d, () => termText().includes('Paste code here'), 'prompt shown');
+    const handler = globalThis.__fakeXterm?.options?.linkHandler;
+    assert.equal(typeof handler?.activate, 'function', 'the terminal has its own link handler (xterm otherwise opens any http(s) link)');
+    const opened = [];
+    d.w.open = (...a) => { opened.push(a); return null; };
+    for (const uri of [EVIL_URL, 'https://evil.example/', 'http://claude.ai/x', 'https://claude.ai.evil.example/x', 'javascript:alert(1)', 'https://user@claude.ai/x']) {
+      handler.activate(new d.w.MouseEvent('click'), uri);
+    }
+    assert.deepEqual(opened, [], 'no address outside the four sign-in hosts is opened');
+    handler.activate(new d.w.MouseEvent('click'), CLAUDE_URL);
+    assert.equal(opened.length, 1, 'an allowed sign-in address opens');
+    assert.equal(opened[0][0], CLAUDE_URL);
+    assert.equal(opened[0][1], '_blank');
+    assert.match(String(opened[0][2]), /noopener/);
+  });
+});
+
+test('#335 review: when one input piece fails (not 409), the rest of that paste is not sent; typing afterwards still goes through', async () => {
+  await withDom(server, { hash: '#/ai', handler: runner().handler }, async (d) => {
+    const { CliInputPump } = await d.ssr('/src/v2/lib/cli-provider-status.ts');
+    const sent = [];
+    const failures = [];
+    let fail = 1; // the second piece fails
+    const pump = new CliInputPump(async (piece) => {
+      sent.push(piece);
+      if (sent.length - 1 === fail) { const e = new Error('boom'); e.code = 'busy'; e.status = 503; throw e; }
+    }, (e) => failures.push(e));
+    pump.push('a'.repeat(4000) + 'b'.repeat(4000) + 'c'.repeat(4000) + 'TAIL');
+    await soon(d, () => failures.length === 1, 'the failure is reported once');
+    await d.settle(50);
+    assert.equal(sent.length, 2, `nothing after the failed piece is sent (${sent.map((s) => s.length)})`);
+    assert.equal(sent.join('').includes('TAIL'), false, 'the end of the paste never arrives without its middle');
+    fail = -1;
+    pump.push('next');
+    await soon(d, () => sent.at(-1) === 'next', 'what is typed after the failure is sent');
+  });
+});

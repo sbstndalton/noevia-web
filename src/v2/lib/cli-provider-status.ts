@@ -39,7 +39,7 @@ export function formatTimeLeft(ms: number): string {
 }
 
 /** Sends terminal input in order, one POST at a time, each at most 4 KiB; what is typed while a POST is out joins the next one.
- *  The text lives only in this queue until it is sent. A 409 `login_ended` stops the pump; another failure is reported and that piece dropped. */
+ *  The text lives only in this queue until it is sent. A 409 `login_ended` stops the pump; another failure is reported and the rest of what was waiting is dropped with it (typing goes on after). */
 export class CliInputPump {
   private pending = '';
   private running = false;
@@ -68,7 +68,7 @@ export class CliInputPump {
         } catch (err: unknown) {
           const e = err as CliApiError;
           if (e?.code === 'login_ended') this.stop();
-          else this.onFailure(e);
+          else { this.pending = ''; this.onFailure(e); } // the rest of this paste is dropped, so a code never arrives with a gap in it
         }
       }
     } finally {

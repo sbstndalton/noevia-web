@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
+import { signInHref } from '../../shared/cli-providers-api';
 
 export interface CliTerminalHandle {
   write: (d: string) => void;
@@ -40,6 +41,9 @@ export function CliSignInTerminal({ label, onReady, onData, onResize }: {
       fontSize: 13,
       scrollback: 2000,
       theme: tokenTheme(el),
+      // Program output can carry its own links (OSC 8). xterm opens any http(s) one by default, so they go through the same four-host check
+      // as Open sign-in page: an allowed address opens in a new tab, any other does nothing (#335 review).
+      linkHandler: { activate: (_event, uri) => { const href = signInHref(uri); if (href) window.open(href, '_blank', 'noopener,noreferrer'); } },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
