@@ -582,7 +582,7 @@ export function ChatSurface() {
                     : t('chat.askAdminToAdd')}
                 </p>
               )}
-              <Composer placeholder={t('chat.homePlaceholder')} onSend={send} project={project} chatModel={chatModelProp} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} />} />
+              <Composer placeholder={t('chat.homePlaceholder')} onSend={send} project={project} chatModel={chatModelProp} attachments={attachments} draftKey={draftKey} skillPin={{ options: skillOptions, value: skillPin, onChange: setSkillPin }} chips={<ModeToggle mode={mode} access={access} projectId={taskProjectId} disabled={chat.streaming || context.busy} onChoose={chooseMode} />} inline={<ModeCaption mode={mode} access={access} projectId={taskProjectId} repository={repository} disabled={chat.streaming} onRepository={setRepoChoice} freeChatHint />} />
               {unfinished && layout.modeSwitch !== 'hidden' && !segmentInTopbar && <ModeSegment />}
               {layout.suggestions === 'show' && <ul aria-label={t('chat.suggestions')} className="flex w-full flex-col gap-0.5 px-1 pt-2">
                 {(unfinished ? SUGGESTIONS : STARTERS).map((g) => {
