@@ -1312,7 +1312,9 @@ http.createServer(async (req, res) => {
     return json(state.providers.find((x) => x.id === m[1]));
   }
   if (p === '/api/providers' && req.method === 'POST') { if (failWrite) return json({ error: 'boom' }, 500); const row = { id: `qa-prov-${state.providers.length + 1}`, label: b.label, baseUrl: b.baseUrl, defaultModel: b.defaultModel || '', shared: !!b.shared, apiKeyMasked: b.apiKey ? 'sk-…new1' : null }; state.providers = [...state.providers, row]; return json(row); }
-  if (p === '/api/providers') return json({ providers: process.env.QA_CHATGPT === '1' ? [...state.providers, { id: 'qa-gpt', label: 'ChatGPT', baseUrl: 'https://chatgpt.invalid', kind: 'chatgpt-oauth' }] : state.providers });
+  // rs#946: a member gets no address and no masked key on the default and the shared rows (web#315).
+  const providerView = (r) => (USER.role === 'admin' || !(r.isDefault || r.shared) ? r : (({ baseUrl, apiKeyMasked, ...rest }) => rest)(r));
+  if (p === '/api/providers') return json({ providers: (process.env.QA_CHATGPT === '1' ? [...state.providers, { id: 'qa-gpt', label: 'ChatGPT', baseUrl: 'https://chatgpt.invalid', kind: 'chatgpt-oauth' }] : state.providers).map(providerView) });
   // ── H1 Spaces and H2 Assistants (QA_SPACES / QA_ASSISTANTS: off = 404 like an older server, fail = 500) ──────────────────────────────────────────────
   const SP = state.spaces, CW = state.specialists;
   const pageRow = (pg) => ({ id: pg.id, title: pg.title, version: pg.version, bytes: Buffer.byteLength(pg.content), createdAt: pg.createdAt, updatedAt: pg.updatedAt, savedBy: pg.savedBy });
