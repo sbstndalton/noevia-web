@@ -331,8 +331,10 @@ function AssistantMessage({ m, prev, last, chat, project, resetModel }: { m: Mes
           {last && <Button size="sm" variant="secondary" onClick={() => chat.retry(m.id)}><RotateCcw /> {t('chat.retry')}</Button>}
         </div>
       )}
-      {live && !m.content && !m.reasoning && <p className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || t('chat.waitingModel')}</p>}
+      {live && !m.content && !m.reasoning && <p data-kept-running={m.keptRunning ? 'true' : undefined} className="text-sm text-fg-subtle animate-pulse">{m.processingStatus || t('chat.waitingModel')}</p>}
       {m.content && (m.error ? <div className="whitespace-pre-wrap break-words text-prose text-fg">{m.content}</div> : <div dir="auto" className="break-words text-prose text-fg"><MarkdownPreview text={m.content} autolink /></div>)}
+      {/* web#301: the reply so far of a turn the server is still writing; the saved reply replaces it when it lands. */}
+      {live && m.keptRunning && m.content && <p data-kept-running="true" className="text-sm text-fg-subtle animate-pulse">{t('chat.keptRunning')}</p>}
       {m.ui && !m.error && <ReplyCard m={m} last={last} live={live} chat={chat} />}
       {!m.error && (fileSources.length > 0 || web.length > 0) && (
         <div role="group" aria-label={t('chat.sources')} className="flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">

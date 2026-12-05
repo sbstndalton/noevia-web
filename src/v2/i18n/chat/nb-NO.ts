@@ -132,6 +132,7 @@ export const NB_NO_CHAT: Record<ChatKey, string> = {
   "chat.noAnswer": "Svaret sluttet uten noen tekst.",
   "chat.noAnswerThinking": "Svaret sluttet uten noen tekst (det stoppet mens det tenkte).",
   "chat.waitingModel": "Venter på modellen …",
+  "chat.keptRunning": "Svaret skrives fortsatt. Det vises her når det er lagret.",
   "chat.ui.failed": "Assistenten sendte en interaktiv komponent som ikke kunne vises.",
   "chat.ui.unavailable": "Denne interaktive komponenten er ikke tilgjengelig her.",
   "chat.replyFailed": "Svaret kunne ikke fullføres.",

@@ -132,6 +132,7 @@ export const DE_DE_CHAT: Record<ChatKey, string> = {
   "chat.noAnswer": "Die Antwort endete ohne Text.",
   "chat.noAnswerThinking": "Die Antwort endete ohne Text (sie hat beim Nachdenken aufgehört).",
   "chat.waitingModel": "Warte auf das Modell …",
+  "chat.keptRunning": "Diese Antwort wird noch geschrieben. Sie erscheint hier, sobald sie gespeichert ist.",
   "chat.ui.failed": "Der Assistent hat ein interaktives Element gesendet, das nicht angezeigt werden konnte.",
   "chat.ui.unavailable": "Dieses interaktive Element ist hier nicht verfügbar.",
   "chat.replyFailed": "Die Antwort konnte nicht fertiggestellt werden.",
