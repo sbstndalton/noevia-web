@@ -771,7 +771,9 @@ export async function* streamChat(
     /** #223: the model choice made for this chat (`routing` 'manual' with its `model`, or 'auto'). Sent only when the chat holds one, so a server that predates it sees the body it always did. */
     routing?: 'auto' | 'manual'; model?: string;
     /** #682: this turn re-runs the last one (text-free outcome record). */
-    resend?: import('./regenerate').ResendOutcome },
+    resend?: import('./regenerate').ResendOutcome;
+    /** Generative UI: this turn answers a card (B6). `message` is then the readable line; the server rebuilds the model's text from this. */
+    uiAnswer?: import('./genui-answer').UiAnswer },
   signal?: AbortSignal,
 ): AsyncGenerator<{
   type: string;
@@ -827,9 +829,13 @@ export async function* streamChat(
   busyWith?: unknown;
   label?: unknown;
   phase?: 'waiting' | 'streaming' | 'complete';
-  /** 'ui' (render_ui): the id of the UI and its untrusted spec. */
+  /** 'ui' (render_ui, B4): the server-made card id, the spec version, the untrusted spec, the plain text the server wrote for it,
+   *  and `untrusted: true` when the reply read outside content before the card. Read with readUi. */
   uiId?: string;
+  v?: number;
   spec?: unknown;
+  fallback?: string;
+  untrusted?: boolean;
   // 'skills_scope' uses `text`: the skills auto-loaded for this reply.
   // 'tools_scope' uses `text`: the toolboxes offered for this reply ('' when not narrowed). // 'fast' | 'smart' when Auto routing picked the model (step 12)
   // Request-local telemetry. Usage values are cumulative across the reply's
