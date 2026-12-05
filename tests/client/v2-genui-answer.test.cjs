@@ -140,6 +140,7 @@ test('the answer turn is saved with uiAnswer once the server took it, and the ca
 });
 
 // #342: answer send edge cases.
+// streamChat already throws when a stream ends without "done" (src/shared/api.ts); this keeps that path covered for card answers.
 test('#342 an empty 200 answer stream counts as a refusal: the card unlocks with "Could not send. Try again.", no user turn, nothing saved', async () => {
   await withDom(server, { hash: '#/chat/c1', handler: h.world({ chat: (b, n) => (n === 1 ? cardReply('choices') : h.sse()) }) }, async (d) => {
     await open(d, 'choices');

@@ -503,8 +503,6 @@ export async function startChatStream(opts: {
         if (isCurrentRun() && !controller.signal.aborted) notifyIfAway(t('chat.notify.readyTitle'), t('chat.notify.readyBody'), `reply-${chatId}`, 'replyFinished');
       }
     }
-    // #342: a card answer whose stream ended with no event at all was not taken; it is refused like one that never reached the server.
-    if (!accepted && isCurrentRun() && !controller.signal.aborted) throw new Error('empty answer stream');
   } catch (err) {
     if (!settled && isCurrentRun() && !accepted && !pageUnloading && !controller.signal.aborted) {
       // A card answer the server refused (409, 400, 403) or that never reached it: the turn is taken back out, nothing was saved.
