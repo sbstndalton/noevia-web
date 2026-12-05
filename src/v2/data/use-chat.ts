@@ -23,6 +23,7 @@ import {
   isChatStreaming,
   isChatTooLong,
   isKeptTurnPending,
+  markKeptTurnEnded,
   keptTurnOf,
   patchChatStreamReply,
   persistChatStream,
@@ -250,7 +251,11 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     // web#301: a kept turn still running on the server with no stream here (after a reload or a dropped connection):
     // only the server can stop it. Its saved reply so far is then read back by the wait above.
     if (getChatStreamSnapshot(chatId)?.streaming) stopChatStream(chatId);
-    else if (isKeptTurnPending(chatId)) void stopChatTurn(chatId).catch(() => undefined);
+    else if (isKeptTurnPending(chatId)) {
+      // Only an answered Stop ends the turn; a failed one leaves the long wait (the turn may still be running).
+      const since = keptTurnOf(chatId)?.since;
+      void stopChatTurn(chatId).then(() => { if (since !== undefined) markKeptTurnEnded(chatId, since); }, () => undefined);
+    }
   }, [chatId]);
 
   /** C27: a Task turn. Starts a code task through /api/chat (the server guards administrator, harness switch and project) and shows it as a

@@ -132,6 +132,12 @@ function markKeptEnded(chatId: string, since: number, done = false): void {
   if (!kept.ended || (done && !kept.finished)) writeKeptTurn(chatId, { ...kept, ended: true, endedAt: kept.endedAt ?? Date.now(), ...(done ? { finished: true } : {}) });
 }
 
+/** web#301: a Stop the server answered for the chat's kept turn, sent with no stream in this tab (after a reload): the turn has
+ *  ended, so its saved reply is waited for only briefly. `since` is the kept turn the Stop was sent for. */
+export function markKeptTurnEnded(chatId: string, since: number): void {
+  markKeptEnded(chatId, since);
+}
+
 /** The server's saved copy of the chat now holds the kept turn's reply (or waiting for it was given up). */
 export function clearKeptTurn(chatId: string): void {
   if (keptTurnOf(chatId)) writeKeptTurn(chatId, null);
@@ -489,9 +495,10 @@ export async function startChatStream(opts: {
       ...requestFields(modelPick),
       ...(turn.resend ? { resend: turn.resend } : {}) }, controller.signal)) {
       if (!isCurrentRun()) {
-        // A kept turn's Stop goes out before its connection closes: leaving the stream closes it.
+        // A kept turn's Stop goes out before its connection closes: leaving the stream closes it. `return`, not `break`: this is
+        // not the stream closing on its own, so the after-loop end mark must not run (only an answered Stop ends the turn).
         if (run.stopping) await run.stopping;
-        break;
+        return;
       }
       if (ev.type === 'detach') {
         run.kept = ev.kept === true;

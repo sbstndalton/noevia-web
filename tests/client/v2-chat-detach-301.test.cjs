@@ -30,7 +30,7 @@ function createWorld() {
   const chatRequests = [];
   const streams = [];
   const conflicts = [];
-  const opts = { stopStatus: 200 };
+  const opts = { stopStatus: 200, stopDelayMs: 0 };
 
   const handler = async (rel, method, body) => {
     if (rel === '/api/workspace') return { projects: [], freeChats: [{ id: CHAT, title: 'Detach chat', updatedAt: 100, createdAt: 100 }] };
@@ -70,7 +70,7 @@ function createWorld() {
       if (rel === '/api/chat/stop') {
         order.push('stop');
         stopPosts.push({ body, csrfSent: headers.has('x-csrf-token') });
-        if (opts.stopStatus !== 200) return Promise.resolve(json({ error: 'Stop failed' }, opts.stopStatus));
+        if (opts.stopStatus !== 200) return new Promise((resolve) => setTimeout(() => resolve(json({ error: 'Stop failed' }, opts.stopStatus)), opts.stopDelayMs || 0));
         const running = streams.find((s) => s.chatId === body?.chatId && s.running);
         if (running) running.stopServerSide();
         return Promise.resolve(json({ stopped: !!running }));
@@ -432,4 +432,49 @@ test('#338 r2: a Stop that fails (5xx) does not count as answered: the long wait
     assert.equal(kept.ended, false, 'a failed Stop leaves the turn not ended (the long wait applies)');
     assert.equal(h.chat.streaming, true, 'Send stays blocked');
   });
+});
+
+
+test('#338 r3: a Stop that fails slowly while text is still arriving does not end the turn (the long wait stays)', async () => {
+  const world = createWorld();
+  world.opts.stopStatus = 503;
+  world.opts.stopDelayMs = 150;
+  await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+    const h = await setup(d, world);
+    const s = await startTurn(d, h, world, 'Kept turn, slow failing Stop', { type: 'detach', kept: true });
+    await d.act(async () => { h.chat.stop(); s.push({ type: 'delta', text: ' Part 2.' }); });
+    await d.settle(30);
+    await d.act(async () => { s.push({ type: 'delta', text: ' Part 3.' }); });
+    await d.waitFor(() => world.order.includes('abort'), { what: 'the fetch aborted after the failed Stop' });
+    await d.settle(100);
+    const streams = await d.ssr('/src/v2/data/chat-streams.ts');
+    const kept = streams.keptTurnOf(CHAT);
+    assert.ok(kept, 'the kept turn is still waited for');
+    assert.equal(kept.ended, false, `text during a failing Stop does not end the turn (${JSON.stringify(kept)})`);
+    assert.equal(h.chat.streaming, true, 'Send stays blocked');
+  });
+});
+
+test('#338 r3: after a reload, an answered Stop ends the kept turn (the short wait applies); a failed one does not', async () => {
+  for (const status of [200, 503]) {
+    const world = createWorld();
+    world.opts.stopStatus = status;
+    await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+      const h = await setup(d, world);
+      const s = await startTurn(d, h, world, `Reloaded kept turn ${status}`, { type: 'detach', kept: true });
+      s.stopServerSide = () => { s.running = false; }; // stopped before any text was kept: nothing saved
+      await d.act(async () => { d.w.dispatchEvent(new d.w.Event('pagehide')); });
+      await d.waitFor(() => s.signal.aborted, { what: 'pagehide aborted the fetch' });
+      await d.act(async () => { d.w.dispatchEvent(new d.w.Event('pageshow')); });
+      await h.mounted(false);
+      await h.mounted(true);
+      await d.settle(100);
+      await d.act(async () => { h.chat.stop(); });
+      await d.waitFor(() => world.stopPosts.length === 1, { what: 'the Stop went out with no stream here' });
+      await d.settle(100);
+      const kept = (await d.ssr('/src/v2/data/chat-streams.ts')).keptTurnOf(CHAT);
+      assert.ok(kept, 'still waiting for the saved copy');
+      assert.equal(kept.ended, status === 200, `Stop answered ${status}: ended is ${status === 200}`);
+    });
+  }
 });
