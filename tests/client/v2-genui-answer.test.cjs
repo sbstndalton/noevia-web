@@ -195,3 +195,25 @@ test('#342 a refusal takes back only the answer turn and its reply; a message sy
     assert.equal(h.buttonsOf(d, 'choices').filter((b) => b.disabled).length, 0, 'the card is answerable again');
   });
 });
+
+test('#338 r4: a card answer on a kept turn is accepted by the `detach` event itself: the answer turn is saved before any other event, and the reply is never saved by the client', async () => {
+  const live = h.liveStream();
+  await withDom(server, { hash: '#/chat/c1', handler: h.world({ chat: (b, n) => (n === 1 ? cardReply('choices') : live.response()) }) }, async (d) => {
+    await open(d, 'choices');
+    await d.click(h.buttonText(d, 'choices', 'Spill to RAM'));
+    await h.until(d, () => answerPosts(d).length === 1, 'the answer went out');
+    await d.act(async () => { live.push({ type: 'detach', kept: true }); });
+    await d.settle(150);
+    const saved = h.lastSave(d);
+    const ans = saved.find((e) => e.role === 'user' && e.uiAnswer);
+    assert.ok(ans, 'the detach event alone accepts the answer: its user turn is saved before any other event');
+    assert.equal(JSON.stringify(saved).includes('uiAnswerPending'), false, 'no pending mark is saved');
+    const savesBefore = d.requests.filter((r) => r.method === 'POST' && r.url === '/api/chats/c1/history').length;
+    await d.act(async () => { live.push({ type: 'delta', text: 'Thanks for the answer.' }); live.push({ type: 'done', model: 'm' }); live.end(); });
+    await h.until(d, () => d.text().includes('Thanks for the answer.'), 'the reply');
+    await d.settle(300);
+    const later = d.requests.filter((r) => r.method === 'POST' && r.url === '/api/chats/c1/history').slice(savesBefore);
+    assert.equal(later.some((r) => JSON.stringify(r.body).includes('Thanks for the answer.')), false, 'the kept reply is the server\'s to save, never the client\'s');
+    assert.equal(h.statusOf(d, 'choices'), 'Answered: Spill to RAM');
+  });
+});

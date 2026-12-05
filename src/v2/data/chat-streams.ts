@@ -617,8 +617,8 @@ export async function startChatStream(opts: {
         if (isCurrentRun() && !controller.signal.aborted) notifyIfAway(t('chat.notify.readyTitle'), t('chat.notify.readyBody'), `reply-${chatId}`, 'replyFinished');
       }
     }
-    // The stream closed on its own (no `done`) while this tab was connected: the turn has ended server-side too.
-    if (run.keptSince !== null && !pageUnloading) markKeptEnded(chatId, run.keptSince);
+    // No end mark here: streamChat throws when a stream closes without `done` or `error` (a proxy timeout looks the same as a real
+    // end), so that lands in `catch` and keeps the long wait; the loop ends normally only after a `done`, which already marked it.
   } catch (err) {
     if (!settled && isCurrentRun() && !accepted && !pageUnloading && !controller.signal.aborted) {
       // A card answer the server refused (409, 400, 403) or that never reached it: the turn is taken back out, nothing was saved.
