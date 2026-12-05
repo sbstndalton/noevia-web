@@ -133,6 +133,7 @@ export const NB_NO_CHAT: Record<ChatKey, string> = {
   "chat.noAnswerThinking": "Svaret sluttet uten noen tekst (det stoppet mens det tenkte).",
   "chat.waitingModel": "Venter på modellen …",
   "chat.ui.failed": "Assistenten sendte en interaktiv komponent som ikke kunne vises.",
+  "chat.ui.unavailable": "Denne interaktive komponenten er ikke tilgjengelig her.",
   "chat.replyFailed": "Svaret kunne ikke fullføres.",
   "chat.stoppedByYou": "Du stoppet dette svaret.",
   "chat.stoppedBeforeAnswer": "Stoppet før svaret.",

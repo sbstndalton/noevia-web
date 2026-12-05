@@ -133,6 +133,7 @@ export const FR_FR_CHAT: Record<ChatKey, string> = {
   "chat.noAnswerThinking": "La réponse s’est terminée sans aucun texte (elle s’est arrêtée pendant la réflexion).",
   "chat.waitingModel": "En attente du modèle…",
   "chat.ui.failed": "L’assistant a envoyé un composant interactif qui n’a pas pu être affiché.",
+  "chat.ui.unavailable": "Ce composant interactif n’est pas disponible ici.",
   "chat.replyFailed": "La réponse n’a pas pu être terminée.",
   "chat.stoppedByYou": "Vous avez arrêté cette réponse.",
   "chat.stoppedBeforeAnswer": "Arrêtée avant de répondre.",

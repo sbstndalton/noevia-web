@@ -138,3 +138,59 @@ test('the answer turn is saved with uiAnswer once the server took it, and the ca
     assert.equal(JSON.stringify(saved).includes('uiAnswerPending'), false, 'session fields are never saved');
   });
 });
+
+// #342: answer send edge cases.
+test('#342 an empty 200 answer stream counts as a refusal: the card unlocks with "Could not send. Try again.", no user turn, nothing saved', async () => {
+  await withDom(server, { hash: '#/chat/c1', handler: h.world({ chat: (b, n) => (n === 1 ? cardReply('choices') : h.sse()) }) }, async (d) => {
+    await open(d, 'choices');
+    await d.click(h.buttonText(d, 'choices', 'Compaction'));
+    await h.until(d, () => h.errorOf(d, 'choices') === 'Could not send. Try again.', 'the send error after an empty stream');
+    assert.equal(h.statusOf(d, 'choices'), '', 'not shown as answered');
+    assert.equal(h.buttonsOf(d, 'choices').filter((b) => b.disabled).length, 0, 'unlocked');
+    assert.equal(d.qa('[data-role="user"]').length, 1, 'the answer turn was taken back');
+    await d.settle(200);
+    assert.equal(JSON.stringify(h.lastSave(d)).includes('uiAnswer'), false, 'and never saved');
+  });
+});
+
+test('#342 a drop after the server took the answer, before its first event: the saved chat is read back and the card shows answered', async () => {
+  const ask = { role: 'user', content: 'show choices' };
+  const card = { role: 'assistant', content: 'Pick one.', model: 'm', ui: h.savedUi('choices') };
+  const ans = { role: 'user', content: 'Picked: Spill to RAM', uiAnswer: { uiId: 'ui_choices', nodeId: 'pick', event: 'choice', value: { selected: ['b'] } } };
+  let took = false;
+  const base = h.world({ chat: (b, n) => {
+    if (n === 1) return cardReply('choices');
+    if (n === 2) { took = true; return new Response(new ReadableStream({ start(c) { c.error(new TypeError('network connection lost')); } }), { status: 200, headers: { 'content-type': 'text/event-stream' } }); }
+    return h.json({ error: 'refused', code: 'uiAnswerUsed' }, 409);
+  } });
+  const handler = (rel, method, body, requests) => (rel === '/api/chats/c1/history' && method === 'GET' && took ? { history: [ask, card, ans], revision: 'r9' } : base(rel, method, body, requests));
+  await withDom(server, { hash: '#/chat/c1', handler }, async (d) => {
+    await open(d, 'choices');
+    await d.click(h.buttonText(d, 'choices', 'Spill to RAM'));
+    await h.until(d, () => h.statusOf(d, 'choices') === 'Answered: Spill to RAM', 'the answered card from the saved chat');
+    assert.equal(h.buttonsOf(d, 'choices').every((b) => b.disabled), true, 'locked');
+    assert.equal(h.errorOf(d, 'choices'), '', 'no send error');
+    assert.ok(d.qa('[data-role="user"]').some((u) => u.textContent.includes('Picked: Spill to RAM')), 'the answer turn is shown');
+    assert.equal(answerPosts(d).length, 1, 'no retry was needed');
+  });
+});
+
+test('#342 a refusal takes back only the answer turn and its reply; a message synced in meanwhile stays', async () => {
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await withDom(server, { hash: '#/chat/c1', handler: h.world({ chat: (b, n) => (n === 1 ? cardReply('choices') : held.then(() => h.json({ error: 'no', code: 'uiAnswerInvalid' }, 400))) }) }, async (d) => {
+    await open(d, 'choices');
+    await d.click(h.buttonText(d, 'choices', 'Compaction'));
+    await h.until(d, () => answerPosts(d).length === 1, 'the answer request');
+    const streams = await d.ssr('/src/v2/data/chat-streams.ts');
+    const now = streams.getChatStreamMessages('c1');
+    assert.ok(Array.isArray(now) && now.length === 4, 'ask, card, pending answer, reply');
+    await d.act(async () => { streams.replaceChatStreamMessages('c1', [{ id: 'other-tab', role: 'user', content: 'Synced from another tab' }, { id: 'other-tab-r', role: 'assistant', content: 'Other tab reply', reasoning: '', toolCalls: [] }, ...now]); });
+    release();
+    await h.until(d, () => h.errorOf(d, 'choices'), 'the refusal');
+    assert.ok(d.text().includes('Synced from another tab'), 'the synced turn stays');
+    assert.ok(d.text().includes('Other tab reply'), 'and its reply');
+    assert.equal(d.qa('[data-role="user"]').length, 2, 'only the answer turn was taken back');
+    assert.equal(h.buttonsOf(d, 'choices').filter((b) => b.disabled).length, 0, 'the card is answerable again');
+  });
+});

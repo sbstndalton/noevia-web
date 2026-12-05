@@ -132,6 +132,7 @@ export const EN_GB_CHAT = {
   "chat.noAnswerThinking": "The reply ended without any answer text (it stopped while thinking).",
   "chat.waitingModel": "Waiting for the model…",
   "chat.ui.failed": "The assistant sent an interactive component that could not be shown.",
+  "chat.ui.unavailable": "This interactive component is not available here.",
   "chat.replyFailed": "The reply could not be finished.",
   "chat.stoppedByYou": "You stopped this reply.",
   "chat.stoppedBeforeAnswer": "Stopped before answering.",
