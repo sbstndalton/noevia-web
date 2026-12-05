@@ -29,6 +29,8 @@ function createWorld() {
   const order = [];
   const chatRequests = [];
   const streams = [];
+  const conflicts = [];
+  const opts = { stopStatus: 200 };
 
   const handler = async (rel, method, body) => {
     if (rel === '/api/workspace') return { projects: [], freeChats: [{ id: CHAT, title: 'Detach chat', updatedAt: 100, createdAt: 100 }] };
@@ -36,7 +38,7 @@ function createWorld() {
     if (m && decodeURIComponent(m[1]) === CHAT) {
       if (method === 'GET') { historyGets.push(Date.now()); return { history: store.history, revision: store.revision }; }
       if (method === 'POST') {
-        if (body.baseRevision && body.baseRevision !== store.revision) return json({ history: store.history, revision: store.revision }, 409);
+        if (body.baseRevision && body.baseRevision !== store.revision) { conflicts.push(body.baseRevision); return json({ history: store.history, revision: store.revision }, 409); }
         store.history = body.history;
         store.revision = `rev-${++seq}`;
         posts.push({ history: body.history, last: body.history.at(-1) });
@@ -68,6 +70,7 @@ function createWorld() {
       if (rel === '/api/chat/stop') {
         order.push('stop');
         stopPosts.push({ body, csrfSent: headers.has('x-csrf-token') });
+        if (opts.stopStatus !== 200) return Promise.resolve(json({ error: 'Stop failed' }, opts.stopStatus));
         const running = streams.find((s) => s.chatId === body?.chatId && s.running);
         if (running) running.stopServerSide();
         return Promise.resolve(json({ stopped: !!running }));
@@ -112,7 +115,7 @@ function createWorld() {
   }
 
   const assistantPosts = () => posts.filter((p) => p.history.length > EARLIER.length + 1 && p.history.slice(EARLIER.length).some((e) => e.role === 'assistant'));
-  return { store, posts, appends, historyGets, stopPosts, order, chatRequests, streams, handler, install, assistantPosts };
+  return { store, posts, appends, historyGets, stopPosts, order, chatRequests, streams, handler, install, assistantPosts, conflicts, opts, serverAppend };
 }
 
 async function setup(d, world) {
@@ -361,5 +364,72 @@ test('#338 review: Stop on a kept turn that had no text yet: once the server ans
     const streams = await d.ssr('/src/v2/data/chat-streams.ts');
     assert.equal(streams.keptTurnOf(CHAT)?.ended ?? null, true, 'the kept turn counts as ended once the Stop is answered');
     assert.equal(streams.keptTurnOf(CHAT)?.finished, false, 'not finished: the server\'s saved copy is what the chat shows');
+  });
+});
+
+
+/** Moves this process's clock forward (Date.now only; timers run in real time), so a turn can look minutes long. */
+function clockAhead(ms) {
+  const real = Date.now;
+  Date.now = () => real() + ms;
+  return () => { Date.now = real; };
+}
+
+test('#338 r2: a kept turn longer than 30 s that is stopped: the history is still read, the server copy is shown, and Send stays blocked until it lands', async () => {
+  const world = createWorld();
+  await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+    const h = await setup(d, world);
+    const s = await startTurn(d, h, world, 'Long kept turn stopped', { type: 'detach', kept: true });
+    let saveLater = null;
+    s.stopServerSide = () => { s.running = false; saveLater = () => world.serverAppend(s.message, { role: 'assistant', content: s.text, interrupted: true, model: 'm' }); };
+    const restore = clockAhead(60_000); // the turn has been running for a minute
+    try {
+      await d.act(async () => { h.chat.stop(); });
+      await d.waitFor(() => world.order.includes('abort'), { what: 'the fetch aborted' });
+      await d.settle(2500); // more than one poll: the server has not saved yet
+      assert.equal(h.chat.streaming, true, 'Send and Retry stay blocked while the server has not saved the stopped turn');
+      const gets = world.historyGets.length;
+      assert.ok(gets >= 1, 'the history is read after the Stop is answered');
+      await d.act(async () => { saveLater(); });
+      await d.waitFor(() => h.flags().interrupted === true && h.chat.streaming === false, { what: 'the server copy is adopted', timeout: 8000 }).catch(() => {});
+      assert.equal(h.flags().interrupted, true, "the server's saved copy is what the chat shows");
+      assert.equal(h.chat.streaming, false, 'the composer is free once the server copy is in');
+    } finally { restore(); }
+    assert.equal(world.assistantPosts().length, 0, 'no client save of the stopped reply');
+  });
+});
+
+test('#338 r2: a kept turn longer than 30 s that finishes: the saved revision is taken, so the next send does not conflict', async () => {
+  const world = createWorld();
+  await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+    const h = await setup(d, world);
+    const s = await startTurn(d, h, world, 'Long kept turn finished', { type: 'detach', kept: true });
+    const restore = clockAhead(60_000);
+    try {
+      await d.act(async () => { s.push({ type: 'delta', text: ' Part 2. Part 3, the end of the reply.' }); s.finish({ keptSave: true }); });
+      await d.waitFor(() => h.chat.streaming === false, { what: 'the turn settled and the server copy was read', timeout: 8000 }).catch(() => {});
+      assert.equal(h.chat.streaming, false);
+      await d.act(async () => { void h.chat.send('Next after a long turn'); });
+      await d.waitFor(() => world.streams.at(-1)?.message === 'Next after a long turn', { what: 'the next turn started' });
+      await d.settle(300);
+      assert.deepEqual(world.conflicts, [], 'the next save used the revision the server saved (no 409)');
+    } finally { restore(); }
+  });
+});
+
+test('#338 r2: a Stop that fails (5xx) does not count as answered: the long wait stays, so nothing is sent over a turn still running', async () => {
+  const world = createWorld();
+  world.opts.stopStatus = 503;
+  await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+    const h = await setup(d, world);
+    await startTurn(d, h, world, 'Kept turn, Stop fails', { type: 'detach', kept: true });
+    await d.act(async () => { h.chat.stop(); });
+    await d.waitFor(() => world.order.includes('abort'), { what: 'the fetch aborted' });
+    await d.settle(100);
+    const streams = await d.ssr('/src/v2/data/chat-streams.ts');
+    const kept = streams.keptTurnOf(CHAT);
+    assert.ok(kept, 'the kept turn is still waited for');
+    assert.equal(kept.ended, false, 'a failed Stop leaves the turn not ended (the long wait applies)');
+    assert.equal(h.chat.streaming, true, 'Send stays blocked');
   });
 });

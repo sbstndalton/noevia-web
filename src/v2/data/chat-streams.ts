@@ -89,6 +89,8 @@ export interface KeptTurn {
   /** The turn ended while this tab was connected (`done`, an error, the stream closing, or an answered Stop): the server's
    *  save is due at once, or there is none (a turn that ended before any text keeps nothing), so it is waited for only briefly. */
   ended: boolean;
+  /** When the turn ended here: the short wait is timed from this, not from `since` (a kept turn can run for minutes). */
+  endedAt?: number;
   since: number;
 }
 const KEPT_KEY = 'noevia:kept-turn:';
@@ -100,7 +102,7 @@ function keptFromStorage(chatId: string): KeptTurn | null {
     if (!raw) return null;
     const v = JSON.parse(raw) as Partial<KeptTurn>;
     if (typeof v?.message !== 'string' || typeof v.since !== 'number') return null;
-    return { message: v.message, partial: typeof v.partial === 'string' ? v.partial : '', finished: v.finished === true, ended: v.ended === true || v.finished === true, since: v.since };
+    return { message: v.message, partial: typeof v.partial === 'string' ? v.partial : '', finished: v.finished === true, ended: v.ended === true || v.finished === true, ...(typeof v.endedAt === 'number' ? { endedAt: v.endedAt } : {}), since: v.since };
   } catch { return null; }
 }
 
@@ -121,16 +123,16 @@ function writeKeptTurn(chatId: string, turn: KeptTurn | null): void {
   notifyListeners(chatId);
 }
 
-/** The server's saved copy of the chat now holds the kept turn's reply (or waiting for it was given up). */
 /** web#301: the kept turn started at `since` has ended while this tab was connected (an error, a close or an answered Stop): its
  *  saved reply is waited for only briefly, since the server may have kept nothing. `done` also sets `finished`. A newer kept turn
  *  in the same chat is left alone. */
 function markKeptEnded(chatId: string, since: number, done = false): void {
   const kept = keptTurnOf(chatId);
   if (!kept || kept.since !== since) return;
-  if (!kept.ended || (done && !kept.finished)) writeKeptTurn(chatId, { ...kept, ended: true, ...(done ? { finished: true } : {}) });
+  if (!kept.ended || (done && !kept.finished)) writeKeptTurn(chatId, { ...kept, ended: true, endedAt: kept.endedAt ?? Date.now(), ...(done ? { finished: true } : {}) });
 }
 
+/** The server's saved copy of the chat now holds the kept turn's reply (or waiting for it was given up). */
 export function clearKeptTurn(chatId: string): void {
   if (keptTurnOf(chatId)) writeKeptTurn(chatId, null);
 }
@@ -642,9 +644,10 @@ export function stopChatStream(chatId: string): void {
   emitEntry(entry);
   if (run?.kept) {
     // web#301: aborting no longer ends a kept turn. Stop is asked for first, and the server saves the reply so far.
-    // Once the server has answered the Stop, the turn has ended: the short wait applies (it may have saved nothing).
+    // Once the server has answered the Stop, the turn has ended: the short wait applies (it may have saved nothing). A Stop that
+    // failed (network, an expired CSRF token, a 5xx) has not ended it: the long wait stays, so nothing is sent over a turn still running.
     const since = run.keptSince;
-    run.stopping = stopChatTurn(chatId).then(() => undefined, () => undefined).finally(() => { if (since !== null) markKeptEnded(chatId, since); ctrl?.abort(); });
+    run.stopping = stopChatTurn(chatId).then(() => { if (since !== null) markKeptEnded(chatId, since); }, () => undefined).finally(() => { ctrl?.abort(); });
     return;
   }
   persistEntry(entry, entry.messages);

@@ -168,27 +168,37 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     if (!keptPending || streamLive || loadingState) return;
     let alive = true;
     let timer: number | undefined;
-    const read = () => {
+    // The wait is timed from the turn's end when it ended here (short: the save is due at once, or there is none), otherwise
+    // from its start (long: it may still be running). The history is read before the deadline is checked, so it is always read
+    // at least once after the turn ended (#338 review).
+    const overdue = (kept: KeptTurn) => (kept.ended
+      ? Date.now() - (kept.endedAt ?? kept.since) > KEPT_ENDED_WAIT_MS
+      : Date.now() - kept.since > KEPT_WAIT_MS);
+    const giveUp = () => {
+      // The server never saved it: stop waiting, and leave what is shown (nothing more is saved from here for that turn).
+      if (!hasChatStream(chatId)) setMessages((prev) => prev.filter((m) => !m.keptRunning));
+      clearKeptTurn(chatId);
+    };
+    const again = () => {
       const kept = keptTurnOf(chatId);
       if (!alive || !kept) return;
-      if (Date.now() - kept.since > (kept.ended ? KEPT_ENDED_WAIT_MS : KEPT_WAIT_MS)) {
-        // The server never saved it: stop waiting, and leave what is shown (nothing more is saved from here for that turn).
-        if (!hasChatStream(chatId)) setMessages((prev) => prev.filter((m) => !m.keptRunning));
-        clearKeptTurn(chatId);
-        return;
-      }
+      if (overdue(kept)) { giveUp(); return; }
+      timer = window.setTimeout(read, KEPT_POLL_MS);
+    };
+    const read = () => {
+      if (!alive || !keptTurnOf(chatId)) return;
       void fetchChatHistoryRevision(chatId).then(({ history, revision: rev }) => {
         if (!alive) return;
         const now = keptTurnOf(chatId);
         if (!now) return;
-        if (keptReplyMissing(history, now)) { timer = window.setTimeout(read, KEPT_POLL_MS); return; }
+        if (keptReplyMissing(history, now)) { again(); return; }
         const restored = withShownIds(currentMessages(), withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid));
         // A reply that finished here is already shown whole (with what only this tab knows: its speed, its sources); only the
         // saved copy's revision is taken, so the next save is not refused as stale. Any other is shown as the server saved it.
         if (hasChatStream(chatId)) { if (now.finished) setChatStreamRevision(chatId, rev); else adoptChatStream(chatId, restored, rev); }
         else if (loadedFor.current === chatId) { revBox.current = { chatId, rev }; setMessages(restored); }
         clearKeptTurn(chatId);
-      }, () => { if (alive) timer = window.setTimeout(read, KEPT_POLL_MS); });
+      }, () => { if (alive) again(); });
     };
     read();
     return () => { alive = false; window.clearTimeout(timer); };
