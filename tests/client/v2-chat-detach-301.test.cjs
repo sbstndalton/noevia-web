@@ -30,7 +30,7 @@ function createWorld() {
   const chatRequests = [];
   const streams = [];
   const conflicts = [];
-  const opts = { stopStatus: 200, stopDelayMs: 0 };
+  const opts = { stopStatus: 200, stopDelayMs: 0, holdPost: null };
 
   const handler = async (rel, method, body) => {
     if (rel === '/api/workspace') return { projects: [], freeChats: [{ id: CHAT, title: 'Detach chat', updatedAt: 100, createdAt: 100 }] };
@@ -38,6 +38,7 @@ function createWorld() {
     if (m && decodeURIComponent(m[1]) === CHAT) {
       if (method === 'GET') { historyGets.push(Date.now()); return { history: store.history, revision: store.revision }; }
       if (method === 'POST') {
+        if (opts.holdPost) await opts.holdPost;
         if (body.baseRevision && body.baseRevision !== store.revision) { conflicts.push(body.baseRevision); return json({ history: store.history, revision: store.revision }, 409); }
         store.history = body.history;
         store.revision = `rev-${++seq}`;
@@ -477,4 +478,67 @@ test('#338 r3: after a reload, an answered Stop ends the kept turn (the short wa
       assert.equal(kept.ended, status === 200, `Stop answered ${status}: ended is ${status === 200}`);
     });
   }
+});
+
+/** #340: Send, the server keeps the turn, and the page reloads while the user message's save is still in flight: the saved
+ *  history still ends at the previous reply. A reload is a fresh stream store with the session's kept marker left as it was. */
+async function sendThenReloadBeforeSave(d, h, world, text) {
+  let release;
+  world.opts.holdPost = new Promise((r) => { release = r; });
+  await d.act(async () => { void h.chat.send(text); });
+  await d.waitFor(() => world.streams.at(-1)?.message === text, { what: `the turn "${text}" started` });
+  const s = world.streams.at(-1);
+  await d.act(async () => { s.push({ type: 'detach', kept: true }); s.push({ type: 'delta', text: 'Part 1.' }); });
+  await d.waitFor(() => h.reply() === 'Part 1.', { what: 'the first part shown' });
+  assert.equal(world.posts.length, 0, 'the user message is not saved yet');
+  await h.mounted(false);
+  const marker = Object.keys(d.w.sessionStorage).filter((k) => k.startsWith('noevia:kept-turn:')).map((k) => [k, d.w.sessionStorage.getItem(k)]);
+  assert.equal(marker.length, 1, 'the kept marker is in the session');
+  s.clientGone = true;
+  (await d.ssr('/src/v2/data/chat-streams.ts')).resetChatStreams();
+  (await d.ssr('/src/v2/data/streaming-state.ts')).resetStreamingState();
+  (await d.ssr('/src/shared/request-cache.ts')).clearRequestCache();
+  for (const [k, v] of marker) d.w.sessionStorage.setItem(k, v);
+  await h.mounted(true);
+  await d.waitFor(() => !h.chat.loading && world.historyGets.length > 0, { what: 'the reloaded chat read its history' });
+  await d.settle(100);
+  return { s, release: () => { world.opts.holdPost = null; release(); } };
+}
+
+test('#340: a reload while the kept turn\'s user message is still saving: the turn stays pending and the server\'s reply shows once saved', async () => {
+  const world = createWorld();
+  await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+    const h = await setup(d, world);
+    const { s, release } = await sendThenReloadBeforeSave(d, h, world, 'Reload before the save');
+    assert.equal(h.chat.streaming, true, 'the kept turn is still pending after the reload, not cleared');
+    assert.equal(h.chat.messages.some((m) => m.role === 'user' && m.content === 'Reload before the save'), true, 'the turn\'s message is shown');
+    release();
+    await d.waitFor(() => world.store.history.at(-1)?.content === 'Reload before the save', { what: 'the user message saved' });
+    await d.act(async () => { s.push({ type: 'delta', text: ' Part 2. Part 3, the end of the reply.' }); s.finish({ keptSave: true }); });
+    await d.waitFor(() => h.reply() === FULL && h.chat.streaming === false, { what: 'the server\'s reply', timeout: 8000 }).catch(() => {});
+    assert.equal(h.reply(), FULL, 'the server\'s saved reply shows');
+    assert.equal(h.chat.streaming, false);
+    assert.equal(world.assistantPosts().length, 0, 'no client save of the reply (rs#951)');
+  });
+});
+
+test('#340: a reload while the kept turn\'s user message is saving, and nothing is ever saved: after the wait the chat says it did not save', async () => {
+  const world = createWorld();
+  await withDom(server, { hash: `#/chat/${CHAT}`, handler: world.handler }, async (d) => {
+    const h = await setup(d, world);
+    const { release } = await sendThenReloadBeforeSave(d, h, world, 'Never saved');
+    assert.equal(h.chat.streaming, true, 'the kept turn is still pending after the reload');
+    const realNow = Date.now;
+    Date.now = () => realNow() + 16 * 60_000;
+    try {
+      await d.waitFor(() => h.chat.streaming === false, { what: 'the wait ran out', timeout: 8000 }).catch(() => {});
+    } finally {
+      Date.now = realNow;
+    }
+    assert.equal(h.chat.streaming, false, 'Send is usable again after the wait');
+    assert.equal(h.chat.saveError, 'The chat did not save. Your next message saves it again.', 'the chat says the turn was not saved');
+    assert.equal(h.chat.messages.some((m) => m.keptRunning), false, 'no reply placeholder is left');
+    assert.equal(h.chat.messages.at(-1)?.content, 'Never saved', 'the unsaved message stays on screen');
+    release();
+  });
 });
