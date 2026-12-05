@@ -330,7 +330,8 @@ test('#338 review: kept:true, then an error before any text: the server saves no
     await d.settle(200);
     const streams = await d.ssr('/src/v2/data/chat-streams.ts');
     const kept = streams.keptTurnOf(CHAT);
-    assert.equal(kept?.finished ?? null, true, `the kept turn counts as finished once its stream ended while connected (${JSON.stringify(kept)})`);
+    assert.equal(kept?.ended ?? null, true, `the kept turn counts as ended once its stream ended while connected (${JSON.stringify(kept)})`);
+    assert.equal(kept?.finished, false, 'not finished: no `done` arrived, so the saved copy (if any) replaces what is shown');
     const realNow = Date.now;
     Date.now = () => realNow() + 31_000;
     try {
@@ -358,6 +359,7 @@ test('#338 review: Stop on a kept turn that had no text yet: once the server ans
     await d.waitFor(() => world.order.includes('abort'), { what: 'the fetch aborted' });
     await d.settle(100);
     const streams = await d.ssr('/src/v2/data/chat-streams.ts');
-    assert.equal(streams.keptTurnOf(CHAT)?.finished ?? null, true, 'the kept turn counts as finished once the Stop is answered');
+    assert.equal(streams.keptTurnOf(CHAT)?.ended ?? null, true, 'the kept turn counts as ended once the Stop is answered');
+    assert.equal(streams.keptTurnOf(CHAT)?.finished, false, 'not finished: the server\'s saved copy is what the chat shows');
   });
 });

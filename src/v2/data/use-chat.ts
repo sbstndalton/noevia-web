@@ -52,7 +52,7 @@ export { uid };
 /** web#301: how often a chat whose kept turn is still running is read again, and how long that is waited for. */
 export const KEPT_POLL_MS = 1500;
 const KEPT_WAIT_MS = 15 * 60_000;
-const KEPT_FINISHED_WAIT_MS = 30_000;
+const KEPT_ENDED_WAIT_MS = 30_000;
 
 /** web#301: the saved transcript does not hold the kept turn's reply yet: it still ends with that turn's message. */
 function keptReplyMissing(history: HistoryEntry[], kept: KeptTurn): boolean {
@@ -171,7 +171,7 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
     const read = () => {
       const kept = keptTurnOf(chatId);
       if (!alive || !kept) return;
-      if (Date.now() - kept.since > (kept.finished ? KEPT_FINISHED_WAIT_MS : KEPT_WAIT_MS)) {
+      if (Date.now() - kept.since > (kept.ended ? KEPT_ENDED_WAIT_MS : KEPT_WAIT_MS)) {
         // The server never saved it: stop waiting, and leave what is shown (nothing more is saved from here for that turn).
         if (!hasChatStream(chatId)) setMessages((prev) => prev.filter((m) => !m.keptRunning));
         clearKeptTurn(chatId);
