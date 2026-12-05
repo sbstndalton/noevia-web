@@ -121,7 +121,7 @@ async function runPage(p, opts) {
 
   await p.goto(`${BASE}/ui-v2.html#/chat`);
   await p.reload({ waitUntil: 'domcontentloaded' });
-  await send(p, tap, 'QA tool check for web343', 'Synthetic reply');
+  await send(p, tap, 'QA tool check normal search', 'Synthetic reply');
   await card(p).waitFor({ state: 'visible', timeout: 10000 });
   const h = await headerText(p);
   check(h.includes('Done') && !h.includes('Not run'), `${tag} normal: a normal web search still reads Done (${h.replace(/\s+/g, ' ')})`);
