@@ -63,6 +63,8 @@ async function madeLinkDialog(page, tag, what, trigger, expected, tap, apiPath) 
     // The dialog is named by the link's title: the Settings dialog around the pane (which held the old bottom panel) does not count.
     const dialog = page.getByRole('dialog', { name: expected.title, exact: true });
     await dialog.waitFor({ state: 'visible', timeout: 10000 });
+    // Let the open animation (fade + scale) finish, so the boxes and the screenshot show the settled dialog.
+    await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
     pass(`${tag}: ${what}: a dialog with the link opens`);
     const box = dialog.getByRole('textbox', { name: account('account.admin.theLink'), exact: true });
     check(await inViewport(dialog), `${tag}: ${what}: the dialog is inside the ${await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)} viewport`);
