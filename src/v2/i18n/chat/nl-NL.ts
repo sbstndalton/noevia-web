@@ -135,6 +135,7 @@ export const NL_NL_CHAT: Record<ChatKey, string> = {
   "chat.waitingModel": "Wachten op het model…",
   "chat.keptRunning": "Dit antwoord wordt nog geschreven. Het verschijnt hier zodra het is opgeslagen.",
   "chat.ui.failed": "De assistent stuurde een interactief onderdeel dat niet getoond kon worden.",
+  "chat.ui.unavailable": "Dit interactieve onderdeel is hier niet beschikbaar.",
   "chat.replyFailed": "Het antwoord kon niet worden afgemaakt.",
   "chat.stoppedByYou": "Je hebt dit antwoord gestopt.",
   "chat.stoppedBeforeAnswer": "Gestopt voordat er een antwoord was.",

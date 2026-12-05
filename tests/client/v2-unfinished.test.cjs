@@ -225,7 +225,9 @@ test('Chat cards from the model: drawn and answered only with the generativeUi s
   assert.match(chat, /if \(drawable && chat\.genUi\)/);
   assert.match(chat, /if \(drawable && unfinished\) return <GenUi [^>]*experimental preview \/>/);
   assert.match(chat, /data-genui="fallback"/);
-  assert.doesNotMatch(chat, /chat\.ui\.unavailable/);
+  // #342: "unavailable" only for a card this page does not draw (switch off) and that has no text; never the old blanket placeholder.
+  assert.match(chat, /t\(drawable && !chat\.genUi \? 'chat\.ui\.unavailable' : 'chat\.ui\.failed'\)/);
+  assert.doesNotMatch(chat, /\{t\('chat\.ui\.unavailable'\)\}/);
 });
 
 // ── 4. Diary, Projects, Engine ───────────────────────────────────────────────────────────────

@@ -135,6 +135,7 @@ export const ES_ES_CHAT: Record<ChatKey, string> = {
   "chat.waitingModel": "Esperando al modelo…",
   "chat.keptRunning": "Esta respuesta aún se está escribiendo. Aparecerá aquí cuando se guarde.",
   "chat.ui.failed": "El asistente envió un componente interactivo que no se pudo mostrar.",
+  "chat.ui.unavailable": "Este componente interactivo no está disponible aquí.",
   "chat.replyFailed": "No se pudo terminar la respuesta.",
   "chat.stoppedByYou": "Detuviste esta respuesta.",
   "chat.stoppedBeforeAnswer": "Detenida antes de responder.",
