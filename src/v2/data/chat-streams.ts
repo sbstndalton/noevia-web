@@ -1,4 +1,4 @@
-import { decideToolApproval, fetchPermittedTools, saveChatHistory, startCodeTask, stopChatTurn, streamChat } from '../../shared/api';
+import { decideToolApproval, fetchChatHistoryRevision, fetchPermittedTools, saveChatHistory, startCodeTask, stopChatTurn, streamChat } from '../../shared/api';
 import { turnBoxesFor, type PermittedBox } from '../../shared/tool-catalogue';
 import { safeSession } from '../../shared/safe-storage';
 import { chosenWebChip, webSaved, WEB_BOX } from './web-chip';
@@ -25,7 +25,7 @@ import { isRouteTarget } from '../../shared/route-target';
 import { fallbacksFromMeta, staleRolesOf } from '../../shared/route-fallbacks';
 import { staleRolesSentence } from '../lib/route-fallback-note';
 import { replyExtrasFromUsage } from '../lib/reply-stats';
-import { readUi, type UiAnswer } from '../../shared/genui-answer';
+import { readUi, readUiAnswer, uiAnswerRefusal, type UiAnswer } from '../../shared/genui-answer';
 import {
   answersBeforeRegenerate, branchesBeforeEdit, entriesFor, messageFromEntry, withStoredAnswers,
   type VariantSource,
@@ -617,21 +617,32 @@ export async function startChatStream(opts: {
         if (isCurrentRun() && !controller.signal.aborted) notifyIfAway(t('chat.notify.readyTitle'), t('chat.notify.readyBody'), `reply-${chatId}`, 'replyFinished');
       }
     }
-    // The stream closed on its own (no `done`) while this tab was connected: the turn has ended server-side too.
-    if (run.keptSince !== null && !pageUnloading) markKeptEnded(chatId, run.keptSince);
+    // No end mark here: streamChat throws when a stream closes without `done` or `error` (a proxy timeout looks the same as a real
+    // end), so that lands in `catch` and keeps the long wait; the loop ends normally only after a `done`, which already marked it.
   } catch (err) {
     if (!settled && isCurrentRun() && !accepted && !pageUnloading && !controller.signal.aborted) {
       // A card answer the server refused (409, 400, 403) or that never reached it: the turn is taken back out, nothing was saved.
-      settled = true;
-      entry.streaming = false;
-      if (entry.controller === controller) entry.controller = null;
-      if (entry.streamingReplyId === replyId) entry.streamingReplyId = null;
-      markChatStreaming(chatId, false);
-      entry.messages = before;
-      emitEntry(entry);
-      maybeDropEntry(chatId, entry);
       const code = (err as { code?: unknown } | null)?.code;
-      refused = { ...(typeof code === 'string' ? { code } : {}), message: err instanceof Error ? err.message : String(err) };
+      // #342: with no refusal code the connection may have dropped after the server took the answer: read the saved chat first,
+      // and if the answer is in it, show that instead (a retry would only be refused as already answered).
+      const saved = uiAnswerRefusal(code) === null && turn.uiAnswer ? await savedAnswerChat(chatId, turn.uiAnswer.uiId) : null;
+      if (isCurrentRun()) {
+        settled = true;
+        entry.streaming = false;
+        if (entry.controller === controller) entry.controller = null;
+        if (entry.streamingReplyId === replyId) entry.streamingReplyId = null;
+        markChatStreaming(chatId, false);
+        if (saved) {
+          entry.revision = saved.revision;
+          entry.messages = saved.messages;
+        } else {
+          // #342: only the answer turn and its reply are taken back; anything another tab synced in meanwhile stays.
+          entry.messages = entry.messages.filter((m) => m.id !== userMsg.id && m.id !== replyId);
+          refused = { ...(typeof code === 'string' ? { code } : {}), message: err instanceof Error ? err.message : String(err) };
+        }
+        emitEntry(entry);
+        maybeDropEntry(chatId, entry);
+      }
     } else if (!settled && isCurrentRun()) {
       if (pageUnloading) {
         // The page is going away mid-reply: keep the partial text and mark it cut off (Continue / Retry), not a network error.
@@ -651,6 +662,17 @@ export async function startChatStream(opts: {
     settle();
   }
   return { started: true, ...(refused ? { refused } : {}) };
+}
+
+/** #342: the saved chat, when it already holds the user turn answering card `uiId`; null when it does not or cannot be read. */
+async function savedAnswerChat(chatId: string, uiId: string): Promise<{ messages: Message[]; revision: string | null } | null> {
+  try {
+    const { history, revision } = await fetchChatHistoryRevision(chatId);
+    if (!history.some((h) => h.role === 'user' && readUiAnswer(h.uiAnswer)?.uiId === uiId)) return null;
+    return { messages: withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid), revision };
+  } catch {
+    return null;
+  }
 }
 
 /** Stop: start a deny post for each approval card the streaming reply waits on (not for one whose answer is already on its way),

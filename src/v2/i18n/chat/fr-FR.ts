@@ -134,6 +134,7 @@ export const FR_FR_CHAT: Record<ChatKey, string> = {
   "chat.waitingModel": "En attente du modèle…",
   "chat.keptRunning": "Cette réponse est encore en cours d’écriture. Elle apparaîtra ici une fois enregistrée.",
   "chat.ui.failed": "L’assistant a envoyé un composant interactif qui n’a pas pu être affiché.",
+  "chat.ui.unavailable": "Ce composant interactif n’est pas disponible ici.",
   "chat.replyFailed": "La réponse n’a pas pu être terminée.",
   "chat.stoppedByYou": "Vous avez arrêté cette réponse.",
   "chat.stoppedBeforeAnswer": "Arrêtée avant de répondre.",

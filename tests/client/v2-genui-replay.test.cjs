@@ -138,3 +138,13 @@ test('pure: mergeTranscripts keeps ui and uiAnswer; modelHistory adds the render
     assert.deepEqual(hist[2], { role: 'tool', name: 'render_ui', content: h.FALLBACK.choices });
   });
 });
+
+test('#342 with the switch off, an old card with no fallback and no reply text says it is unavailable, not that it failed', async () => {
+  const bare = { role: 'assistant', content: '', model: 'm', ui: { v: 1, uiId: 'ui_choices', spec: h.SPECS.choices } };
+  await withDom(server, { hash: '#/chat/c1', handler: h.world({ flag: false, saved: [ask, bare], chat: noChat }) }, async (d) => {
+    await h.mountChat(d);
+    const fb = await h.until(d, () => d.qa('[data-genui="fallback"]')[0], 'the plain line for the card');
+    assert.equal(fb.textContent, 'This interactive component is not available here.');
+    assert.equal(d.qa('[data-genui="ui_choices"]').length, 0, 'no card');
+  });
+});
