@@ -91,6 +91,8 @@ export interface Message {
   /** Skills auto-loaded for this reply because the message matched them. */
   skillScope?: string;
   processingStatus?: string;
+  /** web#301: a reply the server kept and is still writing (shown after a reload or a return, never saved). */
+  keptRunning?: boolean;
   /** The server's stable id for `processingStatus` (#624), so the line can be worded in the interface language. */
   processingStatusId?: string;
   /** #1449: the model, role and expected wait of a `loadingModel` status (see chat-labels statusLineText).

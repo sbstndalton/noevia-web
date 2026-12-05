@@ -132,6 +132,7 @@ export const NL_NL_CHAT: Record<ChatKey, string> = {
   "chat.noAnswer": "Het antwoord eindigde zonder tekst.",
   "chat.noAnswerThinking": "Het antwoord eindigde zonder tekst (het stopte tijdens het nadenken).",
   "chat.waitingModel": "Wachten op het model…",
+  "chat.keptRunning": "Dit antwoord wordt nog geschreven. Het verschijnt hier zodra het is opgeslagen.",
   "chat.ui.failed": "De assistent stuurde een interactief onderdeel dat niet getoond kon worden.",
   "chat.replyFailed": "Het antwoord kon niet worden afgemaakt.",
   "chat.stoppedByYou": "Je hebt dit antwoord gestopt.",

@@ -14,6 +14,11 @@
 //   QA_SYNC=1 gives the QA project one linked folder (its sources/sync route counts calls: /api/qa-sync-count); QA_APPEARANCE=light|dark|system is the account's saved appearance (/api/profile/appearance); a message containing 'review-events' streams the routing, scope, remembered-route and first-word events.
 //   QA_MANY_SESSIONS=1 makes Settings > Account list 307 synthetic signed-in devices with one flagged `current: true` (#231); QA_MANY_SESSIONS=noflag lists the same 307 with no `current` flag.
 //   QA_NOMODEL=1 makes the server report no installed model (the chat home says why a first reply cannot start).
+//   web#301 (noevia-rs#931): QA_DETACH=kept answers a chat turn sent with `x-noevia-detach: 1` with `x-noevia-detached: 1` and a `{"type":"detach","kept":true}`
+//   event; the reply streams on after the page goes away and the server appends it after the turn's user message (the reply so far, marked interrupted, on
+//   POST /api/chat/stop). QA_DETACH=notkept sends `kept:false`; off (the default, so other scripts keep today's turn) sends no event. Without kept the client
+//   saves. POST /api/qa-detach {mode} switches it while running; GET /api/qa-detach lists the stops, the server's appends and every history save per chat.
+//   A message containing 'longreply' streams a long reply slowly.
 //   QA_GENUI=1 turns the `generativeUi` switch on (plan 2026-12-01-web-generative-ui-in-chat §4, backend plan §3): a message starting "/ui <kind>" (choices, confirm,
 //   form, table, chart, progress, keyvalue, six; diagram and explainer are experimental; bad is refused by the client) streams one `ui` event
 //   {type, uiId: "ui_…", v: 1, spec, fallback, index} with a fallback the stub writes; "/ui <kind> untrusted" adds `untrusted: true` after a public read;
@@ -541,6 +546,9 @@ state.history['specialist-chat-asst-writer'] = [{ role: 'user', content: 'QA: pl
 // with 413 and the server's own words (noevia-rs#941 transcript::TOO_LONG); `tooLongSaves` and `tooLongMoves` count them for the checks.
 const TOO_LONG_CHAT = process.env.QA_TOO_LONG === '1' ? 'qa-too-long' : null;
 let tooLongSaves = 0;
+// web#301: see QA_DETACH in the header.
+const detach = { mode: ['kept', 'notkept'].includes(process.env.QA_DETACH) ? process.env.QA_DETACH : 'off', running: new Map(), stops: [], appends: [], posts: {} };
+const LONG_REPLY = 'A long synthetic reply about tide pools. The water is cold all year, so the animals that live there are hardy. Anemones close up when the tide goes out, crabs hide under rocks, and limpets clamp down to keep from drying out. When the tide returns, everything opens up again and the pool is busy once more. That is the end of this long synthetic reply.';
 let tooLongMoves = 0;
 if (TOO_LONG_CHAT) {
   state.freeChats.push({ id: TOO_LONG_CHAT, title: 'QA V2 very long chat', preview: 'long', updatedAt: now - 20 * 60000 });
@@ -641,8 +649,11 @@ function genuiCheck(chatId, a) {
 
 if (process.env.QA_SYNC === '1') state.projects[0].sourceFolders = ['QA/Docs'];
 function streamReply(res, text, opts = {}) {
-  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-  const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
+  const kept = opts.detach?.kept === true;
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', ...(kept ? { 'x-noevia-detached': '1' } : {}) });
+  // web#301: a kept turn goes on writing nothing once its client has gone.
+  const send = (d) => { if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify(d)}\n\n`); };
+  if (opts.detach) send({ type: 'detach', kept });
   // QA_ROLE_FALLBACK=1 (#3505, noevia-rs PR 757): Smart's saved model is gone, so Synthetic-27B answered. The server says so twice: `fallbacks` on this meta
   // event and inside `routingDecision`. QA_ROLE_FALLBACK=bare sends only the top-level list (a turn that has no routing decision).
   const fb = process.env.QA_ROLE_FALLBACK;
@@ -686,10 +697,22 @@ function streamReply(res, text, opts = {}) {
   if (opts.holdFor) send({ type: 'tool_pending', index: 0, id: opts.holdFor, name: 'files_write', args: '{"path":"Notes/qa-worker.md"}', target: 'Notes/qa-worker.md' });
   const words = text.split(' ');
   let i = 0;
+  // web#301: the server's save of a kept turn's reply, after the turn's user message (noevia-rs appendIfLast).
+  const appendKept = (entry) => {
+    const { chatId, message } = opts.detach;
+    const hist = state.history[chatId] || [];
+    const last = hist[hist.length - 1];
+    const ok = !!last && last.role === 'user' && last.content === message;
+    detach.appends.push({ at: Date.now(), chatId, result: ok ? 'saved' : 'not-last', interrupted: entry.interrupted === true, chars: entry.content.length });
+    if (ok) { state.history[chatId] = [...hist, entry]; state.revision[chatId] = `r${Date.now()}`; }
+  };
+  const so = () => words.slice(0, i).join(' ');
+  if (kept) detach.running.set(opts.detach.chatId, { stop() { clearInterval(timer); detach.running.delete(opts.detach.chatId); appendKept({ role: 'assistant', content: so(), interrupted: true, model: opts.model || 'Synthetic-27B' }); if (!res.writableEnded) res.end(); } });
   const timer = setInterval(() => {
-    if (res.destroyed) { clearInterval(timer); return; }
+    if (res.destroyed && !kept) { clearInterval(timer); return; }
     if (i < words.length) { send({ type: 'delta', text: (i ? ' ' : '') + words[i] }); i += 1; return; }
     clearInterval(timer);
+    if (kept) { detach.running.delete(opts.detach.chatId); appendKept({ role: 'assistant', content: text, model: opts.model || 'Synthetic-27B' }); }
     if (opts.ui) send({ type: 'ui', ...opts.ui });
     if (opts.holdFor) { genuiState.approvalStreams.set(opts.holdFor, { res, send, model: opts.model || 'Synthetic-27B' }); res.on('close', () => genuiState.approvalStreams.delete(opts.holdFor)); return; }
     if (opts.cut) { res.end(); return; } // connection ends before 'done' → the client marks it failed
@@ -1062,6 +1085,8 @@ http.createServer(async (req, res) => {
   if ((m = /^\/api\/chats\/([^/]+)\/history$/.exec(p))) {
     if (req.method === 'GET') return json({ history: state.history[m[1]] || [], revision: state.revision[m[1]] || 'r0' });
     if (m[1] === TOO_LONG_CHAT) { tooLongSaves++; return json({ error: 'this chat is too long, start a new chat' }, 413); }
+    const hist = Array.isArray(b.history) ? b.history : [];
+    (detach.posts[m[1]] = detach.posts[m[1]] || []).push({ at: Date.now(), entries: hist.length, lastRole: hist[hist.length - 1]?.role ?? null, last: hist[hist.length - 1] ?? null });
     state.history[m[1]] = b.history; state.revision[m[1]] = `r${Date.now()}`;
     return json({ ok: true, revision: state.revision[m[1]] });
   }
@@ -1134,6 +1159,18 @@ http.createServer(async (req, res) => {
     state.revision[q.chat] = `r${Date.now()}`;
     return json({ ok: true });
   }
+  // web#301 (noevia-rs#931): the explicit Stop of a kept turn; the stub's QA view of what was stopped, appended and saved.
+  if (p === '/api/chat/stop' && req.method === 'POST') {
+    const turn = detach.running.get(String(b.chatId || ''));
+    detach.stops.push({ at: Date.now(), chatId: b.chatId ?? null, csrf: req.headers['x-csrf-token'] || null, running: !!turn });
+    if (!turn) return json({ stopped: false });
+    turn.stop();
+    return json({ stopped: true });
+  }
+  if (p === '/api/qa-detach') {
+    if (req.method === 'POST' && ['kept', 'notkept', 'off'].includes(b.mode)) detach.mode = b.mode;
+    return json({ mode: detach.mode, stops: detach.stops, appends: detach.appends, posts: detach.posts, running: [...detach.running.keys()] });
+  }
   if (p === '/api/chat') {
     state.chatCalls += 1;
     state.lastChat = b;
@@ -1169,6 +1206,10 @@ http.createServer(async (req, res) => {
     }
     if (ENGINE) return streamEngine(res, b);
     const msg = String(b.message || '');
+    // web#301: a turn that asks to be kept, answered as QA_DETACH says.
+    const asked = req.headers['x-noevia-detach'] === '1' && typeof b.chatId === 'string' && b.chatId && detach.mode !== 'off';
+    const kept = asked ? { kept: detach.mode === 'kept', chatId: b.chatId, message: msg } : null;
+    if (msg.includes('longreply')) return streamReply(res, LONG_REPLY, { slow: true, detach: kept });
     const uiKind = /^\/ui ([\w-]+)( untrusted)?/.exec(msg);
     if (uiKind && UI_FIXTURES[uiKind[1]]) {
       const spec = UI_FIXTURES[uiKind[1]];
@@ -1184,9 +1225,9 @@ http.createServer(async (req, res) => {
     if (msg.includes('review-events')) return streamReply(res, 'A reply with its routing and scope lines.', { review: true });
     if (msg.includes('markdown')) return streamReply(res, MD_REPLY, { md: true, slow: true });
     if (msg.includes('cut')) return streamReply(res, 'This synthetic reply is cut off before', { cut: true });
-    if (msg.includes('slow')) return streamReply(res, 'A slow synthetic reply that keeps going so Stop can be pressed while it streams word by word for a while yet', { slow: true });
+    if (msg.includes('slow')) return streamReply(res, 'A slow synthetic reply that keeps going so Stop can be pressed while it streams word by word for a while yet', { slow: true, detach: kept });
     if (Array.isArray(b.turnImageIds) && b.turnImageIds.length) return streamReply(res, `I can see ${b.turnImageIds.length} attached ${b.turnImageIds.length === 1 ? 'picture' : 'pictures'}.`, {});
-    return streamReply(res, `Synthetic reply ${state.chatCalls} to: ${msg.slice(0, 60)}${choiceNote}`, { model: choiceModel, tool: msg.includes('tool'), title: b.history?.length ? undefined : 'QA V2 generated title' });
+    return streamReply(res, `Synthetic reply ${state.chatCalls} to: ${msg.slice(0, 60)}${choiceNote}`, { model: choiceModel, tool: msg.includes('tool'), title: b.history?.length ? undefined : 'QA V2 generated title', detach: kept });
   }
   // noevia-rs#924: QA_WEB_SAVED=1 puts web search in the QA project's saved tools list (an `active` box), so its Web chip starts ON.
   // Every chat body (with its `webChip`) is kept in state.lastChat and read back at /api/qa-last-chat.

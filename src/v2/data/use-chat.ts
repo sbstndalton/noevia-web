@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { decideRoute, decideToolApproval, fetchChatHistoryRevision } from '../../shared/api';
+import { decideRoute, decideToolApproval, fetchChatHistoryRevision, stopChatTurn } from '../../shared/api';
 import { storablePin } from '../../shared/skill-pin-store';
 import type { SkillPin } from '../../shared/api-contract';
 import { editBase, rerunBase } from '../../shared/applied-writes';
@@ -17,23 +17,29 @@ import type { ChatModelChoice } from '../lib/chat-model-choice';
 import { useOpenApprovals } from './open-approvals';
 import {
   adoptChatStream,
+  clearKeptTurn,
   ensurePageHideListener,
   getChatStreamMessages,
   getChatStreamSnapshot,
   hasChatStream,
   isChatStreaming,
   isChatTooLong,
+  isKeptTurnPending,
+  markKeptTurnEnded,
+  keptTurnOf,
   patchChatStreamReply,
   persistChatStream,
   releaseChatViewer,
   replaceChatStreamMessages,
   retainChatViewer,
+  setChatStreamRevision,
   runTranscriptSave,
   startChatStream,
   startTaskTurn,
   stopChatStream,
   subscribeChatStream,
   uid,
+  type KeptTurn,
   type StreamOutcome,
   type Turn,
 } from './chat-streams';
@@ -46,6 +52,27 @@ import { useWorkspace } from './workspace';
 // so navigating away or switching chats never aborts or drops a reply.
 
 export { uid };
+
+/** web#301: how often a chat whose kept turn is still running is read again, and how long that is waited for. */
+export const KEPT_POLL_MS = 1500;
+const KEPT_WAIT_MS = 15 * 60_000;
+const KEPT_ENDED_WAIT_MS = 30_000;
+
+/** web#301: the saved transcript does not hold the kept turn's reply yet: it still ends with that turn's message. */
+function keptReplyMissing(history: HistoryEntry[], kept: KeptTurn): boolean {
+  const last = history[history.length - 1];
+  return !!last && last.role === 'user' && last.content === kept.message;
+}
+
+/** The saved transcript, with the kept turn's reply so far (if any) shown as still being written. */
+function withKeptPlaceholder(messages: Message[], kept: KeptTurn): Message[] {
+  return [...messages, { id: uid(), role: 'assistant', content: kept.partial, keptRunning: true, processingStatus: t('chat.keptRunning') }];
+}
+
+/** The saved copy, keeping the ids of the messages already on screen in the same places, so they are not drawn anew. */
+function withShownIds(shown: Message[], saved: Message[]): Message[] {
+  return saved.map((m, i) => (shown[i] && shown[i].role === m.role ? { ...m, id: shown[i].id } : m));
+}
 
 /** The pin a sent message carried, in the shape `send` takes. */
 const pinOf = (m: Message): { skill?: SkillPin } => { const pin = storablePin(m.skill); return pin ? { skill: pin as SkillPin } : {}; };
@@ -78,11 +105,15 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
   const streamSnap = useSyncExternalStore(subscribe, getSnapshot, () => null);
   // #311: the server will not save more of this chat, so it takes no more messages.
   const tooLong = useSyncExternalStore(subscribe, useCallback(() => isChatTooLong(chatId), [chatId]), () => false);
+  // web#301: the server kept this chat's last turn and its saved reply has not been read back yet. The chat counts as
+  // streaming meanwhile: nothing is sent or saved over the transcript the server is about to append to.
+  const keptPending = useSyncExternalStore(subscribe, useCallback(() => isKeptTurnPending(chatId), [chatId]), () => false);
 
   const rawMessages = streamSnap ? streamSnap.messages : messagesState;
   // Each card paired with the user turn that answers it, whether that turn was loaded, merged in or just sent.
   const messages = useMemo(() => withUiAnswers(rawMessages), [rawMessages]);
-  const streaming = streamSnap ? streamSnap.streaming : false;
+  const streamLive = streamSnap ? streamSnap.streaming : false;
+  const streaming = streamLive || keptPending;
   const saveError = streamSnap ? streamSnap.saveError : saveErrorState;
   const loading = streamSnap ? false : loadingState;
   const historyFailed = streamSnap ? false : historyFailedState;
@@ -132,13 +163,59 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
       .then(({ history, revision: rev }) => {
         if (!live || hasChatStream(chatId)) return;
         box.rev = rev;
-        setMessages(withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid));
+        const loaded = withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid);
+        const kept = keptTurnOf(chatId);
+        if (kept && !keptReplyMissing(history, kept)) clearKeptTurn(chatId);
+        setMessages(kept && keptReplyMissing(history, kept) ? withKeptPlaceholder(loaded, kept) : loaded);
       })
       // The history is unknown, so nothing may be saved over it (a send would overwrite the stored chat).
       .catch(() => { if (live && !hasChatStream(chatId)) { historyFailedRef.current = true; setHistoryFailed(true); setSaveError(t('chat.loadFailed')); } })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [chatId, existing, setMessages]);
+
+  // web#301: a kept turn that ended here without its `done`, or ran on while this chat was away or the page reloaded: the
+  // server saves its reply (finished, or so far and marked interrupted). Its saved copy is read until it holds that reply,
+  // then shown in place of this tab's own copy, so a shorter copy from here is never what the chat keeps (rs#951).
+  useEffect(() => {
+    if (!keptPending || streamLive || loadingState) return;
+    let alive = true;
+    let timer: number | undefined;
+    // The wait is timed from the turn's end when it ended here (short: the save is due at once, or there is none), otherwise
+    // from its start (long: it may still be running). The history is read before the deadline is checked, so it is always read
+    // at least once after the turn ended (#338 review).
+    const overdue = (kept: KeptTurn) => (kept.ended
+      ? Date.now() - (kept.endedAt ?? kept.since) > KEPT_ENDED_WAIT_MS
+      : Date.now() - kept.since > KEPT_WAIT_MS);
+    const giveUp = () => {
+      // The server never saved it: stop waiting, and leave what is shown (nothing more is saved from here for that turn).
+      if (!hasChatStream(chatId)) setMessages((prev) => prev.filter((m) => !m.keptRunning));
+      clearKeptTurn(chatId);
+    };
+    const again = () => {
+      const kept = keptTurnOf(chatId);
+      if (!alive || !kept) return;
+      if (overdue(kept)) { giveUp(); return; }
+      timer = window.setTimeout(read, KEPT_POLL_MS);
+    };
+    const read = () => {
+      if (!alive || !keptTurnOf(chatId)) return;
+      void fetchChatHistoryRevision(chatId).then(({ history, revision: rev }) => {
+        if (!alive) return;
+        const now = keptTurnOf(chatId);
+        if (!now) return;
+        if (keptReplyMissing(history, now)) { again(); return; }
+        const restored = withShownIds(currentMessages(), withStoredAnswers(history.map((h) => messageFromEntry(h, uid())), uid));
+        // A reply that finished here is already shown whole (with what only this tab knows: its speed, its sources); only the
+        // saved copy's revision is taken, so the next save is not refused as stale. Any other is shown as the server saved it.
+        if (hasChatStream(chatId)) { if (now.finished) setChatStreamRevision(chatId, rev); else adoptChatStream(chatId, restored, rev); }
+        else if (loadedFor.current === chatId) { revBox.current = { chatId, rev }; setMessages(restored); }
+        clearKeptTurn(chatId);
+      }, () => { if (alive) again(); });
+    };
+    read();
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [chatId, keptPending, streamLive, loadingState, setMessages, currentMessages]);
 
   const persistLocal = useCallback((id: string, msgs: Message[]) => {
     if (historyFailedRef.current) return;
@@ -183,7 +260,14 @@ export function useChat(chatId: string, chat: ChatRow | null, existing: boolean,
   /** Stop: start a deny post for each approval card the streaming reply waits on (not for one whose answer is already on its way),
    *  mark those cards declined, then abort the stream. The posts are not waited for, and one that fails is ignored. */
   const stop = useCallback(() => {
-    stopChatStream(chatId);
+    // web#301: a kept turn still running on the server with no stream here (after a reload or a dropped connection):
+    // only the server can stop it. Its saved reply so far is then read back by the wait above.
+    if (getChatStreamSnapshot(chatId)?.streaming) stopChatStream(chatId);
+    else if (isKeptTurnPending(chatId)) {
+      // Only an answered Stop ends the turn; a failed one leaves the long wait (the turn may still be running).
+      const since = keptTurnOf(chatId)?.since;
+      void stopChatTurn(chatId).then(() => { if (since !== undefined) markKeptTurnEnded(chatId, since); }, () => undefined);
+    }
   }, [chatId]);
 
   /** C27: a Task turn. Starts a code task through /api/chat (the server guards administrator, harness switch and project) and shows it as a

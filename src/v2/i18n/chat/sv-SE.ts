@@ -132,6 +132,7 @@ export const SV_SE_CHAT: Record<ChatKey, string> = {
   "chat.noAnswer": "Svaret avslutades utan någon text.",
   "chat.noAnswerThinking": "Svaret avslutades utan någon text (det stannade medan det tänkte).",
   "chat.waitingModel": "Väntar på modellen …",
+  "chat.keptRunning": "Svaret skrivs fortfarande. Det visas här när det har sparats.",
   "chat.ui.failed": "Assistenten skickade en interaktiv komponent som inte kunde visas.",
   "chat.replyFailed": "Svaret kunde inte slutföras.",
   "chat.stoppedByYou": "Du stoppade det här svaret.",
