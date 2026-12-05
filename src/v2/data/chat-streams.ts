@@ -509,7 +509,7 @@ export async function startChatStream(opts: {
         // A kept turn's Stop goes out before its connection closes: leaving the stream closes it. `return`, not `break`: this is
         // not the stream closing on its own, so the after-loop end mark must not run (only an answered Stop ends the turn).
         if (run.stopping) await run.stopping;
-        return;
+        return { started: true };
       }
       if (!accepted) {
         accepted = true;
