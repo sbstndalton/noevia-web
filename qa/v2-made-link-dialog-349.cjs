@@ -106,7 +106,8 @@ async function runViewport(browser, opts) {
     await madeLinkDialog(page, tag, 'recovery link', recovery,
       { title: account('account.admin.recoveryTitle').replace('{name}', 'QA Sam'), param: 'recovery' }, tap, /^\/api\/admin\/users\/[^/]+\/recovery$/);
 
-    const invite = page.getByRole('button', { name: account('account.admin.createInvite'), exact: true });
+    // includeHidden: while the modal is open the page behind it is hidden from the a11y tree, and the check still reads the button.
+    const invite = page.getByRole('button', { name: account('account.admin.createInvite'), exact: true, includeHidden: true });
     await madeLinkDialog(page, tag, 'invitation link', invite,
       { title: account('account.admin.inviteTitleMember'), param: 'invite' }, tap, /^\/api\/admin\/invitations$/);
   } catch (e) {
