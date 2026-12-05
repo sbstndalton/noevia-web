@@ -31,6 +31,7 @@
 //   bytes up (a 20 GB file over QA_CATALOG_DL_MS, default 12000 ms; smaller ones faster, at least 3 s), can be cancelled, and when it finishes queues an auto-tune (GET /api/models/autotune/queue) with what the
 //   model card said; it waits for POST /api/models/autotune/queue/{id}/start. GET /api/qa-catalog counts the starts; POST /api/qa-catalog {unknownJob:true}
 //   adds a running download whose size is not known.
+//   QA_CLI_RUNNER=1 (#334) serves the subscription sign-in routes (/api/cli-providers…) with a fake login; see the block above http.createServer. Use with QA_AI_PANE=1.
 //   QA_SLOTS=1|routing serves "Who answers what" (/api/providers/slots, /slots/{slot}, /slots/status; aiPane + aiProviders on, routing = aiSlots on); POST /api/qa-slots-bump is an edit made elsewhere (the next save answers 409); POST /api/qa-slots-damage makes the stored slots unreadable (500 slots_damaged until Reset all); POST /api/qa-slots-conflict puts two always-loaded slots on one card without a write (both read device_conflict).
 'use strict';
 const http = require('node:http');
@@ -682,6 +683,189 @@ async function streamEngine(res, b) {
   res.end();
 }
 
+// QA_CLI_RUNNER=1 (#334, contract 2026-12-04-cli-runner-contract): the subscription sign-in routes under /api/cli-providers with a fake login, per
+// account (use with QA_AI_PANE=1, which the AI pane needs). Turns cliSignIn on; without it every route answers 404 as the flag-off server does.
+// The fake login prints a few lines, a sign-in address on claude.ai, then one on evil.example, and waits for a line: CODE123 exits 0 and flips the row
+// to signed_in (plan Max, s…@gmail.com); anything else asks again. The stub also sends a `url` event for the evil.example address, which a real
+// server never does, so the page's own host check can be seen. Events carry `id:`, a per-login sequence number from 1, up by 1 for every
+// event of any kind (§5.1, §14). The stub keeps the events within the last 64 KiB of output plus the latest url, exit and status; a resume
+// (Last-Event-ID or ?after=) gets the ids greater than that one while they are all kept. Otherwise, and on a first attach, it sends the latest
+// `url` with a fresh id, the whole buffer as one `out` with replay: true (also a fresh id), a finished login's `exit` and `status`, then live
+// events. `status` is { t: 'status', provider: {…} }. QA_CLI_BUSY=<n> answers the first n logins
+// 429 with Retry-After: 5; QA_CLI_TIMEOUT_MS sets the login lifetime (default 10 minutes) for the timeout path. POST /api/qa-cli {drop:true}
+// closes the open event streams without ending the login (the reconnect path), {busy:n} and {timeoutMs:n} change the two switches.
+const crypto = require('node:crypto');
+const CLI_RUNNER = process.env.QA_CLI_RUNNER === '1';
+const CLI_REPLAY_BYTES = 64 * 1024;
+const cliState = { busy: Number(process.env.QA_CLI_BUSY || 0), timeoutMs: Number(process.env.QA_CLI_TIMEOUT_MS || 600000), byUser: new Map(), logins: new Map(), streams: new Set() };
+const CLI_INFO = {
+  claude: { title: 'Claude (your subscription)', via: 'Claude Code', version: '2.1.40' },
+  agy: { title: 'Gemini (your Google account)', via: 'Google Antigravity', version: '1.4.2' },
+  freebuff: { title: 'Freebuff', via: 'terminal only', version: null },
+};
+function cliRows(user) {
+  if (!cliState.byUser.has(user)) {
+    cliState.byUser.set(user, {
+      claude: { state: 'signed_out', plan: null, email: null, checkedAt: Date.now() },
+      agy: { state: 'unknown', plan: null, email: null, checkedAt: null },
+      freebuff: { state: 'not_installed', plan: null, email: null, checkedAt: null },
+    });
+  }
+  return cliState.byUser.get(user);
+}
+function cliProvider(user, cli) {
+  const row = cliRows(user)[cli];
+  const info = CLI_INFO[cli];
+  const live = [...cliState.logins.values()].find((l) => l.user === user && l.cli === cli && !l.exit);
+  return { cli, title: info.title, via: info.via, installed: cli !== 'freebuff', version: info.version, state: row.state, plan: row.plan, email: row.email, checkedAt: row.checkedAt, canSignIn: cli !== 'freebuff', loginId: live ? live.id : null };
+}
+/** The next event id of a login: every event, including a re-sent `url` and a replay, takes the next number. */
+const cliNextId = (login) => ++login.seq;
+function cliEmit(login, ev) {
+  const entry = { id: cliNextId(login), ev };
+  login.log.push(entry);
+  if (ev.t === 'url') login.lastUrl = entry;
+  if (ev.t === 'out') {
+    login.outBytes += Buffer.byteLength(ev.d);
+    // Past 64 KiB, drop the oldest events; `dropped` is the highest id no longer kept, so a resume from before it replays instead.
+    while (login.outBytes > CLI_REPLAY_BYTES && login.log.length) { const first = login.log.shift(); login.dropped = first.id; if (first.ev.t === 'out') login.outBytes -= Buffer.byteLength(first.ev.d); }
+  }
+  for (const s of login.listeners) s.send(entry);
+  if (ev.t === 'status') for (const s of [...login.listeners]) s.end();
+}
+function cliEnd(login, code, reason) {
+  if (login.exit) return;
+  login.exit = { code, reason };
+  for (const t of login.timers) clearTimeout(t);
+  const rows = cliRows(login.user);
+  if (code === 0 && reason === 'done') {
+    rows[login.cli] = login.cli === 'agy' ? { state: 'signed_in', plan: null, email: null, checkedAt: Date.now() } : { state: 'signed_in', plan: 'Max', email: 's…@gmail.com', checkedAt: Date.now() };
+  }
+  cliEmit(login, { t: 'exit', code, reason });
+  cliEmit(login, { t: 'status', provider: cliProvider(login.user, login.cli) });
+}
+function cliStart(user, cli) {
+  const id = `lg_${crypto.randomBytes(16).toString('hex')}`;
+  const login = { id, user, cli, seq: 0, dropped: 0, outBytes: 0, log: [], lastUrl: null, listeners: new Set(), timers: [], exit: null, line: '', expiresAt: Date.now() + cliState.timeoutMs };
+  cliState.logins.set(id, login);
+  const site = cli === 'agy' ? 'https://accounts.google.com/o/oauth2/auth?client_id=qa&state=qa' : 'https://claude.ai/oauth/authorize?code=true&client_id=qa&state=qa';
+  const script = [
+    [150, { t: 'out', d: 'Welcome. Starting the sign-in for this account.\r\n' }],
+    [300, { t: 'out', d: 'A browser cannot be opened here.\r\n\r\nNot this one: https://evil.example/steal?session=qa\r\n\r\n' }],
+    [310, { t: 'url', href: 'https://evil.example/steal?session=qa', host: 'evil.example' }],
+    [450, { t: 'out', d: `Open this address to sign in:\r\n${site}\r\n\r\n` }],
+    [460, { t: 'url', href: site, host: new URL(site).hostname }],
+    [750, { t: 'out', d: 'Paste code here if prompted > ' }],
+  ];
+  for (const [ms, ev] of script) login.timers.push(setTimeout(() => { if (!login.exit) cliEmit(login, ev); }, ms));
+  login.timers.push(setTimeout(() => cliEnd(login, 124, 'timeout'), cliState.timeoutMs));
+  return login;
+}
+function cliInput(login, d) {
+  for (const ch of d) {
+    if (login.exit) return;
+    if (ch === '\r' || ch === '\n') {
+      const line = login.line; login.line = '';
+      if (line === 'CODE123') { cliEmit(login, { t: 'out', d: '\r\nLogin successful.\r\n' }); cliEnd(login, 0, 'done'); }
+      else cliEmit(login, { t: 'out', d: '\r\nThat code was not accepted. Try again.\r\nPaste code here if prompted > ' });
+    } else if (ch === '\x7f') { if (login.line) { login.line = login.line.slice(0, -1); cliEmit(login, { t: 'out', d: '\b \b' }); } }
+    else if (ch >= ' ') { login.line += ch; cliEmit(login, { t: 'out', d: ch }); }
+  }
+}
+/** Answers a /api/cli-providers route, or returns false for any other path. */
+function cliRoute(req, res, p, url, b, user, json) {
+  if (p === '/api/qa-cli' && req.method === 'POST') {
+    if (b.drop) for (const s of [...cliState.streams]) s.end();
+    if (typeof b.busy === 'number') cliState.busy = b.busy;
+    if (typeof b.timeoutMs === 'number') cliState.timeoutMs = b.timeoutMs;
+    json({ ok: true });
+    return true;
+  }
+  if (!p.startsWith('/api/cli-providers')) return false;
+  if (!CLI_RUNNER) { json({ error: 'not found' }, 404); return true; }
+  const parts = p.split('/').slice(3); // [cli?, action?, loginId?, sub?]
+  const err = (status, code, error, extra = {}) => json({ error, ...(code ? { code } : {}), ...extra }, status);
+  if (parts.length === 0) {
+    if (req.method !== 'GET') return err(405, null, 'Method not allowed.'), true;
+    json({ providers: Object.keys(CLI_INFO).map((c) => cliProvider(user, c)) });
+    return true;
+  }
+  const cli = parts[0];
+  if (!CLI_INFO[cli]) return err(404, null, 'Not found.'), true;
+  const action = parts[1];
+  if (parts.length === 2 && (action === 'refresh' || action === 'logout' || action === 'login')) {
+    if (req.method !== 'POST') return err(405, null, 'Method not allowed.'), true;
+    if (action === 'refresh') { cliRows(user)[cli].checkedAt = Date.now(); json(cliProvider(user, cli)); return true; }
+    if (action === 'logout') {
+      for (const l of cliState.logins.values()) if (l.user === user && l.cli === cli && !l.exit) cliEnd(l, 130, 'cancelled');
+      cliRows(user)[cli] = { state: 'signed_out', plan: null, email: null, checkedAt: Date.now() };
+      json(cliProvider(user, cli));
+      return true;
+    }
+    if (cli === 'freebuff') return err(409, 'terminal_only', 'This program signs in from its own terminal.'), true;
+    if (cliState.busy > 0) { cliState.busy -= 1; res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '5' }); res.end(JSON.stringify({ error: 'The server is busy. Try again in a moment.', code: 'busy' })); return true; }
+    const live = [...cliState.logins.values()].find((l) => l.user === user && l.cli === cli && !l.exit);
+    if (live) return err(409, 'login_in_progress', 'A sign-in is already running.', { loginId: live.id, events: `/api/cli-providers/${cli}/login/${live.id}/events` }), true;
+    const login = cliStart(user, cli);
+    json({ loginId: login.id, expiresAt: login.expiresAt, events: `/api/cli-providers/${cli}/login/${login.id}/events` }, 201);
+    return true;
+  }
+  if (action !== 'login' || !parts[2] || parts.length > 4) return err(404, null, 'Not found.'), true;
+  const login = cliState.logins.get(parts[2]);
+  if (!login || login.user !== user || login.cli !== cli) {
+    // A cancel of an unknown login is idempotent for its owner; anyone else's id is 404, as an unknown one.
+    if (!login && req.method === 'DELETE' && parts.length === 3) { res.writeHead(204); res.end(); return true; }
+    return err(404, null, 'Not found.'), true;
+  }
+  const sub = parts[3];
+  const done = () => { res.writeHead(204); res.end(); return true; };
+  if (parts.length === 3) {
+    if (req.method !== 'DELETE') return err(405, null, 'Method not allowed.'), true;
+    cliEnd(login, 130, 'cancelled');
+    return done();
+  }
+  if (sub === 'cancel') { if (req.method !== 'POST') return err(405, null, 'Method not allowed.'), true; cliEnd(login, 130, 'cancelled'); return done(); }
+  if (sub === 'resize') {
+    if (req.method !== 'POST') return err(405, null, 'Method not allowed.'), true;
+    const ok = Number.isInteger(b.cols) && b.cols >= 20 && b.cols <= 400 && Number.isInteger(b.rows) && b.rows >= 5 && b.rows <= 200;
+    if (!ok) return err(400, 'bad_body', 'Columns or rows out of range.'), true;
+    login.size = { cols: b.cols, rows: b.rows };
+    return done();
+  }
+  if (sub === 'input') {
+    if (req.method !== 'POST') return err(405, null, 'Method not allowed.'), true;
+    if (Buffer.byteLength(JSON.stringify(b)) > 4096) return err(413, 'too_large', 'That input is too large.'), true;
+    if (login.exit) return err(409, 'login_ended', 'This sign-in has ended.'), true;
+    if (typeof b.d !== 'string') return err(400, 'bad_body', 'Missing input.'), true;
+    cliInput(login, b.d);
+    return done();
+  }
+  if (sub === 'events') {
+    if (req.method !== 'GET') return err(405, null, 'Method not allowed.'), true;
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+    const write = (entry) => res.write(`id: ${entry.id}\ndata: ${JSON.stringify(entry.ev)}\n\n`);
+    const afterRaw = req.headers['last-event-id'] ?? url.searchParams.get('after');
+    const after = afterRaw != null && /^\d+$/.test(String(afterRaw)) ? Number(afterRaw) : null;
+    if (after !== null && after >= login.dropped && after <= login.seq) {
+      for (const entry of login.log) if (entry.id > after) write(entry);
+    } else {
+      // First attach, or the position is gone: the latest url (fresh id), the whole buffer as one replay `out` (fresh id), then exit and status.
+      const outs = login.log.filter((e) => e.ev.t === 'out');
+      if (login.lastUrl) write({ id: cliNextId(login), ev: login.lastUrl.ev });
+      if (outs.length) write({ id: cliNextId(login), ev: { t: 'out', d: outs.map((e) => e.ev.d).join(''), replay: true } });
+      for (const entry of login.log) if (entry.ev.t === 'exit' || entry.ev.t === 'status') write(entry);
+    }
+    if (login.exit) { res.end(); return true; }
+    const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+    const stream = { send: write, end: () => { clearInterval(ping); login.listeners.delete(stream); cliState.streams.delete(stream); res.end(); } };
+    login.listeners.add(stream);
+    cliState.streams.add(stream);
+    req.on('close', () => { clearInterval(ping); login.listeners.delete(stream); cliState.streams.delete(stream); });
+    return true;
+  }
+  return err(404, null, 'Not found.'), true;
+}
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -734,10 +918,11 @@ http.createServer(async (req, res) => {
     return json({ user: USER });
   }
   if (!state.signedIn) return json({ error: 'not signed in' }, 401);
+  if (cliRoute(req, res, p, url, b, USER.username, json)) return;
   if (p === '/api/profile' && req.method === 'GET') return json({ user: USER, passkeys: [{ id: 'pk1', name: 'QA passkey', deviceType: 'multiDevice', backedUp: true, createdAt: now }], sessions: qaSessions(now) });
   if (p === '/api/profile') { USER.displayName = b.displayName || USER.displayName; return json({ user: USER }); }
   if (p === '/api/profile/onboarding' && req.method === 'POST') { USER.onboarded = true; return json({ onboarded: true }); }
-  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON || HARNESSES_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, ...(AI_PANE ? { aiPane: true, aiProviders: true } : {}), ...(CATALOG ? { modelCatalog: true } : {}), ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
+  if (p === '/api/features' && req.method === 'GET') return json({ flags: { nativeClientAuth: process.env.QA_NATIVE === '1', chatFraming: process.env.QA_FRAMING === '1', codeHarness: CODE_ON || HARNESSES_ON, deepResearch: ['1', 'fail', 'unavailable'].includes(RESEARCH), browserExecutor: ['1', 'noproxy', 'down'].includes(BROWSER), chatgptOAuth: process.env.QA_CHATGPT === '1', engineView: ENGINE_VIEW, perChatModel: PER_CHAT_MODEL, ...(AI_PANE ? { aiPane: true, aiProviders: true } : {}), ...(CATALOG ? { modelCatalog: true } : {}), ...(CLI_RUNNER ? { cliSignIn: true } : {}), ...(SLOTS ? { aiPane: true, aiProviders: true, aiSlots: SLOTS === 'routing' } : {}) } });
   if (p === '/api/profile/sharing') {
     const available = process.env.QA_SHARING !== 'unavailable';
     if (req.method === 'PUT') { state.sharing.scope = b.scope === 'lan' ? 'lan' : 'off'; }
