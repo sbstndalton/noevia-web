@@ -183,7 +183,7 @@ function Members({ selfId }: { selfId: string }) {
           phone, so the tap looked like it did nothing. Focus lands on the link; an outside tap does not close it, because the
           link is shown only once. */}
       <Dialog open={!!link} onOpenChange={(o) => { if (!o) closeLink(); }}>
-        <DialogContent className="max-h-sheet w-[calc(100%-2rem)] overflow-y-auto" onInteractOutside={(e) => e.preventDefault()}>
+        <DialogContent className="max-h-sheet overflow-y-auto" onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader className="pr-8">
             <DialogTitle className="text-lg">{link?.title}</DialogTitle>
             <DialogDescription>{link?.hint}</DialogDescription>
