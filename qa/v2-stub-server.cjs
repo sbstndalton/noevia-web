@@ -748,7 +748,6 @@ async function streamEngine(res, b) {
 // events. `status` is { t: 'status', provider: {…} }. QA_CLI_BUSY=<n> answers the first n logins
 // 429 with Retry-After: 5; QA_CLI_TIMEOUT_MS sets the login lifetime (default 10 minutes) for the timeout path. POST /api/qa-cli {drop:true}
 // closes the open event streams without ending the login (the reconnect path), {busy:n} and {timeoutMs:n} change the two switches.
-const crypto = require('node:crypto');
 const CLI_RUNNER = process.env.QA_CLI_RUNNER === '1';
 const CLI_REPLAY_BYTES = 64 * 1024;
 const cliState = { busy: Number(process.env.QA_CLI_BUSY || 0), timeoutMs: Number(process.env.QA_CLI_TIMEOUT_MS || 600000), byUser: new Map(), logins: new Map(), streams: new Set() };
